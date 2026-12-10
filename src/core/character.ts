@@ -4,6 +4,7 @@
 import { EQUIP_SLOT_KEYS, type EquipSlotKey } from '../data/items';
 import { INVENTORY, PLAYER_BASE, PROGRESSION } from '../data/player';
 import { SKILL_MAX_LEVEL, SKILLS, type LearnableSkillId } from '../data/skills';
+import type { Difficulty } from '../data/difficulty';
 import type { Item } from './items';
 
 export type BaseStat = 'str' | 'dex' | 'int' | 'vit';
@@ -45,7 +46,11 @@ export interface Character {
   freeRespec: boolean;
   /** 활성화한 웨이포인트 id */
   waypoints: string[];
-  progress: Record<number, ActProgress>;
+  /** 난이도별 액트 진행 (키: "normal:1") */
+  progress: Record<string, ActProgress>;
+  difficulty: Difficulty;
+  /** 일반 5액트 보스를 잡으면 어려움 해금 */
+  hardUnlocked: boolean;
   /** 마을 귀환 포탈 위치 (마을에서 이 위치로 돌아감) */
   fieldPortal: { area: string; x: number; y: number } | null;
   /** 마지막으로 있던 지역 */
@@ -78,13 +83,20 @@ export function createCharacter(name = '방랑자', id = `c${Date.now().toString
     freeRespec: true,
     waypoints: [],
     progress: {},
+    difficulty: 'normal',
+    hardUnlocked: false,
     fieldPortal: null,
     lastArea: 'act1Town',
   };
 }
 
-export function actProgress(c: Character, act: number): ActProgress {
-  return (c.progress[act] ??= { subbossKills: [], bossKilled: false, bossKills: 0 });
+export function actProgress(c: Character, act: number, difficulty: Difficulty = c.difficulty): ActProgress {
+  return (c.progress[`${difficulty}:${act}`] ??= { subbossKills: [], bossKilled: false, bossKills: 0 });
+}
+
+/** 웨이포인트는 난이도마다 따로 활성화 */
+export function wpKey(c: Character, id: string): string {
+  return c.difficulty === 'hard' ? `hard:${id}` : id;
 }
 
 /** 스탯 초기화: 분배한 포인트를 모두 돌려받는다 */

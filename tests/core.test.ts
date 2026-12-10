@@ -3,7 +3,9 @@ import { computeDamage, defenseMultiplier } from '../src/core/combat';
 import { levelPenaltyMul, rollMonsterDrops } from '../src/core/drops';
 import { generateFieldMap, TILE_GROUND } from '../src/core/mapgen';
 import { SeededRng } from '../src/core/rng';
-import { ACT1_FIELD } from '../src/data/areas';
+import { AREAS, type FieldAreaData } from '../src/data/areas';
+
+const ACT1_FIELD = AREAS.act1Field as FieldAreaData;
 
 const fixed = (v: number) => ({ next: () => v });
 

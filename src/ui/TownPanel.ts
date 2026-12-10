@@ -2,13 +2,14 @@
 
 import { sfx } from '../audio/sfx';
 import { AFFIX_TIERS } from '../data/affixes';
-import { WAYPOINTS } from '../data/areas';
+import { ACT_COUNT, ESSENCE_IDS, ESSENCE_NAMES, WAYPOINTS } from '../data/areas';
+import { DIFFICULTY } from '../data/difficulty';
 import { PRICES } from '../data/economy';
 import { ENHANCE_FX, ENHANCE_MAX, ENHANCE_TABLE } from '../data/enhance';
 import { EQUIP_SLOT_KEYS, GRADES, type EquipSlotKey } from '../data/items';
 import { INVENTORY } from '../data/player';
 import { REFINE } from '../data/refine';
-import { addToInventory, respecStats } from '../core/character';
+import { addToInventory, respecStats, wpKey } from '../core/character';
 import { buyPrice, sellPrice } from '../core/economy';
 import { canDestroy, canRefineAffix, enhanceCost, refineCost, tryEnhance, tryRefine, type EnhanceOutcome, type RefineOutcome } from '../core/enhance';
 import { affixText, type Item } from '../core/items';
@@ -18,7 +19,7 @@ import { itemIconUrl, miscIconUrl, type MiscIcon } from '../render/icons';
 import type { WorldScene } from '../scenes/WorldScene';
 import { compareHtml, enhanceClass, esc, itemCell, makeOverlay, tooltip } from './common';
 
-export type PanelKind = 'general' | 'weapon' | 'armor' | 'stash' | 'smith' | 'waypoint';
+export type PanelKind = 'general' | 'weapon' | 'armor' | 'stash' | 'smith' | 'waypoint' | 'rift';
 
 type Sel =
   | { where: 'inv'; index: number }
@@ -34,6 +35,7 @@ const TITLES: Record<PanelKind, string> = {
   stash: '창고 (모든 캐릭터 공유)',
   smith: '대장장이 고르',
   waypoint: '웨이포인트',
+  rift: '균열 제단',
 };
 
 const GENERAL_GOODS: { id: 'hp' | 'mp' | 'town'; name: string; price: number; icon: MiscIcon }[] = [
@@ -111,6 +113,9 @@ export class TownPanel {
         break;
       case 'waypoint':
         body = this.renderWaypoint();
+        break;
+      case 'rift':
+        body = this.renderRift();
         break;
     }
     const c = this.c;
@@ -266,12 +271,36 @@ export class TownPanel {
 
   private renderWaypoint(): string {
     const c = this.c;
-    const rows = WAYPOINTS.map((wp) => {
-      const on = c.waypoints.includes(wp.id);
-      const here = wp.area === this.w.areaId;
-      return `<button class="wp ${on ? '' : 'off'}" data-a="travel" data-v="${wp.id}" ${on && !here ? '' : 'disabled'}>${wp.name}${here ? ' (현재 위치)' : on ? '' : ' (미발견)'}</button>`;
+    const acts: string[] = [];
+    for (let act = 1; act <= ACT_COUNT; act++) {
+      const list = WAYPOINTS.filter((w) => w.act === act);
+      if (!list.some((w) => c.waypoints.includes(wpKey(c, w.id)))) continue;
+      const rows = list
+        .map((wp) => {
+          const on = c.waypoints.includes(wpKey(c, wp.id));
+          const here = wp.area === this.w.areaId;
+          return `<button class="wp ${on ? '' : 'off'}" data-a="travel" data-v="${wp.id}" ${on && !here ? '' : 'disabled'}>${wp.name}${here ? ' (현재 위치)' : on ? '' : ' (미발견)'}</button>`;
+        })
+        .join('');
+      acts.push(`<div class="h2">제${act}장</div>${rows}`);
+    }
+    return `<div class="wplist"><div class="h">이동할 곳 · ${DIFFICULTY[c.difficulty].name}</div>${acts.join('')}<div class="dim small">한 번 가본 웨이포인트로 바로 이동할 수 있어요.</div></div>`;
+  }
+
+  private renderRift(): string {
+    const c = this.c;
+    const rows = ESSENCE_IDS.map((id) => {
+      const n = c.essences[id] ?? 0;
+      return `<div class="goods"><img src="${miscIconUrl('essence')}" style="${n ? '' : 'filter:grayscale(1) brightness(0.4)'}"><div><b>${ESSENCE_NAMES[id]}</b><div class="${n ? 'up' : 'dim'} small">보유 ${n}</div></div></div>`;
     }).join('');
-    return `<div class="wplist"><div class="h">이동할 곳</div>${rows}<div class="dim small">한 번 가본 웨이포인트로 바로 이동할 수 있어요.</div></div>`;
+    const ready = ESSENCE_IDS.every((id) => (c.essences[id] ?? 0) > 0);
+    return `<div class="wplist">
+      <div class="h">보스의 정수 5종을 바치면 균열이 열린다</div>
+      <div class="dim small">균열: 몹이 3배로 몰려오고, 아이템·강화석 드랍 2배, 보호 주문서가 떨어질 수 있다. 몹 레벨 ${DIFFICULTY[c.difficulty].riftLevel} (${DIFFICULTY[c.difficulty].name}).</div>
+      ${rows}
+      <div class="btns"><button class="main big" data-a="openRift" ${ready ? '' : 'disabled'}>정수를 바치고 균열 열기</button></div>
+      ${ready ? '' : '<div class="bad small">각 액트 보스를 처치해 정수를 모으세요</div>'}
+    </div>`;
   }
 
   // ───────── 강화·재련 연출 ─────────
@@ -509,6 +538,13 @@ export class TownPanel {
         return;
       case 'refine':
         void this.doRefine();
+        return;
+      case 'openRift':
+        this.openFlag = false;
+        this.root.style.display = 'none';
+        this.onClose();
+        this.w.paused = false;
+        if (!this.w.openRift()) sfx.denied();
         return;
       case 'travel':
         this.openFlag = false;

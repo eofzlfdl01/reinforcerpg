@@ -6,6 +6,7 @@ import type { MapDecor, MapProp } from '../core/mapgen';
 import { isoX, isoY } from './iso';
 import { LAYER } from './layers';
 import { TEX } from './textures';
+import { THEMES, type ThemeId } from '../data/themes';
 
 interface Placed {
   key: string;
@@ -14,6 +15,7 @@ interface Placed {
   scale: number;
   originY: number;
   depth: number;
+  tint?: number;
   flipX: boolean;
   alpha: number;
 }
@@ -29,20 +31,26 @@ export class PropRenderer {
   private lastX = Infinity;
   private lastY = Infinity;
 
-  constructor(private scene: Phaser.Scene, props: MapProp[], decor: MapDecor[]) {
+  constructor(private scene: Phaser.Scene, props: MapProp[], decor: MapDecor[], theme: ThemeId = 'forest') {
+    const th = THEMES[theme];
     for (const p of props) {
+      let tint: number | undefined;
       let key: string;
       let originY = 0.95;
       switch (p.kind) {
         case 'tree':
-          key = TEX.tree(p.variant);
+          key = th.treeTexture === 'tree' ? TEX.tree(p.variant) : th.treeTexture === 'deadTree' ? TEX.deadTree(p.variant) : `${th.treeTexture}_${p.variant}`;
+          tint = th.treeTint;
           break;
         case 'deadTree':
-          key = TEX.deadTree(p.variant);
+          key = th.deadTreeTexture === 'deadTree' ? TEX.deadTree(p.variant) : th.deadTreeTexture;
+          tint = th.deadTreeTint;
+          if (th.deadTreeTexture !== 'deadTree') originY = 0.92;
           break;
         case 'rock':
           key = TEX.rock(p.variant);
           originY = 0.7;
+          tint = th.rockTint;
           break;
         case 'fence':
           key = TEX.fence(p.variant);
@@ -70,7 +78,7 @@ export class PropRenderer {
       }
       const sx = isoX(p.x, p.y);
       const sy = isoY(p.x, p.y);
-      this.add({ key, sx, sy, scale: p.scale, originY, depth: sy, flipX: p.kind !== 'fence' && p.variant % 2 === 1, alpha: 1 });
+      this.add({ key, sx, sy, scale: p.scale, originY, depth: sy, flipX: p.kind !== 'fence' && p.variant % 2 === 1, alpha: 1, tint });
     }
     for (const d of decor) {
       let key: string;
@@ -89,7 +97,7 @@ export class PropRenderer {
       }
       const sx = isoX(d.x, d.y);
       const sy = isoY(d.x, d.y);
-      this.add({ key, sx, sy, scale: 1, originY: 0.5, depth: LAYER.decor, flipX: d.variant >= 2, alpha: d.kind === 'blood' ? 0.7 : 1 });
+      this.add({ key, sx, sy, scale: d.kind === 'blood' && th.poolGlow ? 1.6 : 1, originY: 0.5, depth: LAYER.decor, flipX: d.variant >= 2, alpha: d.kind === 'blood' ? 0.75 : 1, tint: d.kind === 'blood' ? th.poolTint : undefined });
     }
   }
 
@@ -155,6 +163,8 @@ export class PropRenderer {
         .setAlpha(p.alpha)
         .setDepth(p.depth)
         .setVisible(true);
+      if (p.tint !== undefined) img.setTint(p.tint);
+      else img.clearTint();
       this.active.set(i, img);
     }
   }

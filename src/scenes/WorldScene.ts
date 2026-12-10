@@ -3,7 +3,10 @@
 
 import Phaser from 'phaser';
 import { sfx } from '../audio/sfx';
-import { AREAS, WAYPOINTS, type AreaId, type FieldAreaData, type NpcData, type TownAreaData } from '../data/areas';
+import { ACT_COUNT, AREAS, ESSENCE_IDS, WAYPOINTS, type AreaId, type FieldAreaData, type NpcData, type TownAreaData } from '../data/areas';
+import { ACT_LEVELS, DIFFICULTY } from '../data/difficulty';
+import { ELITE, ELITE_AFFIXES } from '../data/elites';
+import { THEMES } from '../data/themes';
 import { CAMERA, FOG, LIGHTING, TOWN } from '../data/display';
 import { DROPS } from '../data/drops';
 import { FEEL } from '../data/feel';
@@ -13,14 +16,14 @@ import { INVENTORY, PLAYER_BASE } from '../data/player';
 import { POTIONS, type PotionKind } from '../data/potions';
 import { BASIC_ATTACK, SKILLS, type LearnableSkillId } from '../data/skills';
 import { SPAWN } from '../data/spawn';
-import { actProgress, addExp, addToInventory, expPenaltyMul, levelUp, type Character } from '../core/character';
+import { actProgress, addExp, addToInventory, expPenaltyMul, levelUp, wpKey, type Character } from '../core/character';
 import { isWalkable } from '../core/collision';
 import { computeDamage, computeSimpleDamage, type AttackInput } from '../core/combat';
 import { rollMonsterDrops } from '../core/drops';
 import { FlowField } from '../core/flowfield';
 import { generateItem, type Item } from '../core/items';
 import { generateFieldMap, generateTownMap, type FieldMap } from '../core/mapgen';
-import { mathRng, randRange, SeededRng } from '../core/rng';
+import { mathRng, randInt, randRange, SeededRng } from '../core/rng';
 import { skillValues, type SkillValues } from '../core/skillcalc';
 import { Spawner } from '../core/spawner';
 import { deriveStats, skillLevelOf, type Buffs, type DerivedStats } from '../core/stats';
@@ -28,7 +31,7 @@ import { targetsInArc, targetsInRadius, type Targetable } from '../core/targetin
 import { normalize, type Vec2 } from '../core/vec';
 import { GroundItems, type GroundEntry, type PickupHandlers } from '../entities/GroundItems';
 import { Hazards } from '../entities/Hazards';
-import { Monster, type MonsterWorld, type PatternMotion } from '../entities/Monster';
+import { Monster, type MonsterWorld, type PatternMotion, type SpawnMods } from '../entities/Monster';
 import { Player, type MeleeSpec, type PlayerWorld } from '../entities/Player';
 import { Game } from '../game/state';
 import { createInputState, type InputState } from '../input/inputState';
@@ -39,7 +42,7 @@ import { LAYER } from '../render/layers';
 import { Lighting } from '../render/lighting';
 import type { MapMarker } from '../render/minimap';
 import { PropRenderer } from '../render/props';
-import { TEX } from '../render/textures';
+import { TEX, tilesKey } from '../render/textures';
 
 type FeelKind = 'basic' | 'heavy' | 'whirl';
 export type Entry = 'start' | 'gate' | 'waypoint' | 'portal' | 'death';
@@ -105,6 +108,10 @@ export class WorldScene extends Phaser.Scene {
   private subbosses: SubbossSlot[] = [];
   private boss: Monster | null = null;
   private lightProps: { sx: number; sy: number; r: number }[] = [];
+  private glowPools: { sx: number; sy: number }[] = [];
+  /** 저주: 받는 피해 증가 */
+  private curseT = 0;
+  private cursePct = 0;
 
   private hitstopT = 0;
   private elapsed = 0;
@@ -152,6 +159,8 @@ export class WorldScene extends Phaser.Scene {
     this.subbosses = [];
     this.boss = null;
     this.lightProps = [];
+    this.glowPools = [];
+    this.curseT = 0;
     this.scheduled = [];
     this.hitstopT = 0;
     this.elapsed = 0;
@@ -165,8 +174,10 @@ export class WorldScene extends Phaser.Scene {
     if (this.area.kind === 'town') this.buildTown(this.area);
     else this.buildField(this.area);
 
-    this.ground = new GroundRenderer(this, this.map);
-    this.props = new PropRenderer(this, this.map.props, this.map.decor);
+    const theme = THEMES[this.area.theme];
+    this.ground = new GroundRenderer(this, this.map, tilesKey(this.area.theme));
+    this.props = new PropRenderer(this, this.map.props, this.map.decor, this.area.theme);
+    if (theme.poolGlow) for (const d of this.map.decor) if (d.kind === 'blood') this.glowPools.push({ sx: isoX(d.x, d.y), sy: isoY(d.x, d.y) });
     for (const p of this.map.props) {
       if (p.kind === 'campfire') this.lightProps.push({ sx: isoX(p.x, p.y), sy: isoY(p.x, p.y) - 20, r: 260 });
       if (p.kind === 'torch') this.lightProps.push({ sx: isoX(p.x, p.y), sy: isoY(p.x, p.y) - 60, r: 130 });
@@ -192,17 +203,22 @@ export class WorldScene extends Phaser.Scene {
 
     if (this.area.kind === 'field') {
       const area = this.area;
-      this.spawner = new Spawner(this.map.monsterSpawnPoints, this.map, this.rng, area.spawn.packWeights, area.spawn.maxMonsters);
+      this.spawner = new Spawner(this.map.monsterSpawnPoints, this.map, this.rng, area.spawn.packWeights, area.spawn.maxMonsters, area.spawn.packMul ?? 1, area.spawn.respawnMul ?? 1);
       const gate = this.map.landmarks.gate;
       this.maxSpawnDist = Math.max(1, ...this.map.monsterSpawnPoints.map((p) => Math.hypot(p.x - gate.x, p.y - gate.y)));
-      for (const req of this.spawner.initialRequests()) this.spawnPack(req.pointIndex, req.monsterId, req.positions);
+      let initial = 0;
+      for (const req of this.spawner.initialRequests()) {
+        if (initial >= area.spawn.maxMonsters) break; // 처음에도 최대 수를 넘지 않게 (성능)
+        initial += req.positions.length;
+        this.spawnPack(req.pointIndex, req.monsterId, req.positions);
+      }
       for (const sb of area.subbosses) {
-        const slot: SubbossSlot = { id: sb.id, pos: this.map.landmarks[sb.landmark], level: sb.level, monster: null, respawnAt: null };
+        const slot: SubbossSlot = { id: sb.id, pos: this.map.landmarks[sb.landmark], level: this.levelRange().max + 1, monster: null, respawnAt: null };
         this.subbosses.push(slot);
         this.spawnSubboss(slot);
       }
       for (let i = 0; i < FOG.count; i++) {
-        const img = this.add.image(0, 0, TEX.fog).setDepth(LAYER.fog).setAlpha(FOG.alpha).setScale(randRange(this.rng, 2.5, 4.5));
+        const img = this.add.image(0, 0, TEX.fog).setDepth(LAYER.fog).setAlpha(theme.fogAlpha).setTint(theme.fogColor).setScale(randRange(this.rng, 2.5, 4.5));
         const ang = randRange(this.rng, 0, Math.PI * 2);
         this.fog.push({ img, x: start.x + randRange(this.rng, -12, 12), y: start.y + randRange(this.rng, -12, 12), vx: Math.cos(ang) * FOG.driftSpeed, vy: Math.sin(ang) * FOG.driftSpeed });
       }
@@ -225,6 +241,7 @@ export class WorldScene extends Phaser.Scene {
     // 진입 처리: 마을이면 웨이포인트 활성화 + 자동 저장
     c.lastArea = this.areaId;
     if (this.isTown) this.activateWaypoint(`wp_${this.areaId}`, false);
+    if (this.area.kind === 'field' && this.area.rift) this.toast('균열: 몹이 몰려온다!', '#d080ff');
     if (this.entry === 'portal' && !this.isTown) c.fieldPortal = null;
     void Game.persist();
 
@@ -249,6 +266,7 @@ export class WorldScene extends Phaser.Scene {
       {
         ...area.map,
         startLandmark: 'gate',
+        poolChance: THEMES[area.theme].poolChance,
         spawnPointCount: area.spawn.pointCount,
         minSpawnDistanceFromStart: SPAWN.minDistanceFromPlayer,
         landmarkClearance: SPAWN.landmarkClearance,
@@ -318,6 +336,11 @@ export class WorldScene extends Phaser.Scene {
         const x = o.x + n.x;
         const y = o.y + n.y;
         if (n.id === 'stash') this.addInteractable('stash', n.id, n.name, x, y, TEX.chest, { originY: 0.8 });
+        else if (n.id === 'riftAltar') {
+          const it = this.addInteractable('riftAltar', n.id, n.name, x, y, TEX.altar, { originY: 0.8, tint: 0xc080ff });
+          it.sprite.setScale(0.7);
+          it.label.setColor('#d8a0ff');
+        }
         else if (n.id === 'waypoint') this.addInteractable('waypoint', n.id, n.name, x, y, TEX.waypoint, { flat: true, originY: 0.5 });
         else if (n.id === 'gate') this.addInteractable('gate', n.id, n.name, x, y, TEX.gateArch);
         else {
@@ -332,7 +355,12 @@ export class WorldScene extends Phaser.Scene {
       return;
     }
     const lm = this.map.landmarks;
-    this.addInteractable('gate', 'gate', '야영지로 돌아가기', lm.gate.x + 0.5, lm.gate.y + 0.5, TEX.gateArch);
+    const townName = AREAS[this.area.town].name;
+    if (this.area.rift) {
+      this.addInteractable('gate', 'gate', `균열에서 나가기 (${townName})`, lm.gate.x + 0.5, lm.gate.y + 0.5, TEX.portal).sprite.setTint(0xc060ff).setBlendMode(Phaser.BlendModes.ADD);
+      return;
+    }
+    this.addInteractable('gate', 'gate', `${townName}(으)로`, lm.gate.x + 0.5, lm.gate.y + 0.5, TEX.gateArch);
     this.addInteractable('waypoint', 'waypoint', '웨이포인트', lm.waypoint.x, lm.waypoint.y, TEX.waypoint, { flat: true, originY: 0.5 });
     this.addInteractable('altar', 'altar', '보스 제단', lm.altar.x, lm.altar.y - 2, TEX.altar, { originY: 0.8 });
     this.addInteractable('exit', 'exit', '봉인된 길', lm.exit.x, lm.exit.y, TEX.gateArch).sprite.setTint(0x806060);
@@ -350,7 +378,7 @@ export class WorldScene extends Phaser.Scene {
       altar.label.setText(ready ? '보스 제단 (활성)' : `보스 제단 (${kills}/${this.area.subbosses.length})`).setColor(ready ? '#ff8060' : '#a09080');
     }
     if (exit) {
-      exit.label.setText(prog.bossKilled ? '다음 액트로 가는 길' : '봉인된 길');
+      exit.label.setText(prog.bossKilled ? (this.area.next ? `${AREAS[this.area.next].name}(으)로` : '모든 액트를 정복했다') : '봉인된 길');
       if (prog.bossKilled) exit.sprite.clearTint();
     }
   }
@@ -513,22 +541,63 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** 마을 입구에서 멀수록 몹 레벨이 높다 */
+  /** 이 지역·난이도의 몹 레벨 범위 */
+  private levelRange(): { min: number; max: number } {
+    const d = this.character.difficulty;
+    if (this.area.kind === 'field' && this.area.rift) {
+      const L = DIFFICULTY[d].riftLevel;
+      return { min: L, max: L };
+    }
+    return ACT_LEVELS[d][Math.min(ACT_COUNT, this.area.act) - 1];
+  }
+
+  /** 난이도 배율 */
+  private diffMods(): SpawnMods {
+    const d = DIFFICULTY[this.character.difficulty];
+    return { hpMul: d.hpMul, damageMul: d.damageMul };
+  }
+
   private zoneLevel(pos: Vec2): number {
     if (this.area.kind !== 'field') return 1;
     const g = this.map.landmarks.gate;
     const t = Math.min(1, Math.hypot(pos.x - g.x, pos.y - g.y) / this.maxSpawnDist);
-    const L = this.area.monsterLevel;
+    const L = this.levelRange();
     return Math.round(L.min + (L.max - L.min) * t);
   }
 
   private spawnPack(pointIndex: number, id: MonsterId, positions: Vec2[]): void {
     const level = this.zoneLevel(this.spawner!.pointPos(pointIndex));
-    for (const pos of positions) this.getMonster().spawn(MONSTERS[id], pos.x, pos.y, pointIndex, level);
+    const base = this.diffMods();
+    // 정예 무리: 대장 1 + 졸개, 무작위 접두어
+    if (this.area.act >= ELITE.minAct && this.rng.next() < ELITE.chance) {
+      const n = randInt(this.rng, ELITE.affixCount.min, ELITE.affixCount.max);
+      const affixes = [...ELITE_AFFIXES].sort(() => this.rng.next() - 0.5).slice(0, n);
+      const name = `${affixes.map((a) => a.name).join(' ')} ${MONSTERS[id].name}`;
+      const speedMul = affixes.reduce((v, a) => v * (a.speedMul ?? 1), 1);
+      const hpAff = affixes.reduce((v, a) => v * (a.hpMul ?? 1), 1);
+      const element = affixes.find((a) => a.element)?.element;
+      const kb = affixes.find((a) => a.knockbackResist)?.knockbackResist;
+      positions.forEach((pos, i) => {
+        const leader = i === 0;
+        const r = leader ? ELITE.leader : ELITE.minion;
+        this.getMonster().spawn(MONSTERS[id], pos.x, pos.y, pointIndex, level, {
+          hpMul: (base.hpMul ?? 1) * r.hpMul * hpAff,
+          damageMul: (base.damageMul ?? 1) * r.damageMul,
+          speedMul,
+          element,
+          knockbackResist: kb,
+          scaleMul: leader ? ELITE.leader.scale : 1,
+          elite: { leader, affixes, name },
+        });
+      });
+      return;
+    }
+    for (const pos of positions) this.getMonster().spawn(MONSTERS[id], pos.x, pos.y, pointIndex, level, base);
   }
 
   private spawnSubboss(slot: SubbossSlot): void {
     const m = this.getMonster();
-    m.spawn(MONSTERS[slot.id], slot.pos.x, slot.pos.y, -1, slot.level);
+    m.spawn(MONSTERS[slot.id], slot.pos.x, slot.pos.y, -1, slot.level, this.diffMods());
     m.tag = slot.id;
     slot.monster = m;
     slot.respawnAt = null;
@@ -538,7 +607,7 @@ export class WorldScene extends Phaser.Scene {
       for (let i = 0; i < 3; i++) {
         const a = (i / 3) * Math.PI * 2;
         const p = { x: slot.pos.x + Math.cos(a) * 2.5, y: slot.pos.y + Math.sin(a) * 2.5 };
-        if (isWalkable(this.map, p.x, p.y)) this.getMonster().spawn(MONSTERS[minion], p.x, p.y, -1, Math.max(1, slot.level - 1));
+        if (isWalkable(this.map, p.x, p.y)) this.getMonster().spawn(MONSTERS[minion], p.x, p.y, -1, Math.max(1, slot.level - 1), this.diffMods());
       }
     }
   }
@@ -553,7 +622,7 @@ export class WorldScene extends Phaser.Scene {
       const p = { x: m.x + Math.cos(a) * 1.5, y: m.y + Math.sin(a) * 1.5 };
       if (!isWalkable(this.map, p.x, p.y)) continue;
       const s = this.getMonster();
-      s.spawn(MONSTERS[id], p.x, p.y, -1, Math.max(1, m.level - 1));
+      s.spawn(MONSTERS[id], p.x, p.y, -1, Math.max(1, m.level - 1), this.diffMods());
       s.summoner = m;
       s.alert();
       this.effects.dustBurst(isoX(p.x, p.y), isoY(p.x, p.y), 6);
@@ -765,7 +834,7 @@ export class WorldScene extends Phaser.Scene {
     this.effects.bloodBurst(sx, sy - 20, 16);
 
     // 뮤턴트: 잠시 후 폭발
-    const burst = m.data.deathBurst;
+    const burst = m.elite?.affixes.find((a) => a.deathBurst)?.deathBurst ?? m.data.deathBurst;
     if (burst) {
       const x = m.x;
       const y = m.y;
@@ -775,8 +844,8 @@ export class WorldScene extends Phaser.Scene {
         this.effects.shockwave(isoX(x, y), isoY(x, y), burst.radius, 0x70e050, 0.4);
         this.effects.bloodBurst(isoX(x, y), isoY(x, y) - 20, 20);
         sfx.heavyHit();
-        if (this.playerInside(x, y, burst.radius)) this.damagePlayer(randRange(this.rng, dmgMin, dmgMax), m.data.element, m.level);
-      }, 0x70e050);
+        if (this.playerInside(x, y, burst.radius)) this.damagePlayer(randRange(this.rng, dmgMin, dmgMax), m.element, m.level);
+      }, m.element === 'fire' ? 0xff6020 : m.element === 'cold' ? 0x80c0ff : 0x70e050);
     }
 
     // 경험치 // [ONLINE] 경험치 지급은 서버가 확정 (파티 분배 포함)
@@ -802,10 +871,22 @@ export class WorldScene extends Phaser.Scene {
 
     // [ONLINE] 드랍 판정은 서버가 하고 결과만 내려준다.
     const drops = rollMonsterDrops(
-      { monsterLevel: m.level, playerLevel: c.level, rank: m.rank, magicFindPct: this.stats.magicFindPct, goldFindPct: this.stats.goldFindPct },
+      {
+        monsterLevel: m.level,
+        playerLevel: c.level,
+        rank: m.rank,
+        magicFindPct: this.stats.magicFindPct,
+        goldFindPct: this.stats.goldFindPct,
+        rareMul: DIFFICULTY[c.difficulty].rareMul,
+        uniqueMul: DIFFICULTY[c.difficulty].uniqueMul,
+        itemRateMul: (this.area.kind === 'field' && this.area.rift ? this.area.rift.itemRateMul : 1) * (m.elite ? (m.elite.leader ? ELITE.leader.itemRateMul : ELITE.minion.itemRateMul) : 1),
+        stoneRateMul: this.area.kind === 'field' && this.area.rift ? this.area.rift.stoneRateMul : 1,
+        protectChance: this.area.kind === 'field' && this.area.rift ? this.area.rift.protectChance : 0,
+        guaranteedRare: !!m.elite?.leader,
+      },
       this.rng,
     );
-    if (m.rank === 'boss' && this.area.kind === 'field') drops.push({ kind: 'essence', id: this.area.essence.id, name: this.area.essence.name });
+    if (m.rank === 'boss' && this.area.kind === 'field' && this.area.essence) drops.push({ kind: 'essence', id: this.area.essence.id, name: this.area.essence.name });
     if (!drops.length) return;
     this.groundItems.spawnDrops(drops, m.x, m.y);
     if (drops.some((d) => d.kind === 'stone' || d.kind === 'essence')) sfx.stone();
@@ -820,7 +901,11 @@ export class WorldScene extends Phaser.Scene {
     this.boss = null;
     this.cameras.main.flash(600, 255, 220, 180);
     this.toast(`${m.data.name} 처치!`, '#ffd890');
-    this.toast('다음 액트로 가는 길이 열렸다', '#ffd890');
+    if (this.area.next) this.toast('다음 액트로 가는 길이 열렸다', '#ffd890');
+    if (this.area.act === ACT_COUNT && this.character.difficulty === 'normal' && !this.character.hardUnlocked) {
+      this.character.hardUnlocked = true;
+      this.toast('어려움 난이도가 열렸다! (캐릭터 선택 화면)', '#ff6040');
+    }
     this.updateAltarLabel();
     void Game.persist();
   }
@@ -853,8 +938,10 @@ export class WorldScene extends Phaser.Scene {
     } else {
       const r = this.stats.resist;
       const res = element === 'fire' ? r.fire : element === 'cold' ? r.cold : element === 'light' ? r.light : r.poison;
-      dmg = Math.max(showNumber ? 1 : 0, raw * (1 - Math.min(75, res) / 100));
+      const eff = res - DIFFICULTY[this.character.difficulty].resistPenalty;
+      dmg = Math.max(showNumber ? 1 : 0, raw * (1 - Math.min(75, eff) / 100));
     }
+    if (this.curseT > 0) dmg *= 1 + this.cursePct / 100;
     const died = p.takeDamage(dmg);
     if (showNumber) {
       const { sx, sy } = p.screenPos();
@@ -876,7 +963,17 @@ export class WorldScene extends Phaser.Scene {
 
   private onMonsterAttack(m: Monster): void {
     if (this.player.isAirborne) return;
-    this.damagePlayer(randRange(this.rng, m.damageMin, m.damageMax), m.data.element === 'physical' ? 'physical' : 'physical', m.level);
+    this.damagePlayer(randRange(this.rng, m.damageMin, m.damageMax), m.element === 'physical' ? 'physical' : m.element, m.level);
+    // 정예 접두어: 흡혈, 저주
+    if (m.elite) {
+      for (const a of m.elite.affixes) {
+        if (a.lifeOnHit) m.hp = Math.min(m.maxHp, m.hp + m.maxHp * a.lifeOnHit);
+        if (a.curse) {
+          this.curseT = a.curse.duration;
+          this.cursePct = a.curse.pct;
+        }
+      }
+    }
   }
 
   private onRangedAttack(m: Monster): void {
@@ -887,12 +984,12 @@ export class WorldScene extends Phaser.Scene {
       const x = p.x;
       const y = p.y;
       const dps = ((m.damageMin + m.damageMax) / 2) * pool.dpsMul;
-      this.hazards.telegraph([{ x, y, r: pool.radius }], pool.warn, () => this.hazards.addPool(x, y, pool.radius, pool.duration, dps, d.element), 0x70e050);
+      this.hazards.telegraph([{ x, y, r: pool.radius }], pool.warn, () => this.hazards.addPool(x, y, pool.radius, pool.duration, dps, m.element), 0x70e050);
       return;
     }
     if (!d.ranged) return;
     const dir = normalize(p.x - m.x, p.y - m.y);
-    this.hazards.shoot(m.x + dir.x * 0.5, m.y + dir.y * 0.5, dir, d.ranged.projectile, d.ranged.speed, randRange(this.rng, m.damageMin, m.damageMax), d.element);
+    this.hazards.shoot(m.x + dir.x * 0.5, m.y + dir.y * 0.5, dir, d.ranged.projectile, d.ranged.speed, randRange(this.rng, m.damageMin, m.damageMax), m.element);
     sfx.swing();
   }
 
@@ -905,7 +1002,7 @@ export class WorldScene extends Phaser.Scene {
   private onPattern(m: Monster, id: BossPatternId): { duration: number; motion?: PatternMotion } {
     const p = this.player;
     const P = BOSS_PATTERNS;
-    const el = m.data.element;
+    const el = m.element;
     const boom = (x: number, y: number, r: number, color: number) => {
       this.effects.shockwave(isoX(x, y), isoY(x, y), r, color, 0.4);
       this.effects.dustBurst(isoX(x, y), isoY(x, y), 10);
@@ -1112,7 +1209,7 @@ export class WorldScene extends Phaser.Scene {
         if (c.fieldPortal) this.goTo(c.fieldPortal.area as AreaId, 'portal');
         return;
       case 'waypoint':
-        this.activateWaypoint(this.isTown ? `wp_${this.areaId}` : `wp_${this.areaId}`, true);
+        this.activateWaypoint(`wp_${this.areaId}`, true);
         this.game.events.emit('open-panel', 'waypoint');
         return;
       case 'altar':
@@ -1120,17 +1217,23 @@ export class WorldScene extends Phaser.Scene {
         return;
       case 'exit': {
         const prog = this.area.kind === 'field' ? actProgress(c, this.area.act) : null;
-        if (prog?.bossKilled) this.toast('2액트는 Phase 6에서 열립니다', '#ffd890');
+        if (prog?.bossKilled && this.area.kind === 'field' && this.area.next) this.goTo(this.area.next, 'start');
+        else if (prog?.bossKilled) this.toast('모든 액트를 정복했다. 균열이나 어려움 난이도에 도전하세요', '#ffd890');
         else this.toast('봉인되어 있다. 숲의 타락자를 처치해야 한다', '#a09080');
         return;
       }
+      case 'riftAltar':
+        this.game.events.emit('open-panel', 'rift');
+        return;
       default:
         this.game.events.emit('open-panel', it.kind);
     }
   }
 
-  private activateWaypoint(id: string, announce: boolean): void {
+  private activateWaypoint(rawId: string, announce: boolean): void {
+    if (this.area.kind === 'field' && this.area.rift) return;
     const c = this.character;
+    const id = wpKey(c, rawId);
     if (c.waypoints.includes(id)) return;
     c.waypoints.push(id);
     if (announce || !id.endsWith('Town')) {
@@ -1143,10 +1246,21 @@ export class WorldScene extends Phaser.Scene {
   /** 웨이포인트로 이동 */
   travelTo(wpId: string): void {
     const wp = WAYPOINTS.find((w) => w.id === wpId);
-    if (!wp || !this.character.waypoints.includes(wpId)) return;
+    if (!wp || !this.character.waypoints.includes(wpKey(this.character, wpId))) return;
     if (wp.area === this.areaId && this.isTown) return;
     sfx.portal();
     this.goTo(wp.area, 'waypoint');
+  }
+
+  /** 균열 열기: 보스의 정수 5종을 1개씩 바친다 */
+  openRift(): boolean {
+    const c = this.character;
+    if (!ESSENCE_IDS.every((id) => (c.essences[id] ?? 0) > 0)) return false;
+    for (const id of ESSENCE_IDS) c.essences[id]--;
+    void Game.persist();
+    sfx.bossRoar();
+    this.goTo('rift', 'gate');
+    return true;
   }
 
   private useAltar(): void {
@@ -1167,12 +1281,13 @@ export class WorldScene extends Phaser.Scene {
     void Game.persist();
     const lm = this.map.landmarks.altar;
     const bossData = this.area.boss;
+    if (!bossData) return;
     sfx.shout();
     this.toast(`${MONSTERS[bossData.id].name}이(가) 깨어난다…`, '#ff4030');
     this.cameras.main.shake(1200, 0.004);
     this.hazards.telegraph([{ x: lm.x, y: lm.y + 1, r: 3 }], 1.6, () => {
       const m = this.getMonster();
-      m.spawn(MONSTERS[bossData.id], lm.x, lm.y + 1, -1, bossData.level);
+      m.spawn(MONSTERS[bossData.id], lm.x, lm.y + 1, -1, this.levelRange().max + 2, this.diffMods());
       m.tag = bossData.id;
       m.alert();
       this.boss = m;
@@ -1223,7 +1338,7 @@ export class WorldScene extends Phaser.Scene {
     let best: Monster | null = null;
     let bd = 15;
     for (const m of this.monsters) {
-      if (!m.alive || !m.isBossLike) continue;
+      if (!m.alive || (!m.isBossLike && !m.elite?.leader)) continue;
       const d = Math.hypot(m.x - this.player.x, m.y - this.player.y);
       if (d < bd) {
         bd = d;
@@ -1267,6 +1382,22 @@ export class WorldScene extends Phaser.Scene {
     void Game.persist();
   }
 
+  /** 테스트: 현재 난이도의 모든 액트 보스 처치 + 웨이포인트 + 정수 5종 */
+  debugClearActs(): void {
+    const c = this.character;
+    for (let a = 1; a <= ACT_COUNT; a++) {
+      const p = actProgress(c, a);
+      p.bossKilled = true;
+      p.bossKills = Math.max(1, p.bossKills);
+    }
+    for (const w of WAYPOINTS) if (!c.waypoints.includes(wpKey(c, w.id))) c.waypoints.push(wpKey(c, w.id));
+    for (const id of ESSENCE_IDS) c.essences[id] = (c.essences[id] ?? 0) + 1;
+    if (c.difficulty === 'normal') c.hardUnlocked = true;
+    this.updateAltarLabel();
+    this.toast('모든 액트 보스 처치 + 웨이포인트 + 정수 (테스트)', '#ffd890');
+    void Game.persist();
+  }
+
   /** 테스트: 준보스 처치 완료 상태로 */
   debugUnlockAltar(): void {
     if (this.area.kind !== 'field') {
@@ -1293,6 +1424,7 @@ export class WorldScene extends Phaser.Scene {
     }
     this.elapsed += dt;
     this.noManaT -= dt;
+    this.curseT -= dt;
     let simDt = dt;
     if (this.hitstopT > 0) {
       this.hitstopT -= dt;
@@ -1338,7 +1470,8 @@ export class WorldScene extends Phaser.Scene {
       this.howlT -= dt;
       if (this.howlT <= 0) {
         this.howlT = randRange(this.rng, 35, 70);
-        sfx.howl();
+        if (this.area.theme === 'forest') sfx.howl();
+        else sfx.ambient(this.area.theme);
       }
     }
     const { sx, sy } = this.player.screenPos();
@@ -1352,7 +1485,14 @@ export class WorldScene extends Phaser.Scene {
       if (it.kind === 'portal' || it.kind === 'waypoint') this.lighting.addLight(isoX(it.x, it.y), isoY(it.x, it.y) - 20, 150, 0.8);
       if (it.kind === 'altar' && this.altarReady()) this.lighting.addLight(isoX(it.x, it.y), isoY(it.x, it.y) - 30, 200, 0.8);
     }
-    this.lighting.render(dt, sx, sy - 30, this.isTown ? TOWN.darkness : LIGHTING.darkness);
+    const cam = this.cameras.main;
+    const cx = cam.scrollX + cam.width / 2;
+    const cy = cam.scrollY + cam.height / 2;
+    for (const gp of this.glowPools) {
+      if (Math.abs(gp.sx - cx) < cam.width * 0.6 && Math.abs(gp.sy - cy) < cam.height * 0.6) this.lighting.addLight(gp.sx, gp.sy, 90, 0.55);
+    }
+    if (this.curseT > 0) this.lighting.addLight(sx, sy - 30, 60, 0.3);
+    this.lighting.render(dt, sx, sy - 30, this.isTown ? TOWN.darkness : THEMES[this.area.theme].darkness);
   }
 
   private updateMonsters(dt: number, simDt: number): void {

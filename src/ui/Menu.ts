@@ -307,11 +307,16 @@ export class Menu {
 
   private renderSettings(): string {
     const grades: ItemGrade[] = ['normal', 'rare', 'unique'];
-    const prog = Game.char.progress[1];
+    const c = Game.char;
+    const progLines = [1, 2, 3, 4, 5].map((a) => {
+      const p = c.progress[`${c.difficulty}:${a}`];
+      return `${a}장 ${p?.bossKilled ? '✔' : '·'}`;
+    }).join('  ');
     return `<div class="settings">
       <div class="h">캐릭터</div>
       <div class="btns"><button data-a="toTitle">캐릭터 선택 화면으로 (저장됨)</button></div>
-      <div class="dim small">현재 위치: ${AREAS[this.w.areaId].name} · 1액트 보스 처치 ${prog?.bossKills ?? 0}회</div>
+      <div class="dim small">현재 위치: ${AREAS[this.w.areaId].name} · 난이도 ${c.difficulty === 'hard' ? '어려움' : '일반'}${c.hardUnlocked ? '' : ' (일반 5장 보스를 잡으면 어려움 해금)'}</div>
+      <div class="dim small">보스 처치: ${progLines}</div>
       <div class="h">테스트 버튼</div>
       <div class="dim small">확인용 기능이에요. 출시 전(Phase 7)에 빠집니다.</div>
       <div class="btns">
@@ -321,7 +326,8 @@ export class Menu {
       </div>
       <div class="btns">${grades.map((g) => `<button data-a="dbgItem" data-v="${g}" style="color:${GRADES[g].color}">${GRADES[g].name} 아이템 5개</button>`).join('')}</div>
       <div class="btns"><button data-a="dbgFill">물약·주문서 가득 + 강화석 20 + 보호 주문서 3 + 골드 20000</button></div>
-      <div class="btns"><button data-a="dbgAltar">보스 제단 바로 활성화 (필드에서)</button></div>
+      <div class="btns"><button data-a="dbgAltar">보스 제단 바로 활성화 (필드에서)</button><button data-a="dbgActs">모든 액트 보스 처치 + 정수 5종</button></div>
+      <div class="btns"><button data-a="dbgItem" data-v="set" style="color:#3fd16a">세트 아이템 5개</button></div>
       <div class="h2">PC 조작</div>
       <div class="dim small">WASD 이동 · J/스페이스 공격 · K L U I 스킬 1~4번 · M 메뉴 · 1 2 물약 · 3 귀환 주문서</div>
     </div>`;
@@ -413,6 +419,9 @@ export class Menu {
         break;
       case 'dbgAltar':
         w.debugUnlockAltar();
+        break;
+      case 'dbgActs':
+        w.debugClearActs();
         break;
     }
     this.render();

@@ -2,6 +2,7 @@
 
 import { AFFIX_TIERS } from '../data/affixes';
 import { GRADES, SLOT_NAMES } from '../data/items';
+import { setById } from '../data/sets';
 import type { Character } from '../core/character';
 import { compareEquip } from '../core/compare';
 import { enhanceMul } from '../core/enhance';
@@ -56,6 +57,20 @@ export function tooltip(item: Item, c: Character, s: DerivedStats, title = ''): 
   if (item.reqStr) lines.push(`<div class="${s.str < item.reqStr ? 'bad' : 'dim'}">요구 힘 ${item.reqStr}</div>`);
   for (const a of item.affixes) lines.push(`<div class="aff">${esc(affixText(a))} <span class="tier">${AFFIX_TIERS.names[a.tier]}</span></div>`);
   lines.push(`<div class="dim">재련 남은 횟수 ${item.refineLeft}/${item.refineMax}</div>`);
+  const set = item.setId ? setById(item.setId) : undefined;
+  if (set) {
+    const worn = Object.values(c.equipment).filter((e) => e?.setId === set.id);
+    const n = worn.length;
+    lines.push(`<div class="setname">${esc(set.name)} (${n}/${set.pieces.length})</div>`);
+    for (const p of set.pieces) {
+      const has = worn.some((e) => e!.name === p.name);
+      lines.push(`<div class="small ${has ? 'set-on' : 'dim'}">· ${esc(p.name)}</div>`);
+    }
+    for (const need of [2, 4] as const) {
+      const on = n >= need;
+      lines.push(`<div class="small ${on ? 'set-on' : 'dim'}">(${need}세트) ${set.bonuses[need].map((b) => b.text).join(', ')}</div>`);
+    }
+  }
   return `<div class="tt">${lines.join('')}</div>`;
 }
 

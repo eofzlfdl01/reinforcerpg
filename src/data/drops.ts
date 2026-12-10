@@ -7,8 +7,8 @@ export const DROPS = {
   gold: { chance: 0.9, base: 3, perLevel: 2, randomMul: { min: 0.6, max: 1.5 } },
   /** 일반 몹 아이템 드랍 확률 */
   itemChance: 0.12,
-  /** 아이템 등급 확률 (비율). 세트는 세트 효과가 생기는 Phase 6부터 */
-  gradeWeights: { normal: 76, rare: 21, unique: 3, set: 0 } as Record<ItemGrade, number>,
+  /** 아이템 등급 확률 (비율) */
+  gradeWeights: { normal: 75, rare: 20.5, unique: 3, set: 1.5 } as Record<ItemGrade, number>,
   /** 아이템 발견 확률(%)이 레어 이상 비중을 얼마나 키우는지 (100%면 ×2) */
   magicFindScale: 1,
   /** 강화석 드랍 확률 */

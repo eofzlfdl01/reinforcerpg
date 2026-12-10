@@ -1,0 +1,38 @@
+// 난이도 (설계서 15장)
+
+export type Difficulty = 'normal' | 'hard';
+
+export const DIFFICULTY: Record<Difficulty, {
+  name: string;
+  /** 몹 체력·피해 배율 */
+  hpMul: number;
+  damageMul: number;
+  /** 원소 저항 패널티 (%) */
+  resistPenalty: number;
+  /** 레어·유니크 드랍 비중 배율 */
+  rareMul: number;
+  uniqueMul: number;
+  /** 균열의 몹 레벨 = 이 난이도의 최고 레벨 */
+  riftLevel: number;
+}> = {
+  normal: { name: '일반', hpMul: 1, damageMul: 1, resistPenalty: 0, rareMul: 1, uniqueMul: 1, riftLevel: 30 },
+  hard: { name: '어려움', hpMul: 1.6, damageMul: 1.4, resistPenalty: 30, rareMul: 1.6, uniqueMul: 2.2, riftLevel: 50 },
+};
+
+/** 액트별 몹 레벨 범위 (입구 근처 min → 먼 곳 max). 준보스 = max+1, 보스 = max+2 */
+export const ACT_LEVELS: Record<Difficulty, { min: number; max: number }[]> = {
+  normal: [
+    { min: 1, max: 6 },
+    { min: 7, max: 12 },
+    { min: 13, max: 18 },
+    { min: 19, max: 24 },
+    { min: 25, max: 28 },
+  ],
+  hard: [
+    { min: 30, max: 33 },
+    { min: 34, max: 37 },
+    { min: 38, max: 41 },
+    { min: 42, max: 45 },
+    { min: 46, max: 48 },
+  ],
+};

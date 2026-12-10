@@ -4,6 +4,7 @@ import type { StatKey } from '../data/affixes';
 import { FIST_DAMAGE, EQUIP_SLOT_KEYS } from '../data/items';
 import { PLAYER_BASE, STAT_EFFECTS } from '../data/player';
 import type { LearnableSkillId } from '../data/skills';
+import { SETS } from '../data/sets';
 import type { Character } from './character';
 import { enhanceMul } from './enhance';
 import { affixDef, affixValue, type Item } from './items';
@@ -78,6 +79,14 @@ export function sumAffixes(items: (Item | null)[]): {
       } else {
         totals[d.stat] = (totals[d.stat] ?? 0) + v;
       }
+    }
+  }
+  // 세트 효과: 같은 세트를 몇 부위 입었는지
+  for (const s of SETS) {
+    const n = items.filter((it) => it?.setId === s.id).length;
+    for (const need of [2, 4] as const) {
+      if (n < need) continue;
+      for (const b of s.bonuses[need]) totals[b.stat] = (totals[b.stat] ?? 0) + b.value;
     }
   }
   return { totals, skillBonus, skillMods };

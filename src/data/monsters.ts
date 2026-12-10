@@ -1,15 +1,13 @@
 // 몬스터 데이터 (설계서 8장). 1액트: 일반 몹 7종 + 준보스 3 + 보스 1.
 // 아래 수치는 1레벨 기준. 레벨이 오르면 MONSTER_SCALING 만큼 강해진다.
 
-export type MonsterId =
-  | 'ghoul' | 'wolf' | 'skeleton' | 'archer' | 'cultist' | 'bloater' | 'troll' | 'shaman'
-  | 'butcher' | 'wolfLord' | 'witch'
-  | 'forestHorror';
+/** 몬스터 id (아래 MONSTERS 표의 키) */
+export type MonsterId = string;
 
 export type MonsterArchetype = 'melee' | 'fast' | 'ranged' | 'magic' | 'tank' | 'mutant' | 'summoner';
 export type MonsterRank = 'normal' | 'subboss' | 'boss';
 export type Element = 'physical' | 'fire' | 'cold' | 'light' | 'poison';
-export type ProjectileKind = 'arrow' | 'darkBolt' | 'poisonBolt';
+export type ProjectileKind = 'arrow' | 'darkBolt' | 'poisonBolt' | 'fireBolt' | 'iceBolt';
 
 export type BossPatternId = 'slam' | 'charge' | 'leapAt' | 'summon' | 'pools' | 'volley' | 'ring' | 'rootLine';
 
@@ -61,7 +59,7 @@ const base = {
   scale: 1,
 };
 
-export const MONSTERS: Record<MonsterId, MonsterData> = {
+export const MONSTERS: Record<string, MonsterData> = {
   // ───────── 일반 몹 ─────────
   ghoul: {
     ...base, id: 'ghoul', name: '구울', archetype: 'melee', texture: 'mon_ghoul',
@@ -173,7 +171,13 @@ export const BOSS_PATTERNS = {
   /** 도약: 플레이어 위치로 뛰어듦 */
   leapAt: { radius: 2.0, warn: 1.0, damageMul: 2.0 },
   /** 졸개 소환 */
-  summon: { warn: 0.7, minions: { butcher: 'ghoul', wolfLord: 'wolf', witch: 'skeleton', forestHorror: 'bloater' } as Partial<Record<MonsterId, MonsterId>>, count: 3 },
+  summon: { warn: 0.7, minions: {
+      butcher: 'ghoul', wolfLord: 'wolf', witch: 'skeleton', forestHorror: 'bloater',
+      giantToad: 'swarm', plagueLord: 'plagueCorpse', swampQueen: 'bogGhoul', rotMother: 'plagueCorpse',
+      mummyKing: 'mummy', giantScarab: 'scarab', sandWitch: 'sandArcher', tombLord: 'mummy',
+      yetiKing: 'frozenGhoul', frostWolf: 'snowWolf', frostQueen: 'iceArcher', iceHeart: 'frozenCorpse',
+      gatekeeper: 'hellGhoul', fireLord: 'imp', demonWitch: 'imp', fallenKing: 'demon',
+    } as Record<MonsterId, MonsterId>, count: 3 },
   /** 독 웅덩이 여러 개 */
   pools: { count: 4, spread: 3, radius: 1.5, warn: 1.0, duration: 4, dpsMul: 0.45 },
   /** 부채꼴 투사체 */
@@ -188,4 +192,74 @@ export const PROJECTILES: Record<ProjectileKind, { texture: string; radius: numb
   arrow: { texture: 'proj_arrow', radius: 0.25, glow: 0, life: 1.6 },
   darkBolt: { texture: 'proj_orb', radius: 0.3, glow: 0xa050ff, life: 2.5 },
   poisonBolt: { texture: 'proj_orb', radius: 0.3, glow: 0x70e050, life: 2.5 },
+  fireBolt: { texture: 'proj_orb', radius: 0.3, glow: 0xff7020, life: 2.5 },
+  iceBolt: { texture: 'proj_orb', radius: 0.3, glow: 0x80c0ff, life: 2.5 },
 };
+
+// ───────────────────────── 2~5액트 · 균열 몬스터 ─────────────────────────
+// 같은 행동 유형을 쓰되 그림·색·원소를 바꾼 변형. 수치는 1레벨 기준이라 레벨 배율로 강해진다.
+
+function variant(base: MonsterId, id: string, name: string, o: Partial<MonsterData>): MonsterData {
+  return { ...MONSTERS[base], ...o, id, name };
+}
+
+const ADD: MonsterData[] = [
+  // 2액트 썩은 늪 (독)
+  variant('ghoul', 'bogGhoul', '늪 구울', { tint: 0x8ab070, element: 'physical' }),
+  variant('wolf', 'plagueRat', '역병 쥐 떼', { texture: 'mon_insect', scale: 1, tint: 0x9a8070, packSize: { min: 5, max: 8 } }),
+  variant('archer', 'spitter', '독침 두꺼비', { texture: 'mon_toad', scale: 0.9, element: 'poison', ranged: { preferDist: 5, projectile: 'poisonBolt', speed: 8 } }),
+  variant('cultist', 'bogWitch', '늪 마녀 견습', { tint: 0x90d080 }),
+  variant('bloater', 'plagueCorpse', '역병 시체', { tint: 0x80a050 }),
+  variant('troll', 'bogGiant', '늪 거인', { tint: 0x7a9a6a, element: 'physical' }),
+  variant('shaman', 'insectShaman', '벌레 주술사', { tint: 0x90c070, element: 'poison', ranged: { preferDist: 7, projectile: 'poisonBolt', speed: 7 }, summon: { id: 'swarm', count: 3, interval: 7, max: 6 } }),
+  variant('wolf', 'swarm', '벌레 떼', { texture: 'mon_insect', scale: 0.8, tint: 0xb0c060, exp: 3, hp: 8 }),
+  variant('butcher', 'giantToad', '거대 두꺼비', { texture: 'mon_toad', scale: 2.2, tint: undefined, element: 'poison', ranged: { preferDist: 3, projectile: 'poisonBolt', speed: 8 }, patterns: [{ id: 'leapAt', weight: 3 }, { id: 'pools', weight: 3 }, { id: 'volley', weight: 2 }] }),
+  variant('butcher', 'plagueLord', '역병 군주', { tint: 0x90b060, patterns: [{ id: 'charge', weight: 3 }, { id: 'pools', weight: 2 }, { id: 'summon', weight: 2 }] }),
+  variant('witch', 'swampQueen', '늪의 여왕', { tint: 0x60d0a0 }),
+  variant('forestHorror', 'rotMother', '부패의 어머니', { tint: 0x9ad070, patterns: [{ id: 'pools', weight: 3 }, { id: 'volley', weight: 2 }, { id: 'summon', weight: 2 }, { id: 'slam', weight: 2 }, { id: 'ring', weight: 1 }] }),
+
+  // 3액트 저주받은 사막 (화염)
+  variant('ghoul', 'mummy', '미라', { texture: 'mon_mummy', tint: undefined, hp: 32, moveSpeed: 2.0 }),
+  variant('wolf', 'scarab', '스카라브', { texture: 'mon_scarab', scale: 1, tint: undefined }),
+  variant('archer', 'sandArcher', '모래 궁수', { tint: 0xe0c080 }),
+  variant('cultist', 'sandPriest', '모래 사제', { tint: 0xe0b060, element: 'fire', ranged: { preferDist: 5.5, projectile: 'fireBolt', speed: 7 } }),
+  variant('bloater', 'bloatedMummy', '부푼 미라', { texture: 'mon_mummy', scale: 1.2, tint: 0xc0a070, element: 'fire' }),
+  variant('troll', 'sandGolem', '사막 골렘', { tint: 0xc0a070 }),
+  variant('shaman', 'tombShaman', '무덤 주술사', { tint: 0xe0c090, summon: { id: 'mummy', count: 2, interval: 8, max: 4 } }),
+  variant('butcher', 'mummyKing', '고대 미라 왕', { texture: 'mon_mummy', scale: 2.0, tint: 0xe0c060, element: 'fire', patterns: [{ id: 'slam', weight: 3 }, { id: 'summon', weight: 2 }, { id: 'ring', weight: 2 }] }),
+  variant('wolfLord', 'giantScarab', '거대 스카라브', { texture: 'mon_scarab', scale: 2.2, tint: undefined }),
+  variant('witch', 'sandWitch', '모래 마녀', { tint: 0xe0b060, element: 'fire', ranged: { preferDist: 5, projectile: 'fireBolt', speed: 7 } }),
+  variant('forestHorror', 'tombLord', '무덤의 군주', { texture: 'mon_mummy', scale: 2.6, tint: 0xd0a040, element: 'fire', patterns: [{ id: 'slam', weight: 2 }, { id: 'ring', weight: 3 }, { id: 'rootLine', weight: 2 }, { id: 'summon', weight: 2 }] }),
+
+  // 4액트 얼어붙은 봉우리 (냉기)
+  variant('ghoul', 'frozenGhoul', '얼어붙은 구울', { tint: 0xa0c0e0 }),
+  variant('wolf', 'snowWolf', '설원 늑대', { tint: 0xe0e8f0 }),
+  variant('archer', 'iceArcher', '얼음 궁수', { tint: 0x90b0ff, element: 'cold' }),
+  variant('cultist', 'frostWitch', '서리 마녀', { tint: 0x90c0ff, element: 'cold', ranged: { preferDist: 5.5, projectile: 'iceBolt', speed: 7 }, pool: undefined }),
+  variant('bloater', 'frozenCorpse', '얼어 터지는 시체', { tint: 0xa0d0ff, element: 'cold' }),
+  variant('troll', 'yeti', '설인', { texture: 'mon_yeti', tint: undefined, element: 'physical' }),
+  variant('shaman', 'iceShaman', '얼음 주술사', { tint: 0xa0c0ff, element: 'cold', ranged: { preferDist: 7, projectile: 'iceBolt', speed: 7 }, summon: { id: 'frozenGhoul', count: 2, interval: 8, max: 4 } }),
+  variant('butcher', 'yetiKing', '설인 왕', { texture: 'mon_yeti', scale: 1.9, tint: undefined }),
+  variant('wolfLord', 'frostWolf', '빙결 늑대', { tint: 0x80c0ff, element: 'cold' }),
+  variant('witch', 'frostQueen', '서리 여왕', { tint: 0x80c0ff, element: 'cold', ranged: { preferDist: 5, projectile: 'iceBolt', speed: 7 }, patterns: [{ id: 'ring', weight: 3 }, { id: 'volley', weight: 3 }, { id: 'summon', weight: 1 }] }),
+  variant('forestHorror', 'iceHeart', '얼음 심장', { tint: 0x90c8ff, element: 'cold', patterns: [{ id: 'slam', weight: 2 }, { id: 'rootLine', weight: 3 }, { id: 'ring', weight: 3 }, { id: 'summon', weight: 1 }] }),
+
+  // 5액트 지옥 (화염)
+  variant('wolf', 'imp', '임프', { texture: 'mon_imp', scale: 1, tint: undefined, element: 'fire' }),
+  variant('ghoul', 'hellGhoul', '지옥 구울', { tint: 0xd07050 }),
+  variant('archer', 'demonArcher', '악마 궁수', { tint: 0xe08060, element: 'fire', ranged: { preferDist: 6, projectile: 'fireBolt', speed: 10 } }),
+  variant('cultist', 'flamePriest', '화염 사제', { tint: 0xff8050, element: 'fire', ranged: { preferDist: 5.5, projectile: 'fireBolt', speed: 7 } }),
+  variant('bloater', 'burningCorpse', '불타는 시체', { tint: 0xff7040, element: 'fire' }),
+  variant('troll', 'demon', '악마', { texture: 'mon_demon', tint: undefined, element: 'fire' }),
+  variant('shaman', 'hellShaman', '지옥 주술사', { tint: 0xff7050, element: 'fire', ranged: { preferDist: 7, projectile: 'fireBolt', speed: 7 }, summon: { id: 'imp', count: 3, interval: 7, max: 6 } }),
+  variant('butcher', 'gatekeeper', '지옥문 수문장', { texture: 'mon_demon', scale: 1.8, tint: undefined, element: 'fire' }),
+  variant('wolfLord', 'fireLord', '불의 군주', { texture: 'mon_imp', scale: 2.2, tint: 0xffa060, element: 'fire', patterns: [{ id: 'leapAt', weight: 3 }, { id: 'ring', weight: 2 }, { id: 'summon', weight: 2 }] }),
+  variant('witch', 'demonWitch', '악마 마녀', { tint: 0xff6060, element: 'fire', ranged: { preferDist: 5, projectile: 'fireBolt', speed: 8 } }),
+  variant('forestHorror', 'fallenKing', '타락의 왕', { texture: 'mon_demon', scale: 2.6, tint: 0xff9070, element: 'fire', patterns: [{ id: 'slam', weight: 2 }, { id: 'charge', weight: 2 }, { id: 'ring', weight: 3 }, { id: 'rootLine', weight: 2 }, { id: 'summon', weight: 1 }] }),
+
+  // 균열 전용 (괴상하고 기괴한 것들)
+  variant('bloater', 'fleshMass', '뒤틀린 살덩이', { texture: 'mon_bloater', scale: 1.4, tint: 0xd060c0, element: 'poison', hp: 50, deathBurst: { radius: 2.4, delay: 0.5, damageMul: 2.5 } }),
+  variant('shaman', 'eyeStalk', '눈알 기둥', { texture: 'mon_eye', scale: 1.1, tint: undefined, element: 'light', moveSpeed: 0.6, ranged: { preferDist: 8, projectile: 'darkBolt', speed: 8 }, summon: { id: 'fleshMass', count: 1, interval: 9, max: 3 } }),
+];
+
+for (const m of ADD) MONSTERS[m.id] = m;

@@ -94,6 +94,11 @@ export const MENU_CSS = `
 .overlay .tt-sub { color: #9a8a70; font-size: 11px; }
 .overlay .aff { color: #8fb0ff; }
 .overlay .tier { color: #e0b060; font-size: 11px; }
+.overlay .setname { color: #3fd16a; margin-top: 4px; }
+.overlay .set-on { color: #6ff08a; }
+.overlay .cell.g-set { background: radial-gradient(#103a18, #0e0a08); }
+#title .diff { display: flex; gap: 4px; }
+#title .diff button.on { border-color: #ff8060; color: #ffb090; }
 .overlay .diff { margin-bottom: 6px; line-height: 1.4; }
 .overlay .btns { display: flex; flex-wrap: wrap; margin: 4px 0; align-items: center; }
 .overlay .milestone { color: #e0b060; margin-top: 4px; }

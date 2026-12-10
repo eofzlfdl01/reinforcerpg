@@ -2,7 +2,8 @@
 // [ONLINE] 아이템 생성은 서버에서 해야 한다 (복제·조작 방지). uid도 서버가 발급.
 
 import { AFFIXES, AFFIX_TIERS, type AffixDef } from '../data/affixes';
-import { GRADE_RULES, ITEM_BASES, RARE_PREFIXES, SET_NAMES, UNIQUE_NAMES, type EquipSlot, type ItemBase, type ItemGrade } from '../data/items';
+import { GRADE_RULES, ITEM_BASES, RARE_PREFIXES, UNIQUE_NAMES, type EquipSlot, type ItemBase, type ItemGrade } from '../data/items';
+import { SETS } from '../data/sets';
 import { LEARNABLE_SKILLS, SKILLS, type LearnableSkillId } from '../data/skills';
 import { pick, randInt, randRange, weightedPick, type Rng } from './rng';
 
@@ -32,6 +33,8 @@ export interface Item {
   refineLeft: number;
   refineMax: number;
   affixes: Affix[];
+  /** 세트 아이템이면 세트 id */
+  setId?: string;
 }
 
 let uidCounter = 0;
@@ -85,7 +88,14 @@ export function pickBase(itemLevel: number, rng: Rng, slot?: EquipSlot): ItemBas
 }
 
 export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot?: EquipSlot): Item {
-  const base = pickBase(itemLevel, rng, slot);
+  // 세트: 세트와 부위를 먼저 고른다 (슬롯이 정해져 있으면 그 슬롯의 세트 부위만)
+  let setPiece: { setId: string; name: string; slot: EquipSlot } | null = null;
+  if (grade === 'set') {
+    const pieces = SETS.flatMap((s) => s.pieces.map((p) => ({ setId: s.id, name: p.name, slot: p.slot }))).filter((p) => !slot || p.slot === slot);
+    if (pieces.length) setPiece = pick(rng, pieces);
+    else grade = 'rare';
+  }
+  const base = pickBase(itemLevel, rng, setPiece?.slot ?? slot);
   const rules = GRADE_RULES[grade];
   const count = randInt(rng, rules.options.min, rules.options.max);
   const pools = poolsForGrade(grade);
@@ -110,7 +120,7 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
   let name = base.name;
   if (grade === 'rare') name = `${pick(rng, RARE_PREFIXES)} ${base.name}`;
   else if (grade === 'unique') name = pick(rng, UNIQUE_NAMES[base.slot]);
-  else if (grade === 'set') name = `${pick(rng, SET_NAMES)}: ${base.name}`;
+  else if (grade === 'set' && setPiece) name = setPiece.name;
 
   // 레어 이상은 아이템 레벨에 따라 요구 레벨이 조금 오른다
   const reqLevel = grade === 'normal' ? base.levelReq : Math.max(base.levelReq, Math.floor(itemLevel * 0.8));
@@ -130,6 +140,7 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
     refineLeft: rules.refines,
     refineMax: rules.refines,
     affixes,
+    setId: setPiece?.setId,
   };
 }
 

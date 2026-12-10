@@ -17,12 +17,12 @@ interface Chunk {
 export class GroundRenderer {
   private chunks: Chunk[] = [];
 
-  constructor(scene: Phaser.Scene, map: FieldMap) {
+  constructor(scene: Phaser.Scene, map: FieldMap, tilesKey: string = TEX.tiles) {
     const cellW = ISO.tileWidth + 4;
     const cellH = ISO.tileHeight + 4;
     for (let cy = 0; cy < map.height; cy += CHUNK) {
       for (let cx = 0; cx < map.width; cx += CHUNK) {
-        const blitter = scene.add.blitter(0, 0, TEX.tiles).setDepth(LAYER.ground);
+        const blitter = scene.add.blitter(0, 0, tilesKey).setDepth(LAYER.ground);
         let minX = Infinity;
         let minY = Infinity;
         let maxX = -Infinity;

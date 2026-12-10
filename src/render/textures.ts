@@ -3,6 +3,7 @@
 
 import Phaser from 'phaser';
 import { ISO } from '../data/display';
+import { THEMES, type ThemeId } from '../data/themes';
 
 export const TEX = {
   tiles: 'tiles',
@@ -86,40 +87,239 @@ function diamond(g: G, ox: number, oy: number, w: number, h: number) {
   g.fillPath();
 }
 
+/** 지역 분위기별 바닥 타일 텍스처 이름 */
+export function tilesKey(theme: ThemeId): string {
+  return theme === 'forest' ? TEX.tiles : `tiles_${theme}`;
+}
+
 function makeTiles(scene: Phaser.Scene) {
   const W = ISO.tileWidth;
   const H = ISO.tileHeight;
-  const groundColors = [0x2b2920, 0x29271f, 0x2f2b22, 0x26251d];
-  const forestColors = [0x141611, 0x121410, 0x161812, 0x111310];
   const cellW = W + 4;
   const cellH = H + 4;
-  gen(scene, TEX.tiles, cellW * 4, cellH * 2, (g) => {
+  for (const [id, th] of Object.entries(THEMES) as [ThemeId, (typeof THEMES)[ThemeId]][]) {
+    const key = tilesKey(id);
+    gen(scene, key, cellW * 4, cellH * 2, (g) => {
+      for (let i = 0; i < 4; i++) {
+        const r = prng(i + 3);
+        // 살짝 크게 그려서 타일 사이 틈을 없앤다
+        g.fillStyle(th.ground[i], 1);
+        diamond(g, i * cellW, 0, W + 4, H + 4);
+        for (let k = 0; k < 14; k++) {
+          g.fillStyle(r() < 0.5 ? th.speck[0] : th.speck[1], 0.5);
+          const px = i * cellW + 2 + W / 2 + (r() - 0.5) * W * 0.6;
+          const py = 2 + H / 2 + (r() - 0.5) * H * 0.5;
+          g.fillRect(px, py, 2, 1);
+        }
+        g.fillStyle(th.blocked[i], 1);
+        diamond(g, i * cellW, cellH, W + 4, H + 4);
+        for (let k = 0; k < 10; k++) {
+          g.fillStyle(th.speck[1], 0.6);
+          const px = i * cellW + 2 + W / 2 + (r() - 0.5) * W * 0.6;
+          const py = cellH + 2 + H / 2 + (r() - 0.5) * H * 0.5;
+          g.fillRect(px, py, 3, 1);
+        }
+      }
+    });
+    const tex = scene.textures.get(key);
     for (let i = 0; i < 4; i++) {
-      const r = prng(i + 3);
-      // 살짝 크게 그려서 타일 사이 틈을 없앤다
-      g.fillStyle(groundColors[i], 1);
-      diamond(g, i * cellW, 0, W + 4, H + 4);
-      for (let k = 0; k < 14; k++) {
-        g.fillStyle(r() < 0.5 ? 0x3a3428 : 0x1d1c16, 0.5);
-        const px = i * cellW + 2 + W / 2 + (r() - 0.5) * W * 0.6;
-        const py = 2 + H / 2 + (r() - 0.5) * H * 0.5;
-        g.fillRect(px, py, 2, 1);
-      }
-      g.fillStyle(forestColors[i], 1);
-      diamond(g, i * cellW, cellH, W + 4, H + 4);
-      for (let k = 0; k < 10; k++) {
-        g.fillStyle(0x1e2418, 0.6);
-        const px = i * cellW + 2 + W / 2 + (r() - 0.5) * W * 0.6;
-        const py = cellH + 2 + H / 2 + (r() - 0.5) * H * 0.5;
-        g.fillRect(px, py, 3, 1);
-      }
+      tex.add(TILE_FRAME.ground(i), 0, i * cellW, 0, cellW, cellH);
+      tex.add(TILE_FRAME.forest(i), 0, i * cellW, cellH, cellW, cellH);
     }
-  });
-  const tex = scene.textures.get(TEX.tiles);
-  for (let i = 0; i < 4; i++) {
-    tex.add(TILE_FRAME.ground(i), 0, i * cellW, 0, cellW, cellH);
-    tex.add(TILE_FRAME.forest(i), 0, i * cellW, cellH, cellW, cellH);
   }
+}
+
+/** 2~5액트·균열 그림: 지형 소품과 몬스터 */
+function makeActs(scene: Phaser.Scene) {
+  for (let v = 0; v < 4; v++) {
+    const r = prng(300 + v);
+    // 사막: 선인장
+    gen(scene, `cactus_${v}`, 70, 110, (g) => {
+      g.fillStyle(0x4a5a2a, 1);
+      g.fillRoundedRect(28, 10, 14, 100, 7);
+      const ah = 30 + r() * 30;
+      g.fillRoundedRect(8, ah, 10, 30, 5);
+      g.fillRect(8, ah + 22, 24, 8);
+      const bh = 20 + r() * 30;
+      g.fillRoundedRect(52, bh, 10, 26, 5);
+      g.fillRect(38, bh + 18, 22, 8);
+      g.fillStyle(0x5e6e36, 1);
+      g.fillRect(31, 12, 3, 96);
+    });
+    // 눈: 침엽수
+    gen(scene, `pine_${v}`, 90, 160, (g) => {
+      g.fillStyle(0x2a2018, 1);
+      g.fillRect(41, 120, 8, 40);
+      for (let k = 0; k < 4; k++) {
+        const y = 20 + k * 28;
+        const w = 20 + k * 14 + r() * 6;
+        g.fillStyle(0x1e2e26, 1);
+        g.fillTriangle(45, y - 10, 45 - w, y + 30, 45 + w, y + 30);
+        g.fillStyle(0xdde6ee, 0.9);
+        g.fillTriangle(45, y - 10, 45 - w * 0.6, y + 12, 45 + w * 0.5, y + 10);
+      }
+    });
+  }
+  // 사막: 무덤 비석
+  gen(scene, 'tomb', 50, 60, (g) => {
+    g.fillStyle(0x6a5e4a, 1);
+    g.fillRoundedRect(8, 6, 34, 50, { tl: 16, tr: 16, bl: 2, br: 2 });
+    g.fillStyle(0x4a4030, 1);
+    g.fillRect(22, 14, 6, 26);
+    g.fillRect(14, 22, 22, 6);
+    g.fillStyle(0x3a3020, 1);
+    g.fillRect(4, 54, 42, 6);
+  });
+  // 지옥·균열: 가시 바위
+  gen(scene, 'spike', 60, 90, (g) => {
+    g.fillStyle(0x3a1810, 1);
+    g.fillTriangle(10, 90, 22, 10, 34, 90);
+    g.fillTriangle(26, 90, 40, 30, 54, 90);
+    g.fillTriangle(2, 90, 8, 50, 16, 90);
+    g.fillStyle(0xff5010, 0.7);
+    g.fillTriangle(20, 70, 22, 30, 25, 70);
+  });
+
+  // 두꺼비
+  gen(scene, 'mon_toad', 64, 48, (g) => {
+    g.fillStyle(0x4a6030, 1);
+    g.fillEllipse(32, 32, 54, 30);
+    g.fillStyle(0x5a7038, 1);
+    g.fillEllipse(32, 26, 40, 18);
+    g.fillStyle(0x80a050, 1);
+    for (const [x, y] of [[20, 26], [40, 22], [30, 34], [46, 32]]) g.fillCircle(x, y, 3);
+    g.fillStyle(0xe0d040, 1);
+    g.fillCircle(20, 14, 6);
+    g.fillCircle(44, 14, 6);
+    g.fillStyle(0x101010, 1);
+    g.fillRect(18, 12, 4, 5);
+    g.fillRect(42, 12, 4, 5);
+    g.fillStyle(0x3a5028, 1);
+    g.fillEllipse(10, 44, 16, 8);
+    g.fillEllipse(54, 44, 16, 8);
+  });
+  // 벌레·쥐 떼 (작은 다리 많은 몸)
+  gen(scene, 'mon_insect', 48, 32, (g) => {
+    g.lineStyle(2, 0x2a2018, 1);
+    for (let i = 0; i < 3; i++) {
+      g.lineBetween(14 + i * 9, 18, 8 + i * 9, 30);
+      g.lineBetween(18 + i * 9, 18, 24 + i * 9, 30);
+    }
+    g.fillStyle(0x4a3a2a, 1);
+    g.fillEllipse(24, 18, 34, 16);
+    g.fillStyle(0x5a4a34, 1);
+    g.fillEllipse(40, 14, 12, 10);
+    g.fillStyle(0xff4020, 1);
+    g.fillCircle(43, 12, 1.6);
+  });
+  // 미라
+  gen(scene, 'mon_mummy', 44, 66, (g) => {
+    g.fillStyle(0xb8a888, 1);
+    g.fillRect(14, 44, 7, 21);
+    g.fillRect(24, 44, 7, 21);
+    g.fillRoundedRect(10, 20, 24, 28, 5);
+    g.fillRect(2, 24, 10, 6);
+    g.fillRect(32, 24, 10, 6);
+    g.fillCircle(22, 13, 9);
+    g.lineStyle(1, 0x7a6a50, 1);
+    for (let y = 8; y < 64; y += 4) g.lineBetween(10, y, 34, y + 2);
+    g.fillStyle(0x40ff60, 1);
+    g.fillCircle(19, 12, 1.8);
+    g.fillCircle(25, 12, 1.8);
+  });
+  // 스카라브
+  gen(scene, 'mon_scarab', 56, 36, (g) => {
+    g.lineStyle(2, 0x1a1408, 1);
+    for (let i = 0; i < 3; i++) {
+      g.lineBetween(16 + i * 10, 22, 10 + i * 10, 34);
+      g.lineBetween(20 + i * 10, 22, 26 + i * 10, 34);
+    }
+    g.fillStyle(0x2a3a4a, 1);
+    g.fillEllipse(28, 20, 40, 24);
+    g.fillStyle(0x4a6a80, 1);
+    g.fillEllipse(24, 16, 22, 10);
+    g.lineStyle(2, 0x1a2230, 1);
+    g.lineBetween(28, 8, 28, 32);
+    g.fillStyle(0x1a2230, 1);
+    g.fillEllipse(48, 18, 12, 10);
+    g.fillTriangle(52, 12, 56, 4, 54, 14);
+  });
+  // 설인
+  gen(scene, 'mon_yeti', 76, 88, (g) => {
+    g.fillStyle(0xc8ccd4, 1);
+    g.fillRect(22, 62, 12, 25);
+    g.fillRect(42, 62, 12, 25);
+    g.fillEllipse(38, 42, 56, 50);
+    g.fillRect(4, 30, 14, 42);
+    g.fillRect(58, 30, 14, 42);
+    g.fillStyle(0xdde2ea, 1);
+    g.fillCircle(38, 16, 14);
+    g.fillStyle(0x5a6a80, 1);
+    g.fillEllipse(38, 20, 16, 10);
+    g.fillStyle(0x1a2a50, 1);
+    g.fillCircle(33, 12, 2.5);
+    g.fillCircle(43, 12, 2.5);
+    g.fillStyle(0xffffff, 1);
+    g.fillTriangle(33, 24, 35, 30, 37, 24);
+    g.fillTriangle(39, 24, 41, 30, 43, 24);
+  });
+  // 임프
+  gen(scene, 'mon_imp', 44, 50, (g) => {
+    g.fillStyle(0x8a2a1a, 1);
+    g.fillRect(14, 34, 5, 15);
+    g.fillRect(25, 34, 5, 15);
+    g.fillEllipse(22, 28, 22, 20);
+    g.fillStyle(0x5a1a10, 1);
+    g.fillTriangle(10, 22, 0, 10, 14, 28);
+    g.fillTriangle(34, 22, 44, 10, 30, 28);
+    g.fillStyle(0xa83a22, 1);
+    g.fillCircle(22, 14, 8);
+    g.fillStyle(0xd8c8a8, 1);
+    g.fillTriangle(16, 9, 14, 0, 19, 7);
+    g.fillTriangle(28, 9, 30, 0, 25, 7);
+    g.fillStyle(0xffd040, 1);
+    g.fillCircle(19, 14, 1.8);
+    g.fillCircle(25, 14, 1.8);
+  });
+  // 악마
+  gen(scene, 'mon_demon', 84, 100, (g) => {
+    g.fillStyle(0x4a1410, 1);
+    g.fillTriangle(0, 30, 24, 44, 14, 70);
+    g.fillTriangle(84, 30, 60, 44, 70, 70);
+    g.fillStyle(0x6a1e14, 1);
+    g.fillRect(26, 70, 12, 29);
+    g.fillRect(46, 70, 12, 29);
+    g.fillEllipse(42, 50, 48, 50);
+    g.fillStyle(0x7a2418, 1);
+    g.fillRect(14, 38, 12, 34);
+    g.fillRect(58, 38, 12, 34);
+    g.fillCircle(42, 22, 13);
+    g.fillStyle(0x2a1a14, 1);
+    g.fillTriangle(32, 14, 24, 0, 36, 10);
+    g.fillTriangle(52, 14, 60, 0, 48, 10);
+    g.fillStyle(0xffa020, 1);
+    g.fillCircle(37, 21, 2.5);
+    g.fillCircle(47, 21, 2.5);
+    g.fillStyle(0xff6010, 0.8);
+    g.fillEllipse(42, 52, 14, 18);
+  });
+  // 눈알 기둥 (균열 전용)
+  gen(scene, 'mon_eye', 50, 80, (g) => {
+    g.fillStyle(0x6a2a5a, 1);
+    g.fillTriangle(10, 80, 25, 20, 40, 80);
+    g.lineStyle(3, 0x4a1a40, 1);
+    g.lineBetween(18, 60, 6, 40);
+    g.lineBetween(32, 56, 46, 36);
+    g.fillStyle(0xf0e0e0, 1);
+    g.fillCircle(25, 20, 14);
+    g.fillStyle(0xc03030, 1);
+    g.fillCircle(25, 22, 7);
+    g.fillStyle(0x100008, 1);
+    g.fillCircle(25, 22, 3.5);
+    g.lineStyle(1, 0xc04040, 0.8);
+    g.lineBetween(12, 16, 20, 20);
+    g.lineBetween(36, 12, 30, 18);
+  });
 }
 
 function makeCharacters(scene: Phaser.Scene) {
@@ -471,6 +671,7 @@ export function generateAllTextures(scene: Phaser.Scene): void {
   makeItems(scene);
   makeEffects(scene);
   makeAct1(scene);
+  makeActs(scene);
 }
 
 /** 1액트 몬스터·마을·시설 */

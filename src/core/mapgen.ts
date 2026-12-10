@@ -64,6 +64,8 @@ export interface MapGenParams {
   sideTrailLength: { min: number; max: number };
   scatterDensity: number;
   decorDensity: number;
+  /** 바닥 웅덩이(핏자국·독·용암) 비율 */
+  poolChance?: number;
   spawnPointCount: number;
   minSpawnDistanceFromStart: number;
   landmarkClearance: number;
@@ -190,7 +192,7 @@ export function generateFieldMap(p: MapGenParams, rng: Rng): FieldMap {
   addForestEdge(tiles, W, H, scattered, props, rng);
 
   // 7) 바닥 장식
-  const { decor, groundVariant } = addDecor(tiles, W, H, p.decorDensity, rng);
+  const { decor, groundVariant } = addDecor(tiles, W, H, p.decorDensity, rng, p.poolChance ?? 0.08);
 
   // 8) 랜드마크를 걸을 수 있는 칸 중심으로 맞춤
   const landmarks: Record<string, Vec2> = {};
@@ -243,7 +245,7 @@ function addForestEdge(tiles: Uint8Array, W: number, H: number, skip: Uint8Array
   }
 }
 
-function addDecor(tiles: Uint8Array, W: number, H: number, density: number, rng: Rng) {
+function addDecor(tiles: Uint8Array, W: number, H: number, density: number, rng: Rng, poolChance = 0.08) {
   const decor: MapDecor[] = [];
   const groundVariant = new Uint8Array(W * H);
   for (let y = 0; y < H; y++) {
@@ -252,7 +254,7 @@ function addDecor(tiles: Uint8Array, W: number, H: number, density: number, rng:
       if (tiles[y * W + x] !== TILE_GROUND || !chance(rng, density)) continue;
       const r = rng.next();
       decor.push({
-        kind: r < 0.55 ? 'grass' : r < 0.75 ? 'pebbles' : r < 0.92 ? 'bones' : 'blood',
+        kind: r < poolChance ? 'blood' : r < poolChance + (1 - poolChance) * 0.6 ? 'grass' : r < poolChance + (1 - poolChance) * 0.8 ? 'pebbles' : 'bones',
         x: x + randRange(rng, 0.1, 0.9),
         y: y + randRange(rng, 0.1, 0.9),
         variant: randInt(rng, 0, 3),

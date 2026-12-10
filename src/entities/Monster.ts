@@ -5,7 +5,8 @@
 
 import Phaser from 'phaser';
 import { FEEL } from '../data/feel';
-import { MONSTER_SCALING, type BossPatternId, type MonsterData } from '../data/monsters';
+import { MONSTER_SCALING, type BossPatternId, type Element, type MonsterData } from '../data/monsters';
+import type { EliteAffix } from '../data/elites';
 import { moveWithCollision, type Grid } from '../core/collision';
 import type { FlowField } from '../core/flowfield';
 import { randRange, type Rng } from '../core/rng';
@@ -27,6 +28,18 @@ export interface PatternMotion {
   t: number;
   /** 뛰어오르는 동작 (도약) */
   arc: boolean;
+}
+
+/** 난이도·정예로 바뀌는 수치 */
+export interface SpawnMods {
+  hpMul?: number;
+  damageMul?: number;
+  speedMul?: number;
+  scaleMul?: number;
+  knockbackResist?: number;
+  element?: Element;
+  /** 정예 */
+  elite?: { leader: boolean; affixes: EliteAffix[]; name: string };
 }
 
 export interface MonsterWorld {
@@ -68,6 +81,12 @@ export class Monster implements Targetable {
   tag = '';
   /** 잠자기 (멀리 있어서 업데이트 생략) */
   asleep = false;
+  speedMul = 1;
+  element: Element = 'physical';
+  knockbackResist = 0;
+  elite: SpawnMods['elite'] | null = null;
+  private scaleMul = 1;
+  private nameLabel: Phaser.GameObjects.Text;
 
   private state: MonsterState = 'idle';
   private stateT = 0;
@@ -97,6 +116,7 @@ export class Monster implements Targetable {
     this.body = scene.add.image(0, 0, TEX.ghoul).setVisible(false);
     this.hpBg = scene.add.rectangle(0, 0, 40, 5, 0x000000, 0.8).setVisible(false);
     this.hpFill = scene.add.rectangle(0, 0, 38, 3, 0xb01818, 1).setOrigin(0, 0.5).setVisible(false);
+    this.nameLabel = scene.add.text(0, 0, '', { fontFamily: 'serif', fontSize: '15px', color: '#7fb8ff', stroke: '#000', strokeThickness: 4 }).setOrigin(0.5, 1).setVisible(false);
   }
 
   get rank() {
@@ -107,18 +127,29 @@ export class Monster implements Targetable {
     return this.data.rank !== 'normal';
   }
 
-  spawn(data: MonsterData, x: number, y: number, pointIndex: number, level: number): void {
+  /** 화면 위 큰 체력바에 보여줄 이름 */
+  get displayName(): string {
+    return this.elite?.leader ? this.elite.name : this.data.name;
+  }
+
+  spawn(data: MonsterData, x: number, y: number, pointIndex: number, level: number, mods: SpawnMods = {}): void {
     this.data = data;
     const L = Math.max(0, level - 1);
     this.level = level;
+    const dm = mods.damageMul ?? 1;
     this.defense = Math.round(data.defense * (1 + MONSTER_SCALING.defense * L));
-    this.damageMin = data.damage.min * (1 + MONSTER_SCALING.damage * L);
-    this.damageMax = data.damage.max * (1 + MONSTER_SCALING.damage * L);
+    this.damageMin = data.damage.min * (1 + MONSTER_SCALING.damage * L) * dm;
+    this.damageMax = data.damage.max * (1 + MONSTER_SCALING.damage * L) * dm;
+    this.speedMul = mods.speedMul ?? 1;
+    this.scaleMul = mods.scaleMul ?? 1;
+    this.element = mods.element ?? data.element;
+    this.knockbackResist = mods.knockbackResist ?? data.knockbackResist;
+    this.elite = mods.elite ?? null;
     this.expValue = Math.round(data.exp * (1 + MONSTER_SCALING.exp * L));
     this.x = this.homeX = x;
     this.y = this.homeY = y;
     this.radius = data.radius;
-    this.hp = this.maxHp = Math.round(data.hp * (1 + MONSTER_SCALING.hp * L));
+    this.hp = this.maxHp = Math.round(data.hp * (1 + MONSTER_SCALING.hp * L) * (mods.hpMul ?? 1));
     this.pointIndex = pointIndex;
     this.alive = true;
     this.inUse = true;
@@ -136,11 +167,13 @@ export class Monster implements Targetable {
     this.flashT = 0;
     this.stunT = 0;
     this.lift = 0;
-    this.body.setTexture(data.texture).setOrigin(0.5, 0.95).setVisible(true).setAlpha(0).setRotation(0).setScale(data.scale);
+    this.body.setTexture(data.texture).setOrigin(0.5, 0.95).setVisible(true).setAlpha(0).setRotation(0).setScale(data.scale * this.scaleMul);
     this.applyBaseTint();
     const shadowScale = Math.max(1, this.radius / 0.34);
     this.shadow.setVisible(true).setScale(shadowScale * 1.05, shadowScale);
-    this.aura.setVisible(this.isBossLike).setTint(data.rank === 'boss' ? 0xff3010 : 0xc03020).setScale(this.radius * 1.6, this.radius * 1.6);
+    const auraOn = this.isBossLike || !!this.elite?.leader;
+    this.aura.setVisible(auraOn).setTint(data.rank === 'boss' ? 0xff3010 : this.elite ? 0x4080ff : 0xc03020).setScale(this.radius * 1.6 * this.scaleMul, this.radius * 1.6 * this.scaleMul);
+    this.nameLabel.setText(this.elite?.leader ? this.elite.name : '').setVisible(false);
     this.hpBg.setVisible(false);
     this.hpFill.setVisible(false);
   }
@@ -154,7 +187,7 @@ export class Monster implements Targetable {
     if (!this.alive) return false;
     this.hp -= amount;
     this.flashT = FEEL.flashTime;
-    const resist = this.data.knockbackResist;
+    const resist = this.knockbackResist;
     if (this.state !== 'pattern') {
       const k = kbSpeed * (1 - resist);
       this.kbx += kbDir.x * k;
@@ -193,6 +226,7 @@ export class Monster implements Targetable {
     this.hpBg.setVisible(false);
     this.hpFill.setVisible(false);
     this.aura.setVisible(false);
+    this.nameLabel.setVisible(false);
     this.body
       .setTint(0x5a3030)
       .setRotation(this.facingLeft ? -1.35 : 1.35)
@@ -228,7 +262,7 @@ export class Monster implements Targetable {
 
     let moveX = 0;
     let moveY = 0;
-    let speed = this.data.moveSpeed;
+    let speed = this.data.moveSpeed * this.speedMul;
     const p = w.player;
     const dPlayer = dist(this, p);
     const reach = this.data.attackRange + p.radius + this.radius;
@@ -321,7 +355,7 @@ export class Monster implements Targetable {
             } else if (p.alive && dPlayer <= reach + 0.35) {
               w.onMonsterAttack(this);
             }
-            this.attackCd = d.attackInterval;
+            this.attackCd = d.attackInterval / this.speedMul;
             this.state = 'recover';
             this.stateT = 0.2;
           }
@@ -444,7 +478,7 @@ export class Monster implements Targetable {
   private render(moving: boolean): void {
     const sx = isoX(this.x, this.y);
     const sy = isoY(this.x, this.y);
-    const s = this.data.scale;
+    const s = this.data.scale * this.scaleMul;
     this.shadow.setPosition(sx, sy);
     if (this.aura.visible) this.aura.setPosition(sx, sy).setAlpha(0.5 + Math.sin(this.animT * 3) * 0.2);
     let bob = 0;
@@ -474,7 +508,10 @@ export class Monster implements Targetable {
     else this.applyBaseTint();
 
     // 일반 몹만 머리 위 체력바 (준보스·보스는 화면 위 큰 체력바)
-    if (this.hp < this.maxHp && !this.isBossLike) {
+    if (this.elite?.leader) {
+      this.nameLabel.setPosition(sx, sy - this.body.displayHeight - 14).setDepth(this.body.depth + 3).setVisible(true);
+    }
+    if (this.hp < this.maxHp && !this.isBossLike && !this.elite?.leader) {
       const top = sy - this.body.displayHeight - 8;
       const ratio = Math.max(0, this.hp / this.maxHp);
       this.hpBg.setPosition(sx, top).setDepth(this.body.depth + 1).setVisible(true);
@@ -491,7 +528,8 @@ export class Monster implements Targetable {
     this.asleep = v;
     this.body.setVisible(!v);
     this.shadow.setVisible(!v);
-    if (this.isBossLike) this.aura.setVisible(!v);
+    if (this.isBossLike || this.elite?.leader) this.aura.setVisible(!v);
+    if (v) this.nameLabel.setVisible(false);
     if (v) {
       this.hpBg.setVisible(false);
       this.hpFill.setVisible(false);
@@ -508,6 +546,7 @@ export class Monster implements Targetable {
     this.inUse = false;
     this.alive = false;
     this.asleep = false;
+    this.nameLabel.setVisible(false);
     this.body.setVisible(false);
     this.shadow.setVisible(false);
     this.aura.setVisible(false);
@@ -522,6 +561,7 @@ export class Monster implements Targetable {
     this.aura.destroy();
     this.hpBg.destroy();
     this.hpFill.destroy();
+    this.nameLabel.destroy();
   }
 
   screenPos(): { sx: number; sy: number } {

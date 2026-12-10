@@ -48,6 +48,10 @@ function normalizeCharacter(c: Character): Character {
   merged.equipment = { ...fresh.equipment, ...(c.equipment ?? {}) };
   merged.belt = { ...fresh.belt, ...(c.belt ?? {}) };
   merged.stats = { ...fresh.stats, ...(c.stats ?? {}) };
+  // 예전 저장: 진행 키가 "1" → "normal:1"
+  const prog: Character['progress'] = {};
+  for (const [k, v] of Object.entries(c.progress ?? {})) prog[k.includes(':') ? k : `normal:${k}`] = v;
+  merged.progress = prog;
   if (!Array.isArray(merged.inventory) || merged.inventory.length !== fresh.inventory.length) {
     const inv = fresh.inventory;
     (c.inventory ?? []).forEach((it, i) => {

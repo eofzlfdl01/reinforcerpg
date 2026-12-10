@@ -6,6 +6,7 @@ import { AREAS } from '../data/areas';
 import { createCharacter } from '../core/character';
 import { CHARACTER_SLOTS } from '../core/save';
 import { Game } from '../game/state';
+import type { Difficulty } from '../data/difficulty';
 import { esc, makeOverlay } from '../ui/common';
 import { MENU_CSS } from '../ui/menuStyle';
 
@@ -62,8 +63,9 @@ export class TitleScene extends Phaser.Scene {
           const del = this.confirmDelete === i;
           return `<div class="slot">
             <div class="nm">${esc(c.name)}</div>
-            <div>광전사 · Lv ${c.level}</div>
+            <div>광전사 · Lv ${c.level}${c.difficulty === 'hard' ? ' · <span class="bad">어려움</span>' : ''}</div>
             <div class="dim small">${AREAS[c.lastArea as keyof typeof AREAS]?.name ?? ''}</div>
+            ${c.hardUnlocked ? `<div class="diff"><button class="${c.difficulty === 'normal' ? 'on' : ''}" data-a="diff" data-v="${i}" data-d="normal">일반</button><button class="${c.difficulty === 'hard' ? 'on' : ''}" data-a="diff" data-v="${i}" data-d="hard">어려움</button></div>` : ''}
             <button class="main big" data-a="start" data-v="${i}">시작</button>
             <button data-a="delete" data-v="${i}" class="${del ? 'bad' : ''}">${del ? '정말 삭제? (한 번 더)' : '삭제'}</button>
           </div>`;
@@ -97,6 +99,17 @@ export class TitleScene extends Phaser.Scene {
         void Game.persist();
         this.startGame();
         return;
+      }
+      case 'diff': {
+        const c = Game.save.characters[i];
+        const d = el.dataset.d as Difficulty;
+        if (c && c.difficulty !== d) {
+          c.difficulty = d;
+          c.lastArea = 'act1Town';
+          c.fieldPortal = null;
+          void Game.persist();
+        }
+        break;
       }
       case 'start':
         Game.slot = i;

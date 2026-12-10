@@ -29,6 +29,10 @@ export class Spawner {
     private rng: Rng,
     private packWeights: Partial<Record<MonsterId, number>>,
     private maxMonsters: number,
+    /** 무리 크기 배율 (균열) */
+    private packMul = 1,
+    /** 리젠 간격 배율 */
+    private respawnMul = 1,
   ) {
     this.points = points.map((p) => ({ pos: p, respawnAt: null }));
   }
@@ -60,7 +64,7 @@ export class Spawner {
         continue;
       }
       if (pt.respawnAt === null) {
-        pt.respawnAt = now + randRange(this.rng, SPAWN.respawnInterval.min, SPAWN.respawnInterval.max);
+        pt.respawnAt = now + randRange(this.rng, SPAWN.respawnInterval.min, SPAWN.respawnInterval.max) * this.respawnMul;
         continue;
       }
       if (now < pt.respawnAt) continue;
@@ -79,7 +83,7 @@ export class Spawner {
   private makePack(i: number): SpawnRequest {
     const monsterId = weightedPick(this.rng, this.packWeights as Record<MonsterId, number>);
     const data = MONSTERS[monsterId];
-    const n = randInt(this.rng, data.packSize.min, data.packSize.max);
+    const n = Math.round(randInt(this.rng, data.packSize.min, data.packSize.max) * this.packMul);
     const center = this.points[i].pos;
     const positions: Vec2[] = [];
     for (let k = 0; k < n; k++) {

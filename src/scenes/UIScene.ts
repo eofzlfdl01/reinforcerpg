@@ -86,6 +86,7 @@ export class UIScene extends Phaser.Scene {
   private minimapBig = false;
   private minimapRect = new Phaser.Geom.Rectangle();
   private revealT = 0;
+  private regionTitle: Phaser.GameObjects.Text[] = [];
 
   constructor() {
     super('UI');
@@ -409,10 +410,12 @@ export class UIScene extends Phaser.Scene {
   }
 
   private showRegionTitle(subtitle: string, name: string): void {
+    for (const t of this.regionTitle) t.destroy();
     const W = this.scale.width;
     const H = this.scale.height;
     const sub = this.add.text(W / 2, H * 0.36, subtitle, { fontFamily: FONT, fontSize: '24px', color: '#8a7a60', stroke: '#000', strokeThickness: 4 }).setOrigin(0.5).setAlpha(0).setDepth(8);
     const title = this.add.text(W / 2, H * 0.45, name, { fontFamily: FONT, fontSize: '64px', color: '#c9b48a', stroke: '#1a0505', strokeThickness: 8 }).setOrigin(0.5).setAlpha(0).setDepth(8);
+    this.regionTitle = [sub, title];
     this.tweens.add({ targets: [sub, title], alpha: 1, duration: 900, delay: 200, hold: 1300, yoyo: true, onComplete: () => { sub.destroy(); title.destroy(); } });
   }
 
