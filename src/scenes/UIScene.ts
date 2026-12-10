@@ -10,6 +10,7 @@ import { applyKeyboard } from '../input/inputState';
 import type { FieldScene } from './FieldScene';
 
 const JOY_RADIUS = 80;
+const ORB_RADIUS = 58;
 const SIDE_PAD = 56; // 노치 영역 피하기
 const FONT = 'serif';
 
@@ -36,6 +37,8 @@ export class UIScene extends Phaser.Scene {
   private fpsText!: Phaser.GameObjects.Text;
   private toasts: { text: Phaser.GameObjects.Text; life: number }[] = [];
   private keys: Record<string, boolean> = {};
+  private hpOrb = { x: 0, y: 0 };
+  private mpOrb = { x: 0, y: 0 };
 
   constructor() {
     super('UI');
@@ -100,11 +103,17 @@ export class UIScene extends Phaser.Scene {
       b.x = atk.x + Math.cos(a) * 150;
       b.y = atk.y + Math.sin(a) * 150;
     }
-    this.hpText.setPosition(SIDE_PAD + 54, 66);
-    this.mpText.setPosition(W - SIDE_PAD - 54, 66);
+    // 체력/마나 구슬: 화면 아래 가운데 양쪽 (나중에 벨트가 그 사이에 들어감)
+    const orbY = H - ORB_RADIUS - 14;
+    const gap = Math.min(190, W * 0.13);
+    this.hpOrb = { x: W / 2 - gap, y: orbY };
+    // 스킬 버튼과 겹치지 않게
+    this.mpOrb = { x: Math.min(W / 2 + gap, atk.x - 150 - 44 - ORB_RADIUS - 16), y: orbY };
+    this.hpText.setPosition(this.hpOrb.x, this.hpOrb.y);
+    this.mpText.setPosition(this.mpOrb.x, this.mpOrb.y);
     this.levelText.setPosition(W / 2, 30);
-    this.infoText.setPosition(SIDE_PAD + 118, 20);
-    this.fpsText.setPosition(W / 2 - 30, H - 20);
+    this.infoText.setPosition(SIDE_PAD, 20);
+    this.fpsText.setPosition(W - SIDE_PAD - 60, 14);
   }
 
   // ───────────── 터치 ─────────────
@@ -254,11 +263,11 @@ export class UIScene extends Phaser.Scene {
     g.clear();
 
     // 체력(좌) / 마나(우) 구슬
-    this.drawOrb(SIDE_PAD + 54, 66, 50, p.hp / p.maxHp, 0x9a1010, 0x4a0606);
+    this.drawOrb(this.hpOrb.x, this.hpOrb.y, ORB_RADIUS, p.hp / p.maxHp, 0x9a1010, 0x4a0606);
     const maxMp = MANA_BASE.baseMana + PLAYER_BASE.stats.int * STAT_EFFECTS.intMana;
-    this.drawOrb(W - SIDE_PAD - 54, 66, 50, 1, 0x1838a8, 0x08124a);
-    this.hpText.setText(`${Math.ceil(p.hp)}`);
-    this.mpText.setText(`${maxMp}`);
+    this.drawOrb(this.mpOrb.x, this.mpOrb.y, ORB_RADIUS, 1, 0x1838a8, 0x08124a);
+    this.hpText.setText(`${Math.ceil(p.hp)}/${p.maxHp}`);
+    this.mpText.setText(`${maxMp}/${maxMp}`);
 
     // 경험치 바 (Phase 2에서 채워짐)
     const bw = Math.min(520, W * 0.4);

@@ -42,6 +42,8 @@ export interface MapGenParams {
   height: number;
   waypointCount: number;
   pathWidth: { min: number; max: number };
+  connectorWidth: { min: number; max: number };
+  sideTrailWidth: { min: number; max: number };
   clearingCount: number;
   clearingRadius: { min: number; max: number };
   sideTrailCount: number;
@@ -114,11 +116,11 @@ export function generateFieldMap(p: MapGenParams, rng: Rng): FieldMap {
   for (let i = 0; i < waypoints.length - 1; i++) {
     carvePath(waypoints[i], waypoints[i + 1], p.pathWidth.min, p.pathWidth.max);
   }
-  for (const w of waypoints) carve(w.x, w.y, randRange(rng, 3, 4.5));
+  for (const w of waypoints) carve(w.x, w.y, randRange(rng, 6, 8));
 
   // 2) 다른 줄을 잇는 지름길
   if (waypoints.length > 4) {
-    carvePath(waypoints[1], waypoints[waypoints.length - 2], 1.6, 2.4);
+    carvePath(waypoints[1], waypoints[waypoints.length - 2], p.connectorWidth.min, p.connectorWidth.max);
   }
 
   // 3) 길에서 살짝 비켜난 공터
@@ -127,9 +129,9 @@ export function generateFieldMap(p: MapGenParams, rng: Rng): FieldMap {
     const c = cells[randInt(rng, 0, cells.length - 1)];
     const cx = c % W;
     const cy = Math.floor(c / W);
-    const ox = cx + randRange(rng, -5, 5);
-    const oy = cy + randRange(rng, -5, 5);
-    carvePath({ x: cx, y: cy }, { x: ox, y: oy }, 2, 3);
+    const ox = cx + randRange(rng, -8, 8);
+    const oy = cy + randRange(rng, -8, 8);
+    carvePath({ x: cx, y: cy }, { x: ox, y: oy }, p.connectorWidth.min, p.connectorWidth.max);
     carve(ox, oy, randRange(rng, p.clearingRadius.min, p.clearingRadius.max));
   }
 
@@ -143,8 +145,8 @@ export function generateFieldMap(p: MapGenParams, rng: Rng): FieldMap {
     const L = randRange(rng, p.sideTrailLength.min, p.sideTrailLength.max);
     const ex = Math.max(BORDER + 3, Math.min(W - BORDER - 4, sx + Math.cos(ang) * L));
     const ey = Math.max(BORDER + 3, Math.min(H - BORDER - 4, sy + Math.sin(ang) * L));
-    carvePath({ x: sx, y: sy }, { x: ex, y: ey }, 1.4, 2);
-    carve(ex, ey, randRange(rng, 2, 3.2));
+    carvePath({ x: sx, y: sy }, { x: ex, y: ey }, p.sideTrailWidth.min, p.sideTrailWidth.max);
+    carve(ex, ey, randRange(rng, 3.5, 5));
   }
 
   // 5) 길 위에 흩어진 장애물. 서로 붙지 않고 주변 8칸이 비어있을 때만 → 길이 막히지 않음
