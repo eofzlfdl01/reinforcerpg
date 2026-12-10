@@ -1,21 +1,26 @@
-// UI 장면: 터치 조작(플로팅 조이스틱, 공격·스킬 버튼), 체력/마나 구슬, 벨트, 경험치, 메뉴 버튼.
+// UI 장면: 터치 조작(플로팅 조이스틱, 공격·스킬 버튼), 체력/마나 구슬, 벨트, 경험치, 미니맵, 보스 체력바, 메뉴.
+// 월드 장면(마을↔필드)이 바뀌어도 이 장면은 계속 살아 있다.
 
 import Phaser from 'phaser';
 import { sfx } from '../audio/sfx';
 import { DISPLAY } from '../data/display';
-import { FIELD_MAP } from '../data/map';
-import { POTIONS, type PotionKind } from '../data/potions';
-import { SKILLS } from '../data/skills';
+import { SKILLS, LEARNABLE_SKILLS } from '../data/skills';
 import { expToNext } from '../core/character';
+import { Game } from '../game/state';
 import { applyKeyboard } from '../input/inputState';
+import { miscIcon, skillIcon } from '../render/icons';
+import { MinimapTexture, type MarkerKind } from '../render/minimap';
 import { Menu } from '../ui/Menu';
-import type { FieldScene } from './FieldScene';
+import { TownPanel, type PanelKind } from '../ui/TownPanel';
+import type { WorldScene } from './WorldScene';
+import { ensureMenuStyle } from './TitleScene';
 
 const JOY_RADIUS = 80;
 const ORB_RADIUS = 58;
-const SIDE_PAD = 56; // 노치 영역 피하기
-const AIM_DRAG = 130; // 이만큼 끌면 최대 사거리
+const SIDE_PAD = 56;
+const AIM_DRAG = 130;
 const FONT = 'serif';
+const MINIMAP_W = 240;
 
 interface Button {
   x: number;
@@ -25,20 +30,35 @@ interface Button {
   pointerId: number | null;
   label: Phaser.GameObjects.Text;
   sub: Phaser.GameObjects.Text;
+  icon: Phaser.GameObjects.Image | null;
 }
 
 interface BeltSlot {
   x: number;
   y: number;
-  kind: PotionKind | 'town' | null;
+  kind: 'hp' | 'mp' | 'town' | null;
   count: Phaser.GameObjects.Text;
+  icon: Phaser.GameObjects.Image | null;
 }
 
+const MARKER_STYLE: Record<MarkerKind, { color: number; r: number }> = {
+  player: { color: 0xffffff, r: 3.5 },
+  subboss: { color: 0xff3030, r: 4 },
+  subbossDead: { color: 0x5a4a4a, r: 3 },
+  altar: { color: 0x8a6a5a, r: 4 },
+  altarActive: { color: 0xff6020, r: 5 },
+  boss: { color: 0xff1010, r: 6 },
+  waypoint: { color: 0x60a0ff, r: 4 },
+  gate: { color: 0xe0c070, r: 4 },
+  exit: { color: 0xc0a0ff, r: 4 },
+  portal: { color: 0x4080ff, r: 4 },
+  npc: { color: 0xe0d0a0, r: 3 },
+};
+
 export class UIScene extends Phaser.Scene {
-  private field!: FieldScene;
   private g!: Phaser.GameObjects.Graphics;
-  /** 도형 UI를 한 장의 그림으로 구워서 그린다 (매 프레임 도형 계산을 피함) */
   private hud!: Phaser.GameObjects.RenderTexture;
+  private markerGfx!: Phaser.GameObjects.Graphics;
   private buttons: Button[] = [];
   private belt: BeltSlot[] = [];
   private joyPointer: number | null = null;
@@ -51,72 +71,117 @@ export class UIScene extends Phaser.Scene {
   private buffText!: Phaser.GameObjects.Text;
   private fpsText!: Phaser.GameObjects.Text;
   private menuText!: Phaser.GameObjects.Text;
+  private bossText!: Phaser.GameObjects.Text;
   private toasts: { text: Phaser.GameObjects.Text; life: number }[] = [];
   private keys: Record<string, boolean> = {};
   private hpOrb = { x: 0, y: 0 };
   private mpOrb = { x: 0, y: 0 };
   private menuBtn = { x: 0, y: 0, r: 34 };
   private menu!: Menu;
+  private panel!: TownPanel;
   private lastDrawKey = '';
   private fpsT = 0;
+  private minimap: MinimapTexture | null = null;
+  private minimapImg: Phaser.GameObjects.Image | null = null;
+  private minimapBig = false;
+  private minimapRect = new Phaser.Geom.Rectangle();
+  private revealT = 0;
 
   constructor() {
     super('UI');
   }
 
+  private get world(): WorldScene {
+    return this.scene.get('World') as WorldScene;
+  }
+
   create(): void {
-    this.field = this.scene.get('Field') as FieldScene;
+    ensureMenuStyle();
     this.g = this.make.graphics({}, false);
     this.hud = this.add.renderTexture(0, 0, this.scale.width, this.scale.height).setOrigin(0, 0).setDepth(-1);
-    this.input.addPointer(3); // 동시 터치 4개까지
+    this.markerGfx = this.add.graphics().setDepth(6);
+    this.input.addPointer(3);
+
+    // 아이콘을 게임 텍스처로 등록 (메뉴와 같은 그림)
+    for (const id of LEARNABLE_SKILLS) if (!this.textures.exists(`skillicon_${id}`)) this.textures.addCanvas(`skillicon_${id}`, skillIcon(id));
+    for (const id of ['hp', 'mp', 'town'] as const) if (!this.textures.exists(`misc_${id}`)) this.textures.addCanvas(`misc_${id}`, miscIcon(id));
 
     const txt = (size: number, color = '#d8c8a8') =>
-      this.add.text(0, 0, '', { fontFamily: FONT, fontSize: `${size}px`, color, stroke: '#000', strokeThickness: 4 }).setOrigin(0.5);
+      this.add.text(0, 0, '', { fontFamily: FONT, fontSize: `${size}px`, color, stroke: '#000', strokeThickness: 4 }).setOrigin(0.5).setDepth(3);
     this.hpText = txt(17);
     this.mpText = txt(17);
     this.levelText = txt(16, '#b8a888');
     this.menuText = txt(15, '#e8dcc0');
-    this.infoText = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '17px', color: '#c8b898', stroke: '#000', strokeThickness: 4 });
-    this.buffText = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '16px', color: '#ff9070', stroke: '#000', strokeThickness: 4 });
-    this.fpsText = this.add.text(0, 0, '', { fontFamily: 'monospace', fontSize: '13px', color: '#666' }).setVisible(DISPLAY.showFps);
+    this.bossText = txt(18, '#ffb090').setVisible(false);
+    this.infoText = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '17px', color: '#c8b898', stroke: '#000', strokeThickness: 4 }).setDepth(3);
+    this.buffText = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '16px', color: '#ff9070', stroke: '#000', strokeThickness: 4 }).setDepth(3);
+    this.fpsText = this.add.text(0, 0, '', { fontFamily: 'monospace', fontSize: '13px', color: '#666' }).setVisible(DISPLAY.showFps).setDepth(3);
 
-    this.buttons.push({ x: 0, y: 0, r: 72, slot: -1, pointerId: null, label: txt(20, '#e8dcc0'), sub: txt(12) });
+    this.buttons.push({ x: 0, y: 0, r: 72, slot: -1, pointerId: null, label: txt(20, '#e8dcc0'), sub: txt(12), icon: null });
     for (let i = 0; i < 4; i++) {
-      this.buttons.push({ x: 0, y: 0, r: 44, slot: i, pointerId: null, label: txt(15, '#e8dcc0'), sub: txt(12, '#8fa8ff') });
+      const icon = this.add.image(0, 0, 'skillicon_smash').setDepth(1).setVisible(false);
+      this.buttons.push({ x: 0, y: 0, r: 44, slot: i, pointerId: null, label: txt(22, '#5a4a3a'), sub: txt(13, '#9fb8ff'), icon });
     }
     const kinds: BeltSlot['kind'][] = ['hp', 'mp', 'town', null];
-    for (const k of kinds) this.belt.push({ x: 0, y: 0, kind: k, count: txt(15, '#ffffff') });
+    for (const k of kinds) {
+      const icon = k ? this.add.image(0, 0, `misc_${k}`).setDepth(1).setDisplaySize(40, 40) : null;
+      this.belt.push({ x: 0, y: 0, kind: k, count: txt(15, '#ffffff'), icon });
+    }
 
     this.layout();
     this.scale.on('resize', this.layout, this);
-    this.events.once('shutdown', () => this.scale.off('resize', this.layout, this));
 
     this.input.on('pointerdown', this.onDown, this);
     this.input.on('pointermove', this.onMove, this);
     this.input.on('pointerup', this.onUp, this);
     this.input.on('pointerupoutside', this.onUp, this);
 
-    this.menu = new Menu(this.field, () => this.releaseAll());
+    this.menu = new Menu(() => this.world, () => this.releaseAll());
+    this.panel = new TownPanel(() => this.world, () => this.releaseAll());
 
-    // PC 테스트용 키보드
     const onKey = (e: KeyboardEvent, down: boolean) => {
+      if (e.target instanceof HTMLInputElement) return;
       if (down && !this.keys[e.code]) this.onKeyPress(e.code);
       if (!down && this.keys[e.code]) this.onKeyRelease(e.code);
       this.keys[e.code] = down;
       if (down) sfx.unlock();
     };
-    const kd = (e: KeyboardEvent) => onKey(e, true);
-    const ku = (e: KeyboardEvent) => onKey(e, false);
-    window.addEventListener('keydown', kd);
-    window.addEventListener('keyup', ku);
-    this.events.once('shutdown', () => {
-      window.removeEventListener('keydown', kd);
-      window.removeEventListener('keyup', ku);
-    });
+    window.addEventListener('keydown', (e) => onKey(e, true));
+    window.addEventListener('keyup', (e) => onKey(e, false));
 
-    this.field.events.on('toast', (msg: string, color: string) => this.toast(msg, color));
-    this.field.events.on('changed', () => this.menu.render());
-    this.showRegionTitle();
+    this.game.events.on('toast', (msg: string, color: string) => this.toast(msg, color));
+    this.game.events.on('changed', () => this.menu.render());
+    this.game.events.on('open-panel', (kind: PanelKind) => {
+      this.releaseAll();
+      this.panel.open(kind);
+    });
+    this.game.events.on('area-ready', (w: WorldScene) => this.onAreaReady(w));
+    this.onAreaReady(this.world);
+  }
+
+  private onAreaReady(w: WorldScene): void {
+    if (!w.map) return;
+    this.releaseAll();
+    this.minimap = new MinimapTexture(this, w.map, w.areaId, w.isTown);
+    if (this.minimapImg) this.minimapImg.destroy();
+    this.minimapImg = this.add.image(0, 0, this.minimap.key).setOrigin(0, 0).setDepth(5).setAlpha(0.85);
+    this.minimapBig = false;
+    this.layoutMinimap();
+    this.lastDrawKey = '';
+    this.showRegionTitle(w.area.subtitle, w.area.name);
+  }
+
+  private layoutMinimap(): void {
+    if (!this.minimap || !this.minimapImg) return;
+    const W = this.scale.width;
+    const H = this.scale.height;
+    const mw = this.minimapBig ? Math.min(W * 0.8, (H - 80) * (this.minimap.width / this.minimap.height)) : MINIMAP_W;
+    const scale = mw / this.minimap.width;
+    const mh = this.minimap.height * scale;
+    const x = this.minimapBig ? (W - mw) / 2 : W - SIDE_PAD - 76 - mw;
+    const y = this.minimapBig ? (H - mh) / 2 : 10;
+    this.minimapImg.setPosition(x, y).setScale(scale).setAlpha(this.minimapBig ? 0.95 : 0.85);
+    this.minimapRect.setTo(x, y, mw, mh);
   }
 
   private layout(): void {
@@ -133,8 +198,8 @@ export class UIScene extends Phaser.Scene {
       const a = (angles[i] * Math.PI) / 180;
       b.x = atk.x + Math.cos(a) * 150;
       b.y = atk.y + Math.sin(a) * 150;
+      b.icon?.setPosition(b.x, b.y).setDisplaySize(b.r * 1.75, b.r * 1.75);
     }
-    // 체력/마나 구슬은 아래 가운데 양쪽, 그 사이에 벨트 4칸
     const orbY = H - ORB_RADIUS - 14;
     const gap = Math.min(190, W * 0.13);
     this.hpOrb = { x: W / 2 - gap, y: orbY };
@@ -146,18 +211,25 @@ export class UIScene extends Phaser.Scene {
       b.x = beltL + ((beltR - beltL) * i) / 3;
       b.y = H - 44;
       b.count.setPosition(b.x + 14, b.y + 16);
+      b.icon?.setPosition(b.x, b.y);
     }
     this.hpText.setPosition(this.hpOrb.x, this.hpOrb.y);
     this.mpText.setPosition(this.mpOrb.x, this.mpOrb.y);
     this.levelText.setPosition(W / 2, 30);
+    this.bossText.setPosition(W / 2, 58);
     this.infoText.setPosition(SIDE_PAD, 20);
     this.buffText.setPosition(SIDE_PAD, 48);
     this.menuBtn = { x: W - SIDE_PAD - 30, y: 46, r: 34 };
     this.menuText.setPosition(this.menuBtn.x, this.menuBtn.y);
-    this.fpsText.setPosition(W - SIDE_PAD - 130, 14);
+    this.fpsText.setPosition(SIDE_PAD, H - 18);
+    this.layoutMinimap();
   }
 
   // ───────────── 터치 ─────────────
+
+  private get blocked(): boolean {
+    return this.menu.isOpen || this.panel.isOpen;
+  }
 
   private buttonAt(x: number, y: number): Button | null {
     for (const b of this.buttons) {
@@ -174,21 +246,31 @@ export class UIScene extends Phaser.Scene {
 
   private onDown(p: Phaser.Input.Pointer): void {
     sfx.unlock();
-    if (this.menu.isOpen) return;
-    const st = this.field.input2;
+    if (this.blocked || !Game.save.characters[Game.slot]) return;
+    const w = this.world;
+    const st = w.input2;
+    if (this.minimapRect.contains(p.x, p.y)) {
+      this.minimapBig = !this.minimapBig;
+      this.layoutMinimap();
+      return;
+    }
+    if (this.minimapBig) {
+      this.minimapBig = false;
+      this.layoutMinimap();
+    }
     if ((p.x - this.menuBtn.x) ** 2 + (p.y - this.menuBtn.y) ** 2 <= (this.menuBtn.r + 8) ** 2) {
       this.openMenu();
       return;
     }
     const belt = this.beltAt(p.x, p.y);
     if (belt) {
-      if (belt.kind === 'hp' || belt.kind === 'mp') this.field.usePotion(belt.kind);
-      else if (belt.kind === 'town') this.toast('마을 귀환 주문서는 Phase 3에서 생겨요', '#a09080');
+      if (belt.kind === 'hp' || belt.kind === 'mp') w.usePotion(belt.kind);
+      else if (belt.kind === 'town') w.useTownScroll();
       return;
     }
     const b = this.buttonAt(p.x, p.y);
     if (b) {
-      if (b.slot >= 0 && !this.field.character.slots[b.slot]) {
+      if (b.slot >= 0 && !Game.char.slots[b.slot]) {
         this.openMenu('skills');
         return;
       }
@@ -203,7 +285,7 @@ export class UIScene extends Phaser.Scene {
       }
       return;
     }
-    if (this.field.tryTapLabel(p.x, p.y)) return;
+    if (w.tryTapLabel(p.x, p.y)) return;
     if (p.x < this.scale.width * 0.5 && this.joyPointer === null) {
       this.joyPointer = p.id;
       this.joyBase = { x: p.x, y: p.y };
@@ -212,15 +294,16 @@ export class UIScene extends Phaser.Scene {
   }
 
   private onMove(p: Phaser.Input.Pointer): void {
-    // 위치 지정 스킬: 버튼에서 끌어서 조준
+    const w = this.world;
+    if (!w.input2) return;
     for (const b of this.buttons) {
       if (b.slot < 0 || b.pointerId !== p.id) continue;
-      const id = this.field.character.slots[b.slot];
+      const id = Game.char.slots[b.slot];
       if (!id || !SKILLS[id].aim) continue;
       const dx = p.x - b.x;
       const dy = p.y - b.y;
       const len = Math.hypot(dx, dy);
-      const aim = this.field.input2.aim[b.slot];
+      const aim = w.input2.aim[b.slot];
       if (len > 22) {
         aim.active = true;
         aim.dx = dx / len;
@@ -240,7 +323,7 @@ export class UIScene extends Phaser.Scene {
       dy = p.y - this.joyBase.y;
       len = Math.hypot(dx, dy);
     }
-    const st = this.field.input2;
+    const st = w.input2;
     const clamped = Math.min(len, JOY_RADIUS);
     this.joyKnob = { x: this.joyBase.x + (len > 0 ? (dx / len) * clamped : 0), y: this.joyBase.y + (len > 0 ? (dy / len) * clamped : 0) };
     const strength = clamped / JOY_RADIUS;
@@ -254,7 +337,8 @@ export class UIScene extends Phaser.Scene {
   }
 
   private onUp(p: Phaser.Input.Pointer): void {
-    const st = this.field.input2;
+    const st = this.world.input2;
+    if (!st) return;
     if (p.id === this.joyPointer) {
       this.joyPointer = null;
       st.moveStrength = 0;
@@ -271,11 +355,12 @@ export class UIScene extends Phaser.Scene {
   }
 
   private releaseAll(): void {
-    const st = this.field.input2;
+    const st = this.world?.input2;
     this.joyPointer = null;
+    for (const b of this.buttons) b.pointerId = null;
+    if (!st) return;
     st.moveStrength = 0;
     st.attackHeld = false;
-    for (const b of this.buttons) b.pointerId = null;
     st.skillHeld.fill(false);
     for (const a of st.aim) a.active = false;
   }
@@ -290,21 +375,25 @@ export class UIScene extends Phaser.Scene {
   private static SKILL_KEYS = ['KeyK', 'KeyL', 'KeyU', 'KeyI'];
 
   private onKeyPress(code: string): void {
+    if (!this.scene.isActive() || !Game.save.characters[Game.slot]) return;
     if (code === 'KeyM' || code === 'Escape') {
-      if (this.menu.isOpen) this.menu.close();
-      else this.openMenu();
+      if (this.panel.isOpen) this.panel.close();
+      else if (this.menu.isOpen) this.menu.close();
+      else if (code === 'KeyM') this.openMenu();
       return;
     }
-    if (this.menu.isOpen) return;
-    if (code === 'Digit1') this.field.usePotion('hp');
-    if (code === 'Digit2') this.field.usePotion('mp');
+    if (this.blocked) return;
+    const w = this.world;
+    if (code === 'Digit1') w.usePotion('hp');
+    if (code === 'Digit2') w.usePotion('mp');
+    if (code === 'Digit3') w.useTownScroll();
     const i = UIScene.SKILL_KEYS.indexOf(code);
-    if (i >= 0) this.field.input2.skillPressed[i] = true;
+    if (i >= 0) w.input2.skillPressed[i] = true;
   }
 
   private onKeyRelease(code: string): void {
     const i = UIScene.SKILL_KEYS.indexOf(code);
-    if (i >= 0) this.field.input2.skillReleased[i] = true;
+    if (i >= 0 && this.world.input2) this.world.input2.skillReleased[i] = true;
   }
 
   // ───────────── 알림 ─────────────
@@ -312,33 +401,30 @@ export class UIScene extends Phaser.Scene {
   private toast(msg: string, color: string): void {
     const t = this.add
       .text(this.scale.width / 2, this.scale.height * 0.3, msg, { fontFamily: FONT, fontSize: '22px', color, stroke: '#000', strokeThickness: 5 })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setDepth(8);
     for (const o of this.toasts) o.text.y -= 30;
-    this.toasts.push({ text: t, life: 2 });
+    this.toasts.push({ text: t, life: 2.2 });
     if (this.toasts.length > 5) this.toasts.shift()!.text.destroy();
   }
 
-  private showRegionTitle(): void {
+  private showRegionTitle(subtitle: string, name: string): void {
     const W = this.scale.width;
     const H = this.scale.height;
-    const sub = this.add
-      .text(W / 2, H * 0.36, FIELD_MAP.regionSubtitle, { fontFamily: FONT, fontSize: '24px', color: '#8a7a60', stroke: '#000', strokeThickness: 4 })
-      .setOrigin(0.5)
-      .setAlpha(0);
-    const title = this.add
-      .text(W / 2, H * 0.45, FIELD_MAP.regionName, { fontFamily: FONT, fontSize: '64px', color: '#c9b48a', stroke: '#1a0505', strokeThickness: 8 })
-      .setOrigin(0.5)
-      .setAlpha(0);
-    this.tweens.add({ targets: [sub, title], alpha: 1, duration: 1200, delay: 300, hold: 1600, yoyo: true, onComplete: () => { sub.destroy(); title.destroy(); } });
+    const sub = this.add.text(W / 2, H * 0.36, subtitle, { fontFamily: FONT, fontSize: '24px', color: '#8a7a60', stroke: '#000', strokeThickness: 4 }).setOrigin(0.5).setAlpha(0).setDepth(8);
+    const title = this.add.text(W / 2, H * 0.45, name, { fontFamily: FONT, fontSize: '64px', color: '#c9b48a', stroke: '#1a0505', strokeThickness: 8 }).setOrigin(0.5).setAlpha(0).setDepth(8);
+    this.tweens.add({ targets: [sub, title], alpha: 1, duration: 900, delay: 200, hold: 1300, yoyo: true, onComplete: () => { sub.destroy(); title.destroy(); } });
   }
 
   // ───────────── 그리기 ─────────────
 
   update(_t: number, delta: number): void {
     const dt = delta / 1000;
-    const st = this.field.input2;
+    const w = this.world;
+    if (!w || !w.player || !w.scene.isActive()) return;
+    const st = w.input2;
 
-    if (!this.menu.isOpen) {
+    if (!this.blocked) {
       if (this.joyPointer === null && !applyKeyboard(st, this.keys)) st.moveStrength = 0;
       const kbAttack = !!(this.keys.Space || this.keys.KeyJ);
       if (kbAttack && !st.attackHeld) st.attackPressed = true;
@@ -358,108 +444,133 @@ export class UIScene extends Phaser.Scene {
         this.toasts.splice(i, 1);
       }
     }
-    this.draw();
+
+    this.revealT -= dt;
+    if (this.revealT <= 0 && this.minimap) {
+      this.revealT = 0.3;
+      this.minimap.reveal(w.player.x, w.player.y);
+    }
+    this.drawMarkers(w);
+    this.draw(w);
   }
 
-  private draw(): void {
+  private drawMarkers(w: WorldScene): void {
+    const g = this.markerGfx;
+    g.clear();
+    if (!this.minimap || !this.minimapImg) return;
+    const s = this.minimapImg.scaleX;
+    const ox = this.minimapImg.x;
+    const oy = this.minimapImg.y;
+    if (this.minimapBig) g.fillStyle(0x000000, 0.6).fillRect(0, 0, this.scale.width, this.scale.height);
+    const blink = Math.sin(this.time.now / 150) > 0;
+    for (const m of w.markers()) {
+      const st = MARKER_STYLE[m.kind];
+      const { px, py } = this.minimap.toPixel(m.x, m.y);
+      const x = ox + px * s;
+      const y = oy + py * s;
+      const r = st.r * (this.minimapBig ? 1.6 : 1);
+      if (m.kind === 'subboss' || m.kind === 'subbossDead' || m.kind === 'boss') {
+        g.fillStyle(st.color, 1).fillCircle(x, y - r * 0.2, r);
+        g.fillRect(x - r * 0.55, y + r * 0.4, r * 1.1, r * 0.7);
+        g.fillStyle(0x000000, 1).fillCircle(x - r * 0.38, y - r * 0.3, r * 0.28).fillCircle(x + r * 0.38, y - r * 0.3, r * 0.28);
+      } else if (m.kind === 'player') {
+        if (blink || this.minimapBig) g.fillStyle(st.color, 1).fillCircle(x, y, r);
+        g.lineStyle(1, 0x000000, 1).strokeCircle(x, y, r);
+      } else {
+        g.fillStyle(st.color, 1).fillCircle(x, y, r);
+      }
+    }
+    if (!this.minimapBig) g.lineStyle(2, 0x5a4430, 0.9).strokeRect(this.minimapRect.x, this.minimapRect.y, this.minimapRect.width, this.minimapRect.height);
+  }
+
+  private draw(w: WorldScene): void {
     const g = this.g;
     const W = this.scale.width;
-    const f = this.field;
-    const p = f.player;
-    const c = f.character;
-    // 화면에 보이는 값이 바뀌었을 때만 다시 그린다 (폰 성능)
-    const key = this.drawKey();
+    const p = w.player;
+    const c = Game.char;
     this.fpsT -= this.game.loop.delta / 1000;
     if (this.fpsT <= 0) {
       this.fpsT = 0.5;
       this.fpsText.setText(`${Math.round(this.game.loop.actualFps)} fps`);
     }
+    const boss = w.engagedBoss();
+    const key = this.drawKey(w, boss ? Math.round((boss.hp / boss.maxHp) * 200) : -1);
     if (key === this.lastDrawKey) return;
     this.lastDrawKey = key;
     g.clear();
 
-    // 체력/마나 구슬
-    const hpPotion = f.potionEffects.has('hp');
-    const mpPotion = f.potionEffects.has('mp');
-    this.drawOrb(this.hpOrb.x, this.hpOrb.y, ORB_RADIUS, p.hp / p.maxHp, 0x9a1010, 0x4a0606, hpPotion);
-    this.drawOrb(this.mpOrb.x, this.mpOrb.y, ORB_RADIUS, p.mana / p.maxMana, 0x1838a8, 0x08124a, mpPotion);
+    this.drawOrb(this.hpOrb.x, this.hpOrb.y, ORB_RADIUS, p.hp / p.maxHp, 0x9a1010, 0x4a0606, w.potionEffects.has('hp'));
+    this.drawOrb(this.mpOrb.x, this.mpOrb.y, ORB_RADIUS, p.mana / p.maxMana, 0x1838a8, 0x08124a, w.potionEffects.has('mp'));
     this.hpText.setText(`${Math.ceil(p.hp)}/${p.maxHp}`);
     this.mpText.setText(`${Math.floor(p.mana)}/${p.maxMana}`);
 
-    // 벨트
     for (const b of this.belt) {
       g.fillStyle(0x140c0a, 0.85).fillRoundedRect(b.x - 26, b.y - 26, 52, 52, 6);
       g.lineStyle(2, 0x5a4430, 1).strokeRoundedRect(b.x - 26, b.y - 26, 52, 52, 6);
-      if (b.kind === 'hp' || b.kind === 'mp') {
+      if (b.kind) {
         const n = c.belt[b.kind];
-        const col = POTIONS[b.kind].colorNum;
-        const a = n > 0 ? 1 : 0.25;
-        g.fillStyle(col, a).fillCircle(b.x, b.y + 4, 12);
-        g.fillStyle(col, a).fillRect(b.x - 4, b.y - 14, 8, 8);
-        g.fillStyle(0x8a6a40, a).fillRect(b.x - 5, b.y - 18, 10, 4);
+        b.icon?.setAlpha(n > 0 ? 1 : 0.3);
         b.count.setText(String(n));
-      } else if (b.kind === 'town') {
-        g.fillStyle(0x6a5a3a, 0.35).fillRect(b.x - 12, b.y - 14, 24, 28);
-        b.count.setText('');
-      } else {
-        b.count.setText('');
-      }
+      } else b.count.setText('');
     }
 
-    // 경험치 바
     const bw = Math.min(520, W * 0.4);
     const ratio = c.exp / expToNext(c.level);
     g.fillStyle(0x000000, 0.7).fillRect(W / 2 - bw / 2, 8, bw, 8);
     g.fillStyle(0xb08a30, 1).fillRect(W / 2 - bw / 2, 8, bw * Math.min(1, ratio), 8);
     g.lineStyle(1, 0x5a4a30, 1).strokeRect(W / 2 - bw / 2, 8, bw, 8);
-    this.levelText.setText(`Lv ${c.level}  광전사`);
+    this.levelText.setText(`${c.name} · Lv ${c.level}`);
+
+    if (boss) {
+      const bbw = Math.min(460, W * 0.36);
+      const r = Math.max(0, boss.hp / boss.maxHp);
+      g.fillStyle(0x000000, 0.75).fillRect(W / 2 - bbw / 2, 70, bbw, 14);
+      g.fillStyle(boss.rank === 'boss' ? 0xb01010 : 0x902818, 1).fillRect(W / 2 - bbw / 2, 70, bbw * r, 14);
+      g.lineStyle(2, 0xa08050, 1).strokeRect(W / 2 - bbw / 2, 70, bbw, 14);
+      this.bossText.setText(boss.data.name).setVisible(true).setPosition(W / 2, 56);
+    } else this.bossText.setVisible(false);
 
     this.infoText.setText(`골드 ${c.gold}   강화석 ${c.stones}`);
-    const buffs = [...f.buffs.entries()].map(([id, b]) => `${SKILLS[id].name} ${Math.ceil(b.t)}초`);
-    this.buffText.setText(buffs.join('   '));
+    this.buffText.setText([...w.buffs.entries()].map(([id, b]) => `${SKILLS[id].name} ${Math.ceil(b.t)}초`).join('   '));
 
-    // 메뉴 버튼 (스탯/스킬 포인트가 있으면 빨간 점)
     const mb = this.menuBtn;
     g.fillStyle(0x1a1210, 0.85).fillCircle(mb.x, mb.y, mb.r);
     g.lineStyle(3, 0x7a6040, 1).strokeCircle(mb.x, mb.y, mb.r);
     this.menuText.setText('메뉴');
     if (c.statPoints > 0 || c.skillPoints > 0) g.fillStyle(0xe03030, 1).fillCircle(mb.x + mb.r * 0.7, mb.y - mb.r * 0.7, 8);
 
-    // 공격·스킬 버튼
     for (const b of this.buttons) {
       const pressed = b.pointerId !== null;
       const id = b.slot >= 0 ? c.slots[b.slot] : null;
       const empty = b.slot >= 0 && !id;
-      const v = id ? f.skill(id) : null;
+      const v = id ? w.skill(id) : null;
       const noMana = !!v && p.mana < (SKILLS[id!].kind === 'channel' ? v.mana * 0.3 : v.mana);
       g.fillStyle(pressed ? 0x5a2a1a : 0x1a1210, empty ? 0.35 : 0.75);
       g.fillCircle(b.x, b.y, b.r);
       g.lineStyle(b.slot < 0 ? 5 : 3, pressed ? 0xe0b070 : empty ? 0x3a3028 : noMana ? 0x30406a : 0x7a6040, 1);
       g.strokeCircle(b.x, b.y, b.r);
-      if (noMana) g.fillStyle(0x10204a, 0.55).fillCircle(b.x, b.y, b.r - 3);
       if (b.slot < 0) {
         g.fillStyle(0xc8c0b0, pressed ? 1 : 0.85);
         g.fillTriangle(b.x - 4, b.y - 26, b.x + 24, b.y - 34, b.x + 18, b.y - 4);
         g.fillStyle(0x6a4a2a, 1);
         g.fillRect(b.x - 6, b.y - 28, 5, 50);
-        b.label.setText('공격').setPosition(b.x, b.y + 46).setFontSize(18);
+        b.label.setText('공격').setPosition(b.x, b.y + 46).setFontSize(18).setColor('#e8dcc0');
         b.sub.setText('');
       } else if (empty) {
+        b.icon?.setVisible(false);
         b.label.setText('+').setPosition(b.x, b.y).setFontSize(22).setColor('#5a4a3a');
         b.sub.setText('');
       } else {
-        const name = SKILLS[id!].name;
-        b.label.setText(name).setPosition(b.x, b.y - 4).setFontSize(name.length > 3 ? 13 : 15).setColor('#e8dcc0');
-        b.sub.setText(v ? `${Math.round(v.mana)}` : '').setPosition(b.x, b.y + 16);
+        b.icon?.setTexture(`skillicon_${id}`).setDisplaySize(b.r * 1.75, b.r * 1.75).setVisible(true).setAlpha(noMana || w.isTown ? 0.4 : pressed ? 1 : 0.92);
+        b.label.setText('');
+        b.sub.setText(v ? `${Math.round(v.mana)}` : '').setPosition(b.x, b.y + b.r - 8);
       }
-      // 조준 중이면 드래그 방향 표시
-      if (b.slot >= 0 && pressed && f.input2.aim[b.slot].active) {
-        const a = f.input2.aim[b.slot];
+      if (b.slot >= 0 && pressed && w.input2.aim[b.slot].active) {
+        const a = w.input2.aim[b.slot];
         g.lineStyle(3, 0xffc070, 0.9).lineBetween(b.x, b.y, b.x + a.dx * (22 + a.amount * AIM_DRAG), b.y + a.dy * (22 + a.amount * AIM_DRAG));
       }
     }
 
-    // 조이스틱
     if (this.joyPointer !== null) {
       g.fillStyle(0x000000, 0.35).fillCircle(this.joyBase.x, this.joyBase.y, JOY_RADIUS);
       g.lineStyle(3, 0x7a6040, 0.7).strokeCircle(this.joyBase.x, this.joyBase.y, JOY_RADIUS);
@@ -470,23 +581,22 @@ export class UIScene extends Phaser.Scene {
     this.hud.draw(g);
   }
 
-  private drawKey(): string {
-    const f = this.field;
-    const p = f.player;
-    const c = f.character;
-    const st = f.input2;
+  private drawKey(w: WorldScene, bossHp: number): string {
+    const p = w.player;
+    const c = Game.char;
+    const st = w.input2;
     const parts: (string | number | boolean)[] = [
       this.scale.width, Math.round((p.hp / p.maxHp) * 120), Math.round((p.mana / p.maxMana) * 120), Math.ceil(p.hp), Math.floor(p.mana), p.maxHp, p.maxMana,
-      f.potionEffects.has('hp'), f.potionEffects.has('mp'), c.belt.hp, c.belt.mp, c.level, Math.round((c.exp / expToNext(c.level)) * 400),
-      c.gold, c.stones, c.statPoints > 0 || c.skillPoints > 0, c.slots.join(),
-      [...f.buffs.values()].map((b) => Math.ceil(b.t)).join(),
+      w.potionEffects.has('hp'), w.potionEffects.has('mp'), c.belt.hp, c.belt.mp, c.belt.town, c.level, Math.round((c.exp / expToNext(c.level)) * 400),
+      c.gold, c.stones, c.statPoints > 0 || c.skillPoints > 0, c.slots.join(), w.isTown, bossHp, c.name,
+      [...w.buffs.values()].map((b) => Math.ceil(b.t)).join(),
       this.joyPointer === null ? '-' : `${Math.round(this.joyKnob.x)},${Math.round(this.joyKnob.y)},${Math.round(this.joyBase.x)},${Math.round(this.joyBase.y)}`,
     ];
     for (const b of this.buttons) {
       parts.push(b.pointerId !== null);
       if (b.slot >= 0) {
         const id = c.slots[b.slot];
-        const v = id ? f.skill(id) : null;
+        const v = id ? w.skill(id) : null;
         parts.push(v ? Math.round(v.mana) : -1, !!v && p.mana < (SKILLS[id!].kind === 'channel' ? v.mana * 0.3 : v.mana));
         const a = st.aim[b.slot];
         parts.push(a.active ? `${a.dx.toFixed(2)},${a.dy.toFixed(2)},${a.amount.toFixed(2)}` : '');

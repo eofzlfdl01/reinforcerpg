@@ -15,4 +15,9 @@ export const AUDIO = {
   levelUp: 0.35,
   shout: 0.6,
   potion: 0.35,
+  portal: 0.4,
+  bossRoar: 0.8,
+  howl: 0.12,
+  hammer: 0.6,
+  enhance: 0.6,
 };

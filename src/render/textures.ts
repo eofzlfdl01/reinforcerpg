@@ -26,6 +26,23 @@ export const TEX = {
   stone: 'stone',
   potion: 'potion',
   beam: 'beam',
+  npc: 'npc',
+  chest: 'chest',
+  anvil: 'anvil',
+  waypoint: 'waypoint',
+  portal: 'portal',
+  altar: 'altar',
+  gateArch: 'gate_arch',
+  fence: (v: number) => `fence_${v}`,
+  tent: (v: number) => `tent_${v}`,
+  crate: 'crate',
+  campfire: 'campfire',
+  torch: 'torch',
+  projArrow: 'proj_arrow',
+  projOrb: 'proj_orb',
+  essence: 'essence',
+  scroll: 'scroll',
+  aura: 'aura',
   light: 'light',
   slash: 'slash',
   ring: 'ring',
@@ -453,4 +470,312 @@ export function generateAllTextures(scene: Phaser.Scene): void {
   makeProps(scene);
   makeItems(scene);
   makeEffects(scene);
+  makeAct1(scene);
+}
+
+/** 1액트 몬스터·마을·시설 */
+function makeAct1(scene: Phaser.Scene) {
+  // 해골 전사
+  gen(scene, 'mon_skeleton', 44, 64, (g) => {
+    g.fillStyle(0xcfc6b2, 1);
+    g.fillRect(16, 44, 4, 19);
+    g.fillRect(25, 44, 4, 19);
+    g.fillRect(19, 22, 6, 24);
+    for (let i = 0; i < 4; i++) g.fillRect(13, 24 + i * 5, 18, 2);
+    g.fillCircle(22, 13, 9);
+    g.fillStyle(0x1a1010, 1);
+    g.fillCircle(19, 12, 2.4);
+    g.fillCircle(25, 12, 2.4);
+    g.fillRect(18, 18, 8, 2);
+    g.fillStyle(0x8a8a90, 1);
+    g.fillRect(36, 16, 4, 30);
+    g.fillStyle(0xcfc6b2, 1);
+    g.fillRect(29, 26, 8, 3);
+  });
+  // 해골 궁수
+  gen(scene, 'mon_archer', 48, 64, (g) => {
+    g.fillStyle(0xbdb4a0, 1);
+    g.fillRect(16, 44, 4, 19);
+    g.fillRect(25, 44, 4, 19);
+    g.fillRect(19, 22, 6, 24);
+    for (let i = 0; i < 4; i++) g.fillRect(13, 24 + i * 5, 18, 2);
+    g.fillCircle(22, 13, 9);
+    g.fillStyle(0x3a2a1a, 1);
+    g.fillTriangle(12, 8, 32, 8, 22, 0);
+    g.fillStyle(0xff5030, 1);
+    g.fillCircle(19, 12, 2);
+    g.fillCircle(25, 12, 2);
+    g.lineStyle(3, 0x5a3a20, 1);
+    g.beginPath();
+    g.arc(30, 30, 16, -1.2, 1.2, false);
+    g.strokePath();
+    g.lineStyle(1, 0xd0c0a0, 1);
+    g.lineBetween(36, 15, 36, 45);
+  });
+  // 타락한 사제
+  gen(scene, 'mon_cultist', 48, 68, (g) => {
+    g.fillStyle(0x2a1a2a, 1);
+    g.fillTriangle(24, 8, 6, 66, 42, 66);
+    g.fillStyle(0x3a2238, 1);
+    g.fillTriangle(24, 14, 12, 66, 36, 66);
+    g.fillStyle(0x1a0e1a, 1);
+    g.fillCircle(24, 16, 10);
+    g.fillStyle(0x70ff60, 1);
+    g.fillCircle(21, 17, 1.8);
+    g.fillCircle(27, 17, 1.8);
+    g.fillStyle(0x5a3a20, 1);
+    g.fillRect(40, 10, 3, 56);
+    g.fillStyle(0x70e050, 1);
+    g.fillCircle(41.5, 9, 4);
+  });
+  // 부푼 시체
+  gen(scene, 'mon_bloater', 60, 60, (g) => {
+    g.fillStyle(0x4a5a3a, 1);
+    g.fillRect(18, 44, 7, 15);
+    g.fillRect(35, 44, 7, 15);
+    g.fillStyle(0x6a7a4a, 1);
+    g.fillCircle(30, 32, 22);
+    g.fillStyle(0x8a9a5a, 1);
+    g.fillCircle(22, 26, 6);
+    g.fillCircle(38, 36, 5);
+    g.fillCircle(30, 42, 4);
+    g.fillStyle(0x5a6a3a, 1);
+    g.fillCircle(30, 8, 8);
+    g.fillStyle(0x200a0a, 1);
+    g.fillRect(25, 11, 10, 3);
+  });
+  // 무덤 트롤
+  gen(scene, 'mon_troll', 72, 84, (g) => {
+    g.fillStyle(0x3a4038, 1);
+    g.fillRect(20, 58, 12, 25);
+    g.fillRect(40, 58, 12, 25);
+    g.fillStyle(0x52584a, 1);
+    g.fillEllipse(36, 40, 52, 44);
+    g.fillStyle(0x464c40, 1);
+    g.fillRect(4, 30, 12, 40);
+    g.fillRect(56, 30, 12, 40);
+    g.fillStyle(0x5e6454, 1);
+    g.fillCircle(36, 16, 12);
+    g.fillStyle(0xd8cfbf, 1);
+    g.fillTriangle(28, 22, 30, 30, 32, 22);
+    g.fillTriangle(40, 22, 42, 30, 44, 22);
+    g.fillStyle(0xffa020, 1);
+    g.fillCircle(31, 13, 2);
+    g.fillCircle(41, 13, 2);
+    g.fillStyle(0x4a3420, 1);
+    g.fillRect(60, 40, 8, 40);
+  });
+  // 뼈 주술사
+  gen(scene, 'mon_shaman', 48, 66, (g) => {
+    g.fillStyle(0x4a2a18, 1);
+    g.fillTriangle(24, 16, 8, 64, 40, 64);
+    g.fillStyle(0xcfc6b2, 1);
+    g.fillCircle(24, 14, 9);
+    g.fillStyle(0xd8cfbf, 1);
+    g.fillTriangle(15, 10, 8, 0, 18, 6);
+    g.fillTriangle(33, 10, 40, 0, 30, 6);
+    g.fillStyle(0xff7020, 1);
+    g.fillCircle(21, 14, 2);
+    g.fillCircle(27, 14, 2);
+    g.fillStyle(0x6a4a2a, 1);
+    g.fillRect(40, 8, 3, 56);
+    g.fillStyle(0xcfc6b2, 1);
+    g.fillCircle(41.5, 8, 5);
+  });
+  // 보스: 숲의 타락자
+  gen(scene, 'mon_horror', 140, 170, (g) => {
+    g.fillStyle(0x2a1e16, 1);
+    g.fillTriangle(40, 170, 60, 90, 70, 170);
+    g.fillTriangle(80, 170, 80, 90, 100, 170);
+    g.fillStyle(0x3a2a1e, 1);
+    g.fillEllipse(70, 90, 80, 90);
+    g.lineStyle(10, 0x2a1e16, 1);
+    g.lineBetween(36, 80, 4, 40);
+    g.lineBetween(4, 40, 10, 10);
+    g.lineBetween(104, 80, 136, 44);
+    g.lineBetween(136, 44, 128, 12);
+    g.lineStyle(5, 0x2a1e16, 1);
+    g.lineBetween(50, 50, 30, 4);
+    g.lineBetween(90, 50, 112, 2);
+    g.fillStyle(0x1e2a1a, 1);
+    for (const [x, y, r] of [[30, 20, 14], [110, 18, 16], [70, 30, 18], [50, 40, 12], [92, 42, 12]]) g.fillCircle(x, y, r);
+    g.fillStyle(0x100808, 1);
+    g.fillEllipse(70, 92, 40, 30);
+    g.fillStyle(0x90ff40, 1);
+    g.fillCircle(56, 80, 5);
+    g.fillCircle(84, 80, 5);
+    g.fillStyle(0xd8cfbf, 1);
+    for (let i = 0; i < 6; i++) g.fillTriangle(54 + i * 6, 96, 57 + i * 6, 108, 60 + i * 6, 96);
+  });
+
+  // NPC: 두건 쓴 인물 (NPC마다 색을 입힌다)
+  gen(scene, TEX.npc, 44, 70, (g) => {
+    g.fillStyle(0x1a1410, 1);
+    g.fillRect(14, 54, 6, 15);
+    g.fillRect(24, 54, 6, 15);
+    g.fillStyle(0xcfc0a8, 1);
+    g.fillTriangle(22, 12, 4, 60, 40, 60);
+    g.fillStyle(0xa89880, 1);
+    g.fillTriangle(22, 20, 12, 60, 32, 60);
+    g.fillStyle(0xcfc0a8, 1);
+    g.fillCircle(22, 14, 10);
+    g.fillStyle(0x2a2018, 1);
+    g.fillCircle(22, 17, 6);
+    g.fillStyle(0xe0c8a8, 1);
+    g.fillCircle(22, 18, 4);
+  });
+  gen(scene, TEX.chest, 54, 44, (g) => {
+    g.fillStyle(0x4a3018, 1);
+    g.fillRect(4, 16, 46, 26);
+    g.fillStyle(0x5e3e20, 1);
+    g.fillRoundedRect(4, 4, 46, 16, 6);
+    g.fillStyle(0xa08040, 1);
+    g.fillRect(4, 18, 46, 3);
+    g.fillRect(24, 14, 6, 10);
+    g.fillRect(4, 4, 3, 38);
+    g.fillRect(47, 4, 3, 38);
+  });
+  gen(scene, TEX.anvil, 60, 44, (g) => {
+    g.fillStyle(0x3a2a1a, 1);
+    g.fillRect(18, 26, 24, 18);
+    g.fillStyle(0x4a4a52, 1);
+    g.fillRect(10, 10, 40, 14);
+    g.fillTriangle(50, 10, 60, 14, 50, 20);
+    g.fillStyle(0x6a6a74, 1);
+    g.fillRect(10, 10, 40, 3);
+    g.fillStyle(0xff8030, 1);
+    g.fillCircle(12, 36, 5);
+  });
+  gen(scene, TEX.waypoint, 110, 60, (g) => {
+    g.fillStyle(0x3a3a40, 1);
+    g.fillEllipse(55, 32, 108, 50);
+    g.fillStyle(0x24242a, 1);
+    g.fillEllipse(55, 30, 90, 40);
+    g.lineStyle(3, 0x60a0ff, 0.9);
+    g.strokeEllipse(55, 30, 70, 30);
+    g.strokeEllipse(55, 30, 40, 17);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      g.fillStyle(0x80c0ff, 1);
+      g.fillCircle(55 + Math.cos(a) * 35, 30 + Math.sin(a) * 15, 2.5);
+    }
+  });
+  gen(scene, TEX.portal, 70, 110, (g) => {
+    for (let i = 0; i < 8; i++) {
+      g.fillStyle(i % 2 ? 0x3060ff : 0x60a0ff, 0.25 + i * 0.08);
+      g.fillEllipse(35, 55, 66 - i * 7, 106 - i * 11);
+    }
+    g.fillStyle(0xe0f0ff, 0.9);
+    g.fillEllipse(35, 55, 10, 26);
+  });
+  gen(scene, TEX.altar, 130, 100, (g) => {
+    g.fillStyle(0x2a2626, 1);
+    g.fillEllipse(65, 78, 128, 40);
+    g.fillStyle(0x3a3434, 1);
+    g.fillRect(35, 36, 60, 40);
+    g.fillStyle(0x4a4242, 1);
+    g.fillRect(30, 30, 70, 10);
+    g.fillStyle(0x6a1010, 0.9);
+    g.fillEllipse(65, 34, 40, 8);
+    g.fillStyle(0xd8cfbf, 1);
+    g.fillCircle(65, 22, 10);
+    g.fillStyle(0x1a0a0a, 1);
+    g.fillCircle(61, 21, 3);
+    g.fillCircle(69, 21, 3);
+    for (const x of [14, 116]) {
+      g.fillStyle(0x3a3434, 1);
+      g.fillRect(x - 5, 20, 10, 60);
+      g.fillStyle(0xff6020, 1);
+      g.fillCircle(x, 18, 5);
+    }
+  });
+  gen(scene, TEX.gateArch, 120, 120, (g) => {
+    g.fillStyle(0x3a2a1a, 1);
+    g.fillRect(10, 20, 14, 100);
+    g.fillRect(96, 20, 14, 100);
+    g.fillRect(4, 12, 112, 14);
+    g.fillStyle(0x5a4028, 1);
+    g.fillRect(4, 12, 112, 4);
+    g.fillStyle(0xd8cfbf, 1);
+    g.fillCircle(60, 19, 7);
+  });
+  for (let v = 0; v < 2; v++) {
+    gen(scene, TEX.fence(v), 50, 40, (g) => {
+      g.fillStyle(0x4a3420, 1);
+      for (let i = 0; i < 3; i++) g.fillTriangle(6 + i * 18, 40, 12 + i * 18, 2, 18 + i * 18, 40);
+      g.fillStyle(0x3a2818, 1);
+      g.fillRect(2, 22, 46, 5);
+    });
+    gen(scene, TEX.tent(v), 110, 90, (g) => {
+      g.fillStyle(v ? 0x5a4a3a : 0x4a3a2e, 1);
+      g.fillTriangle(55, 4, 2, 88, 108, 88);
+      g.fillStyle(0x2a2018, 1);
+      g.fillTriangle(55, 30, 40, 88, 70, 88);
+      g.lineStyle(3, 0x3a2a1a, 1);
+      g.lineBetween(55, 0, 55, 10);
+    });
+  }
+  gen(scene, TEX.crate, 40, 40, (g) => {
+    g.fillStyle(0x5a4028, 1);
+    g.fillRect(4, 8, 32, 30);
+    g.lineStyle(2, 0x3a2818, 1);
+    g.strokeRect(4, 8, 32, 30);
+    g.lineBetween(4, 8, 36, 38);
+  });
+  gen(scene, TEX.campfire, 70, 60, (g) => {
+    g.fillStyle(0x3a3434, 1);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      g.fillEllipse(35 + Math.cos(a) * 24, 44 + Math.sin(a) * 10, 12, 8);
+    }
+    g.fillStyle(0xff6010, 1);
+    g.fillTriangle(20, 46, 35, 6, 50, 46);
+    g.fillStyle(0xffc040, 1);
+    g.fillTriangle(27, 46, 35, 20, 43, 46);
+  });
+  gen(scene, TEX.torch, 20, 70, (g) => {
+    g.fillStyle(0x4a3420, 1);
+    g.fillRect(8, 16, 4, 54);
+    g.fillStyle(0xff7020, 1);
+    g.fillTriangle(4, 18, 10, 0, 16, 18);
+    g.fillStyle(0xffd060, 1);
+    g.fillTriangle(7, 18, 10, 6, 13, 18);
+  });
+  gen(scene, TEX.projArrow, 30, 8, (g) => {
+    g.fillStyle(0x8a6a40, 1);
+    g.fillRect(4, 3, 20, 2);
+    g.fillStyle(0xc0c0c8, 1);
+    g.fillTriangle(22, 0, 30, 4, 22, 8);
+    g.fillStyle(0xd0d0d0, 1);
+    g.fillTriangle(0, 1, 6, 4, 0, 7);
+  });
+  gen(scene, TEX.projOrb, 24, 24, (g) => {
+    g.fillStyle(0xffffff, 0.35);
+    g.fillCircle(12, 12, 12);
+    g.fillStyle(0xffffff, 0.8);
+    g.fillCircle(12, 12, 7);
+    g.fillStyle(0xffffff, 1);
+    g.fillCircle(12, 12, 4);
+  });
+  gen(scene, TEX.essence, 24, 24, (g) => {
+    g.fillStyle(0x40ff80, 0.4);
+    g.fillCircle(12, 12, 12);
+    g.fillStyle(0x40ff80, 1);
+    g.fillCircle(12, 12, 7);
+    g.fillStyle(0x0a2a10, 1);
+    g.fillEllipse(12, 12, 3, 8);
+  });
+  gen(scene, TEX.scroll, 22, 18, (g) => {
+    g.fillStyle(0xd8c8a0, 1);
+    g.fillRect(3, 3, 16, 12);
+    g.fillStyle(0xa08860, 1);
+    g.fillRect(1, 1, 20, 3);
+    g.fillRect(1, 14, 20, 3);
+  });
+  gen(scene, TEX.aura, 128, 64, (g) => {
+    for (let i = 0; i < 6; i++) {
+      g.lineStyle(3, 0xffffff, 0.15 + i * 0.12);
+      g.strokeEllipse(64, 32, 120 - i * 14, 58 - i * 7);
+    }
+  });
 }

@@ -5,6 +5,7 @@
 import Phaser from 'phaser';
 import { PLAYER_BASE } from '../data/player';
 import { BASIC_ATTACK, SKILLS, type LearnableSkillId } from '../data/skills';
+import { ENHANCE_GLOW, ENHANCE_GLOW_MAX_COLOR } from '../data/enhance';
 import { moveWithCollision, isWalkable, type Grid } from '../core/collision';
 import type { SkillValues } from '../core/skillcalc';
 import { pickSoftTarget, type Targetable } from '../core/targeting';
@@ -81,6 +82,10 @@ export class Player {
   private body: Phaser.GameObjects.Image;
   private weapon: Phaser.GameObjects.Image;
   private shadow: Phaser.GameObjects.Image;
+  private glowFx: Phaser.FX.Glow | null = null;
+  private shineFx: Phaser.FX.Shine | null = null;
+  private glowPulse = false;
+  private weaponEnh = 0;
 
   constructor(scene: Phaser.Scene, start: Vec2, private respawnPoint: Vec2) {
     this.x = start.x;
@@ -88,6 +93,42 @@ export class Player {
     this.shadow = scene.add.image(0, 0, TEX.shadow).setDepth(LAYER.shadow);
     this.body = scene.add.image(0, 0, TEX.player).setOrigin(0.5, 0.95);
     this.weapon = scene.add.image(0, 0, TEX.axe).setOrigin(0.5, 0.92);
+  }
+
+  /**
+   * 강화 빛 효과 (설계서 10장): 무기는 실루엣 외곽선 발광, 방어구는 표면에 빛이 스쳐 지나감
+   */
+  setEnhanceVisuals(weaponEnh: number, armorEnh: number): void {
+    this.weaponEnh = weaponEnh;
+    const wfx = this.weapon.preFX;
+    const bfx = this.body.preFX;
+    if (wfx) {
+      if (this.glowFx) {
+        wfx.remove(this.glowFx);
+        this.glowFx = null;
+      }
+      const tier = ENHANCE_GLOW.find((t) => weaponEnh >= t.from && weaponEnh <= t.to);
+      if (tier) {
+        const color = weaponEnh >= 9 ? ENHANCE_GLOW_MAX_COLOR : tier.weapon.color;
+        this.glowFx = wfx.addGlow(color, tier.weapon.strength, 0, false, 0.1, 12);
+        this.glowPulse = tier.weapon.pulse;
+      }
+    }
+    if (bfx) {
+      if (this.shineFx) {
+        bfx.remove(this.shineFx);
+        this.shineFx = null;
+      }
+      const tier = ENHANCE_GLOW.find((t) => armorEnh >= t.from && armorEnh <= t.to);
+      if (tier) this.shineFx = bfx.addShine(1 / tier.armorShineEvery, 0.25, 4, false);
+    }
+  }
+
+  /** +8 이상 무기의 작은 빛 파티클 위치 (없으면 null) */
+  weaponSparkle(): { sx: number; sy: number } | null {
+    if (this.weaponEnh < 8 || !this.weapon.visible) return null;
+    const len = 46;
+    return { sx: this.weapon.x + Math.sin(this.weapon.rotation) * len * (this.weapon.flipX ? -1 : 1) * 0.5, sy: this.weapon.y - Math.cos(this.weapon.rotation) * len };
   }
 
   get isChanneling(): boolean {
@@ -507,6 +548,7 @@ export class Player {
   }
 
   private applyHurtTint() {
+    if (this.glowFx && this.glowPulse) this.glowFx.outerStrength = 4 + Math.sin(this.animT * 6) * 3;
     if (this.hurtT > 0) this.body.setTint(0xff6060);
     else this.body.clearTint();
   }

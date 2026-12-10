@@ -1,14 +1,14 @@
 import Phaser from 'phaser';
 import { DISPLAY } from './data/display';
 import { BootScene } from './scenes/BootScene';
-import { FieldScene } from './scenes/FieldScene';
+import { TitleScene } from './scenes/TitleScene';
 import { UIScene } from './scenes/UIScene';
+import { WorldScene } from './scenes/WorldScene';
 
 /** 화면 비율에 맞춰 논리 해상도 가로 크기를 정한다 (세로는 고정) */
 function logicalSize(): { width: number; height: number } {
   const w = window.innerWidth;
   const h = window.innerHeight;
-  // 세로로 들고 있으면 가로 기준으로 계산 (안내 문구가 덮음)
   const aspect = Phaser.Math.Clamp(Math.max(w, h) / Math.min(w, h), DISPLAY.minAspect, DISPLAY.maxAspect);
   return { width: Math.round(DISPLAY.logicalHeight * aspect), height: DISPLAY.logicalHeight };
 }
@@ -28,7 +28,7 @@ const game = new Phaser.Game({
   },
   input: { activePointers: 4 },
   render: { antialias: true, powerPreference: 'high-performance' },
-  scene: [BootScene, FieldScene, UIScene],
+  scene: [BootScene, TitleScene, WorldScene, UIScene],
 });
 
 let resizeTimer = 0;

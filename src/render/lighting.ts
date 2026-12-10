@@ -35,13 +35,13 @@ export class Lighting {
   }
 
   /** 매 프레임 마지막에 호출 */
-  render(dt: number, torchSx: number, torchSy: number): void {
+  render(dt: number, torchSx: number, torchSy: number, darkness: number = LIGHTING.darkness): void {
     const cam = this.scene.cameras.main;
     this.flickerT += dt;
     const flicker = 1 + Math.sin(this.flickerT * 11) * LIGHTING.torchFlicker * 0.6 + Math.sin(this.flickerT * 23.7) * LIGHTING.torchFlicker * 0.4;
 
     this.rt.clear();
-    this.rt.fill(0x000000, LIGHTING.darkness);
+    this.rt.fill(0x000000, darkness);
     // 횃불: 큰 빛 + 중심을 한 번 더 지워 더 밝게
     this.erase(torchSx - cam.scrollX, torchSy - cam.scrollY, LIGHTING.torchRadius * flicker, 1);
     this.erase(torchSx - cam.scrollX, torchSy - cam.scrollY, LIGHTING.torchRadius * 0.55 * flicker, 0.8);

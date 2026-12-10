@@ -44,13 +44,33 @@ export class PropRenderer {
           key = TEX.rock(p.variant);
           originY = 0.7;
           break;
+        case 'fence':
+          key = TEX.fence(p.variant);
+          originY = 0.9;
+          break;
+        case 'tent':
+          key = TEX.tent(p.variant);
+          originY = 0.85;
+          break;
+        case 'crate':
+          key = TEX.crate;
+          originY = 0.85;
+          break;
+        case 'campfire':
+          key = TEX.campfire;
+          originY = 0.75;
+          break;
+        case 'torch':
+          key = TEX.torch;
+          originY = 0.95;
+          break;
         default:
           key = TEX.stump;
           originY = 0.8;
       }
       const sx = isoX(p.x, p.y);
       const sy = isoY(p.x, p.y);
-      this.add({ key, sx, sy, scale: p.scale, originY, depth: sy, flipX: p.variant % 2 === 1, alpha: 1 });
+      this.add({ key, sx, sy, scale: p.scale, originY, depth: sy, flipX: p.kind !== 'fence' && p.variant % 2 === 1, alpha: 1 });
     }
     for (const d of decor) {
       let key: string;

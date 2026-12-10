@@ -1,0 +1,123 @@
+// 타이틀: 캐릭터 3슬롯 선택·생성·삭제 (설계서 4장, 16장)
+
+import Phaser from 'phaser';
+import { sfx } from '../audio/sfx';
+import { AREAS } from '../data/areas';
+import { createCharacter } from '../core/character';
+import { CHARACTER_SLOTS } from '../core/save';
+import { Game } from '../game/state';
+import { esc, makeOverlay } from '../ui/common';
+import { MENU_CSS } from '../ui/menuStyle';
+
+const CLASSES = [
+  { id: 'berserker', name: '광전사', desc: '근접 광역 최강', ready: true },
+  { id: 'paladin', name: '수호기사', desc: '생존 최강', ready: false },
+  { id: 'mage', name: '마법사', desc: '원거리 광역 최강', ready: false },
+  { id: 'archer', name: '궁수', desc: '단일 딜 최강', ready: false },
+];
+
+let styleAdded = false;
+export function ensureMenuStyle(): void {
+  if (styleAdded) return;
+  styleAdded = true;
+  const style = document.createElement('style');
+  style.textContent = MENU_CSS;
+  document.head.appendChild(style);
+}
+
+export class TitleScene extends Phaser.Scene {
+  private root!: HTMLDivElement;
+  private creating = -1;
+  private confirmDelete = -1;
+
+  constructor() {
+    super('Title');
+  }
+
+  create(): void {
+    ensureMenuStyle();
+    this.root = (document.getElementById('title') as HTMLDivElement) ?? makeOverlay('title');
+    this.root.style.display = 'flex';
+    this.root.onclick = (e) => this.onClick(e);
+    this.render();
+    this.events.once('shutdown', () => {
+      this.root.style.display = 'none';
+    });
+  }
+
+  private render(): void {
+    const slots = Game.save.characters;
+    let body: string;
+    if (this.creating >= 0) {
+      body = `
+        <div class="h">새 캐릭터</div>
+        <div class="classes">${CLASSES.map((c) => `<button class="cls ${c.ready ? 'on' : ''}" ${c.ready ? '' : 'disabled'}>${c.name}<small>${c.ready ? c.desc : '준비 중 (Phase 5)'}</small></button>`).join('')}</div>
+        <input id="charname" maxlength="12" placeholder="이름 (최대 12자)" autocomplete="off">
+        <div class="btns"><button class="main big" data-a="doCreate">생성</button><button data-a="cancel">취소</button></div>`;
+    } else {
+      body = `<div class="slots">${slots
+        .slice(0, CHARACTER_SLOTS)
+        .map((c, i) => {
+          if (!c) return `<div class="slot empty"><div>빈 슬롯</div><button class="main" data-a="create" data-v="${i}">새 캐릭터</button></div>`;
+          const del = this.confirmDelete === i;
+          return `<div class="slot">
+            <div class="nm">${esc(c.name)}</div>
+            <div>광전사 · Lv ${c.level}</div>
+            <div class="dim small">${AREAS[c.lastArea as keyof typeof AREAS]?.name ?? ''}</div>
+            <button class="main big" data-a="start" data-v="${i}">시작</button>
+            <button data-a="delete" data-v="${i}" class="${del ? 'bad' : ''}">${del ? '정말 삭제? (한 번 더)' : '삭제'}</button>
+          </div>`;
+        })
+        .join('')}</div>
+        <div class="dim small" style="margin-top:14px">창고는 세 캐릭터가 함께 씁니다 · 저장은 이 기기에 됩니다</div>`;
+    }
+    this.root.innerHTML = `<div class="logo">어둠의 강화</div><div class="sub">— 다크 판타지 핵앤슬래시 —</div>${body}`;
+    if (this.creating >= 0) (this.root.querySelector('#charname') as HTMLInputElement)?.focus();
+  }
+
+  private onClick(e: Event): void {
+    const el = (e.target as HTMLElement).closest('[data-a]') as HTMLElement | null;
+    if (!el) return;
+    sfx.unlock();
+    const a = el.dataset.a!;
+    const i = Number(el.dataset.v ?? -1);
+    switch (a) {
+      case 'create':
+        this.creating = i;
+        this.confirmDelete = -1;
+        break;
+      case 'cancel':
+        this.creating = -1;
+        break;
+      case 'doCreate': {
+        const name = (this.root.querySelector('#charname') as HTMLInputElement).value.trim() || '방랑자';
+        Game.save.characters[this.creating] = createCharacter(name.slice(0, 12));
+        Game.slot = this.creating;
+        this.creating = -1;
+        void Game.persist();
+        this.startGame();
+        return;
+      }
+      case 'start':
+        Game.slot = i;
+        this.startGame();
+        return;
+      case 'delete':
+        if (this.confirmDelete === i) {
+          Game.save.characters[i] = null;
+          this.confirmDelete = -1;
+          void Game.persist();
+        } else this.confirmDelete = i;
+        break;
+    }
+    this.render();
+  }
+
+  private startGame(): void {
+    sfx.portal();
+    const c = Game.char;
+    this.root.style.display = 'none';
+    this.registry.remove('vitals');
+    this.scene.start('World', { area: c.lastArea, entry: 'start' });
+  }
+}

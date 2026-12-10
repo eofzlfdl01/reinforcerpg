@@ -3,14 +3,17 @@
 
 import { DROPS } from '../data/drops';
 import type { ItemGrade } from '../data/items';
+import type { MonsterRank } from '../data/monsters';
 import type { PotionKind } from '../data/potions';
 import { generateItem, type Item } from './items';
-import { chance, randRange, weightedPick, type Rng } from './rng';
+import { chance, randInt, randRange, weightedPick, type Rng } from './rng';
 
 export type DropResult =
   | { kind: 'gold'; amount: number }
   | { kind: 'stone'; count: number }
   | { kind: 'potion'; potion: PotionKind }
+  | { kind: 'protect'; count: number }
+  | { kind: 'essence'; id: string; name: string }
   | { kind: 'item'; item: Item };
 
 /** 레벨 차이 패널티 배율 (1 = 패널티 없음) */
@@ -22,11 +25,11 @@ export function levelPenaltyMul(playerLevel: number, monsterLevel: number): numb
 }
 
 /** 아이템 발견 확률(%)만큼 레어 이상 등급의 비중을 키운다 */
-export function rollGrade(rng: Rng, magicFindPct = 0): ItemGrade {
+export function rollGrade(rng: Rng, magicFindPct = 0, rareMul = 1, uniqueMul = 1): ItemGrade {
   const mul = 1 + (magicFindPct / 100) * DROPS.magicFindScale;
   const w = { ...DROPS.gradeWeights };
-  w.rare *= mul;
-  w.unique *= mul;
+  w.rare *= mul * rareMul;
+  w.unique *= mul * uniqueMul;
   w.set *= mul;
   return weightedPick(rng, w);
 }
@@ -34,6 +37,7 @@ export function rollGrade(rng: Rng, magicFindPct = 0): ItemGrade {
 export interface DropContext {
   monsterLevel: number;
   playerLevel: number;
+  rank?: MonsterRank;
   magicFindPct?: number;
   goldFindPct?: number;
   /** 드랍률 배율 (균열 2배 등) */
@@ -41,22 +45,39 @@ export interface DropContext {
   stoneRateMul?: number;
 }
 
+function goldAmount(ctx: DropContext, rng: Rng, mul = 1): number {
+  const g = DROPS.gold;
+  const raw = (g.base + ctx.monsterLevel * g.perLevel) * randRange(rng, g.randomMul.min, g.randomMul.max) * mul;
+  return Math.max(1, Math.round(raw * (1 + (ctx.goldFindPct ?? 0) / 100)));
+}
+
 export function rollMonsterDrops(ctx: DropContext, rng: Rng): DropResult[] {
+  const rank = ctx.rank ?? 'normal';
+  if (rank !== 'normal') return rollRankDrops(ctx, rank, rng);
   const out: DropResult[] = [];
   const penalty = levelPenaltyMul(ctx.playerLevel, ctx.monsterLevel);
-
-  const g = DROPS.gold;
-  if (chance(rng, g.chance)) {
-    const raw = (g.base + ctx.monsterLevel * g.perLevel) * randRange(rng, g.randomMul.min, g.randomMul.max);
-    out.push({ kind: 'gold', amount: Math.max(1, Math.round(raw * (1 + (ctx.goldFindPct ?? 0) / 100))) });
-  }
+  if (chance(rng, DROPS.gold.chance)) out.push({ kind: 'gold', amount: goldAmount(ctx, rng) });
   if (chance(rng, DROPS.itemChance * penalty * (ctx.itemRateMul ?? 1))) {
     out.push({ kind: 'item', item: generateItem(ctx.monsterLevel, rollGrade(rng, ctx.magicFindPct), rng) });
   }
-  if (chance(rng, DROPS.stoneChance * penalty * (ctx.stoneRateMul ?? 1))) {
-    out.push({ kind: 'stone', count: 1 });
-  }
+  if (chance(rng, DROPS.stoneChance * penalty * (ctx.stoneRateMul ?? 1))) out.push({ kind: 'stone', count: 1 });
   if (chance(rng, DROPS.potionChance.hp)) out.push({ kind: 'potion', potion: 'hp' });
   if (chance(rng, DROPS.potionChance.mp)) out.push({ kind: 'potion', potion: 'mp' });
+  return out;
+}
+
+/** 준보스·보스: 여러 개, 높은 등급, 강화석 다수 */
+function rollRankDrops(ctx: DropContext, rank: Exclude<MonsterRank, 'normal'>, rng: Rng): DropResult[] {
+  const r = DROPS.rank[rank];
+  const penalty = levelPenaltyMul(ctx.playerLevel, ctx.monsterLevel);
+  const out: DropResult[] = [{ kind: 'gold', amount: goldAmount(ctx, rng, r.goldMul) }];
+  const n = Math.max(1, Math.round(randInt(rng, r.items.min, r.items.max) * penalty * (ctx.itemRateMul ?? 1)));
+  for (let i = 0; i < n; i++) {
+    out.push({ kind: 'item', item: generateItem(ctx.monsterLevel, rollGrade(rng, ctx.magicFindPct, r.rareMul, r.uniqueMul), rng) });
+  }
+  const stones = Math.max(rank === 'boss' ? 1 : 0, Math.round(randInt(rng, r.stones.min, r.stones.max) * penalty * (ctx.stoneRateMul ?? 1)));
+  for (let i = 0; i < stones; i++) out.push({ kind: 'stone', count: 1 });
+  if (chance(rng, r.protectChance)) out.push({ kind: 'protect', count: 1 });
+  out.push({ kind: 'potion', potion: 'hp' }, { kind: 'potion', potion: 'mp' });
   return out;
 }

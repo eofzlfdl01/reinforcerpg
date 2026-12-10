@@ -8,7 +8,17 @@ import type { Item } from './items';
 
 export type BaseStat = 'str' | 'dex' | 'int' | 'vit';
 
+export interface ActProgress {
+  /** 이번 보스 소환 주기에 처치한 준보스 id */
+  subbossKills: string[];
+  bossKilled: boolean;
+  bossKills: number;
+}
+
 export interface Character {
+  id: string;
+  name: string;
+  createdAt: number;
   className: 'berserker';
   level: number;
   /** 현재 레벨에서 쌓은 경험치 */
@@ -27,12 +37,28 @@ export interface Character {
   gold: number;
   stones: number;
   kills: number;
+  /** 보호 주문서 수 */
+  protectScrolls: number;
+  /** 보스의 정수 (종류별 개수) */
+  essences: Record<string, number>;
+  /** 스탯 초기화 무료 1회 남았는지 */
+  freeRespec: boolean;
+  /** 활성화한 웨이포인트 id */
+  waypoints: string[];
+  progress: Record<number, ActProgress>;
+  /** 마을 귀환 포탈 위치 (마을에서 이 위치로 돌아감) */
+  fieldPortal: { area: string; x: number; y: number } | null;
+  /** 마지막으로 있던 지역 */
+  lastArea: string;
 }
 
-export function createCharacter(): Character {
+export function createCharacter(name = '방랑자', id = `c${Date.now().toString(36)}`): Character {
   const equipment = {} as Record<EquipSlotKey, Item | null>;
   for (const k of EQUIP_SLOT_KEYS) equipment[k] = null;
   return {
+    id,
+    name,
+    createdAt: Date.now(),
     className: 'berserker',
     level: 1,
     exp: 0,
@@ -47,7 +73,28 @@ export function createCharacter(): Character {
     gold: 0,
     stones: 0,
     kills: 0,
+    protectScrolls: 0,
+    essences: {},
+    freeRespec: true,
+    waypoints: [],
+    progress: {},
+    fieldPortal: null,
+    lastArea: 'act1Town',
   };
+}
+
+export function actProgress(c: Character, act: number): ActProgress {
+  return (c.progress[act] ??= { subbossKills: [], bossKilled: false, bossKills: 0 });
+}
+
+/** 스탯 초기화: 분배한 포인트를 모두 돌려받는다 */
+export function respecStats(c: Character): void {
+  let refund = 0;
+  for (const k of Object.keys(PLAYER_BASE.stats) as BaseStat[]) {
+    refund += c.stats[k] - PLAYER_BASE.stats[k];
+    c.stats[k] = PLAYER_BASE.stats[k];
+  }
+  c.statPoints += refund;
 }
 
 // ───────── 레벨·경험치 ─────────

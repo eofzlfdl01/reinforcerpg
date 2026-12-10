@@ -1,0 +1,45 @@
+// 강화 (설계서 10장). 재료: 강화석 + 골드. 최대 +9.
+
+export interface EnhanceStep {
+  /** 성공 확률 0~1 */
+  success: number;
+  /** 실패 시 1단계 하락 */
+  dropOnFail: boolean;
+  /** 실패 시 파괴 확률 (하락 대신) 0~1 */
+  destroyOnFail: number;
+  stones: number;
+}
+
+/** index 0 = +1 시도, index 8 = +9 시도 */
+export const ENHANCE_TABLE: EnhanceStep[] = [
+  { success: 1.0, dropOnFail: false, destroyOnFail: 0, stones: 1 },
+  { success: 0.95, dropOnFail: false, destroyOnFail: 0, stones: 1 },
+  { success: 0.9, dropOnFail: false, destroyOnFail: 0, stones: 1 },
+  { success: 0.75, dropOnFail: true, destroyOnFail: 0, stones: 2 },
+  { success: 0.65, dropOnFail: true, destroyOnFail: 0, stones: 2 },
+  { success: 0.55, dropOnFail: true, destroyOnFail: 0, stones: 3 },
+  { success: 0.45, dropOnFail: true, destroyOnFail: 0.2, stones: 3 },
+  { success: 0.35, dropOnFail: true, destroyOnFail: 0.3, stones: 4 },
+  { success: 0.25, dropOnFail: true, destroyOnFail: 0.4, stones: 5 },
+];
+
+export const ENHANCE_MAX = 9;
+
+/** 강화 단계별 기본 수치 배율 (무기 피해 / 방어구 방어력). 높을수록 증가폭 큼 */
+export const ENHANCE_MULTIPLIER = [1, 1.06, 1.12, 1.19, 1.28, 1.38, 1.5, 1.65, 1.84, 2.1];
+
+/** 강화 골드 비용 = goldBase × (단계)^goldExp × (1 + 아이템레벨 × goldPerItemLevel) */
+export const ENHANCE_COST = { goldBase: 40, goldExp: 1.6, goldPerItemLevel: 0.05 };
+
+/** 강화 빛 효과 (설계서 10장 강화 빛 효과) */
+export const ENHANCE_GLOW = [
+  // 무기: 외곽선 발광 색, 세기, 맥동, 파티클
+  { from: 4, to: 5, weapon: { color: 0xdde8ff, strength: 2, pulse: false, particles: false }, armorShineEvery: 5 },
+  { from: 6, to: 7, weapon: { color: 0x5aa0ff, strength: 4, pulse: false, particles: false }, armorShineEvery: 3.2 },
+  { from: 8, to: 9, weapon: { color: 0xb050ff, strength: 6, pulse: true, particles: true }, armorShineEvery: 1.8 },
+];
+/** +9 는 붉은빛 */
+export const ENHANCE_GLOW_MAX_COLOR = 0xff3050;
+
+/** 연출 시간 (초) */
+export const ENHANCE_FX = { hammerHits: 3, hammerInterval: 0.35, silence: 0.7 };

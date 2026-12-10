@@ -162,7 +162,77 @@ class Sfx {
     this.tone('square', 180, 150, this.vol('pickup') * 0.3, 0.005, 0.12);
   }
 
+  portal(): void {
+    if (!this.gate('portal', 300)) return;
+    const v = this.vol('portal');
+    this.tone('sine', 300, 900, v, 0.05, 0.6);
+    this.tone('sine', 450, 1350, v * 0.5, 0.05, 0.6, 0.05);
+    this.noiseBurst('bandpass', 2000, 4, v * 0.3, 0.1, 0.5, 600);
+  }
+
+  bossRoar(): void {
+    if (!this.gate('bossRoar', 1000)) return;
+    const v = this.vol('bossRoar');
+    this.tone('sawtooth', 90, 45, v * 0.6, 0.1, 1.4);
+    this.tone('square', 60, 35, v * 0.3, 0.1, 1.2);
+    this.noiseBurst('lowpass', 500, 1, v * 0.6, 0.1, 1.2, 120);
+  }
+
+  /** 멀리서 들려오는 늑대 울음 */
+  howl(): void {
+    if (!this.gate('howl', 5000)) return;
+    const v = this.vol('howl');
+    const t = this.ctx!.currentTime;
+    const o = this.ctx!.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(380, t);
+    o.frequency.linearRampToValueAtTime(620, t + 0.6);
+    o.frequency.linearRampToValueAtTime(560, t + 1.6);
+    o.frequency.linearRampToValueAtTime(330, t + 2.4);
+    const lfo = this.ctx!.createOscillator();
+    lfo.frequency.value = 5;
+    const lg = this.ctx!.createGain();
+    lg.gain.value = 8;
+    lfo.connect(lg);
+    lg.connect(o.frequency);
+    o.connect(this.env(v, 0.4, 2.0, t));
+    o.start(t);
+    lfo.start(t);
+    o.stop(t + 2.6);
+    lfo.stop(t + 2.6);
+  }
+
+  /** 강화: 망치질 */
+  hammer(): void {
+    const v = this.vol('hammer');
+    this.tone('triangle', 1800, 1700, v * 0.5, 0.001, 0.25);
+    this.tone('sine', 2600, 2500, v * 0.3, 0.001, 0.3);
+    this.noiseBurst('highpass', 3000, 1, v * 0.4, 0.001, 0.06);
+  }
+
+  /** 강화 성공: 맑은 소리 */
+  enhanceSuccess(): void {
+    const v = this.vol('enhance');
+    [1047, 1319, 1568, 2093].forEach((f, i) => this.tone('sine', f, f, v, 0.005, 1.0, i * 0.07));
+  }
+
+  /** 강화 실패: 금 가는 소리 */
+  enhanceFail(): void {
+    const v = this.vol('enhance');
+    this.noiseBurst('highpass', 2500, 2, v * 0.6, 0.001, 0.15);
+    this.tone('square', 220, 110, v * 0.25, 0.005, 0.25, 0.05);
+  }
+
+  /** 강화 파괴: 산산조각 + 어두운 소리 */
+  enhanceDestroy(): void {
+    const v = this.vol('enhance');
+    for (let i = 0; i < 5; i++) this.tone('triangle', 2500 + Math.random() * 2000, 800, v * 0.3, 0.001, 0.2, i * 0.04);
+    this.noiseBurst('bandpass', 3000, 1, v * 0.7, 0.001, 0.4, 500);
+    this.tone('sawtooth', 70, 35, v * 0.6, 0.05, 1.5, 0.15);
+  }
+
   monsterDeath(): void {
+
     if (!this.gate('death', 70)) return;
     const v = this.vol('monsterDeath');
     this.tone('sawtooth', 190, 55, v * 0.35, 0.01, 0.35);

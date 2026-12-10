@@ -3,7 +3,7 @@ import { computeDamage, defenseMultiplier } from '../src/core/combat';
 import { levelPenaltyMul, rollMonsterDrops } from '../src/core/drops';
 import { generateFieldMap, TILE_GROUND } from '../src/core/mapgen';
 import { SeededRng } from '../src/core/rng';
-import { FIELD_MAP } from '../src/data/map';
+import { ACT1_FIELD } from '../src/data/areas';
 
 const fixed = (v: number) => ({ next: () => v });
 
@@ -43,7 +43,7 @@ describe('드랍', () => {
 
 describe('맵 생성', () => {
   it('걸을 수 있는 칸이 모두 시작 지점과 이어져 있다', () => {
-    const map = generateFieldMap({ ...FIELD_MAP, spawnPointCount: 18, minSpawnDistanceFromStart: 16 }, new SeededRng(FIELD_MAP.seed));
+    const map = generateFieldMap({ ...ACT1_FIELD.map, startLandmark: 'gate', spawnPointCount: 30, minSpawnDistanceFromStart: 16, landmarkClearance: 10 }, new SeededRng(ACT1_FIELD.map.seed));
     const W = map.width;
     const seen = new Uint8Array(map.tiles.length);
     const start = Math.floor(map.playerStart.y) * W + Math.floor(map.playerStart.x);
@@ -71,6 +71,8 @@ describe('맵 생성', () => {
     }
     expect(reached).toBe(ground);
     expect(ground).toBeGreaterThan(1500);
-    expect(map.monsterSpawnPoints.length).toBeGreaterThanOrEqual(12);
+    expect(map.monsterSpawnPoints.length).toBeGreaterThanOrEqual(20);
+    // 랜드마크(준보스 굴, 제단 등)도 모두 이어져 있다
+    for (const l of Object.values(map.landmarks)) expect(seen[Math.floor(l.y) * W + Math.floor(l.x)]).toBe(1);
   });
 });

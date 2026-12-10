@@ -23,7 +23,13 @@ interface PointState {
 export class Spawner {
   private points: PointState[];
 
-  constructor(points: Vec2[], private grid: Grid, private rng: Rng) {
+  constructor(
+    points: Vec2[],
+    private grid: Grid,
+    private rng: Rng,
+    private packWeights: Partial<Record<MonsterId, number>>,
+    private maxMonsters: number,
+  ) {
     this.points = points.map((p) => ({ pos: p, respawnAt: null }));
   }
 
@@ -61,7 +67,7 @@ export class Spawner {
       const dx = pt.pos.x - player.x;
       const dy = pt.pos.y - player.y;
       if (dx * dx + dy * dy < SPAWN.minDistanceFromPlayer ** 2) continue; // 시야 안이면 보류
-      if (total >= SPAWN.maxMonsters) continue;
+      if (total >= this.maxMonsters) continue;
       const req = this.makePack(i);
       total += req.positions.length;
       pt.respawnAt = null;
@@ -71,7 +77,7 @@ export class Spawner {
   }
 
   private makePack(i: number): SpawnRequest {
-    const monsterId = weightedPick(this.rng, SPAWN.packWeights) as MonsterId;
+    const monsterId = weightedPick(this.rng, this.packWeights as Record<MonsterId, number>);
     const data = MONSTERS[monsterId];
     const n = randInt(this.rng, data.packSize.min, data.packSize.max);
     const center = this.points[i].pos;

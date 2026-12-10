@@ -35,12 +35,36 @@ export interface PickupHandlers {
   onStone(count: number): void;
   /** 벨트가 가득 찼으면 false */
   onPotion(kind: PotionKind): boolean;
+  onProtect(count: number): void;
+  onEssence(id: string, name: string): void;
 }
 
 function itemTexture(item: Item): string {
   if (item.slot === 'weapon') return TEX.itemWeapon;
   if (item.slot === 'amulet' || item.slot === 'ring') return TEX.itemJewel;
   return TEX.itemArmor;
+}
+
+function labelColor(d: DropResult): string {
+  switch (d.kind) {
+    case 'stone': return ENHANCE_STONE.color;
+    case 'potion': return POTIONS[d.potion].color;
+    case 'protect': return '#9ad0ff';
+    case 'essence': return '#40ff80';
+    case 'item': return GRADES[d.item.grade].color;
+    default: return '#ffffff';
+  }
+}
+
+function labelText(d: DropResult): string {
+  switch (d.kind) {
+    case 'stone': return ENHANCE_STONE.name;
+    case 'potion': return POTIONS[d.potion].name;
+    case 'protect': return '보호 주문서';
+    case 'essence': return d.name;
+    case 'item': return d.item.name;
+    default: return '';
+  }
 }
 
 export class GroundItems {
@@ -57,13 +81,15 @@ export class GroundItems {
       if (d.kind === 'item') key = itemTexture(d.item);
       else if (d.kind === 'stone') key = TEX.stone;
       else if (d.kind === 'potion') key = TEX.potion;
+      else if (d.kind === 'protect') key = TEX.scroll;
+      else if (d.kind === 'essence') key = TEX.essence;
       const img = this.scene.add.image(isoX(ox, oy), isoY(ox, oy), key).setOrigin(0.5, 0.8);
-      if (d.kind === 'stone') img.setDepth(LAYER.glowOverDark); // 어둠 속에서도 혼자 빛남
+      if (d.kind === 'stone' || d.kind === 'essence') img.setDepth(LAYER.glowOverDark); // 어둠 속에서도 혼자 빛남
       if (d.kind === 'potion') img.setTint(POTIONS[d.potion].colorNum);
       let label: Phaser.GameObjects.Text | null = null;
       if (d.kind !== 'gold') {
-        const color = d.kind === 'stone' ? ENHANCE_STONE.color : d.kind === 'potion' ? POTIONS[d.potion].color : GRADES[d.item.grade].color;
-        const text = d.kind === 'stone' ? ENHANCE_STONE.name : d.kind === 'potion' ? POTIONS[d.potion].name : d.item.name;
+        const color = labelColor(d);
+        const text = labelText(d);
         label = this.scene.add
           .text(0, 0, text, {
             fontFamily: 'serif',
@@ -124,7 +150,9 @@ export class GroundItems {
     else if (d.kind === 'stone') h.onStone(d.count);
     else if (d.kind === 'potion') {
       if (!h.onPotion(d.potion)) return;
-    } else if (!h.onItem(d.item)) return;
+    } else if (d.kind === 'protect') h.onProtect(d.count);
+    else if (d.kind === 'essence') h.onEssence(d.id, d.name);
+    else if (!h.onItem(d.item)) return;
     this.remove(i);
   }
 
@@ -166,8 +194,10 @@ export class GroundItems {
       const sx = isoX(e.x, e.y);
       const sy = isoY(e.x, e.y);
       e.img.setPosition(sx, sy - hop);
-      if (e.drop.kind !== 'stone') e.img.setDepth(sy - 1);
-      if (e.drop.kind === 'stone') {
+      if (e.drop.kind !== 'stone' && e.drop.kind !== 'essence') e.img.setDepth(sy - 1);
+      if (e.drop.kind === 'essence') {
+        lighting.addLight(sx, sy - 10, LIGHTING.stoneGlowRadius * 1.3, 0.9);
+      } else if (e.drop.kind === 'stone') {
         // 맥동하는 빛
         const pulse = 0.75 + Math.sin(time * 4 + e.id) * 0.25;
         e.img.setScale(1 + Math.sin(time * 4 + e.id) * 0.06);

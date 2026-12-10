@@ -19,13 +19,15 @@ export const ISO = {
 export const CAMERA = {
   /** 카메라가 캐릭터를 따라가는 부드러움 (0~1, 클수록 빨리 따라감) */
   followLerp: 0.12,
+  /** 화면 확대 (캐릭터·몹이 크게 보이게) */
+  zoom: 1.4,
 };
 
 export const LIGHTING = {
   /** 어둠의 짙기 (0=밝음, 1=완전 암흑) */
   darkness: 0.94,
   /** 캐릭터 횃불 반경 (화면 픽셀) */
-  torchRadius: 380,
+  torchRadius: 300,
   /** 횃불 깜빡임 정도 (0~1) */
   torchFlicker: 0.04,
   /** 바닥 아이템·강화석의 자체 발광 반경 */
@@ -33,6 +35,16 @@ export const LIGHTING = {
   stoneGlowRadius: 110,
   /** 스킬 이펙트 발광 반경 */
   effectGlowRadius: 160,
+};
+
+/** 마을: 안전 구역 */
+export const TOWN = {
+  /** 마을의 어둠 (필드보다 밝음) */
+  darkness: 0.6,
+  /** 체력·마나 회복 배율 */
+  regenMul: 6,
+  /** 시설과 상호작용하는 거리 (칸) */
+  useRange: 1.8,
 };
 
 export const FOG = {

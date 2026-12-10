@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
+import { Game } from '../game/state';
 import { generateAllTextures } from '../render/textures';
 
-/** 텍스처를 만들고 게임 장면을 시작한다 */
+/** 텍스처를 만들고 저장을 불러온 뒤 캐릭터 선택 화면으로 */
 export class BootScene extends Phaser.Scene {
   constructor() {
     super('Boot');
@@ -9,6 +10,6 @@ export class BootScene extends Phaser.Scene {
 
   create(): void {
     generateAllTextures(this);
-    this.scene.start('Field');
+    void Game.load().then(() => this.scene.start('Title'));
   }
 }

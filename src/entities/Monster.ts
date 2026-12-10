@@ -1,9 +1,11 @@
-// 몬스터: 상태(배회/추격/공격 준비/귀환/사망)와 그림.
+// 몬스터: 상태(배회/추격/공격/귀환/공포/패턴/사망)와 그림.
+// 유형별 행동: 근접·고속·탱커(붙어서 때림), 원거리·마법(거리 유지하며 투사체),
+// 소환사(졸개 소환), 뮤턴트(죽으면 폭발), 준보스·보스(예고 후 패턴).
 // [ONLINE] 파티 플레이에서는 몹 상태를 서버가 관리하고, 클라이언트는 받은 위치를 그리기만 한다.
 
 import Phaser from 'phaser';
 import { FEEL } from '../data/feel';
-import { MONSTER_SCALING, type MonsterData } from '../data/monsters';
+import { MONSTER_SCALING, type BossPatternId, type MonsterData } from '../data/monsters';
 import { moveWithCollision, type Grid } from '../core/collision';
 import type { FlowField } from '../core/flowfield';
 import { randRange, type Rng } from '../core/rng';
@@ -13,16 +15,33 @@ import { depthOf, isoX, isoY, worldDirToScreen } from '../render/iso';
 import { LAYER } from '../render/layers';
 import { TEX } from '../render/textures';
 
-type MonsterState = 'idle' | 'chase' | 'windup' | 'recover' | 'return' | 'flee' | 'dead';
+type MonsterState = 'idle' | 'chase' | 'windup' | 'recover' | 'return' | 'flee' | 'pattern' | 'dead';
+
+export interface PatternMotion {
+  fx: number;
+  fy: number;
+  tx: number;
+  ty: number;
+  delay: number;
+  dur: number;
+  t: number;
+  /** 뛰어오르는 동작 (도약) */
+  arc: boolean;
+}
 
 export interface MonsterWorld {
   grid: Grid;
   flow: FlowField;
   rng: Rng;
   player: Vec2 & { radius: number; alive: boolean };
-  /** 몬스터 공격이 플레이어에게 닿았을 때 */
+  /** 근접 공격이 닿았을 때 */
   onMonsterAttack(m: Monster): void;
-  /** 같은 무리 깨우기 */
+  /** 원거리·마법 공격 발사 */
+  onRangedAttack(m: Monster): void;
+  /** 소환 */
+  onSummon(m: Monster): void;
+  /** 준보스·보스 패턴 시작. 걸리는 시간과 (있다면) 이동을 돌려준다 */
+  onPattern(m: Monster, id: BossPatternId): { duration: number; motion?: PatternMotion };
   alertPack(m: Monster): void;
 }
 
@@ -32,7 +51,6 @@ export class Monster implements Targetable {
   y = 0;
   radius = 0.3;
   alive = false;
-  /** 풀에서 사용 중인지 (시체 상태 포함) */
   inUse = false;
   hp = 1;
   maxHp = 1;
@@ -44,11 +62,20 @@ export class Monster implements Targetable {
   damageMin = 1;
   damageMax = 1;
   expValue = 1;
+  /** 소환한 몬스터 (소환사·보스) */
+  summoner: Monster | null = null;
+  /** 준보스·보스 식별용 */
+  tag = '';
+  /** 잠자기 (멀리 있어서 업데이트 생략) */
+  asleep = false;
 
   private state: MonsterState = 'idle';
   private stateT = 0;
   private wander: Vec2 | null = null;
   private attackCd = 0;
+  private summonT = 0;
+  private patternT = 0;
+  private motion: PatternMotion | null = null;
   private kbx = 0;
   private kby = 0;
   private flashT = 0;
@@ -56,17 +83,28 @@ export class Monster implements Targetable {
   private animT = Math.random() * 10;
   private corpseT = 0;
   private facingLeft = false;
+  private lift = 0;
 
   private body: Phaser.GameObjects.Image;
   private shadow: Phaser.GameObjects.Image;
+  private aura: Phaser.GameObjects.Image;
   private hpBg: Phaser.GameObjects.Rectangle;
   private hpFill: Phaser.GameObjects.Rectangle;
 
   constructor(scene: Phaser.Scene) {
     this.shadow = scene.add.image(0, 0, TEX.shadow).setDepth(LAYER.shadow).setVisible(false);
+    this.aura = scene.add.image(0, 0, TEX.aura).setDepth(LAYER.shadow + 1).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
     this.body = scene.add.image(0, 0, TEX.ghoul).setVisible(false);
     this.hpBg = scene.add.rectangle(0, 0, 40, 5, 0x000000, 0.8).setVisible(false);
     this.hpFill = scene.add.rectangle(0, 0, 38, 3, 0xb01818, 1).setOrigin(0, 0.5).setVisible(false);
+  }
+
+  get rank() {
+    return this.data.rank;
+  }
+
+  get isBossLike(): boolean {
+    return this.data.rank !== 'normal';
   }
 
   spawn(data: MonsterData, x: number, y: number, pointIndex: number, level: number): void {
@@ -84,38 +122,47 @@ export class Monster implements Targetable {
     this.pointIndex = pointIndex;
     this.alive = true;
     this.inUse = true;
+    this.asleep = false;
+    this.summoner = null;
+    this.tag = '';
     this.state = 'idle';
     this.stateT = Math.random() * 2;
     this.wander = null;
     this.attackCd = 0;
+    this.summonT = data.summon ? data.summon.interval * 0.3 : 0;
+    this.patternT = (data.patternInterval ?? 3) * 0.6;
+    this.motion = null;
     this.kbx = this.kby = 0;
     this.flashT = 0;
     this.stunT = 0;
-    const key = data.id === 'wolf' ? TEX.wolf : TEX.ghoul;
-    this.body
-      .setTexture(key)
-      .setOrigin(0.5, 0.95)
-      .setVisible(true)
-      .setAlpha(0)
-      .setRotation(0)
-      .clearTint();
-    this.shadow.setVisible(true).setScale(data.id === 'wolf' ? 1.1 : 1, 1);
+    this.lift = 0;
+    this.body.setTexture(data.texture).setOrigin(0.5, 0.95).setVisible(true).setAlpha(0).setRotation(0).setScale(data.scale);
+    this.applyBaseTint();
+    const shadowScale = Math.max(1, this.radius / 0.34);
+    this.shadow.setVisible(true).setScale(shadowScale * 1.05, shadowScale);
+    this.aura.setVisible(this.isBossLike).setTint(data.rank === 'boss' ? 0xff3010 : 0xc03020).setScale(this.radius * 1.6, this.radius * 1.6);
     this.hpBg.setVisible(false);
     this.hpFill.setVisible(false);
   }
 
+  private applyBaseTint(): void {
+    if (this.data.tint) this.body.setTint(this.data.tint);
+    else this.body.clearTint();
+  }
 
-  /** 피해를 받음. 죽으면 true */
   takeHit(amount: number, kbDir: Vec2, kbSpeed: number, stun: number): boolean {
     if (!this.alive) return false;
     this.hp -= amount;
     this.flashT = FEEL.flashTime;
-    const k = kbSpeed * (1 - this.data.knockbackResist);
-    this.kbx += kbDir.x * k;
-    this.kby += kbDir.y * k;
-    this.stunT = Math.max(this.stunT, stun);
+    const resist = this.data.knockbackResist;
+    if (this.state !== 'pattern') {
+      const k = kbSpeed * (1 - resist);
+      this.kbx += kbDir.x * k;
+      this.kby += kbDir.y * k;
+      // 준보스·보스는 기절이 짧다
+      this.stunT = Math.max(this.stunT, stun * (this.isBossLike ? 0.25 : 1));
+    }
     if (this.state === 'windup') {
-      // 맞으면 공격 준비가 끊김
       this.state = 'recover';
       this.stateT = 0.25;
     }
@@ -127,9 +174,8 @@ export class Monster implements Targetable {
     return false;
   }
 
-  /** 공포: 플레이어에게서 달아난다 */
   fear(duration: number): void {
-    if (!this.alive) return;
+    if (!this.alive || this.isBossLike) return;
     this.state = 'flee';
     this.stateT = duration;
   }
@@ -141,11 +187,12 @@ export class Monster implements Targetable {
   private die(): void {
     this.alive = false;
     this.state = 'dead';
-    this.corpseT = FEEL.corpseLife;
+    this.corpseT = this.isBossLike ? FEEL.corpseLife * 3 : FEEL.corpseLife;
     this.hp = 0;
+    this.motion = null;
     this.hpBg.setVisible(false);
     this.hpFill.setVisible(false);
-    // 시체: 쓰러진 모양으로 어둡게
+    this.aura.setVisible(false);
     this.body
       .setTint(0x5a3030)
       .setRotation(this.facingLeft ? -1.35 : 1.35)
@@ -169,8 +216,9 @@ export class Monster implements Targetable {
     this.flashT -= dt;
     this.attackCd -= dt;
     this.stateT -= dt;
+    this.summonT -= dt;
+    this.patternT -= dt;
 
-    // 넉백 이동
     if (Math.abs(this.kbx) + Math.abs(this.kby) > 0.01) {
       moveWithCollision(w.grid, this, this.kbx * dt, this.kby * dt, this.radius);
       const f = Math.max(0, 1 - FEEL.knockbackFriction * dt);
@@ -184,56 +232,96 @@ export class Monster implements Targetable {
     const p = w.player;
     const dPlayer = dist(this, p);
     const reach = this.data.attackRange + p.radius + this.radius;
+    const d = this.data;
+
+    if (this.state === 'pattern') {
+      this.updatePattern(dt, w);
+      this.render(false);
+      return;
+    }
 
     if (this.stunT > 0) {
       this.stunT -= dt;
     } else {
       switch (this.state) {
         case 'idle': {
-          if (p.alive && dPlayer < this.data.aggroRange) {
+          if (p.alive && dPlayer < d.aggroRange) {
             this.state = 'chase';
             w.alertPack(this);
             break;
           }
-          // 집 근처 배회
+          if (this.isBossLike) break; // 준보스·보스는 자리를 지킨다
           if (this.stateT <= 0) {
             this.stateT = randRange(w.rng, 2, 5);
-            this.wander =
-              w.rng.next() < 0.6
-                ? { x: this.homeX + randRange(w.rng, -3, 3), y: this.homeY + randRange(w.rng, -3, 3) }
-                : null;
+            this.wander = w.rng.next() < 0.6 ? { x: this.homeX + randRange(w.rng, -3, 3), y: this.homeY + randRange(w.rng, -3, 3) } : null;
           }
           if (this.wander && dist(this, this.wander) > 0.3) {
-            const d = normalize(this.wander.x - this.x, this.wander.y - this.y);
-            moveX = d.x;
-            moveY = d.y;
-            speed *= this.data.wanderSpeedMul;
+            const n = normalize(this.wander.x - this.x, this.wander.y - this.y);
+            moveX = n.x;
+            moveY = n.y;
+            speed *= d.wanderSpeedMul;
           }
           break;
         }
         case 'chase': {
-          if (!p.alive || dist(this, { x: this.homeX, y: this.homeY }) > this.data.leashRange) {
+          if (!p.alive || dist(this, { x: this.homeX, y: this.homeY }) > d.leashRange) {
             this.state = 'return';
+            break;
+          }
+          // 준보스·보스 패턴
+          if (d.patterns && this.patternT <= 0 && dPlayer < d.aggroRange + 4) {
+            this.startPattern(w);
+            break;
+          }
+          // 소환사: 졸개 소환
+          if (d.summon && this.summonT <= 0) {
+            this.summonT = d.summon.interval;
+            this.state = 'windup';
+            this.stateT = d.attackWindup;
+            this.pendingSummon = true;
+            break;
+          }
+          if (d.ranged) {
+            // 거리 유지: 너무 가까우면 물러나고, 멀면 다가간다
+            if (dPlayer < d.ranged.preferDist - 1.5) {
+              const n = normalize(this.x - p.x, this.y - p.y);
+              moveX = n.x;
+              moveY = n.y;
+              speed *= 0.8;
+            } else if (dPlayer > d.attackRange) {
+              const v = this.chaseDir(w);
+              moveX = v.x;
+              moveY = v.y;
+            }
+            if (dPlayer <= d.attackRange && this.attackCd <= 0) {
+              this.state = 'windup';
+              this.stateT = d.attackWindup;
+            }
             break;
           }
           if (dPlayer <= reach) {
             if (this.attackCd <= 0) {
               this.state = 'windup';
-              this.stateT = this.data.attackWindup;
+              this.stateT = d.attackWindup;
             }
             break;
           }
-          const step = w.flow.distanceAt(this.x, this.y) > 1 ? w.flow.nextStep(this.x, this.y) : null;
-          const tgt = step ?? p;
-          const d = normalize(tgt.x - this.x, tgt.y - this.y);
-          moveX = d.x;
-          moveY = d.y;
+          const v = this.chaseDir(w);
+          moveX = v.x;
+          moveY = v.y;
           break;
         }
         case 'windup': {
           if (this.stateT <= 0) {
-            if (p.alive && dPlayer <= reach + 0.35) w.onMonsterAttack(this);
-            this.attackCd = this.data.attackInterval;
+            if (this.pendingSummon) {
+              this.pendingSummon = false;
+              w.onSummon(this);
+            } else if (d.ranged) {
+              if (p.alive) w.onRangedAttack(this);
+            } else if (p.alive && dPlayer <= reach + 0.35) {
+              w.onMonsterAttack(this);
+            }
+            this.attackCd = d.attackInterval;
             this.state = 'recover';
             this.stateT = 0.2;
           }
@@ -244,9 +332,9 @@ export class Monster implements Targetable {
             this.state = 'chase';
             break;
           }
-          const d = normalize(this.x - p.x, this.y - p.y);
-          moveX = d.x;
-          moveY = d.y;
+          const n = normalize(this.x - p.x, this.y - p.y);
+          moveX = n.x;
+          moveY = n.y;
           speed *= 0.9;
           break;
         }
@@ -261,9 +349,9 @@ export class Monster implements Targetable {
             this.hp = this.maxHp;
             break;
           }
-          const d = normalize(home.x - this.x, home.y - this.y);
-          moveX = d.x;
-          moveY = d.y;
+          const n = normalize(home.x - this.x, home.y - this.y);
+          moveX = n.x;
+          moveY = n.y;
           this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.2 * dt);
           break;
         }
@@ -274,15 +362,66 @@ export class Monster implements Targetable {
       moveWithCollision(w.grid, this, moveX * speed * dt, moveY * speed * dt, this.radius);
       const sd = worldDirToScreen(moveX, moveY);
       if (Math.abs(sd.x) > 0.1) this.facingLeft = sd.x < 0;
-    } else if (this.state === 'windup' || this.state === 'chase') {
+    }
+    if (this.state === 'windup' || (this.state === 'chase' && moveX === 0 && moveY === 0)) {
       const sd = worldDirToScreen(p.x - this.x, p.y - this.y);
       if (Math.abs(sd.x) > 0.1) this.facingLeft = sd.x < 0;
     }
-
     this.render(moveX !== 0 || moveY !== 0);
   }
 
-  /** 겹친 몹끼리 밀어내기 */
+  private pendingSummon = false;
+
+  private chaseDir(w: MonsterWorld): Vec2 {
+    const step = w.flow.distanceAt(this.x, this.y) > 1 ? w.flow.nextStep(this.x, this.y) : null;
+    const tgt = step ?? w.player;
+    return normalize(tgt.x - this.x, tgt.y - this.y);
+  }
+
+  private startPattern(w: MonsterWorld): void {
+    const list = this.data.patterns!;
+    const total = list.reduce((s, p) => s + p.weight, 0);
+    let r = w.rng.next() * total;
+    let id = list[0].id;
+    for (const p of list) {
+      r -= p.weight;
+      if (r < 0) {
+        id = p.id;
+        break;
+      }
+    }
+    const res = w.onPattern(this, id);
+    this.state = 'pattern';
+    this.stateT = res.duration;
+    this.motion = res.motion ?? null;
+    this.patternT = this.data.patternInterval ?? 3;
+    const sd = worldDirToScreen(w.player.x - this.x, w.player.y - this.y);
+    if (Math.abs(sd.x) > 0.1) this.facingLeft = sd.x < 0;
+  }
+
+  private updatePattern(dt: number, w: MonsterWorld): void {
+    const m = this.motion;
+    if (m) {
+      m.t += dt;
+      const t = Math.max(0, Math.min(1, (m.t - m.delay) / m.dur));
+      if (m.t >= m.delay) {
+        const nx = m.fx + (m.tx - m.fx) * t;
+        const ny = m.fy + (m.ty - m.fy) * t;
+        moveWithCollision(w.grid, this, nx - this.x, ny - this.y, this.radius);
+        this.lift = m.arc ? Math.sin(t * Math.PI) * 60 : 0;
+      }
+      if (t >= 1) {
+        this.motion = null;
+        this.lift = 0;
+      }
+    }
+    if (this.stateT <= 0) {
+      this.state = 'chase';
+      this.motion = null;
+      this.lift = 0;
+    }
+  }
+
   separate(other: Monster): void {
     const dx = other.x - this.x;
     const dy = other.y - this.y;
@@ -293,64 +432,96 @@ export class Monster implements Targetable {
     const push = (min - d) * 0.5;
     const nx = dx / d;
     const ny = dy / d;
-    this.x -= nx * push;
-    this.y -= ny * push;
-    other.x += nx * push;
-    other.y += ny * push;
+    // 무거운 쪽은 덜 밀린다
+    const wa = this.data.knockbackResist >= 0.8 ? 0.15 : 1;
+    const wb = other.data.knockbackResist >= 0.8 ? 0.15 : 1;
+    this.x -= nx * push * wa;
+    this.y -= ny * push * wa;
+    other.x += nx * push * wb;
+    other.y += ny * push * wb;
   }
 
   private render(moving: boolean): void {
     const sx = isoX(this.x, this.y);
     const sy = isoY(this.x, this.y);
+    const s = this.data.scale;
     this.shadow.setPosition(sx, sy);
+    if (this.aura.visible) this.aura.setPosition(sx, sy).setAlpha(0.5 + Math.sin(this.animT * 3) * 0.2);
     let bob = 0;
     let scaleY = 1;
     let lean = 0;
-    if (this.state === 'windup') {
-      const t = 1 - Math.max(0, this.stateT) / this.data.attackWindup;
-      lean = (this.facingLeft ? 1 : -1) * 0.25 * t; // 뒤로 젖힘
+    if (this.state === 'windup' || this.state === 'pattern') {
+      const t = this.state === 'windup' ? 1 - Math.max(0, this.stateT) / this.data.attackWindup : 0.6 + Math.sin(this.animT * 20) * 0.1;
+      lean = (this.facingLeft ? 1 : -1) * 0.25 * t;
       scaleY = 1 + 0.08 * t;
     } else if (this.state === 'recover') {
       lean = (this.facingLeft ? -1 : 1) * 0.2;
     } else if (moving) {
-      const f = this.data.id === 'wolf' ? 16 : 9;
+      const f = this.data.archetype === 'fast' ? 16 : 9;
       bob = Math.abs(Math.sin(this.animT * f)) * 3;
       scaleY = 1 + Math.sin(this.animT * f * 2) * 0.03;
     } else {
       scaleY = 1 + Math.sin(this.animT * 2.5) * 0.02;
     }
-    const flip = this.data.id === 'wolf' ? this.facingLeft : !this.facingLeft;
+    const flip = this.data.texture === TEX.wolf ? this.facingLeft : !this.facingLeft;
     this.body
-      .setPosition(sx, sy - bob)
+      .setPosition(sx, sy - bob - this.lift)
       .setDepth(depthOf(this.x, this.y))
       .setFlipX(flip)
       .setRotation(lean)
-      .setScale(1, scaleY);
+      .setScale(s, s * scaleY);
     if (this.flashT > 0) this.body.setTintFill(0xffffff);
-    else this.body.clearTint();
+    else this.applyBaseTint();
 
-    if (this.hp < this.maxHp) {
-      const top = sy - this.body.height - 8;
+    // 일반 몹만 머리 위 체력바 (준보스·보스는 화면 위 큰 체력바)
+    if (this.hp < this.maxHp && !this.isBossLike) {
+      const top = sy - this.body.displayHeight - 8;
       const ratio = Math.max(0, this.hp / this.maxHp);
       this.hpBg.setPosition(sx, top).setDepth(this.body.depth + 1).setVisible(true);
-      this.hpFill
-        .setPosition(sx - 19, top)
-        .setSize(38 * ratio, 3)
-        .setDepth(this.body.depth + 2)
-        .setVisible(true);
+      this.hpFill.setPosition(sx - 19, top).setSize(38 * ratio, 3).setDepth(this.body.depth + 2).setVisible(true);
     } else {
       this.hpBg.setVisible(false);
       this.hpFill.setVisible(false);
     }
   }
 
+  /** 멀리 있어서 잠시 쉬게 할 때 그림 숨김/표시 */
+  setAsleep(v: boolean): void {
+    if (this.asleep === v || !this.alive) return;
+    this.asleep = v;
+    this.body.setVisible(!v);
+    this.shadow.setVisible(!v);
+    if (this.isBossLike) this.aura.setVisible(!v);
+    if (v) {
+      this.hpBg.setVisible(false);
+      this.hpFill.setVisible(false);
+      if (this.state !== 'idle') {
+        this.state = 'idle';
+        this.x = this.homeX;
+        this.y = this.homeY;
+        this.hp = this.maxHp;
+      }
+    }
+  }
+
   release(): void {
     this.inUse = false;
     this.alive = false;
+    this.asleep = false;
     this.body.setVisible(false);
     this.shadow.setVisible(false);
+    this.aura.setVisible(false);
     this.hpBg.setVisible(false);
     this.hpFill.setVisible(false);
+  }
+
+  /** 완전히 제거 (지역 이동 시) */
+  destroy(): void {
+    this.body.destroy();
+    this.shadow.destroy();
+    this.aura.destroy();
+    this.hpBg.destroy();
+    this.hpFill.destroy();
   }
 
   screenPos(): { sx: number; sy: number } {
@@ -358,6 +529,6 @@ export class Monster implements Targetable {
   }
 
   bodyHeight(): number {
-    return this.body.height;
+    return this.body.displayHeight;
   }
 }

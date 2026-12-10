@@ -5,6 +5,7 @@ import { FIST_DAMAGE, EQUIP_SLOT_KEYS } from '../data/items';
 import { PLAYER_BASE, STAT_EFFECTS } from '../data/player';
 import type { LearnableSkillId } from '../data/skills';
 import type { Character } from './character';
+import { enhanceMul } from './enhance';
 import { affixDef, affixValue, type Item } from './items';
 import { skillValues, type SkillMods } from './skillcalc';
 
@@ -105,11 +106,12 @@ export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats
   );
 
   let armorDef = 0;
-  for (const it of items) if (it?.defense) armorDef += it.defense; // [Phase 3] 강화 배율 적용 예정
+  for (const it of items) if (it?.defense) armorDef += it.defense * enhanceMul(it.enhance);
   const defense = Math.round((PLAYER_BASE.defense + dex * E.dexDefense + armorDef + g('defFlat')) * (1 + g('defPct') / 100));
 
   const weapon = c.equipment.weapon;
   const wd = weapon?.damage ?? FIST_DAMAGE;
+  const wMul = weapon ? enhanceMul(weapon.enhance) : 1;
 
   const atkSpdPct = g('atkSpd') + dex * E.dexAtkSpdPct + buffs.atkSpdPct;
 
@@ -123,8 +125,8 @@ export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats
     maxHp,
     maxMana,
     defense,
-    weaponMin: wd.min,
-    weaponMax: wd.max,
+    weaponMin: wd.min * wMul,
+    weaponMax: wd.max * wMul,
     atkFlat: g('atkFlat'),
     magFlat: g('magFlat'),
     physStatPct: str * E.strPhysicalPct,
