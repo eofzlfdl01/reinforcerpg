@@ -1,0 +1,42 @@
+// 화면·카메라·쿼터뷰 관련 수치
+
+export const DISPLAY = {
+  /** 게임 논리 해상도의 세로 크기. 가로는 폰 화면 비율에 맞춰 자동 계산. */
+  logicalHeight: 720,
+  minAspect: 1.33,
+  maxAspect: 2.4,
+  backgroundColor: '#050405',
+  /** 디버그용 FPS 표시 */
+  showFps: true,
+};
+
+/** 쿼터뷰(아이소메트릭) 타일 크기. 월드 1칸 = 캐릭터 크기 1. */
+export const ISO = {
+  tileWidth: 72,
+  tileHeight: 36,
+};
+
+export const CAMERA = {
+  /** 카메라가 캐릭터를 따라가는 부드러움 (0~1, 클수록 빨리 따라감) */
+  followLerp: 0.12,
+};
+
+export const LIGHTING = {
+  /** 어둠의 짙기 (0=밝음, 1=완전 암흑) */
+  darkness: 0.94,
+  /** 캐릭터 횃불 반경 (화면 픽셀) */
+  torchRadius: 380,
+  /** 횃불 깜빡임 정도 (0~1) */
+  torchFlicker: 0.04,
+  /** 바닥 아이템·강화석의 자체 발광 반경 */
+  itemGlowRadius: 70,
+  stoneGlowRadius: 110,
+  /** 스킬 이펙트 발광 반경 */
+  effectGlowRadius: 160,
+};
+
+export const FOG = {
+  count: 14,
+  alpha: 0.07,
+  driftSpeed: 0.25, // 월드 단위/초
+};

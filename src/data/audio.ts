@@ -1,0 +1,15 @@
+// 효과음 볼륨 (0~1). Phase 1은 코드로 만든 임시 효과음. Phase 4에서 정식 사운드로 교체.
+
+export const AUDIO = {
+  master: 0.55,
+  hit: 0.5,
+  heavyHit: 0.8,
+  whirl: 0.25,
+  swing: 0.25,
+  gold: 0.35,
+  stone: 0.5,
+  itemDrop: 0.35,
+  pickup: 0.4,
+  playerHurt: 0.5,
+  monsterDeath: 0.4,
+};

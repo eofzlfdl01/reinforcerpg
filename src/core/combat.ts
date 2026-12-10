@@ -1,0 +1,63 @@
+// 전투 계산 (설계서 5장). 화면과 무관한 순수 로직.
+// [ONLINE] 온라인 파티 플레이 시 피해 계산은 서버(또는 호스트)에서 확정해야 한다.
+
+import { COMBAT } from '../data/combat';
+import { chance, randRange, type Rng } from './rng';
+
+export interface AttackInput {
+  /** 무기 기본 피해 범위 */
+  weaponMin: number;
+  weaponMax: number;
+  /** 강화 배율 (Phase 3). 기본 1 */
+  enhanceMul: number;
+  /** 고정 추가 피해 (아이템 옵션) */
+  flatBonus: number;
+  /** 스탯 보너스 % (예: 힘 25 → 25) */
+  statBonusPct: number;
+  /** 옵션 피해 증가 % */
+  optionPct: number;
+  /** 스킬 배율 */
+  skillMul: number;
+  attackerLevel: number;
+  /** 물리 공격인지 (강타는 물리만) */
+  physical: boolean;
+  /** 강타 확률 0~1 */
+  crushingChance: number;
+}
+
+export interface DefenderInput {
+  defense: number;
+}
+
+export interface DamageResult {
+  amount: number;
+  crushing: boolean;
+}
+
+/** 방어 감쇠 = 1 - 방어 / (방어 + 상수 × 공격자 레벨) */
+export function defenseMultiplier(defense: number, attackerLevel: number): number {
+  const d = Math.max(0, defense);
+  return 1 - d / (d + COMBAT.defenseConstant * Math.max(1, attackerLevel));
+}
+
+export function computeDamage(atk: AttackInput, def: DefenderInput, rng: Rng): DamageResult {
+  const base = randRange(rng, atk.weaponMin, atk.weaponMax) * atk.enhanceMul + atk.flatBonus;
+  const bonus = 1 + (atk.statBonusPct + atk.optionPct) / 100;
+  const crushing = atk.physical && atk.crushingChance > 0 && chance(rng, atk.crushingChance);
+  const effectiveDefense = crushing ? def.defense * (1 - COMBAT.crushingDefenseIgnore) : def.defense;
+  let amount = base * bonus * atk.skillMul * defenseMultiplier(effectiveDefense, atk.attackerLevel);
+  if (crushing) amount *= COMBAT.crushingDamageMul;
+  return { amount: Math.max(COMBAT.minDamage, Math.round(amount)), crushing };
+}
+
+/** 몬스터 → 플레이어 등 단순 공격 */
+export function computeSimpleDamage(
+  min: number,
+  max: number,
+  attackerLevel: number,
+  defense: number,
+  rng: Rng,
+): number {
+  const raw = randRange(rng, min, max) * defenseMultiplier(defense, attackerLevel);
+  return Math.max(COMBAT.minDamage, Math.round(raw));
+}

@@ -1,0 +1,141 @@
+// 나무·바위·바닥 장식 렌더링. 수천 개를 다 만들지 않고,
+// 화면 근처에 있는 것만 이미지를 빌려 쓰고(풀링) 화면 밖으로 나가면 반납한다.
+
+import Phaser from 'phaser';
+import type { MapDecor, MapProp } from '../core/mapgen';
+import { isoX, isoY } from './iso';
+import { LAYER } from './layers';
+import { TEX } from './textures';
+
+interface Placed {
+  key: string;
+  sx: number;
+  sy: number;
+  scale: number;
+  originY: number;
+  depth: number;
+  flipX: boolean;
+  alpha: number;
+}
+
+const BUCKET = 256; // 화면 픽셀 단위 격자 크기
+const MARGIN = 220; // 화면 밖 여유 (큰 나무가 잘리지 않게)
+
+export class PropRenderer {
+  private items: Placed[] = [];
+  private buckets = new Map<string, number[]>();
+  private active = new Map<number, Phaser.GameObjects.Image>();
+  private pool: Phaser.GameObjects.Image[] = [];
+  private lastX = Infinity;
+  private lastY = Infinity;
+
+  constructor(private scene: Phaser.Scene, props: MapProp[], decor: MapDecor[]) {
+    for (const p of props) {
+      let key: string;
+      let originY = 0.95;
+      switch (p.kind) {
+        case 'tree':
+          key = TEX.tree(p.variant);
+          break;
+        case 'deadTree':
+          key = TEX.deadTree(p.variant);
+          break;
+        case 'rock':
+          key = TEX.rock(p.variant);
+          originY = 0.7;
+          break;
+        default:
+          key = TEX.stump;
+          originY = 0.8;
+      }
+      const sx = isoX(p.x, p.y);
+      const sy = isoY(p.x, p.y);
+      this.add({ key, sx, sy, scale: p.scale, originY, depth: sy, flipX: p.variant % 2 === 1, alpha: 1 });
+    }
+    for (const d of decor) {
+      let key: string;
+      switch (d.kind) {
+        case 'grass':
+          key = TEX.grass(d.variant);
+          break;
+        case 'bones':
+          key = TEX.bones(d.variant);
+          break;
+        case 'blood':
+          key = TEX.bloodDecal(d.variant);
+          break;
+        default:
+          key = TEX.pebbles;
+      }
+      const sx = isoX(d.x, d.y);
+      const sy = isoY(d.x, d.y);
+      this.add({ key, sx, sy, scale: 1, originY: 0.5, depth: LAYER.decor, flipX: d.variant >= 2, alpha: d.kind === 'blood' ? 0.7 : 1 });
+    }
+  }
+
+  private add(p: Placed) {
+    const i = this.items.length;
+    this.items.push(p);
+    const k = `${Math.floor(p.sx / BUCKET)},${Math.floor(p.sy / BUCKET)}`;
+    let b = this.buckets.get(k);
+    if (!b) this.buckets.set(k, (b = []));
+    b.push(i);
+  }
+
+  /** 캐릭터를 가리는 앞쪽 나무는 반투명하게 */
+  fadeOccluders(px: number, py: number): void {
+    for (const [i, img] of this.active) {
+      const p = this.items[i];
+      if (p.depth < 0) continue; // 바닥 장식
+      const occludes =
+        p.depth > py && Math.abs(p.sx - px) < 45 * p.scale && py > p.sy - img.displayHeight * p.originY;
+      const target = occludes ? 0.35 : p.alpha;
+      if (img.alpha !== target) img.setAlpha(Phaser.Math.Linear(img.alpha, target, 0.25));
+    }
+  }
+
+  cull(view: Phaser.Geom.Rectangle): void {
+    // 카메라가 조금 움직였을 땐 생략
+    if (Math.abs(view.x - this.lastX) < 24 && Math.abs(view.y - this.lastY) < 24) return;
+    this.lastX = view.x;
+    this.lastY = view.y;
+
+    const x0 = view.x - MARGIN;
+    const y0 = view.y - MARGIN;
+    const x1 = view.right + MARGIN;
+    const y1 = view.bottom + MARGIN * 1.5;
+    const visible = new Set<number>();
+    for (let by = Math.floor(y0 / BUCKET); by <= Math.floor(y1 / BUCKET); by++) {
+      for (let bx = Math.floor(x0 / BUCKET); bx <= Math.floor(x1 / BUCKET); bx++) {
+        const b = this.buckets.get(`${bx},${by}`);
+        if (!b) continue;
+        for (const i of b) {
+          const p = this.items[i];
+          if (p.sx >= x0 && p.sx <= x1 && p.sy >= y0 && p.sy <= y1) visible.add(i);
+        }
+      }
+    }
+    for (const [i, img] of this.active) {
+      if (!visible.has(i)) {
+        img.setVisible(false);
+        this.pool.push(img);
+        this.active.delete(i);
+      }
+    }
+    for (const i of visible) {
+      if (this.active.has(i)) continue;
+      const p = this.items[i];
+      const img = this.pool.pop() ?? this.scene.add.image(0, 0, p.key);
+      img
+        .setTexture(p.key)
+        .setPosition(p.sx, p.sy)
+        .setOrigin(0.5, p.originY)
+        .setScale(p.scale)
+        .setFlipX(p.flipX)
+        .setAlpha(p.alpha)
+        .setDepth(p.depth)
+        .setVisible(true);
+      this.active.set(i, img);
+    }
+  }
+}

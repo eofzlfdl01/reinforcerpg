@@ -1,0 +1,176 @@
+// 바닥에 떨어진 골드·아이템·강화석.
+// 골드는 가까이 가면 자동으로 빨려와 습득, 아이템·강화석은 이름 라벨을 눌러서 줍는다.
+// [ONLINE] 파티 플레이 시 바닥 아이템 목록과 "누가 주웠는지"는 서버가 확정해야 한다.
+
+import Phaser from 'phaser';
+import { LIGHTING } from '../data/display';
+import { DROPS } from '../data/drops';
+import { ENHANCE_STONE, GRADES } from '../data/items';
+import type { DropResult, DroppedItem } from '../core/drops';
+import { randRange, type Rng } from '../core/rng';
+import { isoX, isoY } from '../render/iso';
+import { LAYER } from '../render/layers';
+import type { Lighting } from '../render/lighting';
+import { TEX } from '../render/textures';
+
+export interface GroundEntry {
+  id: number;
+  drop: DropResult;
+  x: number;
+  y: number;
+  life: number;
+  img: Phaser.GameObjects.Image;
+  label: Phaser.GameObjects.Text | null;
+  /** 떨어지는 연출 */
+  popT: number;
+  magnet: boolean;
+}
+
+export interface PickupHandlers {
+  onGold(amount: number): void;
+  onItem(item: DroppedItem): void;
+  onStone(count: number): void;
+}
+
+function itemTexture(item: DroppedItem): string {
+  if (item.slot === 'weapon') return TEX.itemWeapon;
+  if (item.slot === 'amulet' || item.slot === 'ring') return TEX.itemJewel;
+  return TEX.itemArmor;
+}
+
+export class GroundItems {
+  private entries: GroundEntry[] = [];
+  private nextId = 1;
+
+  constructor(private scene: Phaser.Scene, private rng: Rng) {}
+
+  spawnDrops(drops: DropResult[], x: number, y: number): void {
+    for (const d of drops) {
+      const ox = x + randRange(this.rng, -0.7, 0.7);
+      const oy = y + randRange(this.rng, -0.7, 0.7);
+      let key: string = TEX.coin;
+      if (d.kind === 'item') key = itemTexture(d);
+      else if (d.kind === 'stone') key = TEX.stone;
+      const img = this.scene.add.image(isoX(ox, oy), isoY(ox, oy), key).setOrigin(0.5, 0.8);
+      if (d.kind === 'stone') img.setDepth(LAYER.glowOverDark); // 어둠 속에서도 혼자 빛남
+      let label: Phaser.GameObjects.Text | null = null;
+      if (d.kind !== 'gold') {
+        const color = d.kind === 'stone' ? ENHANCE_STONE.color : GRADES[d.grade].color;
+        const text = d.kind === 'stone' ? ENHANCE_STONE.name : d.name;
+        label = this.scene.add
+          .text(0, 0, text, {
+            fontFamily: 'serif',
+            fontSize: '18px',
+            color,
+            backgroundColor: 'rgba(8,6,6,0.82)',
+            padding: { x: 8, y: 4 },
+          })
+          .setOrigin(0.5, 1)
+          .setDepth(LAYER.label);
+      }
+      this.entries.push({ id: this.nextId++, drop: d, x: ox, y: oy, life: DROPS.groundItemLife, img, label, popT: 0, magnet: false });
+    }
+    this.layoutLabels();
+  }
+
+  /** 라벨이 겹치지 않게 위로 쌓기 */
+  private layoutLabels(): void {
+    const placed: Phaser.Geom.Rectangle[] = [];
+    const withLabels = this.entries.filter((e) => e.label).sort((a, b) => isoY(b.x, b.y) - isoY(a.x, a.y));
+    for (const e of withLabels) {
+      const l = e.label!;
+      const sx = isoX(e.x, e.y);
+      let sy = isoY(e.x, e.y) - 18;
+      let rect = new Phaser.Geom.Rectangle(sx - l.width / 2, sy - l.height, l.width, l.height);
+      for (let guard = 0; guard < 20 && placed.some((p) => Phaser.Geom.Intersects.RectangleToRectangle(p, rect)); guard++) {
+        sy -= l.height + 2;
+        rect = new Phaser.Geom.Rectangle(sx - l.width / 2, sy - l.height, l.width, l.height);
+      }
+      placed.push(rect);
+      l.setPosition(sx, sy);
+    }
+  }
+
+  /** 화면(월드 픽셀) 좌표로 라벨을 눌렀는지 확인 */
+  labelAt(wx: number, wy: number): GroundEntry | null {
+    // 약간 넉넉한 터치 영역
+    const pad = 8;
+    for (let i = this.entries.length - 1; i >= 0; i--) {
+      const e = this.entries[i];
+      const l = e.label;
+      if (!l || !l.visible) continue;
+      const b = l.getBounds();
+      if (wx >= b.x - pad && wx <= b.right + pad && wy >= b.y - pad && wy <= b.bottom + pad) return e;
+    }
+    return null;
+  }
+
+  has(entry: GroundEntry): boolean {
+    return this.entries.includes(entry);
+  }
+
+  pickUp(entry: GroundEntry, h: PickupHandlers): void {
+    const i = this.entries.indexOf(entry);
+    if (i < 0) return;
+    const d = entry.drop;
+    if (d.kind === 'gold') h.onGold(d.amount);
+    else if (d.kind === 'stone') h.onStone(d.count);
+    else h.onItem(d);
+    this.remove(i);
+  }
+
+  private remove(i: number): void {
+    const e = this.entries[i];
+    e.img.destroy();
+    e.label?.destroy();
+    this.entries.splice(i, 1);
+    this.layoutLabels();
+  }
+
+  update(dt: number, px: number, py: number, alive: boolean, lighting: Lighting, h: PickupHandlers, time: number): void {
+    for (let i = this.entries.length - 1; i >= 0; i--) {
+      const e = this.entries[i];
+      e.life -= dt;
+      if (e.life <= 0) {
+        this.remove(i);
+        continue;
+      }
+      // 골드 자동 습득
+      if (e.drop.kind === 'gold' && alive && e.popT >= 0.3) {
+        const dx = px - e.x;
+        const dy = py - e.y;
+        const d = Math.hypot(dx, dy);
+        if (d < DROPS.goldPickupRadius) e.magnet = true;
+        if (e.magnet) {
+          const step = Math.min(d, DROPS.goldMagnetSpeed * dt);
+          e.x += (dx / (d || 1)) * step;
+          e.y += (dy / (d || 1)) * step;
+          if (d < 0.35) {
+            this.pickUp(e, h);
+            continue;
+          }
+        }
+      }
+      // 떨어지는 연출: 살짝 튀어오름
+      e.popT += dt;
+      const hop = e.popT < 0.3 ? Math.sin((e.popT / 0.3) * Math.PI) * 26 : 0;
+      const sx = isoX(e.x, e.y);
+      const sy = isoY(e.x, e.y);
+      e.img.setPosition(sx, sy - hop);
+      if (e.drop.kind !== 'stone') e.img.setDepth(sy - 1);
+      if (e.drop.kind === 'stone') {
+        // 맥동하는 빛
+        const pulse = 0.75 + Math.sin(time * 4 + e.id) * 0.25;
+        e.img.setScale(1 + Math.sin(time * 4 + e.id) * 0.06);
+        lighting.addLight(sx, sy - 10, LIGHTING.stoneGlowRadius * pulse, 0.9);
+      } else if (e.drop.kind === 'item') {
+        lighting.addLight(sx, sy - 6, LIGHTING.itemGlowRadius, 0.5);
+      }
+    }
+  }
+
+  /** 걸어가서 줍기 위해 위치 확인 */
+  positionOf(entry: GroundEntry): { x: number; y: number } {
+    return { x: entry.x, y: entry.y };
+  }
+}
