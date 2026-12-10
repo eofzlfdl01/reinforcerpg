@@ -1,0 +1,166 @@
+// 캐릭터 최종 능력치 계산: 기본 스탯 + 레벨 + 장비 옵션 + 버프. 순수 로직.
+
+import type { StatKey } from '../data/affixes';
+import { FIST_DAMAGE, EQUIP_SLOT_KEYS } from '../data/items';
+import { PLAYER_BASE, STAT_EFFECTS } from '../data/player';
+import type { LearnableSkillId } from '../data/skills';
+import type { Character } from './character';
+import { affixDef, affixValue, type Item } from './items';
+import { skillValues, type SkillMods } from './skillcalc';
+
+export interface Buffs {
+  dmgPct: number;
+  atkSpdPct: number;
+  moveSpdPct: number;
+  crushingPct: number;
+}
+
+export const NO_BUFFS: Buffs = { dmgPct: 0, atkSpdPct: 0, moveSpdPct: 0, crushingPct: 0 };
+
+export interface DerivedStats {
+  str: number;
+  dex: number;
+  int: number;
+  vit: number;
+  maxHp: number;
+  maxMana: number;
+  defense: number;
+  /** 무기 피해 (맨손이면 주먹) */
+  weaponMin: number;
+  weaponMax: number;
+  /** 고정 추가 피해 */
+  atkFlat: number;
+  magFlat: number;
+  /** 스탯 보너스 % (힘 → 물리) */
+  physStatPct: number;
+  magStatPct: number;
+  /** 옵션 피해 증가 % (공격력% + 피해% + 버프) */
+  physOptionPct: number;
+  magOptionPct: number;
+  attacksPerSec: number;
+  atkSpdPct: number;
+  moveSpeed: number;
+  hpRegen: number;
+  manaRegen: number;
+  /** 강타 확률 0~1 */
+  crushing: number;
+  lifeStealPct: number;
+  manaStealPct: number;
+  resist: { fire: number; cold: number; light: number; poison: number };
+  goldFindPct: number;
+  magicFindPct: number;
+  classSkills: number;
+  skillBonus: Partial<Record<LearnableSkillId, number>>;
+  skillMods: SkillMods;
+}
+
+/** 장비 옵션 합계 */
+export function sumAffixes(items: (Item | null)[]): {
+  totals: Partial<Record<StatKey, number>>;
+  skillBonus: Partial<Record<LearnableSkillId, number>>;
+  skillMods: SkillMods;
+} {
+  const totals: Partial<Record<StatKey, number>> = {};
+  const skillBonus: Partial<Record<LearnableSkillId, number>> = {};
+  const skillMods: SkillMods = {};
+  for (const it of items) {
+    if (!it) continue;
+    for (const a of it.affixes) {
+      const d = affixDef(a.id);
+      const v = affixValue(a);
+      if (d.stat === 'skillLevel' && a.skill) {
+        skillBonus[a.skill] = (skillBonus[a.skill] ?? 0) + v;
+      } else if (d.stat === 'skillMod' && d.skill && d.param) {
+        const s = d.skill as LearnableSkillId;
+        const m = (skillMods[s] ??= {});
+        m[d.param] = (m[d.param] ?? 0) + v;
+      } else {
+        totals[d.stat] = (totals[d.stat] ?? 0) + v;
+      }
+    }
+  }
+  return { totals, skillBonus, skillMods };
+}
+
+export function equippedItems(c: Character): (Item | null)[] {
+  return EQUIP_SLOT_KEYS.map((k) => c.equipment[k]);
+}
+
+export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats {
+  const items = equippedItems(c);
+  const { totals: t, skillBonus, skillMods } = sumAffixes(items);
+  const g = (k: StatKey) => t[k] ?? 0;
+  const E = STAT_EFFECTS;
+
+  const str = c.stats.str + g('str');
+  const dex = c.stats.dex + g('dex');
+  const int = c.stats.int + g('int');
+  const vit = c.stats.vit + g('vit');
+
+  const maxHp = Math.round(
+    (PLAYER_BASE.baseHp + vit * E.vitHp + (c.level - 1) * PLAYER_BASE.hpPerLevel + g('hpFlat')) * (1 + g('hpPct') / 100),
+  );
+  const maxMana = Math.round(
+    (PLAYER_BASE.baseMana + int * E.intMana + (c.level - 1) * PLAYER_BASE.manaPerLevel + g('mpFlat')) * (1 + g('mpPct') / 100),
+  );
+
+  let armorDef = 0;
+  for (const it of items) if (it?.defense) armorDef += it.defense; // [Phase 3] 강화 배율 적용 예정
+  const defense = Math.round((PLAYER_BASE.defense + dex * E.dexDefense + armorDef + g('defFlat')) * (1 + g('defPct') / 100));
+
+  const weapon = c.equipment.weapon;
+  const wd = weapon?.damage ?? FIST_DAMAGE;
+
+  const atkSpdPct = g('atkSpd') + dex * E.dexAtkSpdPct + buffs.atkSpdPct;
+
+  // 패시브: 이중타격 강타 확률
+  const ds = effectiveSkillLevel(c, 'doubleStrike', skillBonus, g('classSkills'));
+  const passiveCrush = ds > 0 ? skillValues('doubleStrike', ds).p.passiveCrushing : 0;
+  const crushingPct = PLAYER_BASE.crushingPct + g('crushing') + passiveCrush + buffs.crushingPct;
+
+  return {
+    str, dex, int, vit,
+    maxHp,
+    maxMana,
+    defense,
+    weaponMin: wd.min,
+    weaponMax: wd.max,
+    atkFlat: g('atkFlat'),
+    magFlat: g('magFlat'),
+    physStatPct: str * E.strPhysicalPct,
+    magStatPct: int * E.intMagicPct,
+    physOptionPct: g('atkPct') + g('dmgPct') + buffs.dmgPct,
+    magOptionPct: g('magPct') + g('dmgPct') + buffs.dmgPct,
+    attacksPerSec: PLAYER_BASE.attacksPerSec * (1 + atkSpdPct / 100),
+    atkSpdPct,
+    moveSpeed: PLAYER_BASE.moveSpeed * (1 + (g('moveSpd') + buffs.moveSpdPct) / 100),
+    hpRegen: PLAYER_BASE.hpRegenPerSec + vit * E.vitHpRegen + g('hpRegen'),
+    manaRegen: PLAYER_BASE.manaRegenPerSec + int * E.intManaRegen + g('mpRegen'),
+    crushing: Math.min(0.75, crushingPct / 100),
+    lifeStealPct: g('lifeSteal'),
+    manaStealPct: g('manaSteal'),
+    resist: { fire: g('resFire'), cold: g('resCold'), light: g('resLight'), poison: g('resPoison') },
+    goldFindPct: g('goldFind'),
+    magicFindPct: g('magicFind'),
+    classSkills: g('classSkills'),
+    skillBonus,
+    skillMods,
+  };
+}
+
+/** 배운 레벨 + 아이템 보너스. 배우지 않은 스킬은 아이템이 있어도 0 */
+export function effectiveSkillLevel(
+  c: Character,
+  id: LearnableSkillId,
+  skillBonus: Partial<Record<LearnableSkillId, number>>,
+  classSkills: number,
+): number {
+  const learned = c.skills[id] ?? 0;
+  if (learned <= 0) return 0;
+  return learned + (skillBonus[id] ?? 0) + classSkills;
+}
+
+export function skillLevelOf(c: Character, s: DerivedStats, id: LearnableSkillId): number {
+  return effectiveSkillLevel(c, id, s.skillBonus, s.classSkills);
+}
+

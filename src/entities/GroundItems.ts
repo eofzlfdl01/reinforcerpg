@@ -6,7 +6,9 @@ import Phaser from 'phaser';
 import { LIGHTING } from '../data/display';
 import { DROPS } from '../data/drops';
 import { ENHANCE_STONE, GRADES } from '../data/items';
-import type { DropResult, DroppedItem } from '../core/drops';
+import type { DropResult } from '../core/drops';
+import type { Item } from '../core/items';
+import { POTIONS, type PotionKind } from '../data/potions';
 import { randRange, type Rng } from '../core/rng';
 import { isoX, isoY } from '../render/iso';
 import { LAYER } from '../render/layers';
@@ -28,11 +30,14 @@ export interface GroundEntry {
 
 export interface PickupHandlers {
   onGold(amount: number): void;
-  onItem(item: DroppedItem): void;
+  /** 가방이 가득 찼으면 false (바닥에 남는다) */
+  onItem(item: Item): boolean;
   onStone(count: number): void;
+  /** 벨트가 가득 찼으면 false */
+  onPotion(kind: PotionKind): boolean;
 }
 
-function itemTexture(item: DroppedItem): string {
+function itemTexture(item: Item): string {
   if (item.slot === 'weapon') return TEX.itemWeapon;
   if (item.slot === 'amulet' || item.slot === 'ring') return TEX.itemJewel;
   return TEX.itemArmor;
@@ -49,14 +54,16 @@ export class GroundItems {
       const ox = x + randRange(this.rng, -0.7, 0.7);
       const oy = y + randRange(this.rng, -0.7, 0.7);
       let key: string = TEX.coin;
-      if (d.kind === 'item') key = itemTexture(d);
+      if (d.kind === 'item') key = itemTexture(d.item);
       else if (d.kind === 'stone') key = TEX.stone;
+      else if (d.kind === 'potion') key = TEX.potion;
       const img = this.scene.add.image(isoX(ox, oy), isoY(ox, oy), key).setOrigin(0.5, 0.8);
       if (d.kind === 'stone') img.setDepth(LAYER.glowOverDark); // 어둠 속에서도 혼자 빛남
+      if (d.kind === 'potion') img.setTint(POTIONS[d.potion].colorNum);
       let label: Phaser.GameObjects.Text | null = null;
       if (d.kind !== 'gold') {
-        const color = d.kind === 'stone' ? ENHANCE_STONE.color : GRADES[d.grade].color;
-        const text = d.kind === 'stone' ? ENHANCE_STONE.name : d.name;
+        const color = d.kind === 'stone' ? ENHANCE_STONE.color : d.kind === 'potion' ? POTIONS[d.potion].color : GRADES[d.item.grade].color;
+        const text = d.kind === 'stone' ? ENHANCE_STONE.name : d.kind === 'potion' ? POTIONS[d.potion].name : d.item.name;
         label = this.scene.add
           .text(0, 0, text, {
             fontFamily: 'serif',
@@ -115,7 +122,9 @@ export class GroundItems {
     const d = entry.drop;
     if (d.kind === 'gold') h.onGold(d.amount);
     else if (d.kind === 'stone') h.onStone(d.count);
-    else h.onItem(d);
+    else if (d.kind === 'potion') {
+      if (!h.onPotion(d.potion)) return;
+    } else if (!h.onItem(d.item)) return;
     this.remove(i);
   }
 

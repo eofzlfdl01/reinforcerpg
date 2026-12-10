@@ -22,6 +22,8 @@ export const FIELD_MAP = {
   scatterDensity: 0.006,
   /** 바닥 장식(풀, 뼈) 밀도 */
   decorDensity: 0.05,
+  /** 몹 레벨: 시작 지점 근처 min, 가장 먼 곳 max */
+  monsterLevel: { min: 1, max: 8 },
   /** 지역 이름 */
   regionName: '타락한 숲',
   regionSubtitle: '제1장',

@@ -3,7 +3,7 @@
 
 import Phaser from 'phaser';
 import { FEEL } from '../data/feel';
-import type { MonsterData } from '../data/monsters';
+import { MONSTER_SCALING, type MonsterData } from '../data/monsters';
 import { moveWithCollision, type Grid } from '../core/collision';
 import type { FlowField } from '../core/flowfield';
 import { randRange, type Rng } from '../core/rng';
@@ -13,7 +13,7 @@ import { depthOf, isoX, isoY, worldDirToScreen } from '../render/iso';
 import { LAYER } from '../render/layers';
 import { TEX } from '../render/textures';
 
-type MonsterState = 'idle' | 'chase' | 'windup' | 'recover' | 'return' | 'dead';
+type MonsterState = 'idle' | 'chase' | 'windup' | 'recover' | 'return' | 'flee' | 'dead';
 
 export interface MonsterWorld {
   grid: Grid;
@@ -40,6 +40,10 @@ export class Monster implements Targetable {
   pointIndex = -1;
   homeX = 0;
   homeY = 0;
+  defense = 0;
+  damageMin = 1;
+  damageMax = 1;
+  expValue = 1;
 
   private state: MonsterState = 'idle';
   private stateT = 0;
@@ -65,13 +69,18 @@ export class Monster implements Targetable {
     this.hpFill = scene.add.rectangle(0, 0, 38, 3, 0xb01818, 1).setOrigin(0, 0.5).setVisible(false);
   }
 
-  spawn(data: MonsterData, x: number, y: number, pointIndex: number): void {
+  spawn(data: MonsterData, x: number, y: number, pointIndex: number, level: number): void {
     this.data = data;
+    const L = Math.max(0, level - 1);
+    this.level = level;
+    this.defense = Math.round(data.defense * (1 + MONSTER_SCALING.defense * L));
+    this.damageMin = data.damage.min * (1 + MONSTER_SCALING.damage * L);
+    this.damageMax = data.damage.max * (1 + MONSTER_SCALING.damage * L);
+    this.expValue = Math.round(data.exp * (1 + MONSTER_SCALING.exp * L));
     this.x = this.homeX = x;
     this.y = this.homeY = y;
     this.radius = data.radius;
-    this.level = data.level;
-    this.hp = this.maxHp = data.hp;
+    this.hp = this.maxHp = Math.round(data.hp * (1 + MONSTER_SCALING.hp * L));
     this.pointIndex = pointIndex;
     this.alive = true;
     this.inUse = true;
@@ -95,9 +104,6 @@ export class Monster implements Targetable {
     this.hpFill.setVisible(false);
   }
 
-  get defense(): number {
-    return this.data.defense;
-  }
 
   /** 피해를 받음. 죽으면 true */
   takeHit(amount: number, kbDir: Vec2, kbSpeed: number, stun: number): boolean {
@@ -119,6 +125,13 @@ export class Monster implements Targetable {
       return true;
     }
     return false;
+  }
+
+  /** 공포: 플레이어에게서 달아난다 */
+  fear(duration: number): void {
+    if (!this.alive) return;
+    this.state = 'flee';
+    this.stateT = duration;
   }
 
   alert(): void {
@@ -224,6 +237,17 @@ export class Monster implements Targetable {
             this.state = 'recover';
             this.stateT = 0.2;
           }
+          break;
+        }
+        case 'flee': {
+          if (this.stateT <= 0) {
+            this.state = 'chase';
+            break;
+          }
+          const d = normalize(this.x - p.x, this.y - p.y);
+          moveX = d.x;
+          moveY = d.y;
+          speed *= 0.9;
           break;
         }
         case 'recover': {

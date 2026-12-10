@@ -12,4 +12,7 @@ export const AUDIO = {
   pickup: 0.4,
   playerHurt: 0.5,
   monsterDeath: 0.4,
+  levelUp: 0.35,
+  shout: 0.6,
+  potion: 0.35,
 };

@@ -1,0 +1,144 @@
+// 아이템 생성과 옵션 계산 (설계서 9장). 순수 로직.
+// [ONLINE] 아이템 생성은 서버에서 해야 한다 (복제·조작 방지). uid도 서버가 발급.
+
+import { AFFIXES, AFFIX_TIERS, type AffixDef } from '../data/affixes';
+import { GRADE_RULES, ITEM_BASES, RARE_PREFIXES, SET_NAMES, UNIQUE_NAMES, type EquipSlot, type ItemBase, type ItemGrade } from '../data/items';
+import { LEARNABLE_SKILLS, SKILLS, type LearnableSkillId } from '../data/skills';
+import { pick, randInt, randRange, weightedPick, type Rng } from './rng';
+
+export interface Affix {
+  id: string;
+  /** 단계 I~V (1~5) */
+  tier: number;
+  /** I단계 기준 굴린 값 */
+  roll: number;
+  /** 특정 스킬 레벨 옵션의 대상 */
+  skill?: LearnableSkillId;
+}
+
+export interface Item {
+  uid: string;
+  baseId: string;
+  name: string;
+  grade: ItemGrade;
+  slot: EquipSlot;
+  itemLevel: number;
+  reqLevel: number;
+  reqStr: number;
+  damage?: { min: number; max: number };
+  defense?: number;
+  /** 강화 단계 (Phase 3) */
+  enhance: number;
+  refineLeft: number;
+  refineMax: number;
+  affixes: Affix[];
+}
+
+let uidCounter = 0;
+function newUid(rng: Rng): string {
+  uidCounter++;
+  return `${Date.now().toString(36)}-${uidCounter.toString(36)}-${Math.floor(rng.next() * 1e6).toString(36)}`;
+}
+
+export function affixDef(id: string): AffixDef {
+  const d = AFFIXES.find((a) => a.id === id);
+  if (!d) throw new Error(`알 수 없는 옵션: ${id}`);
+  return d;
+}
+
+/** 단계를 반영한 실제 옵션 값 */
+export function affixValue(a: Affix): number {
+  const d = affixDef(a.id);
+  const v = a.roll * (1 + AFFIX_TIERS.perTierBonus * (a.tier - 1));
+  const p = Math.pow(10, d.decimals);
+  return Math.max(d.decimals ? 1 / p : 1, Math.round(v * p) / p);
+}
+
+export function affixText(a: Affix): string {
+  const d = affixDef(a.id);
+  const skillName = a.skill ? SKILLS[a.skill].name : '';
+  return d.text.replace('{v}', String(affixValue(a))).replace('{s}', skillName);
+}
+
+function poolsForGrade(grade: ItemGrade): Set<string> {
+  if (grade === 'normal') return new Set(['common']);
+  if (grade === 'rare') return new Set(['common', 'rare']);
+  return new Set(['common', 'rare', 'unique']);
+}
+
+export function rollAffix(def: AffixDef, itemLevel: number, rng: Rng, tier?: number): Affix {
+  const t = tier ?? Number(weightedPick(rng, AFFIX_TIERS.dropWeights as Record<string, number>));
+  const roll = randRange(rng, def.min, def.max) + def.perLevel * itemLevel;
+  const a: Affix = { id: def.id, tier: t, roll };
+  if (def.stat === 'skillLevel') a.skill = pick(rng, LEARNABLE_SKILLS);
+  return a;
+}
+
+/** 아이템 레벨에 맞는 기본 아이템 고르기 (가장 높은 단계 2개 중 하나) */
+export function pickBase(itemLevel: number, rng: Rng, slot?: EquipSlot): ItemBase {
+  const slots: EquipSlot[] = ['weapon', 'offhand', 'helm', 'armor', 'gloves', 'belt', 'boots', 'amulet', 'ring'];
+  const s = slot ?? pick(rng, slots);
+  const eligible = ITEM_BASES.filter((b) => b.slot === s && b.levelReq <= Math.max(1, itemLevel));
+  const levels = [...new Set(eligible.map((b) => b.levelReq))].sort((x, y) => y - x).slice(0, 2);
+  const chosenLevel = levels.length > 1 && rng.next() < 0.35 ? levels[1] : levels[0];
+  return pick(rng, eligible.filter((b) => b.levelReq === chosenLevel));
+}
+
+export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot?: EquipSlot): Item {
+  const base = pickBase(itemLevel, rng, slot);
+  const rules = GRADE_RULES[grade];
+  const count = randInt(rng, rules.options.min, rules.options.max);
+  const pools = poolsForGrade(grade);
+  const candidates = AFFIXES.filter((d) => pools.has(d.pool));
+  const affixes: Affix[] = [];
+  const used = new Set<string>();
+  // 유니크는 전용 옵션을 최소 1개 보장
+  if (grade === 'unique') {
+    const uniq = candidates.filter((d) => d.pool === 'unique');
+    const d = pickWeighted(uniq, rng);
+    affixes.push(rollAffix(d, itemLevel, rng));
+    used.add(d.id);
+  }
+  while (affixes.length < count) {
+    const left = candidates.filter((d) => !used.has(d.id));
+    if (!left.length) break;
+    const d = pickWeighted(left, rng);
+    used.add(d.id);
+    affixes.push(rollAffix(d, itemLevel, rng));
+  }
+
+  let name = base.name;
+  if (grade === 'rare') name = `${pick(rng, RARE_PREFIXES)} ${base.name}`;
+  else if (grade === 'unique') name = pick(rng, UNIQUE_NAMES[base.slot]);
+  else if (grade === 'set') name = `${pick(rng, SET_NAMES)}: ${base.name}`;
+
+  // 레어 이상은 아이템 레벨에 따라 요구 레벨이 조금 오른다
+  const reqLevel = grade === 'normal' ? base.levelReq : Math.max(base.levelReq, Math.floor(itemLevel * 0.8));
+
+  return {
+    uid: newUid(rng),
+    baseId: base.id,
+    name,
+    grade,
+    slot: base.slot,
+    itemLevel,
+    reqLevel,
+    reqStr: base.strReq,
+    damage: base.damage ? { ...base.damage } : undefined,
+    defense: base.defense,
+    enhance: 0,
+    refineLeft: rules.refines,
+    refineMax: rules.refines,
+    affixes,
+  };
+}
+
+function pickWeighted(defs: AffixDef[], rng: Rng): AffixDef {
+  const total = defs.reduce((s, d) => s + d.weight, 0);
+  let r = rng.next() * total;
+  for (const d of defs) {
+    r -= d.weight;
+    if (r < 0) return d;
+  }
+  return defs[defs.length - 1];
+}

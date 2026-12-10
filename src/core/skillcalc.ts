@@ -1,0 +1,52 @@
+// 스킬 레벨에 따른 수치 계산 (설계서 6장 스킬 레벨 성장). 순수 로직.
+
+import { PERCENT_SKILL_PARAMS } from '../data/affixes';
+import { SKILLS, type LearnableSkillId, type Scaled } from '../data/skills';
+
+export function scaled(s: Scaled, level: number): number {
+  let v = s.base + (s.perLevel ?? 0) * Math.max(0, level - 1);
+  if (s.at) {
+    for (const [lv, add] of Object.entries(s.at)) {
+      if (level >= Number(lv)) v += add ?? 0;
+    }
+  }
+  return v;
+}
+
+/** 아이템의 특정 스킬 강화 옵션: { 스킬: { 수치이름: 값 } } */
+export type SkillMods = Partial<Record<LearnableSkillId, Record<string, number>>>;
+
+export interface SkillValues {
+  level: number;
+  mana: number;
+  p: Record<string, number>;
+}
+
+export function skillValues(id: LearnableSkillId, level: number, mods?: SkillMods): SkillValues {
+  const def = SKILLS[id];
+  const p: Record<string, number> = {};
+  for (const [k, s] of Object.entries(def.params)) p[k] = scaled(s, level);
+  const m = mods?.[id];
+  if (m) {
+    for (const [k, v] of Object.entries(m)) {
+      if (p[k] === undefined) continue;
+      if (PERCENT_SKILL_PARAMS.has(k)) {
+        // 기본값이 0인 수치(예: 10레벨 전 충격 범위)는 퍼센트 옵션이 효과 없음
+        p[k] *= 1 + v / 100;
+      } else {
+        p[k] += v;
+      }
+    }
+  }
+  return { level, mana: scaled(def.mana, level), p };
+}
+
+/** 다음 레벨에서 바뀌는 마일스톤 문구 (스킬 창 표시용) */
+export function nextMilestone(id: LearnableSkillId, level: number): { at: number; text: string } | null {
+  const ms = SKILLS[id].milestones;
+  if (!ms) return null;
+  for (const at of [5, 10, 15, 20] as const) {
+    if (level < at && ms[at]) return { at, text: ms[at]! };
+  }
+  return null;
+}

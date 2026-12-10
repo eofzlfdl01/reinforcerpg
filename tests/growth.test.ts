@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import { addExp, canLearn, createCharacter, equipFromInventory, addToInventory, expToNext, learnSkill } from '../src/core/character';
+import { affixDef, affixValue, generateItem, type Item } from '../src/core/items';
+import { SeededRng } from '../src/core/rng';
+import { skillValues } from '../src/core/skillcalc';
+import { deriveStats } from '../src/core/stats';
+import { GRADE_RULES } from '../src/data/items';
+
+describe('아이템 생성', () => {
+  it('등급별 옵션 수와 재련 횟수를 지킨다', () => {
+    const rng = new SeededRng(7);
+    for (const grade of ['normal', 'rare', 'unique'] as const) {
+      for (let i = 0; i < 200; i++) {
+        const it = generateItem(10, grade, rng);
+        const r = GRADE_RULES[grade];
+        expect(it.affixes.length).toBeGreaterThanOrEqual(r.options.min);
+        expect(it.affixes.length).toBeLessThanOrEqual(r.options.max);
+        expect(it.refineLeft).toBe(r.refines);
+        expect(new Set(it.affixes.map((a) => a.id)).size).toBe(it.affixes.length);
+        if (grade === 'unique') expect(it.affixes.some((a) => affixDef(a.id).pool === 'unique')).toBe(true);
+        if (grade === 'normal') expect(it.affixes.every((a) => affixDef(a.id).pool === 'common')).toBe(true);
+      }
+    }
+  });
+
+  it('옵션 단계가 오를수록 값이 25%씩 커진다 (V = 2배)', () => {
+    expect(affixValue({ id: 'hpFlat', tier: 1, roll: 20 })).toBe(20);
+    expect(affixValue({ id: 'hpFlat', tier: 3, roll: 20 })).toBe(30);
+    expect(affixValue({ id: 'hpFlat', tier: 5, roll: 20 })).toBe(40);
+  });
+});
+
+describe('성장', () => {
+  it('레벨업 시 스탯 5, 스킬 1 포인트', () => {
+    const c = createCharacter();
+    const levels = addExp(c, expToNext(1) + expToNext(2));
+    expect(levels).toBe(2);
+    expect(c.level).toBe(3);
+    expect(c.statPoints).toBe(10);
+    expect(c.skillPoints).toBe(1 + 2);
+  });
+
+  it('선행 스킬과 요구 레벨을 확인한다', () => {
+    const c = createCharacter();
+    expect(canLearn(c, 'doubleStrike').ok).toBe(false);
+    expect(learnSkill(c, 'smash')).toBe(true);
+    expect(c.slots[0]).toBe('smash'); // 빈 칸에 자동 등록
+    c.level = 6;
+    c.skillPoints = 1;
+    expect(canLearn(c, 'doubleStrike').ok).toBe(true);
+  });
+
+  it('스킬 마일스톤: 이중타격 10레벨 3연타, 20레벨 4연타', () => {
+    expect(skillValues('doubleStrike', 9).p.hits).toBe(2);
+    expect(skillValues('doubleStrike', 10).p.hits).toBe(3);
+    expect(skillValues('doubleStrike', 20).p.hits).toBe(4);
+  });
+
+  it('장비 옵션이 능력치에 반영된다', () => {
+    const c = createCharacter();
+    const ring: Item = {
+      uid: 't', baseId: 'ring', name: '반지', grade: 'rare', slot: 'ring', itemLevel: 1, reqLevel: 1, reqStr: 0,
+      enhance: 0, refineLeft: 2, refineMax: 2,
+      affixes: [{ id: 'str', tier: 1, roll: 10 }, { id: 'skillLevel', tier: 1, roll: 1, skill: 'smash' }],
+    };
+    const before = deriveStats(c);
+    addToInventory(c, ring);
+    equipFromInventory(c, 0);
+    const after = deriveStats(c);
+    expect(after.str).toBe(before.str + 10);
+    expect(after.skillBonus.smash).toBe(1);
+  });
+});

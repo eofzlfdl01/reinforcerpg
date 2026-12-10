@@ -7,7 +7,7 @@ export interface MonsterData {
   id: MonsterId;
   name: string;
   archetype: MonsterArchetype;
-  level: number;
+  /** 아래 수치는 1레벨 기준. 레벨이 오르면 MONSTER_SCALING만큼 강해진다 */
   hp: number;
   defense: number;
   damage: { min: number; max: number };
@@ -28,7 +28,7 @@ export interface MonsterData {
   knockbackResist: number;
   /** 한 무리 크기 */
   packSize: { min: number; max: number };
-  /** 처치 경험치 (Phase 2부터 적용) */
+  /** 처치 경험치 (1레벨 기준) */
   exp: number;
 }
 
@@ -37,8 +37,7 @@ export const MONSTERS: Record<MonsterId, MonsterData> = {
     id: 'ghoul',
     name: '구울',
     archetype: 'melee',
-    level: 2,
-    hp: 32,
+    hp: 28,
     defense: 6,
     damage: { min: 4, max: 7 },
     moveSpeed: 2.3,
@@ -57,7 +56,6 @@ export const MONSTERS: Record<MonsterId, MonsterData> = {
     id: 'wolf',
     name: '굶주린 늑대',
     archetype: 'fast',
-    level: 1,
     hp: 16,
     defense: 2,
     damage: { min: 2, max: 4 },
@@ -73,4 +71,12 @@ export const MONSTERS: Record<MonsterId, MonsterData> = {
     packSize: { min: 4, max: 7 },
     exp: 6,
   },
+};
+
+/** 몹 레벨당 강해지는 비율 (1레벨 대비, 레벨-1 마다 더함) */
+export const MONSTER_SCALING = {
+  hp: 0.32,
+  damage: 0.2,
+  defense: 0.25,
+  exp: 0.35,
 };

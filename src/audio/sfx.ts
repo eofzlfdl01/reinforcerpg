@@ -137,6 +137,31 @@ class Sfx {
     this.noiseBurst('lowpass', 900, 1, v * 0.5, 0.002, 0.1);
   }
 
+  levelUp(): void {
+    if (!this.gate('levelUp', 300)) return;
+    const v = this.vol('levelUp');
+    [523, 659, 784, 1047].forEach((f, i) => this.tone('triangle', f, f, v, 0.01, 0.5, i * 0.09));
+  }
+
+  shout(): void {
+    if (!this.gate('shout', 150)) return;
+    const v = this.vol('shout');
+    this.tone('sawtooth', 130, 70, v * 0.5, 0.03, 0.5);
+    this.noiseBurst('bandpass', 400, 1.5, v * 0.6, 0.03, 0.5, 200);
+  }
+
+  potion(): void {
+    if (!this.gate('potion', 100)) return;
+    const v = this.vol('potion');
+    this.tone('sine', 300, 600, v, 0.01, 0.12);
+    this.tone('sine', 350, 700, v * 0.7, 0.01, 0.12, 0.13);
+  }
+
+  denied(): void {
+    if (!this.gate('denied', 400)) return;
+    this.tone('square', 180, 150, this.vol('pickup') * 0.3, 0.005, 0.12);
+  }
+
   monsterDeath(): void {
     if (!this.gate('death', 70)) return;
     const v = this.vol('monsterDeath');

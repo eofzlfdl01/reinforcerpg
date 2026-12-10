@@ -24,6 +24,8 @@ export const TEX = {
   itemArmor: 'item_armor',
   itemJewel: 'item_jewel',
   stone: 'stone',
+  potion: 'potion',
+  beam: 'beam',
   light: 'light',
   slash: 'slash',
   ring: 'ring',
@@ -342,6 +344,14 @@ function makeItems(scene: Phaser.Scene) {
     g.fillStyle(0xe04040, 1);
     g.fillCircle(8, 4, 2.5);
   });
+  // 물약 (흰색으로 그리고 종류별 색을 입힌다)
+  gen(scene, TEX.potion, 16, 22, (g) => {
+    g.fillStyle(0xffffff, 1);
+    g.fillCircle(8, 14, 7);
+    g.fillRect(6, 3, 4, 6);
+    g.fillStyle(0x8a6a40, 1);
+    g.fillRect(5, 0, 6, 3);
+  });
   gen(scene, TEX.stone, 22, 30, (g) => {
     g.fillStyle(0x2f8fb0, 1);
     g.fillTriangle(11, 0, 22, 14, 11, 30);
@@ -390,6 +400,13 @@ function makeEffects(scene: Phaser.Scene) {
       g.beginPath();
       g.arc(cx, cy, 44 + i * 2, -0.9 + t * 0.2, 0.9 - t * 0.2, false);
       g.strokePath();
+    }
+  });
+  // 레벨업 빛기둥
+  gen(scene, TEX.beam, 64, 256, (g) => {
+    for (let i = 0; i < 16; i++) {
+      g.fillStyle(0xffffff, 0.05 + i * 0.012);
+      g.fillRect(i * 2, 0, 64 - i * 4, 256);
     }
   });
   gen(scene, TEX.ring, 128, 128, (g) => {

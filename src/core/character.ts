@@ -1,0 +1,187 @@
+// 캐릭터 상태: 레벨·경험치·스탯·스킬·인벤토리·장비·벨트. 순수 로직.
+// [ONLINE] 캐릭터 데이터는 서버 DB에 저장하고, 장착·스킬 배우기 같은 변경은 서버가 검증한다.
+
+import { EQUIP_SLOT_KEYS, type EquipSlotKey } from '../data/items';
+import { INVENTORY, PLAYER_BASE, PROGRESSION } from '../data/player';
+import { SKILL_MAX_LEVEL, SKILLS, type LearnableSkillId } from '../data/skills';
+import type { Item } from './items';
+
+export type BaseStat = 'str' | 'dex' | 'int' | 'vit';
+
+export interface Character {
+  className: 'berserker';
+  level: number;
+  /** 현재 레벨에서 쌓은 경험치 */
+  exp: number;
+  statPoints: number;
+  skillPoints: number;
+  /** 분배한 스탯 (기본 스탯 + 분배) */
+  stats: Record<BaseStat, number>;
+  /** 배운 스킬 레벨 */
+  skills: Partial<Record<LearnableSkillId, number>>;
+  /** 스킬 버튼 4칸 */
+  slots: (LearnableSkillId | null)[];
+  inventory: (Item | null)[];
+  equipment: Record<EquipSlotKey, Item | null>;
+  belt: { hp: number; mp: number; town: number };
+  gold: number;
+  stones: number;
+  kills: number;
+}
+
+export function createCharacter(): Character {
+  const equipment = {} as Record<EquipSlotKey, Item | null>;
+  for (const k of EQUIP_SLOT_KEYS) equipment[k] = null;
+  return {
+    className: 'berserker',
+    level: 1,
+    exp: 0,
+    statPoints: 0,
+    skillPoints: PROGRESSION.startingSkillPoints,
+    stats: { ...PLAYER_BASE.stats },
+    skills: {},
+    slots: [null, null, null, null],
+    inventory: new Array(INVENTORY.size).fill(null),
+    equipment,
+    belt: { hp: INVENTORY.startingPotions.hp, mp: INVENTORY.startingPotions.mp, town: 0 },
+    gold: 0,
+    stones: 0,
+    kills: 0,
+  };
+}
+
+// ───────── 레벨·경험치 ─────────
+
+export function expToNext(level: number): number {
+  const c = PROGRESSION.expCurve;
+  return Math.round(c.base * Math.pow(level, c.exponent));
+}
+
+/** 몹 처치 경험치에 레벨 차이 패널티 적용 */
+export function expPenaltyMul(playerLevel: number, monsterLevel: number): number {
+  const p = PROGRESSION.expPenalty;
+  const over = playerLevel - monsterLevel - p.freeGap;
+  if (over <= 0) return 1;
+  return Math.max(p.floor, 1 - over * p.perLevel);
+}
+
+/** 경험치 획득. 오른 레벨 수를 돌려준다 */
+export function addExp(c: Character, amount: number): number {
+  let gained = 0;
+  if (c.level >= PROGRESSION.maxLevel) return 0;
+  c.exp += amount;
+  while (c.level < PROGRESSION.maxLevel && c.exp >= expToNext(c.level)) {
+    c.exp -= expToNext(c.level);
+    levelUp(c);
+    gained++;
+  }
+  if (c.level >= PROGRESSION.maxLevel) c.exp = 0;
+  return gained;
+}
+
+export function levelUp(c: Character): void {
+  if (c.level >= PROGRESSION.maxLevel) return;
+  c.level++;
+  c.statPoints += PROGRESSION.statPointsPerLevel;
+  c.skillPoints += PROGRESSION.skillPointsPerLevel;
+}
+
+export function allocateStat(c: Character, stat: BaseStat, amount = 1): boolean {
+  const n = Math.min(amount, c.statPoints);
+  if (n <= 0) return false;
+  c.stats[stat] += n;
+  c.statPoints -= n;
+  return true;
+}
+
+// ───────── 스킬 ─────────
+
+export type LearnCheck = { ok: true } | { ok: false; reason: string };
+
+export function canLearn(c: Character, id: LearnableSkillId): LearnCheck {
+  const def = SKILLS[id];
+  const cur = c.skills[id] ?? 0;
+  if (cur >= SKILL_MAX_LEVEL) return { ok: false, reason: '최대 레벨' };
+  if (c.skillPoints <= 0) return { ok: false, reason: '스킬 포인트 부족' };
+  if (c.level < def.reqLevel) return { ok: false, reason: `캐릭터 Lv ${def.reqLevel} 필요` };
+  if (def.prereq && (c.skills[def.prereq] ?? 0) < 1) return { ok: false, reason: `${SKILLS[def.prereq].name} 먼저 배우기` };
+  return { ok: true };
+}
+
+export function learnSkill(c: Character, id: LearnableSkillId): boolean {
+  if (!canLearn(c, id).ok) return false;
+  const first = !c.skills[id];
+  c.skills[id] = (c.skills[id] ?? 0) + 1;
+  c.skillPoints--;
+  // 처음 배우면 빈 버튼 칸에 자동 등록
+  if (first && !c.slots.includes(id)) {
+    const empty = c.slots.indexOf(null);
+    if (empty >= 0) c.slots[empty] = id;
+  }
+  return true;
+}
+
+export function setSlot(c: Character, slot: number, id: LearnableSkillId | null): void {
+  if (id) {
+    const existing = c.slots.indexOf(id);
+    if (existing >= 0) c.slots[existing] = c.slots[slot]; // 자리 바꾸기
+  }
+  c.slots[slot] = id;
+}
+
+// ───────── 인벤토리·장비 ─────────
+
+export function addToInventory(c: Character, item: Item): boolean {
+  const i = c.inventory.indexOf(null);
+  if (i < 0) return false;
+  c.inventory[i] = item;
+  return true;
+}
+
+export function inventoryFull(c: Character): boolean {
+  return !c.inventory.includes(null);
+}
+
+/** 아이템이 들어갈 장비 칸. 반지는 빈 칸 우선 */
+export function slotKeyFor(c: Character, item: Item): EquipSlotKey {
+  if (item.slot === 'ring') {
+    if (!c.equipment.ring1) return 'ring1';
+    if (!c.equipment.ring2) return 'ring2';
+    return 'ring1';
+  }
+  return item.slot;
+}
+
+export type EquipCheck = { ok: true } | { ok: false; reason: string };
+
+/** 착용 요구치 확인. totalStr = 장비 보너스를 포함한 현재 힘 */
+export function canEquip(c: Character, item: Item, totalStr: number): EquipCheck {
+  if (c.level < item.reqLevel) return { ok: false, reason: `레벨 ${item.reqLevel} 필요` };
+  if (totalStr < item.reqStr) return { ok: false, reason: `힘 ${item.reqStr} 필요` };
+  return { ok: true };
+}
+
+/** 인벤토리의 아이템을 착용 (기존 장비는 그 자리로) */
+export function equipFromInventory(c: Character, invIndex: number, slotKey?: EquipSlotKey): boolean {
+  const item = c.inventory[invIndex];
+  if (!item) return false;
+  const key = slotKey ?? slotKeyFor(c, item);
+  const prev = c.equipment[key];
+  c.equipment[key] = item;
+  c.inventory[invIndex] = prev;
+  return true;
+}
+
+export function unequip(c: Character, key: EquipSlotKey): boolean {
+  const item = c.equipment[key];
+  if (!item) return false;
+  if (!addToInventory(c, item)) return false;
+  c.equipment[key] = null;
+  return true;
+}
+
+export function discardFromInventory(c: Character, invIndex: number): Item | null {
+  const item = c.inventory[invIndex];
+  c.inventory[invIndex] = null;
+  return item;
+}

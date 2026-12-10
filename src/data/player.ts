@@ -1,41 +1,61 @@
-// 플레이어(광전사) 기본 수치 — Phase 1 임시값
+// 플레이어(광전사) 기본 수치와 성장 규칙 (설계서 4장)
 
 export const PLAYER_BASE = {
-  level: 1,
-  /** 기본 스탯 */
+  /** 1레벨 기본 스탯 */
   stats: { str: 25, dex: 15, int: 10, vit: 20 },
-  /** 체력 = baseHp + 활력 × hpPerVit */
+  /** 체력 = baseHp + 활력 × vitHp + 레벨당 hpPerLevel */
   baseHp: 60,
-  /** 체력 초당 회복 */
-  hpRegenPerSec: 1.5,
+  hpPerLevel: 2,
+  /** 마나 = baseMana + 지능 × intMana + 레벨당 manaPerLevel */
+  baseMana: 30,
+  manaPerLevel: 1,
+  /** 초당 회복 */
+  hpRegenPerSec: 1.0,
+  manaRegenPerSec: 1.2,
   defense: 8,
   /** 이동 속도 (월드 칸/초) */
   moveSpeed: 4.6,
   /** 충돌 반지름 (칸) */
   radius: 0.32,
-  /** 무기(임시: 녹슨 도끼) 기본 피해 */
-  weapon: { min: 6, max: 10 },
   /** 공격 속도 (초당 기본공격 횟수) */
   attacksPerSec: 1.7,
-  /** 강타 확률 (Phase 2에서 아이템/패시브로 얻음) */
-  crushingChance: 0,
+  /** 기본 강타 확률 % (설계서: 기본 0%, 아이템·패시브로 획득) */
+  crushingPct: 0,
   /** 사망 후 부활까지 (초) */
   respawnDelay: 2.5,
-  /** 피격 후 무적 시간 없음. 피격 번쩍임 시간 (초) */
   hurtFlash: 0.12,
 };
 
-/** 스탯 1포인트당 효과 (설계서 4장) */
+/** 스탯 1포인트당 효과 */
 export const STAT_EFFECTS = {
-  strPhysicalPct: 1,
-  dexDefense: 1,
-  dexRangedPct: 0.5,
-  intMagicPct: 1,
-  intMana: 2,
-  vitHp: 3,
+  strPhysicalPct: 1, // 힘: 물리 피해 +1%
+  dexDefense: 1, // 민첩: 방어력 +1
+  dexRangedPct: 0.5, // 민첩: 원거리 물리 피해 +0.5%
+  dexAtkSpdPct: 0.1, // 민첩: 공격속도 소폭
+  intMagicPct: 1, // 지능: 마법 피해 +1%
+  intMana: 2, // 지능: 최대 마나 +2
+  intManaRegen: 0.02, // 지능: 마나 회복 소폭
+  vitHp: 3, // 활력: 최대 체력 +3
+  vitHpRegen: 0.03, // 활력: 체력 회복 소폭
 };
 
-/** 마나 (Phase 2부터 실제 소모. Phase 1에서는 표시만) */
-export const MANA_BASE = {
-  baseMana: 30,
+/** 레벨·경험치 규칙 */
+export const PROGRESSION = {
+  maxLevel: 50,
+  statPointsPerLevel: 5,
+  skillPointsPerLevel: 1,
+  /** 1레벨에 주는 스킬 포인트 */
+  startingSkillPoints: 1,
+  /** 다음 레벨까지 필요 경험치 = base × 레벨^exponent */
+  expCurve: { base: 60, exponent: 1.75 },
+  /** 캐릭터가 몹보다 freeGap 레벨 넘게 높으면, 넘은 1레벨당 perLevel 감소, 최저 floor */
+  expPenalty: { freeGap: 5, perLevel: 0.15, floor: 0.1 },
+};
+
+/** 인벤토리·벨트 */
+export const INVENTORY = {
+  size: 40,
+  /** 벨트 물약 최대 개수 */
+  beltMax: 20,
+  startingPotions: { hp: 5, mp: 5 },
 };

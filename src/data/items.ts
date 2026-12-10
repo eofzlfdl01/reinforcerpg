@@ -1,4 +1,4 @@
-// 아이템 등급·이름 (Phase 1: 이름만 있는 임시 아이템. 옵션은 Phase 2)
+// 아이템 데이터: 등급, 기본 아이템(무기·방어구), 이름 (설계서 9장)
 
 export type ItemGrade = 'normal' | 'rare' | 'unique' | 'set';
 
@@ -9,6 +9,14 @@ export const GRADES: Record<ItemGrade, { name: string; color: string; colorNum: 
   set: { name: '세트', color: '#3fd16a', colorNum: 0x3fd16a },
 };
 
+/** 등급별 추가 옵션 수와 재련 가능 횟수 */
+export const GRADE_RULES: Record<ItemGrade, { options: { min: number; max: number }; refines: number }> = {
+  normal: { options: { min: 0, max: 1 }, refines: 1 },
+  rare: { options: { min: 2, max: 4 }, refines: 2 },
+  unique: { options: { min: 4, max: 5 }, refines: 3 },
+  set: { options: { min: 3, max: 4 }, refines: 3 },
+};
+
 export const ENHANCE_STONE = {
   name: '강화석',
   color: '#7fe8ff',
@@ -17,21 +25,122 @@ export const ENHANCE_STONE = {
 
 export type EquipSlot = 'weapon' | 'offhand' | 'helm' | 'armor' | 'gloves' | 'belt' | 'boots' | 'amulet' | 'ring';
 
-/** 임시 기본 아이템 이름 목록 (Phase 2에서 실제 아이템 데이터로 교체) */
-export const BASE_ITEMS: { name: string; slot: EquipSlot }[] = [
-  { name: '녹슨 도끼', slot: 'weapon' },
-  { name: '이 빠진 장검', slot: 'weapon' },
-  { name: '무거운 철퇴', slot: 'weapon' },
-  { name: '썩은 나무 방패', slot: 'offhand' },
-  { name: '찌그러진 투구', slot: 'helm' },
-  { name: '해진 가죽 갑옷', slot: 'armor' },
-  { name: '사슬 장갑', slot: 'gloves' },
-  { name: '낡은 가죽 허리띠', slot: 'belt' },
-  { name: '진흙 묻은 장화', slot: 'boots' },
-  { name: '뼈 목걸이', slot: 'amulet' },
-  { name: '녹슨 반지', slot: 'ring' },
+/** 캐릭터의 장비 칸 (반지는 2개) */
+export type EquipSlotKey = Exclude<EquipSlot, 'ring'> | 'ring1' | 'ring2';
+
+export const EQUIP_SLOT_KEYS: EquipSlotKey[] = ['weapon', 'offhand', 'helm', 'armor', 'gloves', 'belt', 'boots', 'amulet', 'ring1', 'ring2'];
+
+export const SLOT_NAMES: Record<EquipSlot, string> = {
+  weapon: '무기',
+  offhand: '보조',
+  helm: '투구',
+  armor: '갑옷',
+  gloves: '장갑',
+  belt: '허리띠',
+  boots: '신발',
+  amulet: '목걸이',
+  ring: '반지',
+};
+
+export interface ItemBase {
+  id: string;
+  name: string;
+  slot: EquipSlot;
+  /** 착용 요구 레벨 = 이 아이템이 드랍되기 시작하는 아이템 레벨 */
+  levelReq: number;
+  strReq: number;
+  /** 무기 기본 피해 */
+  damage?: { min: number; max: number };
+  /** 방어구 기본 방어력 */
+  defense?: number;
+}
+
+const w = (id: string, name: string, levelReq: number, min: number, max: number, strReq: number): ItemBase => ({
+  id, name, slot: 'weapon', levelReq, strReq, damage: { min, max },
+});
+const a = (id: string, name: string, slot: EquipSlot, levelReq: number, defense: number, strReq: number): ItemBase => ({
+  id, name, slot, levelReq, strReq, defense,
+});
+
+/** 기본 아이템 목록. 아이템 레벨이 높을수록 위 단계 아이템이 나온다. */
+export const ITEM_BASES: ItemBase[] = [
+  // 도끼
+  w('axe1', '손도끼', 1, 4, 8, 12),
+  w('axe2', '전투 도끼', 8, 9, 16, 25),
+  w('axe3', '양날 도끼', 18, 16, 28, 45),
+  w('axe4', '처형인의 도끼', 30, 26, 44, 70),
+  w('axe5', '고대의 도끼', 42, 38, 64, 95),
+  // 검
+  w('sword1', '짧은 검', 1, 3, 9, 10),
+  w('sword2', '장검', 8, 8, 17, 22),
+  w('sword3', '바스타드 소드', 18, 14, 30, 40),
+  w('sword4', '룬 검', 30, 24, 46, 62),
+  w('sword5', '심연의 검', 42, 35, 66, 88),
+  // 둔기
+  w('mace1', '곤봉', 1, 5, 7, 14),
+  w('mace2', '철퇴', 8, 11, 15, 28),
+  w('mace3', '모닝스타', 18, 19, 26, 50),
+  w('mace4', '전쟁 망치', 30, 31, 40, 78),
+  w('mace5', '파멸의 망치', 42, 45, 58, 105),
+  // 방패
+  a('shield1', '버클러', 'offhand', 1, 5, 10),
+  a('shield2', '원형 방패', 'offhand', 8, 12, 25),
+  a('shield3', '카이트 방패', 'offhand', 18, 22, 45),
+  a('shield4', '탑 방패', 'offhand', 30, 36, 70),
+  a('shield5', '악마의 방패', 'offhand', 42, 52, 95),
+  // 투구
+  a('helm1', '가죽 모자', 'helm', 1, 3, 0),
+  a('helm2', '철 투구', 'helm', 8, 8, 20),
+  a('helm3', '뿔 투구', 'helm', 18, 15, 35),
+  a('helm4', '해골 투구', 'helm', 30, 26, 55),
+  a('helm5', '악마의 투구', 'helm', 42, 38, 75),
+  // 갑옷
+  a('armor1', '누빈 갑옷', 'armor', 1, 8, 0),
+  a('armor2', '사슬 갑옷', 'armor', 8, 18, 25),
+  a('armor3', '판금 갑옷', 'armor', 18, 32, 45),
+  a('armor4', '고딕 판금', 'armor', 30, 52, 70),
+  a('armor5', '지옥 판금', 'armor', 42, 75, 100),
+  // 장갑
+  a('gloves1', '가죽 장갑', 'gloves', 1, 2, 0),
+  a('gloves2', '사슬 장갑', 'gloves', 8, 5, 15),
+  a('gloves3', '건틀릿', 'gloves', 18, 9, 30),
+  a('gloves4', '전쟁 건틀릿', 'gloves', 30, 15, 50),
+  a('gloves5', '악마의 손아귀', 'gloves', 42, 22, 70),
+  // 허리띠
+  a('belt1', '천 띠', 'belt', 1, 2, 0),
+  a('belt2', '가죽 허리띠', 'belt', 8, 4, 10),
+  a('belt3', '사슬 허리띠', 'belt', 18, 8, 25),
+  a('belt4', '전쟁 허리띠', 'belt', 30, 13, 45),
+  a('belt5', '악마의 허리띠', 'belt', 42, 19, 65),
+  // 신발
+  a('boots1', '가죽 장화', 'boots', 1, 2, 0),
+  a('boots2', '사슬 장화', 'boots', 8, 5, 15),
+  a('boots3', '강철 장화', 'boots', 18, 9, 30),
+  a('boots4', '전쟁 장화', 'boots', 30, 15, 50),
+  a('boots5', '악마의 장화', 'boots', 42, 22, 70),
+  // 장신구 (기본 수치 없음, 옵션이 전부)
+  { id: 'amulet', name: '목걸이', slot: 'amulet', levelReq: 1, strReq: 0 },
+  { id: 'ring', name: '반지', slot: 'ring', levelReq: 1, strReq: 0 },
 ];
 
-/** 유니크·세트 임시 고유 이름 */
-export const UNIQUE_NAMES = ['피에 젖은 맹세', '망자의 손아귀', '까마귀의 장례', '굶주린 송곳니', '잿빛 서약'];
+/** 무기 없이 맨손일 때 피해 */
+export const FIST_DAMAGE = { min: 1, max: 3 };
+
+/** 레어 아이템 이름 앞말 */
+export const RARE_PREFIXES = ['피에 굶주린', '잿빛', '저주받은', '뒤틀린', '망자의', '썩어가는', '울부짖는', '그림자', '부서진', '검게 탄', '굶주린', '창백한'];
+
+/** 유니크 고유 이름 (슬롯별) */
+export const UNIQUE_NAMES: Record<EquipSlot, string[]> = {
+  weapon: ['피에 젖은 맹세', '굶주린 송곳니', '처형인의 탄식', '까마귀의 장례'],
+  offhand: ['무너진 성벽', '망자의 방패'],
+  helm: ['광인의 왕관', '뿔 달린 악몽'],
+  armor: ['잿빛 서약', '살갗의 갑주'],
+  gloves: ['망자의 손아귀', '피 묻은 손'],
+  belt: ['목매단 자의 밧줄', '내장 허리띠'],
+  boots: ['무덤을 걷는 자', '재의 발자국'],
+  amulet: ['검은 태양', '마녀의 눈'],
+  ring: ['영원한 굶주림', '독사의 고리'],
+};
+
+/** 세트 이름 (세트 효과는 Phase 6) */
 export const SET_NAMES = ['사냥꾼의 유산', '버림받은 기사단', '역병 의사의 도구'];

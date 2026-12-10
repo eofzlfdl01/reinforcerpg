@@ -124,6 +124,21 @@ export class Effects {
     return s;
   }
 
+  /** 레벨업 빛기둥 */
+  beam(sx: number, sy: number, tint: number): void {
+    const img = this.scene.add
+      .image(sx, sy + 10, TEX.beam)
+      .setOrigin(0.5, 1)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setTint(tint)
+      .setDepth(LAYER.glowOverDark)
+      .setScale(0.4, 0.2)
+      .setAlpha(0.9);
+    this.scene.tweens.add({ targets: img, scaleX: 1.2, scaleY: 1.4, duration: 250, ease: 'Quad.out' });
+    this.scene.tweens.add({ targets: img, alpha: 0, delay: 600, duration: 700, onComplete: () => img.destroy() });
+    this.sparks.explode(30, sx, sy - 40);
+  }
+
   bloodBurst(sx: number, sy: number, count: number): void {
     this.blood.explode(count, sx, sy);
   }
