@@ -9,7 +9,7 @@ import {
   allocateStat, canEquip, canLearn, discardFromInventory, equipFromInventory, expToNext,
   learnSkill, setSlot, slotKeyFor, unequip, type BaseStat,
 } from '../core/character';
-import { averageHit, summaryLines } from '../core/compare';
+import { averageHit, summaryLines, upgradeMark } from '../core/compare';
 import { nextMilestone, skillValues } from '../core/skillcalc';
 import { skillLevelOf, deriveStats } from '../core/stats';
 import { Game } from '../game/state';
@@ -177,7 +177,7 @@ export class Menu {
       ...DOLL_RIGHT.map((k, i) => slot(k, 3, i + 1)),
       portraitHtml(c.equipment, c.className, 'portrait'),
     ].join('');
-    const inv = c.inventory.map((it, i) => itemCell(it, 'inv', String(i), this.sel?.where === 'inv' && this.sel.index === i)).join('');
+    const inv = c.inventory.map((it, i) => itemCell(it, 'inv', String(i), this.sel?.where === 'inv' && this.sel.index === i, '', it ? upgradeMark(c, it) : null)).join('');
     const used = c.inventory.filter(Boolean).length;
     const essences = Object.entries(c.essences).filter(([, n]) => n > 0).length;
     return `

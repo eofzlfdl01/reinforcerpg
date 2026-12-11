@@ -61,3 +61,37 @@ describe('장비 세트', () => {
     expect(c.equipment.helm?.uid).toBe(helmA.uid);
   });
 });
+
+describe('골드 소비처', () => {
+  it('초기화 가격은 레벨이 오를수록 비싸고, 스킬 초기화는 포인트를 돌려준다', async () => {
+    const { respecPrice, gamble, gamblePrice } = await import('../src/core/economy');
+    const { learnSkill, respecSkills } = await import('../src/core/character');
+    expect(respecPrice(30)).toBeGreaterThan(respecPrice(10));
+    expect(gamblePrice(30)).toBeGreaterThan(gamblePrice(10));
+    const c = createCharacter('t', 't');
+    c.skillPoints = 5;
+    learnSkill(c, 'smash');
+    learnSkill(c, 'smash');
+    expect(c.skillPoints).toBe(3);
+    expect(respecSkills(c)).toBe(2);
+    expect(c.skillPoints).toBe(5);
+    expect(c.slots.every((s) => s === null)).toBe(true);
+    const rng = new SeededRng(4);
+    for (let i = 0; i < 30; i++) {
+      expect(['weapon', 'offhand']).toContain(gamble('weapon', 20, rng).slot);
+      expect(['amulet', 'ring']).toContain(gamble('jewel', 20, rng).slot);
+    }
+  });
+
+  it('업그레이드 표시: 좋아지기만 하면 up', async () => {
+    const { upgradeMark } = await import('../src/core/compare');
+    const c = createCharacter('t', 't');
+    c.level = 50;
+    const rng = new SeededRng(8);
+    const helm = generateItem(30, 'rare', rng, 'helm');
+    expect(c.equipment.helm).toBeNull();
+    expect(upgradeMark(c, helm)).toBe('up');
+    c.equipment.helm = helm;
+    expect(upgradeMark(c, helm)).toBeNull();
+  });
+});

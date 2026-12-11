@@ -4,7 +4,7 @@ export const PRICES = {
   hpPotion: 25,
   mpPotion: 25,
   townScroll: 60,
-  /** 스탯 초기화 (1회 무료) */
+  /** (예전 고정가, 안 씀) 초기화 가격은 RESPEC 참고 */
   respec: 5000,
   /** 아이템을 팔 때 = 가치 × sellRate */
   sellRate: 0.25,
@@ -30,6 +30,28 @@ export const SHOP = {
   /** 상점가 = 가치 × buyMul */
   buyMul: 1.4,
 };
+
+/**
+ * 스탯·스킬 초기화 (마을 잡화점). 가격 = base + mul × 레벨^exp (10골드 단위)
+ * 예: Lv10 ≈ 3,400 · Lv30 ≈ 16,600 · Lv50 ≈ 35,600 — 골드 소비처 (유저 요청). 각각 처음 1번은 무료.
+ */
+export const RESPEC = { base: 200, mul: 100, exp: 1.5 };
+
+/**
+ * 운명의 상자 (도박): 종류만 고르고 골드를 내면 무작위 장비 (아이템 레벨 = 캐릭터 레벨).
+ * 가격 = base + mul × 레벨^exp. 골드 소비처 (유저 요청). 대부분은 꽝, 가끔 유니크·세트.
+ */
+export const GAMBLE = {
+  base: 300,
+  mul: 40,
+  exp: 1.6,
+  gradeWeights: { normal: 55, rare: 38, unique: 5, set: 2 },
+  kinds: {
+    weapon: { name: '무기·보조', slots: ['weapon', 'weapon', 'offhand'] },
+    armor: { name: '방어구', slots: ['helm', 'armor', 'gloves', 'belt', 'boots'] },
+    jewel: { name: '장신구', slots: ['amulet', 'ring', 'ring'] },
+  },
+} as const;
 
 export const STASH_SIZE = 100;
 /** 창고 탭 하나의 칸 수 (100칸 = 탭 4개) */

@@ -43,11 +43,30 @@ export interface StatDiff {
   suffix: string;
 }
 
+/**
+ * 가방 칸 표시용: 'up' = 좋아지기만 함, 'mixed' = 좋아지는 것도 나빠지는 것도 있음, null = 다 나빠지거나 차이 없음.
+ * 모든 비교 수치는 클수록 좋다. 반지는 두 칸 중 나은 쪽 기준.
+ */
+export function upgradeMark(c: Character, item: Item): 'up' | 'mixed' | null {
+  if (item.slot === 'offhand' && c.equipment.weapon?.twoHanded) return null;
+  const keys: EquipSlotKey[] = item.slot === 'ring' ? ['ring1', 'ring2'] : [slotKeyFor(c, item)];
+  let best: 'up' | 'mixed' | null = null;
+  for (const k of keys) {
+    const d = compareEquip(c, item, k);
+    const up = d.some((x) => x.after > x.before);
+    const down = d.some((x) => x.after < x.before);
+    const m = up && !down ? 'up' : up ? 'mixed' : null;
+    if (m === 'up') return 'up';
+    if (m === 'mixed') best = 'mixed';
+  }
+  return best;
+}
+
 /** 인벤토리 아이템을 착용했을 때의 변화 (바뀌는 것만) */
 export function compareEquip(c: Character, item: Item, slotKey?: EquipSlotKey): StatDiff[] {
   const key = slotKey ?? slotKeyFor(c, item);
   const before = summaryLines(deriveStats(c));
-  const trial: Character = { ...c, equipment: { ...c.equipment, [key]: item } };
+  const trial: Character = { ...c, equipment: { ...c.equipment, [key]: item, ...(item.twoHanded ? { offhand: null } : {}) } };
   const after = summaryLines(deriveStats(trial));
   const out: StatDiff[] = [];
   for (let i = 0; i < before.length; i++) {

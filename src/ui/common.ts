@@ -31,14 +31,14 @@ export function enhanceClass(item: Item): string {
 }
 
 /** 아이콘만 있는 아이템 칸 */
-export function itemCell(item: Item | null, action: string, value: string, selected: boolean, emptyLabel = ''): string {
+export function itemCell(item: Item | null, action: string, value: string, selected: boolean, emptyLabel = '', mark: 'up' | 'mixed' | null = null): string {
   if (!item) {
     return `<button class="cell empty ${selected ? 'sel' : ''}" data-a="${action}" data-v="${value}">${emptyLabel ? `<span class="slotname">${emptyLabel}</span>` : ''}</button>`;
   }
   const g = GRADES[item.grade];
   return `<button class="cell ${selected ? 'sel' : ''} g-${item.grade}" data-a="${action}" data-v="${value}" style="border-color:${g.color}">
     <img class="icon ${enhanceClass(item)}" src="${itemIconUrl(item)}" alt="">
-    ${item.enhance ? `<span class="enh">+${item.enhance}</span>` : ''}${item.locked ? '<span class="lock">🔒</span>' : ''}</button>`;
+    ${item.enhance ? `<span class="enh">+${item.enhance}</span>` : ''}${item.locked ? '<span class="lock">🔒</span>' : ''}${mark ? `<span class="mark ${mark}">${mark === 'up' ? '▲' : '↕'}</span>` : ''}</button>`;
 }
 
 /** 가방 일괄 처리 상태 (메뉴·상점이 각자 가진다) */

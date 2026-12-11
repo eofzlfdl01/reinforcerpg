@@ -64,6 +64,9 @@ export const MENU_CSS = `
 .overlay .cell.g-set { background: #0f2a14; }
 .overlay .cell.sel { outline: 3px solid #fff0c0; outline-offset: -1px; }
 .overlay .cell .icon { width: 88%; height: 88%; pointer-events: none; }
+.overlay .cell .mark { position: absolute; right: 2px; bottom: 0; font-size: 13px; font-weight: bold; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+.overlay .cell .mark.up { color: #50ff60; }
+.overlay .cell .mark.mixed { color: #ffd040; }
 .overlay .cell .lock { position: absolute; left: 2px; bottom: 0; font-size: 12px; }
 .overlay .bagtools { float: right; display: inline-flex; gap: 4px; }
 .overlay .loadouts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }

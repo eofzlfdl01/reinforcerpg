@@ -10,8 +10,10 @@ import { ENHANCE_FX, ENHANCE_MAX, ENHANCE_TABLE } from '../data/enhance';
 import { EQUIP_SLOT_KEYS, GRADES, type EquipSlotKey } from '../data/items';
 import { INVENTORY } from '../data/player';
 import { REFINE } from '../data/refine';
-import { addToInventory, respecStats, wpKey } from '../core/character';
-import { buyPrice, sellPrice } from '../core/economy';
+import { addToInventory, respecSkills, respecStats, wpKey } from '../core/character';
+import { buyPrice, gamble, gamblePrice, respecPrice, sellPrice, type GambleKind } from '../core/economy';
+import { GAMBLE } from '../data/economy';
+import { upgradeMark } from '../core/compare';
 import { canDestroy, canRefineAffix, enhanceCost, refineCost, tryEnhance, tryRefine, type EnhanceOutcome, type RefineOutcome } from '../core/enhance';
 import { affixText, type Item } from '../core/items';
 import { mathRng } from '../core/rng';
@@ -54,6 +56,7 @@ export class TownPanel {
   private sel: Sel = null;
   private bulk = newBulkState();
   private stashTab = 0;
+  private respecConfirm: 'stat' | 'skill' | null = null;
   /** 대장간에서 작업 중인 아이템 (팝업이 아니라 오른쪽 작업대에 놓인다) */
   private work: Sel = null;
   private smithMode: 'enhance' | 'refine' = 'enhance';
@@ -148,7 +151,7 @@ export class TownPanel {
     const tools = selling ? bagTools(this.bulk, '판매') : '<span class="bagtools"><button class="mini" data-a="sortInv">정렬</button></span>';
     const bar = selling ? bulkBar(c, this.bulk, '판매', (idx) => ` (${idx.reduce((s, i) => s + sellPrice(c.inventory[i]!), 0)} 골드)`) : '';
     return `<div class="col"><div class="h">가방 ${used}/${c.inventory.length} <span class="dim small">${title}</span>${tools}</div>${bar}
-      <div class="invgrid g5">${c.inventory.map((it, i) => itemCell(it, 'inv', String(i), this.sel?.where === 'inv' && this.sel.index === i)).join('')}</div>
+      <div class="invgrid g5">${c.inventory.map((it, i) => itemCell(it, 'inv', String(i), this.sel?.where === 'inv' && this.sel.index === i, '', it ? upgradeMark(c, it) : null)).join('')}</div>
       ${this.lastResult}</div>`;
   }
 
@@ -192,18 +195,30 @@ export class TownPanel {
       return `<div class="goods"><img src="${miscIconUrl(g.icon)}"><div><b>${g.name}</b><div class="dim small">${g.price} 골드 · 보유 ${have}/${INVENTORY.beltMax}</div></div>
         <button data-a="buyGood" data-v="${g.id}:1">1개</button><button data-a="buyGood" data-v="${g.id}:5">5개</button></div>`;
     }).join('');
-    const respecPrice = c.freeRespec ? 0 : PRICES.respec;
+    const statPrice = c.freeRespec ? 0 : respecPrice(c.level);
+    const skillPrice = c.freeSkillRespec === false ? respecPrice(c.level) : 0;
+    const gp = gamblePrice(c.level);
+    const box = (Object.keys(GAMBLE.kinds) as GambleKind[])
+      .map((k) => `<button data-a="gamble" data-v="${k}" ${c.gold < gp ? 'disabled' : ''}>${GAMBLE.kinds[k].name}</button>`)
+      .join('');
+    const confirmTxt = (k: string, label: string) => (this.respecConfirm === k ? '정말? (한 번 더)' : label);
     return `<div class="col" style="width:min(420px,46vw)">
       <div class="h">물건 사기</div>${goods}
-      <div class="goods"><img src="${miscIconUrl('respec')}"><div><b>망각의 물약</b><div class="dim small">스탯 초기화 · ${respecPrice ? `${respecPrice} 골드` : '1회 무료'}</div></div>
-        <button data-a="respec">마시기</button></div>
+      <div class="h">초기화 <span class="dim small">레벨이 오를수록 비싸져요</span></div>
+      <div class="goods"><img src="${miscIconUrl('respec')}"><div><b>망각의 물약</b><div class="dim small">스탯 초기화 · ${statPrice ? `${statPrice.toLocaleString()} 골드` : '1회 무료'}</div></div>
+        <button data-a="respec" ${c.gold < statPrice ? 'disabled' : ''}>${confirmTxt('stat', '마시기')}</button></div>
+      <div class="goods"><img src="${miscIconUrl('respec')}" style="filter:hue-rotate(160deg)"><div><b>망각의 두루마리</b><div class="dim small">스킬 초기화 · ${skillPrice ? `${skillPrice.toLocaleString()} 골드` : '1회 무료'}</div></div>
+        <button data-a="respecSkill" ${c.gold < skillPrice ? 'disabled' : ''}>${confirmTxt('skill', '읽기')}</button></div>
+      <div class="h">운명의 상자 <span class="dim small">${gp.toLocaleString()} 골드 · 무엇이 나올지 몰라요</span></div>
+      <div class="btns">${box}</div>
+      <div class="dim small">종류만 고르면 내 레벨의 장비가 무작위로 나와요. 대부분 노말·레어지만, 가끔 유니크·세트!</div>
     </div>`;
   }
 
   // ───────── 무기점·방어구점 ─────────
 
   private renderShop(): string {
-    const grid = this.stock().map((it, i) => itemCell(it, 'shop', String(i), this.sel?.where === 'shop' && this.sel.index === i)).join('');
+    const grid = this.stock().map((it, i) => itemCell(it, 'shop', String(i), this.sel?.where === 'shop' && this.sel.index === i, '', upgradeMark(this.c, it))).join('');
     const min = Math.ceil(Game.shopRefreshIn() / 60);
     return `<div class="col"><div class="h">판매 목록 <span class="dim small">${min}분 뒤 새 물건</span></div><div class="shopgrid">${grid}</div></div>`;
   }
@@ -449,6 +464,7 @@ export class TownPanel {
     if (a === 'noop') return;
     if (a !== 'protect') this.lastResult = '';
     if (a !== 'bulkDo') this.bulk.confirm = false;
+    if (a !== 'respec' && a !== 'respecSkill') this.respecConfirm = null;
     switch (a) {
       case 'stashTab':
         this.stashTab = Number(v);
@@ -532,16 +548,59 @@ export class TownPanel {
         break;
       }
       case 'respec': {
-        const price = c.freeRespec ? 0 : PRICES.respec;
+        const price = c.freeRespec ? 0 : respecPrice(c.level);
         if (c.gold < price) {
           sfx.denied();
           break;
         }
+        if (this.respecConfirm !== 'stat') {
+          this.respecConfirm = 'stat';
+          break;
+        }
+        this.respecConfirm = null;
         c.gold -= price;
         c.freeRespec = false;
         respecStats(c);
         sfx.levelUp();
-        this.lastResult = '<div class="result up">스탯이 초기화되었다. 메뉴 → 능력치에서 다시 분배하세요.</div>';
+        this.lastResult = `<div class="result up">스탯이 초기화되었다${price ? ` (-${price.toLocaleString()} 골드)` : ''}. 메뉴 → 능력치에서 다시 분배하세요.</div>`;
+        void Game.persist();
+        break;
+      }
+      case 'respecSkill': {
+        const price = c.freeSkillRespec === false ? respecPrice(c.level) : 0;
+        if (c.gold < price) {
+          sfx.denied();
+          break;
+        }
+        if (this.respecConfirm !== 'skill') {
+          this.respecConfirm = 'skill';
+          break;
+        }
+        this.respecConfirm = null;
+        c.gold -= price;
+        c.freeSkillRespec = false;
+        const n = respecSkills(c);
+        this.w.clearSkillEffects();
+        sfx.levelUp();
+        this.lastResult = `<div class="result up">스킬 포인트 ${n}개를 돌려받았다${price ? ` (-${price.toLocaleString()} 골드)` : ''}. 메뉴 → 스킬에서 다시 배우세요.</div>`;
+        void Game.persist();
+        break;
+      }
+      case 'gamble': {
+        const price = gamblePrice(c.level);
+        if (c.gold < price || !c.inventory.includes(null)) {
+          sfx.denied();
+          this.lastResult = c.gold < price ? '' : '<div class="result bad">가방에 빈칸이 없어요</div>';
+          break;
+        }
+        c.gold -= price;
+        const item = gamble(v as GambleKind, c.level, mathRng);
+        addToInventory(c, item);
+        if (item.grade === 'unique' || item.grade === 'set') sfx.rareDrop(true);
+        else if (item.grade === 'rare') sfx.rareDrop(false);
+        else sfx.gold();
+        this.lastResult = `<div class="result ${item.grade === 'normal' ? '' : 'up'}">운명의 상자: <b style="color:${GRADES[item.grade].color}">${esc(item.name)}</b></div>`;
+        void Game.persist();
         break;
       }
       case 'sell': {

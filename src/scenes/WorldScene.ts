@@ -1226,6 +1226,13 @@ export class WorldScene extends Phaser.Scene {
     this.auraImg.setVisible(true).setTint(color).setScale(id === 'holyFireAura' ? 1.6 : 1.1, id === 'holyFireAura' ? 1.6 : 1.1);
   }
 
+  /** 스킬 초기화 뒤: 켜둔 버프·오라를 끈다 */
+  clearSkillEffects(): void {
+    this.buffs.clear();
+    this.setAura(null);
+    this.refreshStats();
+  }
+
   get activeAura(): LearnableSkillId | null {
     return this.aura;
   }

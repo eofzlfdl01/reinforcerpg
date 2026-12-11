@@ -46,6 +46,8 @@ export interface Character {
   essences: Record<string, number>;
   /** 스탯 초기화 무료 1회 남았는지 */
   freeRespec: boolean;
+  /** 스킬 초기화 1회 무료 (없으면 무료) */
+  freeSkillRespec?: boolean;
   /** 활성화한 웨이포인트 id */
   waypoints: string[];
   /** 난이도별 액트 진행 (키: "normal:1") */
@@ -114,6 +116,16 @@ export function respecStats(c: Character): void {
     c.stats[k] = base[k];
   }
   c.statPoints += refund;
+}
+
+/** 스킬 초기화: 배운 스킬 포인트를 모두 돌려받고 버튼 칸도 비운다 */
+export function respecSkills(c: Character): number {
+  let refund = 0;
+  for (const v of Object.values(c.skills)) refund += v ?? 0;
+  c.skills = {};
+  c.skillPoints += refund;
+  c.slots = c.slots.map(() => null);
+  return refund;
 }
 
 // ───────── 레벨·경험치 ─────────

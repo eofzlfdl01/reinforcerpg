@@ -1,7 +1,7 @@
 // 아이템 가격·상점 목록. 순수 로직.
 // [ONLINE] 거래가 생기면 가격·소지금 검증은 서버에서.
 
-import { ITEM_VALUE, PRICES, SHOP } from '../data/economy';
+import { GAMBLE, ITEM_VALUE, PRICES, RESPEC, SHOP } from '../data/economy';
 import type { ItemGrade } from '../data/items';
 import { generateItem, type Item } from './items';
 import { randInt, weightedPick, type Rng } from './rng';
@@ -22,6 +22,25 @@ export function sellPrice(item: Item): number {
 
 export function buyPrice(item: Item): number {
   return Math.round(itemValue(item) * SHOP.buyMul);
+}
+
+/** 스탯·스킬 초기화 가격 (레벨 비례) */
+export function respecPrice(level: number): number {
+  return Math.round((RESPEC.base + RESPEC.mul * Math.pow(level, RESPEC.exp)) / 10) * 10;
+}
+
+export type GambleKind = keyof typeof GAMBLE.kinds;
+
+export function gamblePrice(level: number): number {
+  return Math.round((GAMBLE.base + GAMBLE.mul * Math.pow(level, GAMBLE.exp)) / 10) * 10;
+}
+
+/** 운명의 상자: 고른 종류 안에서 무작위 부위·등급 */
+export function gamble(kind: GambleKind, level: number, rng: Rng): Item {
+  const slots = GAMBLE.kinds[kind].slots;
+  const slot = slots[randInt(rng, 0, slots.length - 1)];
+  const grade = weightedPick(rng, GAMBLE.gradeWeights as unknown as Record<ItemGrade, number>);
+  return generateItem(level, grade, rng, slot);
 }
 
 /** 무기점(weapon)·방어구점(armor) 판매 목록 */
