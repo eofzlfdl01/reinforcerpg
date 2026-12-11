@@ -87,11 +87,10 @@ export const PALADIN_SKILLS: Record<string, SkillDef> = {
   justiceStrike: {
     id: 'justiceStrike', cls: 'paladin', name: '정의의 일격', tree: 'pJudge', tier: 0, prereq: null, reqLevel: 6,
     kind: 'melee', aim: false,
-    desc: '빛을 실은 일격으로 한 적에게 큰 피해. 준보스·보스·정예에게 2배.',
+    desc: '빛을 실은 일격으로 한 적에게 큰 피해.',
     mana: { base: 5, perLevel: 0.3 },
     params: {
       damage: { base: 2.8, perLevel: 0.2 },
-      bossMul: { base: 2 },
       reach: { base: 1.6 },
       arcDeg: { base: 0 },
       windup: { base: 0.18 },
@@ -312,11 +311,10 @@ export const ARCHER_SKILLS: Record<string, SkillDef> = {
   aimedShot: {
     id: 'aimedShot', cls: 'archer', name: '정조준', tree: 'aShoot', tier: 0, prereq: null, reqLevel: 1,
     kind: 'projectile', aim: false,
-    desc: '한 발에 힘을 실어 쏜다. 준보스·보스·정예에게 2배 피해.',
+    desc: '한 발에 힘을 실어 쏜다.',
     mana: { base: 3, perLevel: 0.2 },
     params: {
       damage: { base: 2.2, perLevel: 0.17 },
-      bossMul: { base: 2 },
       speed: { base: 22 },
       castTime: { base: 0.45 },
     },

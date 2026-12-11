@@ -115,12 +115,10 @@ const BERSERKER_SKILLS: Record<string, SkillDef> = {
   smash: {
     id: 'smash', name: '내려찍기', tree: 'combat', tier: 0, prereq: null, reqLevel: 1,
     kind: 'melee', aim: false,
-    desc: '도끼를 힘껏 내려찍어 한 적에게 큰 피해를 주고 기절시킨다. 준보스·보스·정예에게 2배 피해.',
+    desc: '도끼를 힘껏 내려찍어 한 적에게 큰 피해를 주고 기절시킨다.',
     mana: { base: 4, perLevel: 0.25 },
     params: {
       damage: { base: 2.4, perLevel: 0.18 },
-      /** 준보스·보스·정예에게 주는 피해 배율 */
-      bossMul: { base: 2 },
       reach: { base: 1.75 },
       windup: { base: 0.16 },
       swingTime: { base: 0.42 },
@@ -134,11 +132,10 @@ const BERSERKER_SKILLS: Record<string, SkillDef> = {
   doubleStrike: {
     id: 'doubleStrike', name: '이중타격', tree: 'combat', tier: 1, prereq: 'smash', reqLevel: 6,
     kind: 'melee', aim: false,
-    desc: '빠르게 연속으로 벤다. 준보스·보스·정예에게 2배 피해. 배운 레벨만큼 강타 확률이 영구히 오른다.',
+    desc: '빠르게 연속으로 벤다. 배운 레벨만큼 강타 확률이 영구히 오른다.',
     mana: { base: 3, perLevel: 0.2 },
     params: {
       damage: { base: 0.85, perLevel: 0.07 },
-      bossMul: { base: 2 },
       hits: { base: 2, at: { 10: 1, 20: 1 } },
       reach: { base: 1.6 },
       arcDeg: { base: 70 },

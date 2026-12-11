@@ -801,7 +801,7 @@ export class WorldScene extends Phaser.Scene {
       this.effects.dustBurst(isoX(tx, ty), isoY(tx, ty), 10);
       const s = FEEL.shake.heavy;
       this.cameras.main.shake(s.duration, s.intensity);
-      if (tgt) this.applyHit(tgt, v.p.damage * (this.isStrong(tgt) ? v.p.bossMul : 1), 'heavy', normalize(tgt.x - p.x, tgt.y - p.y), v.p.stun);
+      if (tgt) this.applyHit(tgt, v.p.damage * (this.isStrong(tgt) ? (v.p.bossMul ?? 1) : 1), 'heavy', normalize(tgt.x - p.x, tgt.y - p.y), v.p.stun);
       else sfx.heavyHit();
       if (v.p.splashRadius > 0) {
         for (const i of targetsInRadius({ x: tx, y: ty }, this.monsters, v.p.splashRadius)) {
