@@ -9,6 +9,9 @@ export type ItemGrade = 'normal' | 'rare' | 'unique' | 'set';
 /** 아이템 디자인 종류 수: 장비는 3가지(쇠·청동·검은 강철 + 장식), 장신구는 보석 모양 5가지 */
 export const ITEM_LOOKS = { gear: 3, jewel: 5 };
 
+/** 등급별 기본 피해·방어력 배율 (유니크·세트는 기본부터 강하게) */
+export const GRADE_BASE_MUL: Record<ItemGrade, number> = { normal: 1, rare: 1, unique: 1.2, set: 1.12 };
+
 export const UNIQUE_QUALITY = { min: 0.7, max: 1.3, curve: 2, perfectFrom: 0.95 };
 
 export const GRADES: Record<ItemGrade, { name: string; color: string; colorNum: number }> = {

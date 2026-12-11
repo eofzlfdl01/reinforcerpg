@@ -16,7 +16,7 @@ export const DIFFICULTY: Record<Difficulty, {
   riftLevel: number;
 }> = {
   normal: { name: '일반', hpMul: 1, damageMul: 1, resistPenalty: 0, rareMul: 1, uniqueMul: 1, riftLevel: 30 },
-  hard: { name: '어려움', hpMul: 2.0, damageMul: 2.0, resistPenalty: 30, rareMul: 1.6, uniqueMul: 2.2, riftLevel: 50 },
+  hard: { name: '어려움', hpMul: 2.3, damageMul: 2.2, resistPenalty: 30, rareMul: 1.6, uniqueMul: 2.2, riftLevel: 50 },
 };
 
 /** 장이 뒤로 갈수록 몹 체력·피해 추가 배율 (1~5장, 균열은 5장 값) */

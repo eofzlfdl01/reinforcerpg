@@ -58,6 +58,9 @@ const PARAM_LABELS: Record<string, (v: number) => string> = {
   manaCostPct: (v) => `켜두는 동안 모든 스킬 마나 소모 +${Math.round(v)}%`,
   upkeepPct: (v) => `켜두는 동안 초당 최대 마나의 ${v.toFixed(1)}% 소모`,
   magPct: (v) => `마법 피해 +${Math.round(v)}%`,
+  burnMul: (v) => `불타는 땅 피해: 운석의 ${Math.round(v * 100)}%/0.5초`,
+  bounceGrow: (v) => (v > 0 ? `튕길 때마다 피해 +${Math.round(v)}%` : ''),
+  guardPct: (v) => (v > 0 ? `도는 동안 받는 피해 -${Math.round(v)}%` : ''),
   dmgTakenPct: (v) => `공포에 걸린 적이 받는 피해 +${Math.round(v)}%`,
   damageReducePct: (v) => `받는 모든 피해 -${v.toFixed(1)}%`,
   range: (v) => `거리 ${v.toFixed(1)}칸`,
@@ -84,6 +87,8 @@ function countLabel(id: LearnableSkillId, v: number): string {
   const k = SKILLS[id].kind;
   if (k === 'hammers') return `망치 ${n}개`;
   if (k === 'storm') return `낙뢰 ${n}번`;
+  if (id === 'meteor') return `운석 ${n}개`;
+  if (id === 'chargedBolt') return `구슬 ${n}개`;
   if (k === 'projectile') return SKILLS[id].cls === 'archer' ? `화살 ${n}발` : `투사체 ${n}개`;
   return `폭발 ${n}회`;
 }

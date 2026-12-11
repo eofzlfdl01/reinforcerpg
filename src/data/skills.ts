@@ -190,7 +190,7 @@ const BERSERKER_SKILLS: Record<string, SkillDef> = {
     params: {
       manaCostPct: { base: 10 },
       upkeepPct: { base: 1.0 },
-      dmgPct: { base: 12, perLevel: 1.6, at: { 5: 3, 10: 5, 15: 5, 20: 6 } },
+      dmgPct: { base: 8, perLevel: 0.9, at: { 5: 2, 10: 3, 15: 3, 20: 4 } },
     },
     milestones: { 5: '피해 +5%', 10: '피해 +10%', 15: '피해 +10%', 20: '피해 +15%' },
   },
@@ -310,6 +310,55 @@ export const SYNERGIES: Partial<Record<LearnableSkillId, { from: LearnableSkillI
   explosiveArrow: [{ from: 'fireArrow', pct: 10 }, { from: 'trap', pct: 6 }],
   trap: [{ from: 'explosiveArrow', pct: 8 }],
 };
+
+// ───────── 밸런스 조정 (시뮬레이션 후 유저 결정) ─────────
+// 아래 배율은 위 수치표에 곱해진다. 숫자만 바꾸면 조정된다.
+export const SKILL_BALANCE = {
+  /** 마법사 마법 스킬 기본 피해 */
+  mageSpellMul: 1.5,
+  /** 직업별·스킬별 추가 피해 배율 (잘 안 쓰이던 스킬 살리기, 광전사 하향) */
+  damageMul: { whirlwind: 0.9, frostBolt: 1.3, iceShard: 1.3, fireWall: 1.3, divineWrath: 1.4, thunderStorm: 1.4, trap: 2, pierceShot: 1.2, warRoar: 1.3 } as Partial<Record<LearnableSkillId, number>>,
+  /** 낙뢰 간격 (천벌·번개 폭풍) 빠르게 */
+  stormInterval: 0.07,
+  /**
+   * 스킬 마나: 기본 ×base, 레벨당 증가 ×perLevel (레벨이 오를수록 더 빨리 늘어 후반엔 마나 장비가 필요).
+   * 버프·순간이동은 제외, 오라(초당)는 aura 배율.
+   */
+  mana: { base: 1.4, perLevel: 2.4, aura: 1.3 },
+};
+
+function mulScaled(s: Scaled | undefined, m: number): void {
+  if (!s) return;
+  s.base *= m;
+  if (s.perLevel) s.perLevel *= m;
+  if (s.at) for (const k of Object.keys(s.at) as unknown as (keyof NonNullable<Scaled['at']>)[]) s.at[k] = (s.at[k] ?? 0) * m;
+}
+
+for (const id of Object.keys(SKILLS) as LearnableSkillId[]) {
+  const d = SKILLS[id];
+  if (d.cls === 'mage') {
+    mulScaled(d.params.magMin, SKILL_BALANCE.mageSpellMul);
+    mulScaled(d.params.magMax, SKILL_BALANCE.mageSpellMul);
+  }
+  const dm = SKILL_BALANCE.damageMul[id];
+  if (dm) {
+    mulScaled(d.params.damage, dm);
+    mulScaled(d.params.magMin, dm);
+    mulScaled(d.params.magMax, dm);
+  }
+  if (d.kind === 'storm' && d.params.interval) d.params.interval.base = SKILL_BALANCE.stormInterval;
+  if (d.kind === 'aura') mulScaled(d.mana, SKILL_BALANCE.mana.aura);
+  else if (d.kind !== 'buff' && d.kind !== 'blink' && d.mana.base > 0) {
+    d.mana.base *= SKILL_BALANCE.mana.base;
+    d.mana.perLevel = (d.mana.perLevel ?? d.mana.base * 0.05) * SKILL_BALANCE.mana.perLevel;
+  }
+}
+// 스킬 변형 옵션이 바꾸는 기본값 (옵션이 없으면 효과 없음)
+SKILLS.multishot.params.pierce = { base: 0 };
+SKILLS.meteor.params.count = { base: 1 };
+SKILLS.meteor.params.burnMul = { base: 0.08 };
+SKILLS.chainLightning.params.bounceGrow = { base: 0 };
+SKILLS.whirlwind.params.guardPct = { base: 0 };
 
 /** 켜두기 스킬(버프·오라)은 스킬 칸이 아니라 버프 버튼에 나온다 */
 export function isToggleSkill(id: LearnableSkillId): boolean {

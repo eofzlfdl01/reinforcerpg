@@ -56,3 +56,17 @@ describe('직업', () => {
     }
   });
 });
+
+describe('스킬 변형 옵션', () => {
+  it('같은 변형 옵션은 여러 부위에 껴도 상한까지만 (메테오 운석 최대 +2)', async () => {
+    const { sumAffixes } = await import('../src/core/stats');
+    const mk = (n: number) => ({ uid: 'u' + n, baseId: 'ring', name: 'r', grade: 'unique', slot: 'ring', itemLevel: 40, reqLevel: 1, reqStr: 0, enhance: 0, refineLeft: 0, refineMax: 0, affixes: [{ id: 'vMeteorMore', tier: 1, roll: 1 }] }) as any;
+    const s = sumAffixes([mk(1), mk(2), mk(3), mk(4)], 'mage');
+    expect(s.skillMods.meteor?.count).toBe(2);
+    expect(skillValues('meteor', 10, s.skillMods).p.count).toBe(3);
+  });
+  it('피해 +% 옵션은 마법 피해에도 적용', () => {
+    const base = skillValues('fireball', 5).p.magMax;
+    expect(skillValues('fireball', 5, { fireball: { dmgPct: 50 } }).p.magMax).toBeCloseTo(base * 1.5);
+  });
+});

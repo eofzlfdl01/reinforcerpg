@@ -4,7 +4,7 @@ import type { ItemGrade } from './items';
 
 export const DROPS = {
   /** 골드 드랍 확률과 양 (기본 + 몹 레벨 × perLevel) × 무작위 배율 */
-  gold: { chance: 0.9, base: 3, perLevel: 2, randomMul: { min: 0.6, max: 1.5 } },
+  gold: { chance: 0.9, base: 2, perLevel: 1.2, randomMul: { min: 0.6, max: 1.5 } },
   /** 일반 몹 아이템 드랍 확률 */
   itemChance: 0.12,
   /** 아이템 등급 확률 (비율). 유니크·세트는 귀하게 (유저 결정: 유니크 3→0.6, 세트 1.5→0.5) */
@@ -14,7 +14,7 @@ export const DROPS = {
   /** 강화석 드랍 확률 */
   stoneChance: 0.03,
   /** 물약 드랍 확률 */
-  potionChance: { hp: 0.08, mp: 0.06 },
+  potionChance: { hp: 0.025, mp: 0.025 },
   /** 레벨 차이 패널티: (캐릭터레벨 - 몹레벨)이 freeGap을 넘으면 1레벨당 perLevel 감소, 최저 floor */
   levelPenalty: { freeGap: 5, perLevel: 0.15, floor: 0.1 },
   /** 골드 자동 습득 반경 (칸) / 끌려오는 속도 (칸/초) */

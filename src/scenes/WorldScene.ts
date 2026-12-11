@@ -1097,12 +1097,14 @@ export class WorldScene extends Phaser.Scene {
     }
     const hit = new Set<Monster>();
     let n = Math.round(P.bounces) + 1;
+    let hop = 0;
     let from: Vec2 = p;
     while (target && n-- > 0) {
       const { sx, sy } = target.screenPos();
       this.effects.lightning(fx, fy, sx, sy - 30, 0xb090ff);
       hit.add(target);
-      this.applySkillHit(target, spec, from);
+      const grow = 1 + ((P.bounceGrow ?? 0) * hop++) / 100;
+      this.applySkillHit(target, grow === 1 ? spec : { ...spec, magMin: (spec.magMin ?? 0) * grow, magMax: (spec.magMax ?? 0) * grow }, from);
       fx = sx;
       fy = sy - 30;
       from = { x: target.x, y: target.y };
@@ -1153,7 +1155,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** 위치 지정 스킬 */
-  private onAimCast(id: LearnableSkillId, dest: Vec2, from: Vec2): void {
+  private onAimCast(id: LearnableSkillId, dest: Vec2, from: Vec2, extraMeteor = false): void {
     const v = this.skill(id);
     if (!v) return;
     const P = v.p;
@@ -1161,6 +1163,13 @@ export class WorldScene extends Phaser.Scene {
     const sy = isoY(dest.x, dest.y);
     switch (id) {
       case 'meteor': {
+        // 운석 추가 옵션: 옆에 더 떨어진다
+        for (let k = 1; !extraMeteor && k < Math.round(P.count ?? 1); k++) {
+          const a = this.rng.next() * Math.PI * 2;
+          const d2 = P.radius * (0.9 + this.rng.next() * 0.6);
+          const extra = { x: dest.x + Math.cos(a) * d2, y: dest.y + Math.sin(a) * d2 };
+          this.scheduled.push({ t: 0.25 * k, run: () => this.onAimCast(id, extra, from, true) });
+        }
         const rock = this.add.image(sx + 120, sy - 420, TEX.projOrb).setTint(0xff5010).setScale(3.2).setBlendMode(Phaser.BlendModes.ADD).setDepth(LAYER.glowOverDark);
         this.tweens.add({ targets: rock, x: sx, y: sy - 10, duration: P.delay * 1000, ease: 'Quad.in', onComplete: () => rock.destroy() });
         sfx.cast('fire');
@@ -1175,7 +1184,7 @@ export class WorldScene extends Phaser.Scene {
           const spec: HitSpec = { magMin: P.magMin, magMax: P.magMax, element: 'fire', knock: 'heavy' };
           for (const i of targetsInRadius(dest, this.monsters, P.radius)) this.applySkillHit(this.monsters[i], spec, dest);
           // 불타는 땅
-          this.attacks.zone({ x: dest.x, y: dest.y, r: P.radius * 0.8, t: P.burnDuration, tick: 2, kind: 'burn', color: 0xff5010, spec: { magMin: P.magMin * 0.08, magMax: P.magMax * 0.08, element: 'fire' } });
+          this.attacks.zone({ x: dest.x, y: dest.y, r: P.radius * 0.8, t: P.burnDuration, tick: 2, kind: 'burn', color: 0xff5010, spec: { magMin: P.magMin * (P.burnMul ?? 0.08), magMax: P.magMax * (P.burnMul ?? 0.08), element: 'fire' } });
         }, 0xff8020);
         break;
       }
@@ -1502,6 +1511,11 @@ export class WorldScene extends Phaser.Scene {
       dmg = Math.max(showNumber ? 1 : 0, raw * (1 - Math.min(75, eff) / 100));
     }
     if (this.curseT > 0) dmg *= 1 + this.cursePct / 100;
+    // 회전베기 변형 옵션: 도는 동안 받는 피해 감소
+    if (this.player.channelSkill === 'whirlwind') {
+      const g = this.skill('whirlwind')?.p.guardPct ?? 0;
+      if (g) dmg *= 1 - g / 100;
+    }
     // 가시 오라: 받는 모든 피해 감소
     if (this.aura === 'thornsAura') {
       const t = this.skill('thornsAura');

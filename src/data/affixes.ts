@@ -35,12 +35,69 @@ export interface AffixDef {
   param?: string;
   /** +직업 스킬: 이 직업일 때만 효과 */
   cls?: ClassId;
+  /** 같은 옵션을 여러 부위에 껴도 합계는 여기까지 (스킬 변형 옵션) */
+  cap?: number;
 }
+
+/**
+ * 스킬 변형 옵션 (유저 결정): 스킬 동작을 바꾸는 유니크 전용 옵션. 아이템이 빌드를 바꾸게 하는 장치.
+ * cap = 여러 부위에 껴도 합계 상한 (예: 메테오 운석 +1은 최대 +2 → 운석 3개)
+ */
+type V = [id: string, skill: SkillId, param: string, text: string, min: number, max: number, cap: number];
+const VARIANT_LIST: V[] = [
+  // 광전사
+  ['vWwGuard', 'whirlwind', 'guardPct', '회전베기 중 받는 피해 -{v}%', 10, 15, 30],
+  ['vDoubleHits', 'doubleStrike', 'hits', '이중타격 +{v}연타', 1, 1, 2],
+  ['vQuakeMore', 'earthquake', 'count', '지진 폭발 +{v}개', 2, 3, 6],
+  ['vLeapRadius', 'leapSlam', 'radius', '도약 강타 범위 +{v}%', 20, 35, 60],
+  ['vRoarRadius', 'warRoar', 'radius', '전쟁의 포효 범위 +{v}%', 20, 35, 60],
+  ['vCryUpkeep', 'battleCry', 'upkeepCut', '전투 함성 유지비 -{v}%', 25, 40, 60],
+  ['vFrenzyUpkeep', 'frenzy', 'upkeepCut', '광폭화 유지비 -{v}%', 25, 40, 60],
+  // 수호기사
+  ['vBashStun', 'shieldBash', 'stun', '방패치기 기절 +{v}초', 0.4, 0.8, 1.5],
+  ['vChargeRange', 'shieldCharge', 'range', '방패 돌진 거리 +{v}칸', 2, 3, 5],
+  ['vHammerTime', 'judgmentHammer', 'duration', '심판의 망치 지속 +{v}초', 1, 1.5, 3],
+  ['vWrathMore', 'divineWrath', 'count', '천벌 낙뢰 +{v}개', 4, 6, 10],
+  ['vBlessHeal', 'blessingAura', 'healPct', '축복 오라 회복 +{v}%p', 0.5, 1, 2],
+  ['vShieldUpkeep', 'holyShield', 'upkeepCut', '신성 방패 유지비 -{v}%', 25, 40, 60],
+  // 마법사
+  ['vMeteorMore', 'meteor', 'count', '메테오 운석 +{v}개', 1, 1, 2],
+  ['vMeteorBurn', 'meteor', 'burnMul', '메테오 불타는 땅 피해 +{v}', 0.04, 0.08, 0.16],
+  ['vWallLength', 'fireWall', 'length', '화염벽 길이 +{v}칸', 3, 4, 8],
+  ['vBlizzTime', 'blizzard', 'duration', '블리자드 지속 +{v}초', 1.5, 2.5, 4],
+  ['vChainGrow', 'chainLightning', 'bounceGrow', '체인 라이트닝 튕길 때마다 피해 +{v}%', 8, 12, 24],
+  ['vChargedMore', 'chargedBolt', 'count', '전격 구슬 +{v}개', 2, 3, 6],
+  ['vShardPierce', 'iceShard', 'pierce', '얼음 파편 관통 +{v}', 2, 3, 6],
+  ['vFrostSlow', 'frostBolt', 'slowPct', '서리 화살 감속 +{v}%p', 10, 20, 30],
+  ['vStormMore', 'thunderStorm', 'count', '번개 폭풍 낙뢰 +{v}개', 4, 6, 10],
+  ['vArcaneUpkeep', 'arcanePower', 'upkeepCut', '마력 증폭 유지비 -{v}%', 25, 40, 60],
+  ['vArmorUpkeep', 'frostArmor', 'upkeepCut', '냉기 갑옷 유지비 -{v}%', 25, 40, 60],
+  // 궁수
+  ['vMultiPierce', 'multishot', 'pierce', '멀티샷 화살 관통 +{v}', 1, 1, 2],
+  ['vRainTime', 'arrowRain', 'duration', '화살비 지속 +{v}초', 0.8, 1.2, 2],
+  ['vExplodeRadius', 'explosiveArrow', 'explodeRadius', '폭발 화살 폭발 범위 +{v}%', 20, 35, 60],
+  ['vColdSlow', 'coldArrow', 'slowPct', '냉기 화살 감속 +{v}%p', 10, 20, 30],
+  ['vTrapMore', 'trap', 'max', '덫 최대 +{v}개', 1, 2, 3],
+  ['vTrapRadius', 'trap', 'radius', '덫 폭발 범위 +{v}%', 20, 35, 60],
+  ['vFocusUpkeep', 'focus', 'upkeepCut', '집중 유지비 -{v}%', 25, 40, 60],
+];
+/** "○○ 피해 +%" (주력 공격 스킬마다) */
+const DMG_VARIANT_SKILLS: [SkillId, string][] = [
+  ['smash', '내려찍기'], ['doubleStrike', '이중타격'], ['whirlwind', '회전베기'], ['leapSlam', '도약 강타'], ['earthquake', '지진'], ['warRoar', '전쟁의 포효'],
+  ['shieldBash', '방패치기'], ['justiceStrike', '정의의 일격'], ['holyFireAura', '신성 화염 오라'], ['judgmentHammer', '심판의 망치'], ['divineWrath', '천벌'],
+  ['fireBolt', '파이어볼트'], ['fireball', '파이어볼'], ['fireWall', '화염벽'], ['meteor', '메테오'], ['frostBolt', '서리 화살'], ['iceShard', '얼음 파편'], ['blizzard', '블리자드'], ['chargedBolt', '전격'], ['chainLightning', '체인 라이트닝'], ['thunderStorm', '번개 폭풍'],
+  ['aimedShot', '정조준'], ['multishot', '멀티샷'], ['pierceShot', '관통 사격'], ['arrowRain', '화살비'], ['fireArrow', '불화살'], ['coldArrow', '냉기 화살'], ['explosiveArrow', '폭발 화살'], ['trap', '덫'],
+];
 
 const A = (
   id: string, stat: StatKey, pool: AffixPool, text: string,
   min: number, max: number, perLevel: number, decimals = 0, weight = 10,
 ): AffixDef => ({ id, stat, pool, text, min, max, perLevel, decimals, weight });
+
+const VARIANTS: AffixDef[] = [
+  ...VARIANT_LIST.map(([id, skill, param, text, min, max, cap]) => ({ ...A(id, 'skillMod', 'unique', text, min, max, 0, Math.abs(min) < 1 ? 2 : 0, 2), skill, param, cap })),
+  ...DMG_VARIANT_SKILLS.map(([skill, name]) => ({ ...A(`vDmg_${skill}`, 'skillMod', 'unique', `${name} 피해 +{v}%`, 20, 35, 0, 0, 2), skill, param: 'dmgPct', cap: 70 })),
+];
 
 export const AFFIXES: AffixDef[] = [
   // ── 공통 ──
@@ -84,15 +141,16 @@ export const AFFIXES: AffixDef[] = [
   { ...A('smashSplash', 'skillMod', 'unique', '내려찍기 충격 범위 +{v}%', 15, 30, 0, 0, 3), skill: 'smash', param: 'splashRadius' },
   { ...A('quakeCount', 'skillMod', 'unique', '지진 폭발 수 +{v}', 1, 2.4, 0, 0, 3), skill: 'earthquake', param: 'count' },
   { ...A('slamRadius', 'skillMod', 'unique', '도약 강타 범위 +{v}%', 10, 25, 0, 0, 3), skill: 'leapSlam', param: 'radius' },
-  { ...A('multiArrows', 'skillMod', 'unique', '멀티샷 화살 +{v}', 2, 2, 0, 0, 3), skill: 'multishot', param: 'count' },
-  { ...A('chainBounce', 'skillMod', 'unique', '체인 라이트닝 튕김 +{v}', 1, 1.4, 0, 0, 3), skill: 'chainLightning', param: 'bounces' },
+  { ...A('multiArrows', 'skillMod', 'unique', '멀티샷 화살 +{v}', 2, 2, 0, 0, 3), skill: 'multishot', param: 'count', cap: 4 },
+  { ...A('chainBounce', 'skillMod', 'unique', '체인 라이트닝 튕김 +{v}', 1, 1.4, 0, 0, 3), skill: 'chainLightning', param: 'bounces', cap: 2 },
   { ...A('meteorRadius', 'skillMod', 'unique', '메테오 폭발 범위 +{v}%', 15, 30, 0, 0, 3), skill: 'meteor', param: 'radius' },
   { ...A('blizzRadius', 'skillMod', 'unique', '블리자드 범위 +{v}%', 15, 30, 0, 0, 3), skill: 'blizzard', param: 'radius' },
   { ...A('fireballRadius', 'skillMod', 'unique', '파이어볼 폭발 범위 +{v}%', 15, 30, 0, 0, 3), skill: 'fireball', param: 'explodeRadius' },
-  { ...A('hammerCount', 'skillMod', 'unique', '심판의 망치 +{v}개', 1, 1.4, 0, 0, 3), skill: 'judgmentHammer', param: 'count' },
+  { ...A('hammerCount', 'skillMod', 'unique', '심판의 망치 +{v}개', 1, 1.4, 0, 0, 3), skill: 'judgmentHammer', param: 'count', cap: 2 },
   { ...A('holyFireRadius', 'skillMod', 'unique', '신성 화염 오라 범위 +{v}%', 15, 30, 0, 0, 3), skill: 'holyFireAura', param: 'radius' },
   { ...A('arrowRainRadius', 'skillMod', 'unique', '화살비 범위 +{v}%', 15, 30, 0, 0, 3), skill: 'arrowRain', param: 'radius' },
-  { ...A('boltCount', 'skillMod', 'unique', '파이어볼트 +{v}발', 1, 1.4, 0, 0, 3), skill: 'fireBolt', param: 'count' },
+  { ...A('boltCount', 'skillMod', 'unique', '파이어볼트 +{v}발', 1, 1.4, 0, 0, 3), skill: 'fireBolt', param: 'count', cap: 2 },
+  ...VARIANTS,
 ];
 
 /** 직업 전용 옵션(직업 스킬·스킬 강화·스킬 레벨)이 붙을 때, 이 확률로 줍는 캐릭터 직업 것으로 바꾼다.
@@ -102,8 +160,8 @@ export const CLASS_AFFIX_FAVOR = 0.33;
 /** 옵션 단계 */
 export const AFFIX_TIERS = {
   max: 5,
-  /** 단계가 1 오를 때마다 기본값 대비 +25% */
-  perTierBonus: 0.25,
+  /** 단계가 1 오를 때마다 기본값 대비 +40% (재련 효과를 키움: Ⅴ = 2.6배) */
+  perTierBonus: 0.4,
   /** 드랍 시 단계 확률 (대부분 I~II, 드물게 III) */
   dropWeights: { 1: 70, 2: 25, 3: 5 } as Record<number, number>,
   names: ['', 'Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ'],

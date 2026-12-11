@@ -83,3 +83,15 @@ export const SETS: SetData[] = [
 export function setById(id: string): SetData | undefined {
   return SETS.find((s) => s.id === id);
 }
+
+/** 세트 효과 1.5배 (유저 결정: 세트를 모으는 의미를 키움) */
+export const SET_BONUS_MUL = 1.5;
+for (const s of SETS) {
+  for (const need of [2, 4] as const) {
+    for (const b of s.bonuses[need]) {
+      const nv = Math.round(b.value * SET_BONUS_MUL * 10) / 10;
+      b.text = b.text.replace(String(b.value), String(nv));
+      b.value = nv;
+    }
+  }
+}

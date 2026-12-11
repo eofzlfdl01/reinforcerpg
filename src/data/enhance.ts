@@ -33,6 +33,8 @@ export const ENHANCE_GRADE_GOLD = { grades: ['unique', 'set'] as string[], base:
 
 /** 강화 단계별 기본 수치 배율 (무기 피해 / 방어구 방어력). 높을수록 증가폭 큼 */
 export const ENHANCE_MULTIPLIER = [1, 1.06, 1.12, 1.19, 1.28, 1.38, 1.5, 1.65, 1.84, 2.1];
+/** 방어구(갑옷·투구·장갑·신발·허리띠·방패) 방어력 배율: 무기보다 크게 (시뮬레이션에서 갑옷 강화 효과가 약해서) */
+export const ARMOR_ENHANCE_MULTIPLIER = [1, 1.1, 1.2, 1.32, 1.46, 1.62, 1.8, 2.0, 2.25, 2.6];
 
 /** 강화 골드 비용 = goldBase × (단계)^goldExp × (1 + 아이템레벨 × goldPerItemLevel) */
 export const ENHANCE_COST = { goldBase: 60, goldExp: 1.6, goldPerItemLevel: 0.05 };

@@ -46,7 +46,10 @@ export function normalizeSave(raw: unknown): SaveData {
 
 /** 없어진 옵션(예: 잠깐 있었던 '아이템 드랍 확률')은 지운다 */
 function cleanItem(it: Item | null): Item | null {
-  if (it && Array.isArray(it.affixes)) it.affixes = it.affixes.filter((a) => AFFIX_IDS.has(a.id));
+  if (!it) return null;
+  // 망가진 아이템(옵션 목록이 없음)은 버린다
+  if (!Array.isArray(it.affixes) || !it.baseId) return null;
+  it.affixes = it.affixes.filter((a) => AFFIX_IDS.has(a.id));
   return it;
 }
 const AFFIX_IDS = new Set(AFFIXES.map((a) => a.id));

@@ -39,9 +39,18 @@ export function skillValues(id: LearnableSkillId, level: number, mods?: SkillMod
   const tl = tableLevel(level);
   for (const [k, s] of Object.entries(def.params)) p[k] = scaled(s, tl);
   const m = mods?.[id];
+  let mana = scaled(def.mana, tl);
   if (m) {
+    // "○○ 피해 +%" 옵션: 피해 수치 전부에 곱
+    if (m.dmgPct) for (const k of ['damage', 'magMin', 'magMax']) if (p[k] !== undefined) p[k] *= 1 + m.dmgPct / 100;
+    // "○○ 유지비 -%" 옵션: 버프 유지비·오라 마나
+    if (m.upkeepCut) {
+      const cut = 1 - Math.min(80, m.upkeepCut) / 100;
+      if (p.upkeepPct !== undefined) p.upkeepPct *= cut;
+      if (def.kind === 'aura') mana *= cut;
+    }
     for (const [k, v] of Object.entries(m)) {
-      if (p[k] === undefined) continue;
+      if (k === 'dmgPct' || k === 'upkeepCut' || p[k] === undefined) continue;
       if (PERCENT_SKILL_PARAMS.has(k)) {
         // 기본값이 0인 수치(예: 10레벨 전 충격 범위)는 퍼센트 옵션이 효과 없음
         p[k] *= 1 + v / 100;
@@ -50,7 +59,7 @@ export function skillValues(id: LearnableSkillId, level: number, mods?: SkillMod
       }
     }
   }
-  return { level, mana: scaled(def.mana, tl), p };
+  return { level, mana, p };
 }
 
 /** 시너지 보너스 % (직접 찍은 레벨 기준) */

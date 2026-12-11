@@ -2,7 +2,7 @@
 // [ONLINE] 아이템 생성은 서버에서 해야 한다 (복제·조작 방지). uid도 서버가 발급.
 
 import { AFFIXES, AFFIX_TIERS, CLASS_AFFIX_FAVOR, type AffixDef, type StatKey } from '../data/affixes';
-import { GRADE_RULES, ITEM_BASES, ITEM_LOOKS, UNIQUE_QUALITY, RARE_PREFIXES, UNIQUE_NAMES, type EquipSlot, type ItemBase, type ItemGrade } from '../data/items';
+import { GRADE_BASE_MUL, GRADE_RULES, ITEM_BASES, ITEM_LOOKS, UNIQUE_QUALITY, RARE_PREFIXES, UNIQUE_NAMES, type EquipSlot, type ItemBase, type ItemGrade } from '../data/items';
 import { SETS } from '../data/sets';
 import type { ClassId } from '../data/classes';
 import { LEARNABLE_SKILLS, SKILLS, type LearnableSkillId } from '../data/skills';
@@ -172,6 +172,7 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
     for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
     look = h % looks;
   }
+  const gm = GRADE_BASE_MUL[grade];
   return {
     uid: newUid(rng),
     baseId: base.id,
@@ -182,8 +183,8 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
     itemLevel,
     reqLevel,
     reqStr: base.strReq,
-    damage: base.damage ? { ...base.damage } : undefined,
-    defense: base.defense,
+    damage: base.damage ? { min: Math.round(base.damage.min * gm), max: Math.round(base.damage.max * gm) } : undefined,
+    defense: base.defense !== undefined ? Math.round(base.defense * gm) : undefined,
     twoHanded: base.twoHanded,
     implicit: base.implicit ? { ...base.implicit } : undefined,
     enhance: 0,

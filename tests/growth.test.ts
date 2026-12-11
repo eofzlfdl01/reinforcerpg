@@ -23,10 +23,10 @@ describe('아이템 생성', () => {
     }
   });
 
-  it('옵션 단계가 오를수록 값이 25%씩 커진다 (V = 2배)', () => {
+  it('옵션 단계가 오를수록 값이 40%씩 커진다 (V = 2.6배)', () => {
     expect(affixValue({ id: 'hpFlat', tier: 1, roll: 20 })).toBe(20);
-    expect(affixValue({ id: 'hpFlat', tier: 3, roll: 20 })).toBe(30);
-    expect(affixValue({ id: 'hpFlat', tier: 5, roll: 20 })).toBe(40);
+    expect(affixValue({ id: 'hpFlat', tier: 3, roll: 20 })).toBe(36);
+    expect(affixValue({ id: 'hpFlat', tier: 5, roll: 20 })).toBe(52);
   });
 });
 

@@ -7,7 +7,7 @@ import type { LearnableSkillId } from '../data/skills';
 import { SETS } from '../data/sets';
 import { CLASSES, type ClassId } from '../data/classes';
 import type { Character } from './character';
-import { enhanceMul } from './enhance';
+import { armorEnhanceMul, enhanceMul } from './enhance';
 import { affixDef, affixValue, type Item } from './items';
 import { skillValues, type SkillMods } from './skillcalc';
 
@@ -88,6 +88,7 @@ export function sumAffixes(items: (Item | null)[], cls: ClassId = 'berserker'): 
         const s = d.skill as LearnableSkillId;
         const m = (skillMods[s] ??= {});
         m[d.param] = (m[d.param] ?? 0) + v;
+        if (d.cap !== undefined) m[d.param] = Math.min(d.cap, m[d.param]);
       } else {
         totals[d.stat] = (totals[d.stat] ?? 0) + v;
       }
@@ -138,7 +139,7 @@ export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats
   );
 
   let armorDef = 0;
-  for (const it of items) if (it?.defense) armorDef += it.defense * enhanceMul(it.enhance);
+  for (const it of items) if (it?.defense) armorDef += it.defense * armorEnhanceMul(it.enhance);
   const defense = Math.round((PLAYER_BASE.defense + dex * E.dexDefense + armorDef + g('defFlat')) * (1 + (g('defPct') + (buffs.defPct ?? 0)) / 100));
 
   const weapon = c.equipment.weapon;

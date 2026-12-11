@@ -1,10 +1,14 @@
 // 강화·재련 판정 (설계서 10·11장). 순수 로직.
 // [ONLINE] 강화·재련 확률 판정과 결과 저장은 반드시 서버에서 한다 (결과 되돌리기·조작 방지).
 
-import { ENHANCE_COST, ENHANCE_MAX, ENHANCE_MULTIPLIER, ENHANCE_TABLE, ENHANCE_GRADE_GOLD } from '../data/enhance';
+import { ARMOR_ENHANCE_MULTIPLIER, ENHANCE_COST, ENHANCE_MAX, ENHANCE_MULTIPLIER, ENHANCE_TABLE, ENHANCE_GRADE_GOLD } from '../data/enhance';
 import { REFINE } from '../data/refine';
 import type { Item } from './items';
 import { chance, type Rng } from './rng';
+
+export function armorEnhanceMul(level: number): number {
+  return ARMOR_ENHANCE_MULTIPLIER[Math.max(0, Math.min(ENHANCE_MAX, level))];
+}
 
 export function enhanceMul(level: number): number {
   return ENHANCE_MULTIPLIER[Math.max(0, Math.min(ENHANCE_MAX, level))];

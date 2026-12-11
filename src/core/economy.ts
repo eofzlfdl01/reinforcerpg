@@ -25,6 +25,11 @@ export function buyPrice(item: Item): number {
   return Math.round(itemValue(item) * SHOP.buyMul);
 }
 
+/** 강화석 1개 가격 (레벨 비례) */
+export function stonePrice(level: number): number {
+  return Math.round((PRICES.stone.base + PRICES.stone.perLevel * level) / 10) * 10;
+}
+
 /** 스탯·스킬 초기화 가격 (레벨 비례) */
 export function respecPrice(level: number): number {
   return Math.round((RESPEC.base + RESPEC.mul * Math.pow(level, RESPEC.exp)) / 10) * 10;

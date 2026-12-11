@@ -11,7 +11,7 @@ import { EQUIP_SLOT_KEYS, GRADES, type EquipSlotKey } from '../data/items';
 import { INVENTORY } from '../data/player';
 import { REFINE } from '../data/refine';
 import { addToInventory, respecSkills, respecStats, wpKey } from '../core/character';
-import { buyPrice, gamble, gamblePrice, respecPrice, sellPrice, type GambleKind } from '../core/economy';
+import { buyPrice, gamble, gamblePrice, respecPrice, sellPrice, stonePrice, type GambleKind } from '../core/economy';
 import { GAMBLE } from '../data/economy';
 import { upgradeMark } from '../core/compare';
 import { canDestroy, canRefineAffix, enhanceCost, refineCost, tryEnhance, tryRefine, type EnhanceOutcome, type RefineOutcome } from '../core/enhance';
@@ -204,6 +204,8 @@ export class TownPanel {
     const confirmTxt = (k: string, label: string) => (this.respecConfirm === k ? '정말? (한 번 더)' : label);
     return `<div class="col" style="width:min(420px,46vw)">
       <div class="h">물건 사기</div>${goods}
+      <div class="goods"><img src="${miscIconUrl('stone')}"><div><b>강화석</b><div class="dim small">${stonePrice(c.level).toLocaleString()} 골드 · 보유 ${c.stones}</div></div>
+        <button data-a="buyStone" data-v="1" ${c.gold < stonePrice(c.level) ? 'disabled' : ''}>1개</button><button data-a="buyStone" data-v="5" ${c.gold < stonePrice(c.level) * 5 ? 'disabled' : ''}>5개</button></div>
       <div class="h">초기화 <span class="dim small">레벨이 오를수록 비싸져요</span></div>
       <div class="goods"><img src="${miscIconUrl('respec')}"><div><b>망각의 물약</b><div class="dim small">스탯 초기화 · ${statPrice ? `${statPrice.toLocaleString()} 골드` : '1회 무료'}</div></div>
         <button data-a="respec" ${c.gold < statPrice ? 'disabled' : ''}>${confirmTxt('stat', '마시기')}</button></div>
@@ -583,6 +585,19 @@ export class TownPanel {
         this.w.clearSkillEffects();
         sfx.levelUp();
         this.lastResult = `<div class="result up">스킬 포인트 ${n}개를 돌려받았다${price ? ` (-${price.toLocaleString()} 골드)` : ''}. 메뉴 → 스킬에서 다시 배우세요.</div>`;
+        void Game.persist();
+        break;
+      }
+      case 'buyStone': {
+        const n = Number(v) || 1;
+        const price = stonePrice(c.level) * n;
+        if (c.gold < price) {
+          sfx.denied();
+          break;
+        }
+        c.gold -= price;
+        c.stones += n;
+        sfx.stone();
         void Game.persist();
         break;
       }
