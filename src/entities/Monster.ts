@@ -241,6 +241,11 @@ export class Monster implements Targetable {
     this.slowT = Math.max(this.slowT, dur);
   }
 
+  /** 공포에 걸려 달아나는 중 (받는 피해 증가) */
+  get isFeared(): boolean {
+    return this.alive && this.state === 'flee';
+  }
+
   /** 공포: 플레이어에게서 달아난다 */
   fear(duration: number): void {
     if (!this.alive || this.isBossLike) return;

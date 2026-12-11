@@ -4,7 +4,7 @@
 import { STASH_SIZE } from '../data/economy';
 import { AFFIXES } from '../data/affixes';
 import { SKILLS, isToggleSkill } from '../data/skills';
-import { createCharacter, type Character } from './character';
+import { createCharacter, respecSkills, type Character } from './character';
 import type { Item } from './items';
 
 export const SAVE_VERSION = 1;
@@ -69,6 +69,11 @@ function normalizeCharacter(c: Character): Character {
     merged.inventory = inv;
   }
   merged.inventory = merged.inventory.map(cleanItem);
+  // 스킬 최대 레벨이 20 → 10으로 바뀜: 예전 캐릭터는 스킬 포인트를 모두 돌려받는다
+  if (c.skillScale !== 10) {
+    if (Object.keys(merged.skills ?? {}).length) respecSkills(merged);
+    merged.skillScale = 10;
+  }
   // 켜두기 스킬(버프·오라)은 이제 스킬 칸 대신 버프 버튼에 나온다
   merged.slots = (merged.slots ?? [null, null, null, null]).map((id) => (id && SKILLS[id] && !isToggleSkill(id) ? id : null));
   for (const k of Object.keys(merged.equipment) as (keyof Character['equipment'])[]) merged.equipment[k] = cleanItem(merged.equipment[k]);

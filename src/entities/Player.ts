@@ -125,6 +125,11 @@ export class Player {
     else this.shield.setVisible(false);
   }
 
+  /** 입은 방어구 단계에 따라 몸 그림을 바꾼다 */
+  setArmorLook(tiers: Record<ArmorPart, number>): void {
+    this.body.setLook(tiers);
+  }
+
   /**
    * 강화 빛 효과 (설계서 10장): 무기는 실루엣 외곽선 발광, 방어구는 표면에 빛이 스쳐 지나감
    */

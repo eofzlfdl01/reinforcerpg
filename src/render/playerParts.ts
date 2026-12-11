@@ -184,17 +184,77 @@ function drawPart(g: Ctx, part: BodyPart, cls: ClassId): void {
   }
 }
 
-/** 부위 텍스처 + 빛 스침 프레임 텍스처 만들기 (한 번만) */
-export function registerPlayerParts(scene: Phaser.Scene, cls: ClassId): void {
-  for (const part of BODY_PARTS) {
-    const key = `pl_${cls}_${part}`;
-    if (scene.textures.exists(key)) continue;
+/**
+ * 입은 방어구 단계에 따른 겉모습 (유저 결정): 직업 모양은 그대로 두고 재질을 덧칠한다.
+ * 1 가죽 → 2 사슬 → 3 판금 → 4 금테 두른 푸른 강철 → 5 악마 금속(가시).
+ */
+const MATERIAL = ['', '#7a5432', '#8a8e98', '#c4cad6', '#7088c0', '#6a1828'];
+
+function drawPartTier(g: Ctx, part: BodyPart, cls: ClassId, tier: number): void {
+  drawPart(g, part, cls);
+  if (tier <= 0 || part === 'base') return;
+  g.save();
+  g.globalCompositeOperation = 'source-atop';
+  g.globalAlpha = tier === 5 ? 0.7 : 0.55;
+  g.fillStyle = MATERIAL[tier];
+  g.fillRect(0, 0, W, H);
+  g.globalAlpha = 1;
+  if (tier === 2) {
+    // 사슬 무늬
+    g.fillStyle = 'rgba(30,30,36,0.45)';
+    for (let y = 0; y < H; y += 3) for (let x = (y / 3) % 2 ? 1 : 0; x < W; x += 3) g.fillRect(x, y, 1, 1);
+  }
+  if (tier >= 3) {
+    // 판금 이음새
+    g.strokeStyle = 'rgba(20,20,26,0.5)';
+    g.lineWidth = 1;
+    for (let y = 8; y < H; y += 7) {
+      g.beginPath();
+      g.moveTo(0, y);
+      g.lineTo(W, y);
+      g.stroke();
+    }
+    g.fillStyle = 'rgba(255,255,255,0.25)';
+    g.fillRect(0, 0, W, 3);
+  }
+  if (tier === 4) {
+    // 금테
+    g.strokeStyle = '#e0c060';
+    g.lineWidth = 2;
+    g.strokeRect(1, 1, W - 2, H - 2);
+  }
+  g.restore();
+  if (tier === 5) {
+    // 악마 금속: 가시
+    g.fillStyle = '#2a1014';
+    if (part === 'armor') {
+      tri(g, 8, 28, 2, 18, 13, 25);
+      tri(g, 40, 28, 46, 18, 35, 25);
+    } else if (part === 'helm') {
+      tri(g, 16, 10, 10, -2, 20, 8);
+      tri(g, 32, 10, 38, -2, 28, 8);
+    } else if (part === 'gloves') {
+      tri(g, 4, 42, 1, 36, 8, 42);
+      tri(g, 44, 42, 47, 36, 40, 42);
+    }
+  }
+}
+
+/** 부위·단계별 텍스처 + 빛 스침 프레임 (필요할 때 한 번만 만든다) */
+export function partKey(cls: ClassId, part: BodyPart, tier = 0): string {
+  return tier > 0 && part !== 'base' ? `pl_${cls}_${part}_t${tier}` : `pl_${cls}_${part}`;
+}
+
+function registerPart(scene: Phaser.Scene, cls: ClassId, part: BodyPart, tier: number): void {
+  const key = partKey(cls, part, tier);
+  if (scene.textures.exists(key)) return;
+  {
     const c = document.createElement('canvas');
     c.width = W;
     c.height = H;
-    drawPart(c.getContext('2d')!, part, cls);
+    drawPartTier(c.getContext('2d')!, part, cls, tier);
     scene.textures.addCanvas(key, c);
-    if (part === 'base') continue;
+    if (part === 'base') return;
     // 빛 띠 프레임: 부위 모양 안에서만 보이는 비스듬한 흰 띠
     const s = document.createElement('canvas');
     s.width = W * SHINE_FRAMES;
@@ -205,7 +265,7 @@ export function registerPlayerParts(scene: Phaser.Scene, cls: ClassId): void {
       tmp.width = W;
       tmp.height = H;
       const tg = tmp.getContext('2d')!;
-      drawPart(tg, part, cls);
+      drawPartTier(tg, part, cls, tier);
       tg.globalCompositeOperation = 'source-in';
       const t = f / (SHINE_FRAMES - 1);
       const cx = -20 + t * (W + 40);
@@ -220,6 +280,10 @@ export function registerPlayerParts(scene: Phaser.Scene, cls: ClassId): void {
     const tex = scene.textures.addCanvas(`${key}_shine`, s)!;
     for (let f = 0; f < SHINE_FRAMES; f++) tex.add(String(f), 0, f * W, 0, W, H);
   }
+}
+
+export function registerPlayerParts(scene: Phaser.Scene, cls: ClassId): void {
+  for (const part of BODY_PARTS) registerPart(scene, cls, part, 0);
 }
 
 /** 강화 단계 → 빛 색과 간격 */
@@ -237,7 +301,12 @@ export class PlayerBody {
   private shines = {} as Record<ArmorPart, Phaser.GameObjects.Image>;
   private style = {} as Record<ArmorPart, { color: number; every: number; phase: number } | null>;
 
+  private scene: Phaser.Scene;
+  private cls: ClassId;
+
   constructor(scene: Phaser.Scene, cls: ClassId = 'berserker') {
+    this.scene = scene;
+    this.cls = cls;
     registerPlayerParts(scene, cls);
     const list: Phaser.GameObjects.Image[] = [];
     for (const part of BODY_PARTS) {
@@ -255,6 +324,17 @@ export class PlayerBody {
       }
     }
     this.container = scene.add.container(0, 0, list);
+  }
+
+  /** 입은 방어구 단계(0 = 없음, 1~5)에 맞게 부위 그림을 바꾼다 */
+  setLook(tiers: Record<ArmorPart, number>): void {
+    for (const p of Object.keys(this.shines) as ArmorPart[]) {
+      const t = Math.max(0, Math.min(5, tiers[p] ?? 0));
+      registerPart(this.scene, this.cls, p, t);
+      const key = partKey(this.cls, p, t);
+      this.parts[p].setTexture(key);
+      this.shines[p].setTexture(`${key}_shine`, '0');
+    }
   }
 
   /** 부위별 강화 단계 → 빛 스침 설정 (부위마다 시작 시점을 엇갈리게) */

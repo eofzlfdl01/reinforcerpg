@@ -59,6 +59,7 @@ export const PALADIN_SKILLS: Record<string, SkillDef> = {
     mana: { base: 1, perLevel: 0.05 },
     params: {
       reflectPct: { base: 120, perLevel: 25, at: { 10: 100, 20: 200 } },
+      damageReducePct: { base: 5, perLevel: 0.5 },
     },
     milestones: { 10: '반사 피해 크게 증가', 20: '반사 피해 크게 증가' },
   },
@@ -254,7 +255,7 @@ export const MAGE_SKILLS: Record<string, SkillDef> = {
   chargedBolt: {
     id: 'chargedBolt', cls: 'mage', name: '전격', tree: 'mLight', tier: 0, prereq: null, reqLevel: 1,
     kind: 'projectile', aim: false, element: 'light',
-    desc: '가까운 거리로 튀는 번개 구슬 여러 개를 뿌린다.',
+    desc: '번개 구슬 여러 개를 부채꼴로 뿌린다. 가까울수록 여러 개가 한 적에게 맞는다.',
     mana: { base: 3, perLevel: 0.15 },
     params: {
       magMin: { base: 2, perLevel: 1 },
@@ -262,7 +263,7 @@ export const MAGE_SKILLS: Record<string, SkillDef> = {
       speed: { base: 10 },
       count: { base: 4, perLevel: 0.2, at: { 10: 2, 20: 3 } },
       spreadDeg: { base: 70 },
-      range: { base: 5 },
+      range: { base: 7 },
       castTime: { base: 0.36 },
     },
     milestones: { 10: '구슬 +2', 20: '구슬 +3' },

@@ -48,6 +48,8 @@ export interface Character {
   freeRespec: boolean;
   /** 스킬 초기화 1회 무료 (없으면 무료) */
   freeSkillRespec?: boolean;
+  /** 스킬 레벨 체계 (10 = 최대 10레벨). 예전 저장은 불러올 때 스킬 포인트를 돌려준다 */
+  skillScale?: number;
   /** 활성화한 웨이포인트 id */
   waypoints: string[];
   /** 난이도별 액트 진행 (키: "normal:1") */
@@ -89,6 +91,7 @@ export function createCharacter(name = '방랑자', id = `c${Date.now().toString
     protectScrolls: 0,
     essences: {},
     freeRespec: true,
+    skillScale: 10,
     waypoints: [],
     progress: {},
     difficulty: 'normal',

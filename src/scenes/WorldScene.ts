@@ -488,7 +488,8 @@ export class WorldScene extends Phaser.Scene {
     // 장비가 바뀌면 강화 빛 효과 갱신
     const eq = this.character.equipment;
     const armorEnh = (['armor', 'helm', 'gloves', 'boots', 'belt', 'offhand'] as const).map((k) => eq[k]?.enhance ?? 0).join(',');
-    const key = `${eq.weapon?.uid ?? ''}:${eq.weapon?.enhance ?? 0}:${armorEnh}:${eq.offhand?.uid ?? ''}:${eq.offhand?.enhance ?? 0}`;
+    const armorIds = (['helm', 'armor', 'gloves', 'boots'] as const).map((k) => eq[k]?.baseId ?? '-').join(',');
+    const key = `${eq.weapon?.uid ?? ''}:${eq.weapon?.enhance ?? 0}:${armorEnh}:${eq.offhand?.uid ?? ''}:${eq.offhand?.enhance ?? 0}:${armorIds}`;
     if (key !== this.equipKey) {
       this.equipKey = key;
       // 손에 든 무기·방패 그림
@@ -506,6 +507,9 @@ export class WorldScene extends Phaser.Scene {
       }
       const twoH = eq.weapon ? !!eq.weapon.twoHanded : this.character.className === 'mage' || this.character.className === 'archer';
       this.player.setGear(wKey, twoH, sKey);
+      // 입은 방어구 단계 → 몸 그림
+      const tierOf = (it: Item | null) => (it ? Number(/(\d)$/.exec(it.baseId)?.[1] ?? 1) : 0);
+      this.player.setArmorLook({ helm: tierOf(eq.helm), armor: tierOf(eq.armor), gloves: tierOf(eq.gloves), boots: tierOf(eq.boots) });
       // 부위별 강화 빛 (허리띠는 갑옷 부위로 함께 표시)
       this.player.setEnhanceVisuals(
         eq.weapon?.enhance ?? 0,
@@ -804,6 +808,11 @@ export class WorldScene extends Phaser.Scene {
 
   /** 피해를 주고 손맛(넉백·경직·숫자·피·소리)을 낸다 */
   private dealDamage(m: Monster, amount: number, crushing: boolean, kind: FeelKind, kbDir: Vec2, stun = 0, element?: Element): void {
+    // 공포의 외침: 달아나는 적은 피해를 더 받는다
+    if (m.isFeared) {
+      const t = this.skill('terror');
+      if (t) amount = Math.round(amount * (1 + t.p.dmgTakenPct / 100));
+    }
     const res = { amount, crushing };
     const killed = m.takeHit(res.amount, kbDir, FEEL.knockback[kind], Math.max(stun, kind === 'heavy' ? 0.2 : 0));
     this.hitstopT = Math.max(this.hitstopT, FEEL.hitstop[kind], killed ? FEEL.hitstop.kill : 0);
@@ -1493,6 +1502,11 @@ export class WorldScene extends Phaser.Scene {
       dmg = Math.max(showNumber ? 1 : 0, raw * (1 - Math.min(75, eff) / 100));
     }
     if (this.curseT > 0) dmg *= 1 + this.cursePct / 100;
+    // 가시 오라: 받는 모든 피해 감소
+    if (this.aura === 'thornsAura') {
+      const t = this.skill('thornsAura');
+      if (t) dmg *= 1 - t.p.damageReducePct / 100;
+    }
     // 냉기 피해는 잠깐 느리게 (4장 특색)
     if (element === 'cold' && dmg > 0) this.chillPlayer(25, 1.2);
     const died = p.takeDamage(dmg);

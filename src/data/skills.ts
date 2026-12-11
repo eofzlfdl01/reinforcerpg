@@ -76,7 +76,10 @@ export interface SkillDef {
   milestones?: Partial<Record<5 | 10 | 15 | 20, string>>;
 }
 
-export const SKILL_MAX_LEVEL = 20;
+/** 스킬 최대 레벨 (유저 결정: 20 → 10. 50레벨이면 4개 만렙 + 나머지 조금씩) */
+export const SKILL_MAX_LEVEL = 10;
+/** 아래 수치표(perLevel, at 5/10/15/20)는 20레벨 기준으로 적혀 있다. 실제 레벨을 이 범위로 환산해서 쓴다 */
+export const SKILL_TABLE_MAX = 20;
 
 export const SKILL_TREES: Record<ClassId, { id: SkillTree; name: string }[]> = {
   berserker: [
@@ -199,6 +202,7 @@ const BERSERKER_SKILLS: Record<string, SkillDef> = {
     params: {
       radius: { base: 4, perLevel: 0.1, at: { 10: 1, 20: 1 } },
       duration: { base: 3, perLevel: 0.15 },
+      dmgTakenPct: { base: 20, perLevel: 1.5 },
     },
     milestones: { 10: '범위 확대', 20: '범위 크게 확대' },
   },
@@ -267,44 +271,44 @@ export function skillClass(id: LearnableSkillId): ClassId {
 }
 
 /**
- * 시너지 (유저 결정): 다른 스킬에 "직접 찍은" 레벨 1당 이 스킬 피해 +pct%. 아이템 +스킬은 안 셈.
+ * 시너지 (유저 결정): 다른 스킬에 "직접 찍은" 레벨 1당 이 스킬 피해 +pct% (스킬 최대 10레벨 기준). 아이템 +스킬은 안 셈.
  * 한 스킬만 몰빵하지 않고 트리 전체에 포인트를 나누게 하려는 장치.
  */
 export const SYNERGIES: Partial<Record<LearnableSkillId, { from: LearnableSkillId; pct: number }[]>> = {
   // 광전사
-  smash: [{ from: 'leapSlam', pct: 4 }, { from: 'warRoar', pct: 3 }],
-  doubleStrike: [{ from: 'smash', pct: 3 }],
-  whirlwind: [{ from: 'doubleStrike', pct: 4 }, { from: 'smash', pct: 2 }],
-  leapSlam: [{ from: 'leap', pct: 5 }, { from: 'earthquake', pct: 3 }],
-  earthquake: [{ from: 'leapSlam', pct: 4 }, { from: 'smash', pct: 2 }],
-  warRoar: [{ from: 'battleCry', pct: 4 }, { from: 'terror', pct: 3 }],
+  smash: [{ from: 'leapSlam', pct: 8 }, { from: 'warRoar', pct: 6 }],
+  doubleStrike: [{ from: 'smash', pct: 6 }],
+  whirlwind: [{ from: 'doubleStrike', pct: 8 }, { from: 'smash', pct: 4 }],
+  leapSlam: [{ from: 'leap', pct: 10 }, { from: 'earthquake', pct: 6 }],
+  earthquake: [{ from: 'leapSlam', pct: 8 }, { from: 'smash', pct: 4 }],
+  warRoar: [{ from: 'battleCry', pct: 8 }, { from: 'terror', pct: 6 }],
   // 수호기사
-  shieldBash: [{ from: 'shieldCharge', pct: 4 }],
-  shieldCharge: [{ from: 'shieldBash', pct: 4 }],
-  holyFireAura: [{ from: 'justiceStrike', pct: 3 }, { from: 'divineWrath', pct: 3 }],
-  justiceStrike: [{ from: 'shieldBash', pct: 3 }, { from: 'judgmentHammer', pct: 3 }],
-  judgmentHammer: [{ from: 'justiceStrike', pct: 4 }, { from: 'holyFireAura', pct: 2 }],
-  divineWrath: [{ from: 'judgmentHammer', pct: 4 }, { from: 'holyFireAura', pct: 2 }],
+  shieldBash: [{ from: 'shieldCharge', pct: 8 }],
+  shieldCharge: [{ from: 'shieldBash', pct: 8 }],
+  holyFireAura: [{ from: 'justiceStrike', pct: 6 }, { from: 'divineWrath', pct: 6 }],
+  justiceStrike: [{ from: 'shieldBash', pct: 6 }, { from: 'judgmentHammer', pct: 6 }],
+  judgmentHammer: [{ from: 'justiceStrike', pct: 8 }, { from: 'holyFireAura', pct: 4 }],
+  divineWrath: [{ from: 'judgmentHammer', pct: 8 }, { from: 'holyFireAura', pct: 4 }],
   // 마법사
-  fireBolt: [{ from: 'fireball', pct: 4 }],
-  fireball: [{ from: 'fireBolt', pct: 5 }, { from: 'meteor', pct: 3 }],
-  fireWall: [{ from: 'fireball', pct: 4 }, { from: 'fireBolt', pct: 2 }],
-  meteor: [{ from: 'fireball', pct: 4 }, { from: 'fireWall', pct: 3 }],
-  frostBolt: [{ from: 'iceShard', pct: 4 }],
-  iceShard: [{ from: 'frostBolt', pct: 5 }, { from: 'blizzard', pct: 2 }],
-  blizzard: [{ from: 'frostBolt', pct: 4 }, { from: 'iceShard', pct: 4 }],
-  chargedBolt: [{ from: 'chainLightning', pct: 4 }],
-  chainLightning: [{ from: 'chargedBolt', pct: 5 }, { from: 'thunderStorm', pct: 3 }],
-  thunderStorm: [{ from: 'chainLightning', pct: 4 }, { from: 'chargedBolt', pct: 2 }],
+  fireBolt: [{ from: 'fireball', pct: 8 }],
+  fireball: [{ from: 'fireBolt', pct: 10 }, { from: 'meteor', pct: 6 }],
+  fireWall: [{ from: 'fireball', pct: 8 }, { from: 'fireBolt', pct: 4 }],
+  meteor: [{ from: 'fireball', pct: 8 }, { from: 'fireWall', pct: 6 }],
+  frostBolt: [{ from: 'iceShard', pct: 8 }],
+  iceShard: [{ from: 'frostBolt', pct: 10 }, { from: 'blizzard', pct: 4 }],
+  blizzard: [{ from: 'frostBolt', pct: 8 }, { from: 'iceShard', pct: 8 }],
+  chargedBolt: [{ from: 'chainLightning', pct: 8 }],
+  chainLightning: [{ from: 'chargedBolt', pct: 10 }, { from: 'thunderStorm', pct: 6 }],
+  thunderStorm: [{ from: 'chainLightning', pct: 8 }, { from: 'chargedBolt', pct: 4 }],
   // 궁수
-  aimedShot: [{ from: 'pierceShot', pct: 4 }],
-  multishot: [{ from: 'aimedShot', pct: 3 }, { from: 'arrowRain', pct: 2 }],
-  pierceShot: [{ from: 'aimedShot', pct: 4 }],
-  arrowRain: [{ from: 'multishot', pct: 4 }, { from: 'pierceShot', pct: 2 }],
-  fireArrow: [{ from: 'explosiveArrow', pct: 4 }],
-  coldArrow: [{ from: 'fireArrow', pct: 4 }],
-  explosiveArrow: [{ from: 'fireArrow', pct: 5 }, { from: 'trap', pct: 3 }],
-  trap: [{ from: 'explosiveArrow', pct: 4 }],
+  aimedShot: [{ from: 'pierceShot', pct: 8 }],
+  multishot: [{ from: 'aimedShot', pct: 6 }, { from: 'arrowRain', pct: 4 }],
+  pierceShot: [{ from: 'aimedShot', pct: 8 }],
+  arrowRain: [{ from: 'multishot', pct: 8 }, { from: 'pierceShot', pct: 4 }],
+  fireArrow: [{ from: 'explosiveArrow', pct: 8 }],
+  coldArrow: [{ from: 'fireArrow', pct: 8 }],
+  explosiveArrow: [{ from: 'fireArrow', pct: 10 }, { from: 'trap', pct: 6 }],
+  trap: [{ from: 'explosiveArrow', pct: 8 }],
 };
 
 /** 켜두기 스킬(버프·오라)은 스킬 칸이 아니라 버프 버튼에 나온다 */

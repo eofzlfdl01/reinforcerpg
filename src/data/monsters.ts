@@ -336,3 +336,20 @@ if (MONSTERS.bogWitch) MONSTERS.bogWitch.heal = { interval: 4, pct: 0.12, radius
 if (MONSTERS.sandPriest) MONSTERS.sandPriest.heal = { interval: 5, pct: 0.1, radius: 6 };
 if (MONSTERS.sandArcher?.ranged) MONSTERS.sandArcher.ranged = { ...MONSTERS.sandArcher.ranged, multi: 3 }; // 3장: 3갈래 화살
 if (MONSTERS.demonArcher?.ranged) MONSTERS.demonArcher.ranged = { ...MONSTERS.demonArcher.ranged, multi: 3 };
+
+// 장별 새 그림 (색만 바꾼 몹 → 실루엣이 다른 몹)
+const LOOKS: Record<MonsterId, Partial<MonsterData>> = {
+  bogWitch: { texture: 'mon_hag', tint: undefined, scale: 1 },
+  swampQueen: { texture: 'mon_hag', tint: 0x80d0b0, scale: 1.9 },
+  bogGiant: { texture: 'mon_bogbeast', tint: undefined, scale: 1 },
+  rotMother: { texture: 'mon_brood', tint: undefined },
+  sandGolem: { texture: 'mon_golem', tint: undefined, scale: 1 },
+  sandPriest: { texture: 'mon_jackal', tint: undefined, scale: 1 },
+  sandWitch: { texture: 'mon_jackal', tint: 0xffe0a0, scale: 1.8 },
+  frostWitch: { texture: 'mon_wraith', tint: undefined, scale: 1 },
+  frostQueen: { texture: 'mon_wraith', tint: 0xd0f0ff, scale: 1.9 },
+  iceHeart: { texture: 'mon_crystal', tint: undefined },
+  hellGhoul: { texture: 'mon_hound', tint: undefined, scale: 1.1 },
+  fallenKing: { texture: 'mon_demonlord', tint: undefined },
+};
+for (const [id, l] of Object.entries(LOOKS)) if (MONSTERS[id]) Object.assign(MONSTERS[id], l);

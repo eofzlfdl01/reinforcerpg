@@ -58,6 +58,8 @@ const PARAM_LABELS: Record<string, (v: number) => string> = {
   manaCostPct: (v) => `켜두는 동안 모든 스킬 마나 소모 +${Math.round(v)}%`,
   upkeepPct: (v) => `켜두는 동안 초당 최대 마나의 ${v.toFixed(1)}% 소모`,
   magPct: (v) => `마법 피해 +${Math.round(v)}%`,
+  dmgTakenPct: (v) => `공포에 걸린 적이 받는 피해 +${Math.round(v)}%`,
+  damageReducePct: (v) => `받는 모든 피해 -${v.toFixed(1)}%`,
   range: (v) => `거리 ${v.toFixed(1)}칸`,
   count: (v) => `폭발 ${Math.round(v)}회`,
   explodeRadius: (v) => (v > 0 ? `폭발 범위 ${v.toFixed(1)}칸` : ''),

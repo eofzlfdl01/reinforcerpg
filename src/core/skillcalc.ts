@@ -1,7 +1,18 @@
 // 스킬 레벨에 따른 수치 계산 (설계서 6장 스킬 레벨 성장). 순수 로직.
 
 import { PERCENT_SKILL_PARAMS } from '../data/affixes';
-import { SKILLS, SYNERGIES, type LearnableSkillId, type Scaled } from '../data/skills';
+import { SKILL_MAX_LEVEL, SKILL_TABLE_MAX, SKILLS, SYNERGIES, type LearnableSkillId, type Scaled } from '../data/skills';
+
+/** 실제 스킬 레벨(최대 10) → 수치표 레벨(최대 20). 1→1, 10→20, 아이템으로 넘으면 계속 늘어남 */
+export function tableLevel(level: number): number {
+  if (level <= 0) return 0;
+  return 1 + ((level - 1) * (SKILL_TABLE_MAX - 1)) / (SKILL_MAX_LEVEL - 1);
+}
+
+/** 수치표의 마일스톤 레벨(5/10/15/20) → 실제 레벨 (3/6/8/10) */
+export function milestoneLevel(tableAt: number): number {
+  return Math.ceil(1 + ((tableAt - 1) * (SKILL_MAX_LEVEL - 1)) / (SKILL_TABLE_MAX - 1) - 1e-9);
+}
 
 export function scaled(s: Scaled, level: number): number {
   let v = s.base + (s.perLevel ?? 0) * Math.max(0, level - 1);
@@ -25,7 +36,8 @@ export interface SkillValues {
 export function skillValues(id: LearnableSkillId, level: number, mods?: SkillMods): SkillValues {
   const def = SKILLS[id];
   const p: Record<string, number> = {};
-  for (const [k, s] of Object.entries(def.params)) p[k] = scaled(s, level);
+  const tl = tableLevel(level);
+  for (const [k, s] of Object.entries(def.params)) p[k] = scaled(s, tl);
   const m = mods?.[id];
   if (m) {
     for (const [k, v] of Object.entries(m)) {
@@ -38,7 +50,7 @@ export function skillValues(id: LearnableSkillId, level: number, mods?: SkillMod
       }
     }
   }
-  return { level, mana: scaled(def.mana, level), p };
+  return { level, mana: scaled(def.mana, tl), p };
 }
 
 /** 시너지 보너스 % (직접 찍은 레벨 기준) */
@@ -61,7 +73,8 @@ export function nextMilestone(id: LearnableSkillId, level: number): { at: number
   const ms = SKILLS[id].milestones;
   if (!ms) return null;
   for (const at of [5, 10, 15, 20] as const) {
-    if (level < at && ms[at]) return { at, text: ms[at]! };
+    const real = milestoneLevel(at);
+    if (level < real && ms[at]) return { at: real, text: ms[at]! };
   }
   return null;
 }

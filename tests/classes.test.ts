@@ -39,12 +39,13 @@ describe('직업', () => {
     for (const cls of CLASS_IDS) expect(createCharacter('x', 'x', cls).stats).toEqual(CLASSES[cls].stats);
   });
 
-  it('멀티샷 화살 수: 3→5→7→9→11', () => {
+  it('멀티샷 화살 수: 1·3·6·8·10레벨에서 3→5→7→9→11 (스킬 최대 10레벨)', () => {
     expect(skillValues('multishot', 1).p.count).toBe(3);
-    expect(skillValues('multishot', 5).p.count).toBe(5);
-    expect(skillValues('multishot', 10).p.count).toBe(7);
-    expect(skillValues('multishot', 15).p.count).toBe(9);
-    expect(skillValues('multishot', 20).p.count).toBe(11);
+    expect(skillValues('multishot', 2).p.count).toBe(3);
+    expect(skillValues('multishot', 3).p.count).toBe(5);
+    expect(skillValues('multishot', 6).p.count).toBe(7);
+    expect(skillValues('multishot', 8).p.count).toBe(9);
+    expect(skillValues('multishot', 10).p.count).toBe(11);
   });
 
   it('직업 전용 스킬 옵션은 해당 직업 스킬만 가리킨다', () => {

@@ -50,10 +50,10 @@ describe('성장', () => {
     expect(canLearn(c, 'doubleStrike').ok).toBe(true);
   });
 
-  it('스킬 마일스톤: 이중타격 10레벨 3연타, 20레벨 4연타', () => {
-    expect(skillValues('doubleStrike', 9).p.hits).toBe(2);
-    expect(skillValues('doubleStrike', 10).p.hits).toBe(3);
-    expect(skillValues('doubleStrike', 20).p.hits).toBe(4);
+  it('스킬 마일스톤: 이중타격 6레벨 3연타, 10레벨 4연타 (최대 10레벨)', () => {
+    expect(skillValues('doubleStrike', 5).p.hits).toBe(2);
+    expect(skillValues('doubleStrike', 6).p.hits).toBe(3);
+    expect(skillValues('doubleStrike', 10).p.hits).toBe(4);
   });
 
   it('장비 옵션이 능력치에 반영된다', () => {

@@ -337,6 +337,177 @@ function makeActs(scene: Phaser.Scene) {
     g.lineBetween(12, 16, 20, 20);
     g.lineBetween(36, 12, 30, 18);
   });
+  // ───── 장별 새 몬스터 그림 (유저 결정: 색만 바꾼 몹 대신 실루엣이 다른 몹) ─────
+  // 늪 마녀 (꼬부랑 노파 + 비뚤어진 지팡이)
+  gen(scene, 'mon_hag', 52, 70, (g) => {
+    g.lineStyle(3, 0x4a3420, 1);
+    g.lineBetween(42, 10, 38, 68);
+    g.fillStyle(0x80c060, 1);
+    g.fillCircle(42, 9, 4);
+    g.fillStyle(0x2e3a26, 1);
+    g.fillTriangle(8, 68, 40, 68, 22, 22);
+    g.fillEllipse(22, 34, 26, 26);
+    g.fillStyle(0x8a9a78, 1);
+    g.fillEllipse(17, 22, 14, 13);
+    g.fillStyle(0x3a2a1a, 1);
+    g.fillTriangle(8, 16, 26, 12, 12, 46);
+    g.fillStyle(0xd0f060, 1);
+    g.fillCircle(14, 22, 1.8);
+    g.fillStyle(0x8a9a78, 1);
+    g.fillTriangle(10, 26, 4, 30, 12, 29);
+    g.fillRect(30, 30, 12, 4);
+  });
+  // 늪 괴수 (넓적한 몸, 이끼, 큰 입)
+  gen(scene, 'mon_bogbeast', 84, 80, (g) => {
+    g.fillStyle(0x3a4a2a, 1);
+    g.fillRect(16, 56, 14, 22);
+    g.fillRect(54, 56, 14, 22);
+    g.fillEllipse(42, 44, 78, 52);
+    g.fillStyle(0x5a7a3a, 1);
+    for (const [x, y] of [[20, 30], [36, 22], [56, 26], [68, 38], [28, 46]]) g.fillCircle(x, y, 6);
+    g.fillStyle(0x1a1a10, 1);
+    g.fillEllipse(42, 52, 40, 14);
+    g.fillStyle(0xe0e0c0, 1);
+    for (let x = 26; x <= 58; x += 6) g.fillTriangle(x, 46, x + 3, 52, x + 6, 46);
+    g.fillStyle(0xf0d040, 1);
+    g.fillCircle(30, 34, 3);
+    g.fillCircle(54, 34, 3);
+  });
+  // 부패의 어머니 (거대한 알주머니 몸 + 다리)
+  gen(scene, 'mon_brood', 140, 170, (g) => {
+    g.lineStyle(7, 0x3a4a20, 1);
+    for (let i = 0; i < 4; i++) {
+      g.lineBetween(70, 100, 14 + i * 10, 166 - i * 22);
+      g.lineBetween(70, 100, 126 - i * 10, 166 - i * 22);
+    }
+    g.fillStyle(0x6a8a3a, 1);
+    g.fillEllipse(70, 92, 110, 96);
+    g.fillStyle(0x9ab060, 1);
+    for (const [x, y, r] of [[42, 78, 13], [70, 66, 15], [98, 80, 12], [56, 108, 11], [86, 110, 12]]) g.fillCircle(x, y, r);
+    g.fillStyle(0xd8e8a0, 0.8);
+    for (const [x, y] of [[42, 78], [70, 66], [98, 80], [56, 108], [86, 110]]) g.fillCircle(x - 3, y - 3, 4);
+    g.fillStyle(0x4a5a2a, 1);
+    g.fillEllipse(70, 38, 46, 36);
+    g.fillStyle(0xe0f040, 1);
+    for (const [x, y] of [[58, 34], [66, 30], [74, 30], [82, 34]]) g.fillCircle(x, y, 3);
+    g.fillStyle(0x1a1a10, 1);
+    g.fillEllipse(70, 48, 22, 8);
+  });
+  // 사막 골렘 (사암 덩어리 + 빛나는 룬)
+  gen(scene, 'mon_golem', 80, 92, (g) => {
+    g.fillStyle(0xa08050, 1);
+    g.fillRect(18, 64, 16, 26);
+    g.fillRect(46, 64, 16, 26);
+    g.fillRect(14, 28, 52, 40);
+    g.fillRect(2, 30, 14, 40);
+    g.fillRect(64, 30, 14, 40);
+    g.fillStyle(0xc0a070, 1);
+    g.fillRect(26, 6, 28, 24);
+    g.lineStyle(2, 0x6a5030, 1);
+    g.strokeRect(14, 28, 52, 40);
+    g.lineBetween(14, 48, 66, 48);
+    g.lineBetween(40, 28, 40, 48);
+    g.fillStyle(0x40e0ff, 1);
+    g.fillRect(31, 14, 6, 4);
+    g.fillRect(43, 14, 6, 4);
+    g.fillRect(36, 54, 8, 8);
+  });
+  // 자칼 사제 (자칼 머리 + 로브 + 금 목걸이)
+  gen(scene, 'mon_jackal', 50, 72, (g) => {
+    g.fillStyle(0x3a2a50, 1);
+    g.fillTriangle(6, 72, 44, 72, 25, 24);
+    g.fillStyle(0xe0b040, 1);
+    g.fillEllipse(25, 30, 26, 8);
+    g.fillStyle(0x1a1410, 1);
+    g.fillCircle(25, 16, 9);
+    g.fillTriangle(18, 10, 15, -2, 22, 8);
+    g.fillTriangle(32, 10, 35, -2, 28, 8);
+    g.fillTriangle(25, 14, 38, 19, 25, 22);
+    g.fillStyle(0xffd040, 1);
+    g.fillCircle(27, 14, 1.8);
+    g.lineStyle(3, 0xe0b040, 1);
+    g.lineBetween(42, 20, 42, 70);
+    g.fillStyle(0xe0b040, 1);
+    g.fillCircle(42, 18, 4);
+  });
+  // 얼음 망령 (떠 있는 로브 + 얼음 왕관)
+  gen(scene, 'mon_wraith', 54, 76, (g) => {
+    g.fillStyle(0x6080b0, 0.85);
+    g.fillTriangle(6, 40, 48, 40, 27, 76);
+    g.fillEllipse(27, 40, 42, 34);
+    g.fillStyle(0xa0c8f0, 0.9);
+    g.fillEllipse(27, 22, 22, 22);
+    g.fillStyle(0x0a1020, 1);
+    g.fillEllipse(27, 24, 14, 12);
+    g.fillStyle(0x80f0ff, 1);
+    g.fillCircle(23, 23, 2);
+    g.fillCircle(31, 23, 2);
+    g.fillStyle(0xe0f8ff, 1);
+    for (let i = 0; i < 5; i++) g.fillTriangle(15 + i * 6, 12, 18 + i * 6, 0 + (i % 2) * 4, 21 + i * 6, 12);
+    g.lineStyle(2, 0xc0e8ff, 0.8);
+    g.lineBetween(8, 42, 0, 56);
+    g.lineBetween(46, 42, 54, 56);
+  });
+  // 얼음 심장 (거대 수정 골렘)
+  gen(scene, 'mon_crystal', 140, 170, (g) => {
+    g.fillStyle(0x4a6a9a, 1);
+    g.fillRect(40, 120, 22, 48);
+    g.fillRect(78, 120, 22, 48);
+    g.fillTriangle(20, 130, 70, 40, 120, 130);
+    g.fillStyle(0x80b0e0, 1);
+    g.fillTriangle(10, 90, 30, 30, 44, 100);
+    g.fillTriangle(130, 90, 110, 30, 96, 100);
+    g.fillTriangle(50, 60, 70, 0, 90, 60);
+    g.fillStyle(0xc0e8ff, 1);
+    g.fillTriangle(60, 56, 70, 14, 80, 56);
+    g.fillTriangle(16, 80, 30, 40, 36, 86);
+    g.fillStyle(0xff4080, 1);
+    g.fillCircle(70, 92, 12);
+    g.fillStyle(0xffc0e0, 1);
+    g.fillCircle(66, 88, 4);
+  });
+  // 지옥견 (네 발 + 불타는 갈기)
+  gen(scene, 'mon_hound', 64, 44, (g) => {
+    g.fillStyle(0x3a1410, 1);
+    g.fillRect(12, 28, 6, 15);
+    g.fillRect(24, 28, 6, 15);
+    g.fillRect(40, 28, 6, 15);
+    g.fillRect(50, 28, 6, 15);
+    g.fillEllipse(32, 26, 44, 18);
+    g.fillTriangle(8, 24, 0, 18, 10, 30);
+    g.fillStyle(0xff6020, 1);
+    for (let x = 18; x < 48; x += 6) g.fillTriangle(x, 18, x + 3, 6, x + 6, 18);
+    g.fillStyle(0x4a1a12, 1);
+    g.fillEllipse(54, 20, 18, 14);
+    g.fillTriangle(56, 16, 64, 20, 56, 24);
+    g.fillStyle(0xffd040, 1);
+    g.fillCircle(56, 18, 1.8);
+  });
+  // 타락한 왕 (왕관·뿔·망토·대검)
+  gen(scene, 'mon_demonlord', 140, 170, (g) => {
+    g.fillStyle(0x3a0a10, 1);
+    g.fillTriangle(20, 168, 70, 50, 120, 168);
+    g.fillStyle(0x5a1a1a, 1);
+    g.fillRect(48, 110, 18, 58);
+    g.fillRect(74, 110, 18, 58);
+    g.fillEllipse(70, 86, 64, 64);
+    g.fillStyle(0x2a2020, 1);
+    g.fillEllipse(70, 84, 50, 40);
+    g.fillStyle(0x7a2a1a, 1);
+    g.fillCircle(70, 40, 18);
+    g.fillStyle(0xd8c8a8, 1);
+    g.fillTriangle(56, 32, 36, 4, 62, 26);
+    g.fillTriangle(84, 32, 104, 4, 78, 26);
+    g.fillStyle(0xe0b040, 1);
+    for (let i = 0; i < 5; i++) g.fillTriangle(56 + i * 6, 26, 59 + i * 6, 14, 62 + i * 6, 26);
+    g.fillStyle(0xff3010, 1);
+    g.fillCircle(64, 40, 3);
+    g.fillCircle(76, 40, 3);
+    g.lineStyle(6, 0x9a9aa8, 1);
+    g.lineBetween(112, 40, 122, 150);
+    g.fillStyle(0xe0b040, 1);
+    g.fillRect(104, 60, 22, 6);
+  });
 }
 
 function makeCharacters(scene: Phaser.Scene) {
