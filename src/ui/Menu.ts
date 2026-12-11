@@ -246,7 +246,7 @@ export class Menu {
             <img src="${skillIconUrl(id)}" alt="">
             <span class="lv">${eff || ''}</span>
             ${slot >= 0 ? `<span class="slotno">${slot + 1}</span>` : ''}
-            ${can.ok ? '<span class="pluscorner">+</span>' : ''}
+            ${can.ok ? `<span class="pluscorner" data-a="learn" data-v="${id}">+</span>` : ''}
           </button>`;
         })
         .join('');
@@ -282,7 +282,7 @@ export class Menu {
     const values = (lv: number) => {
       const v = skillValues(id, lv, s.skillMods);
       const parts = Object.entries(v.p).map(([k, val]) => (PARAM_LABELS[k] ? PARAM_LABELS[k](val) : '')).filter(Boolean);
-      const mana = def.kind === 'channel' ? `마나 초당 ${v.mana.toFixed(1)}부터` : def.kind === 'buff' ? '' : `마나 ${v.mana.toFixed(1)}`;
+      const mana = def.kind === 'channel' ? `마나 초당 ${v.mana.toFixed(1)}부터` : def.kind === 'aura' ? `마나 초당 ${v.mana.toFixed(1)}` : def.kind === 'buff' ? '' : `마나 ${v.mana.toFixed(1)}`;
       return [mana, ...parts].filter(Boolean).map((t) => `<div>${t}</div>`).join('');
     };
     const ms = nextMilestone(id, eff);
@@ -296,12 +296,28 @@ export class Menu {
           })
           .join('')}${c.slots.includes(id) ? '<button data-a="unslot">빼기</button>' : ''}</div>`
       : '';
-    const kindText = def.aim ? '버튼을 길게 누르고 끌어서 조준' : def.kind === 'channel' ? '누르고 있는 동안 지속' : def.kind === 'buff' ? '눌러서 켜기/끄기' : def.kind === 'shout' ? '주변 범위' : '근접';
+    const kindText = def.aim
+      ? '버튼을 길게 누르고 끌어서 조준'
+      : def.kind === 'channel'
+        ? '누르고 있는 동안 지속'
+        : def.kind === 'buff' || def.kind === 'aura'
+          ? '눌러서 켜기/끄기'
+          : def.kind === 'projectile' || def.kind === 'chain'
+            ? '누르고 있으면 계속 발사'
+            : def.kind === 'dash'
+              ? '눌러서 돌진'
+              : def.kind === 'shout' || def.kind === 'storm' || def.kind === 'hammers'
+                ? '주변 범위'
+                : '근접';
+    const learnBtn = can.ok
+      ? `<button class="main learnbtn" data-a="learn" data-v="${id}">${learned ? '레벨업' : '배우기'} +1</button>`
+      : `<button class="learnbtn" disabled>${can.reason}</button>`;
     return `<div class="tt">
-      <div class="tt-head"><span class="tt-iconwrap"><img class="tt-icon" src="${skillIconUrl(id)}"></span><div>
+      <div class="tt-head"><span class="tt-iconwrap"><img class="tt-icon" src="${skillIconUrl(id)}"></span><div style="flex:1;min-width:0">
         <div class="tt-name">${def.name} ${eff ? `Lv ${eff}` : ''}${eff > learned ? ` <span class="up small">(+${eff - learned} 장비)</span>` : ''}</div>
         <div class="tt-sub">${kindText}</div>
-      </div></div>
+      </div>${learnBtn}</div>
+      <div class="dim small">남은 스킬 포인트 ${c.skillPoints}</div>
       <div>${def.desc}</div>
       <div class="dim small">요구: 캐릭터 Lv ${def.reqLevel} · 선행 스킬 ${prereq}</div>
       ${eff ? `<div class="h2">현재</div>${values(eff)}` : ''}
@@ -309,7 +325,6 @@ export class Menu {
       ${ms ? `<div class="milestone">★ ${ms.at}레벨: ${ms.text}</div>` : ''}
       ${learned >= SKILL_MAX_LEVEL ? '<div class="dim">최대 레벨 (장비로 더 올릴 수 있음)</div>' : ''}
     </div>
-    <div class="btns">${can.ok ? `<button class="main" data-a="learn" data-v="${id}">배우기 (+1)</button>` : `<button disabled>${can.reason}</button>`}</div>
     ${slotBtns}`;
   }
 

@@ -103,6 +103,8 @@ export const MENU_CSS = `
 .overlay .tt-iconwrap { position: relative; width: 52px; height: 52px; flex: none; border-radius: 6px; overflow: hidden; background: #0d0a08; }
 .overlay .tt-icon { width: 100%; height: 100%; }
 .overlay .tt-name { font-size: 18px; }
+.overlay .tt-head .learnbtn { flex: none; align-self: center; padding: 8px 12px; font-size: 15px; white-space: nowrap; max-width: 46%; overflow: hidden; text-overflow: ellipsis; }
+.overlay .tt-head .learnbtn:disabled { font-size: 12px; white-space: normal; }
 .overlay .enhtxt { color: #fff; }
 .overlay .tt-sub { color: var(--dim); font-size: 13px; }
 .overlay .aff { color: #9cc0ff; }
@@ -140,7 +142,7 @@ export const MENU_CSS = `
   -webkit-mask-size: contain; mask-size: contain; -webkit-mask-position: center; mask-position: center; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
   mix-blend-mode: screen; animation: psheen 2.8s linear infinite;
 }
-@keyframes pglow { 0%, 100% { opacity: 0.15; } 50% { opacity: 0.55; } }
+@keyframes pglow { 0%, 100% { opacity: 0.2; } 50% { opacity: 0.7; } }
 @keyframes psheen { 0% { background-position: 140% 0; } 60%, 100% { background-position: -40% 0; } }
 .overlay .quick { display: grid; grid-template-columns: repeat(2, auto); gap: 2px 14px; margin-top: 8px; font-size: 14px; }
 .overlay .quick b { color: #fff0d0; font-weight: normal; }

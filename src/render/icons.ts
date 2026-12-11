@@ -494,9 +494,10 @@ export function portraitGlow(eq: Record<string, Item | null>): { url: string; ev
     boots: enh('boots'),
     offhand: enh('offhand'),
   };
-  const top = Math.max(...Object.values(parts));
+  const wEnh = eq.weapon ? enh('weapon') : 0;
+  const top = Math.max(wEnh, ...Object.values(parts));
   if (top < 4) return null;
-  const key = Object.values(parts).join(',') + '|' + (eq.offhand?.baseId ?? '');
+  const key = Object.values(parts).join(',') + '|' + (eq.offhand?.baseId ?? '') + '|' + (eq.weapon?.baseId ?? '') + ':' + wEnh;
   const hit = glowCache.get(key);
   if (hit) return hit;
   const c = document.createElement('canvas');
@@ -555,6 +556,29 @@ export function portraitGlow(eq: Record<string, Item | null>): { url: string; ev
     g.shadowBlur = 6 + parts.offhand;
     g.drawImage(tmp, 6, 96);
     g.restore();
+  }
+  if (eq.weapon && wEnh >= 4) {
+    // 무기 모양 그대로 색칠 (초상화와 같은 위치·각도), 두 번 겹쳐 더 진하게
+    const col = glowCss(wEnh);
+    const wc = weaponCanvas(eq.weapon.baseId);
+    const tmp = document.createElement('canvas');
+    tmp.width = wc.width;
+    tmp.height = wc.height;
+    const t = tmp.getContext('2d')!;
+    t.drawImage(wc, 0, 0);
+    t.globalCompositeOperation = 'source-in';
+    t.fillStyle = col;
+    t.fillRect(0, 0, tmp.width, tmp.height);
+    const s = eq.weapon.twoHanded ? 2.4 : 2.1;
+    for (let k = 0; k < 2; k++) {
+      g.save();
+      g.translate(140, 140);
+      g.rotate(eq.weapon.twoHanded ? -0.5 : -0.25);
+      g.shadowColor = col;
+      g.shadowBlur = 10 + wEnh * 2;
+      g.drawImage(tmp, -32 * s * 0.5, -60 * s, 64 * s, 64 * s);
+      g.restore();
+    }
   }
   const tier = ENHANCE_GLOW.find((x) => top >= x.from && top <= x.to);
   const out = { url: c.toDataURL(), every: tier?.armorShineEvery ?? 2 };
@@ -679,13 +703,13 @@ export function portraitUrl(eq: Record<string, Item | null>, cls: ClassId = 'ber
     const twoH = eq.weapon ? !!eq.weapon.twoHanded : cls === 'mage' || cls === 'archer';
     const wc = weaponCanvas(wBase);
     g.save();
-    g.translate(140, 132);
+    g.translate(140, 140);
     g.rotate(twoH ? -0.5 : -0.25);
     if (glow) {
       g.shadowColor = glow;
       g.shadowBlur = 8 + (we - 4) * 2;
     }
-    const s = twoH ? 2.2 : 1.7;
+    const s = twoH ? 2.4 : 2.1;
     g.drawImage(wc, -32 * s * 0.5, -60 * s, 64 * s, 64 * s);
     g.restore();
   }
