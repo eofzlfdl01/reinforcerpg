@@ -13,6 +13,7 @@ import { averageHit, summaryLines } from '../core/compare';
 import { nextMilestone, skillValues } from '../core/skillcalc';
 import { skillLevelOf } from '../core/stats';
 import { Game } from '../game/state';
+import { Settings, saveSettings } from '../game/settings';
 import { miscIconUrl, portraitUrl, skillIconUrl } from '../render/icons';
 import type { WorldScene } from '../scenes/WorldScene';
 import { compareHtml, esc, fmt, itemCell, makeOverlay, popup, tooltip } from './common';
@@ -51,7 +52,7 @@ const PARAM_LABELS: Record<string, (v: number) => string> = {
   moveSpd: (v) => `이동 속도 +${Math.round(v)}%`,
   crushing: (v) => `강타 확률 +${v.toFixed(1)}%`,
   dmgPct: (v) => `피해 +${Math.round(v)}%`,
-  reservePct: (v) => `켜두는 동안 최대 마나 ${Math.round(v)}% 묶임`,
+  manaCostPct: (v) => `켜두는 동안 모든 스킬 마나 소모 +${Math.round(v)}%`,
   range: (v) => `거리 ${v.toFixed(1)}칸`,
   count: (v) => `폭발 ${Math.round(v)}회`,
 };
@@ -75,6 +76,15 @@ export class Menu {
   constructor(private getWorld: () => WorldScene, private onClose: () => void) {
     this.root = makeOverlay('menu');
     this.root.addEventListener('click', (e) => this.onClick(e));
+    // 소리 크기 막대 (손을 뗄 때 저장)
+    this.root.addEventListener('change', (e) => {
+      const el = e.target as HTMLInputElement;
+      const k = el.dataset.set;
+      if (k === 'sfx' || k === 'music') {
+        Settings[k] = Number(el.value) / 100;
+        saveSettings();
+      }
+    });
   }
 
   get isOpen(): boolean {
@@ -208,7 +218,7 @@ export class Menu {
           <div class="h">전투 능력치</div>${lines}
           <div class="kv"><span>저항 (화/냉/번/독)</span><span>${r.fire}/${r.cold}/${r.light}/${r.poison}%</span></div>
           <div class="kv"><span>골드 획득량</span><span>+${s.goldFindPct}%</span></div>
-          <div class="kv"><span>아이템 발견</span><span>+${s.magicFindPct}%</span></div>
+          <div class="kv"><span>상위 등급 확률</span><span>+${s.magicFindPct}%</span></div>
           <div class="kv"><span>처치 수</span><span>${c.kills}</span></div>
         </div>
       </div>`;
@@ -313,10 +323,21 @@ export class Menu {
       <div class="btns"><button data-a="toTitle">캐릭터 선택 화면으로 (저장됨)</button></div>
       <div class="dim">현재 위치: ${AREAS[this.w.areaId].name} · 난이도 ${c.difficulty === 'hard' ? '어려움' : '일반'}${c.hardUnlocked ? '' : ' (일반 5장 보스를 잡으면 어려움 해금)'}</div>
       <div class="dim">보스 처치: ${progLines}</div>
-      <div class="h2">소리</div>
-      <div class="btns"><button data-a="music">${Game.musicOn ? '배경음악 끄기' : '배경음악 켜기'}</button></div>
+      <div class="h2">설정</div>
+      <div class="kv"><span>효과음</span><input type="range" min="0" max="100" value="${Math.round(Settings.sfx * 100)}" data-set="sfx" style="width:50%"></div>
+      <div class="kv"><span>배경음악</span><input type="range" min="0" max="100" value="${Math.round(Settings.music * 100)}" data-set="music" style="width:50%"></div>
+      <div class="btns">
+        <button class="${Settings.vibration ? 'main' : ''}" data-a="toggle" data-v="vibration">진동 ${Settings.vibration ? '켜짐' : '꺼짐'}</button>
+        <button class="${Settings.shake ? 'main' : ''}" data-a="toggle" data-v="shake">화면 흔들림 ${Settings.shake ? '켜짐' : '꺼짐'}</button>
+        <button class="${Settings.showFps ? 'main' : ''}" data-a="toggle" data-v="showFps">fps 표시 ${Settings.showFps ? '켜짐' : '꺼짐'}</button>
+      </div>
+      <div class="btns">
+        <button class="${Settings.quality === 'high' ? 'main' : ''}" data-a="quality" data-v="high">그래픽 높음</button>
+        <button class="${Settings.quality === 'low' ? 'main' : ''}" data-a="quality" data-v="low">그래픽 낮음 (버벅일 때)</button>
+      </div>
+      <div class="dim small">그래픽 설정은 다음 지역 이동부터 적용돼요. 낮음 = 어둠 해상도↓, 안개 끔, 피 파티클 절반.</div>
       <div class="h2">테스트 버튼</div>
-      <div class="dim small">확인용 기능이에요. 출시 전(Phase 7)에 빠집니다.</div>
+      <div class="dim small">확인용 기능이에요. 스토어에 올리기 직전에 뺄 거예요.</div>
       <div class="btns">
         <button data-a="dbgLevel" data-v="1">레벨 +1</button>
         <button data-a="dbgLevel" data-v="5">레벨 +5</button>
@@ -405,8 +426,15 @@ export class Menu {
           if (i >= 0) c.slots[i] = null;
         }
         break;
-      case 'music':
-        Game.setMusic(!Game.musicOn);
+      case 'toggle': {
+        const k = v as 'vibration' | 'shake' | 'showFps';
+        Settings[k] = !Settings[k];
+        saveSettings();
+        break;
+      }
+      case 'quality':
+        Settings.quality = v as 'high' | 'low';
+        saveSettings();
         break;
       case 'toTitle':
         this.close();

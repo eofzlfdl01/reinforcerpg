@@ -2,6 +2,7 @@
 // 브라우저는 첫 터치 전에는 소리를 막으므로 unlock()을 첫 터치에서 호출한다.
 
 import { AUDIO } from '../data/audio';
+import { Settings, onSettingsChange } from '../game/settings';
 
 type SfxName = keyof Omit<typeof AUDIO, 'master'>;
 
@@ -22,7 +23,10 @@ class Sfx {
       if (!Ctor) return;
       this.ctx = new Ctor();
       this.master = this.ctx.createGain();
-      this.master.gain.value = AUDIO.master;
+      this.master.gain.value = AUDIO.master * Settings.sfx;
+      onSettingsChange(() => {
+        if (this.master) this.master.gain.value = AUDIO.master * Settings.sfx;
+      });
       this.master.connect(this.ctx.destination);
       const len = this.ctx.sampleRate * 0.5;
       this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);

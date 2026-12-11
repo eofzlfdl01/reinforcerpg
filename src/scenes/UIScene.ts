@@ -5,6 +5,7 @@ import Phaser from 'phaser';
 import { sfx } from '../audio/sfx';
 import { music } from '../audio/music';
 import { DISPLAY } from '../data/display';
+import { Settings, onSettingsChange } from '../game/settings';
 import { SKILLS, LEARNABLE_SKILLS } from '../data/skills';
 import { expToNext } from '../core/character';
 import { Game } from '../game/state';
@@ -130,7 +131,11 @@ export class UIScene extends Phaser.Scene {
     this.bossText = txt(18, '#ffb090').setVisible(false);
     this.infoText = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '17px', color: '#c8b898', stroke: '#000', strokeThickness: 4 }).setDepth(3);
     this.buffText = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '16px', color: '#ff9070', stroke: '#000', strokeThickness: 4 }).setDepth(3);
-    this.fpsText = this.add.text(0, 0, '', { fontFamily: 'monospace', fontSize: '13px', color: '#666' }).setVisible(DISPLAY.showFps).setDepth(3);
+    this.fpsText = this.add.text(0, 0, '', { fontFamily: 'monospace', fontSize: '13px', color: '#666' }).setVisible(DISPLAY.showFps && Settings.showFps).setDepth(3);
+    onSettingsChange(() => {
+      this.fpsText.setVisible(DISPLAY.showFps && Settings.showFps);
+      this.startMusic();
+    });
 
     this.buttons.push({ x: 0, y: 0, r: 72, slot: -1, pointerId: null, label: txt(20, '#e8dcc0'), sub: txt(12), icon: null });
     for (let i = 0; i < 4; i++) {
@@ -139,7 +144,7 @@ export class UIScene extends Phaser.Scene {
     }
     const kinds: BeltSlot['kind'][] = ['hp', 'mp', 'town', null];
     for (const k of kinds) {
-      const icon = k ? this.add.image(0, 0, `misc_${k}`).setDepth(1).setDisplaySize(40, 40) : null;
+      const icon = k ? this.add.image(0, 0, `misc_${k}`).setDepth(1).setDisplaySize(50, 50) : null;
       this.belt.push({ x: 0, y: 0, kind: k, count: txt(15, '#ffffff'), icon });
     }
 
@@ -189,7 +194,6 @@ export class UIScene extends Phaser.Scene {
 
   private startMusic(): void {
     const w = this.world;
-    music.setEnabled(Game.musicOn);
     if (w?.area) music.play(w.area.theme, w.isTown);
   }
 
@@ -222,17 +226,17 @@ export class UIScene extends Phaser.Scene {
       b.y = atk.y + Math.sin(a) * 150;
       b.icon?.setPosition(b.x, b.y).setDisplaySize(b.r * 1.75, b.r * 1.75);
     }
-    const orbY = H - ORB_RADIUS - 14;
-    const gap = Math.min(190, W * 0.13);
+    const orbY = H - ORB_RADIUS - 30;
+    const gap = Math.min(255, W * 0.17);
     this.hpOrb = { x: W / 2 - gap, y: orbY };
     this.mpOrb = { x: Math.min(W / 2 + gap, atk.x - 150 - 44 - ORB_RADIUS - 16), y: orbY };
-    const beltL = this.hpOrb.x + ORB_RADIUS + 34;
-    const beltR = this.mpOrb.x - ORB_RADIUS - 34;
+    const beltL = this.hpOrb.x + ORB_RADIUS + 40;
+    const beltR = this.mpOrb.x - ORB_RADIUS - 40;
     for (let i = 0; i < 4; i++) {
       const b = this.belt[i];
       b.x = beltL + ((beltR - beltL) * i) / 3;
-      b.y = H - 44;
-      b.count.setPosition(b.x + 14, b.y + 16);
+      b.y = H - 86;
+      b.count.setPosition(b.x + 18, b.y + 20);
       b.icon?.setPosition(b.x, b.y);
     }
     this.hpText.setPosition(this.hpOrb.x, this.hpOrb.y);
@@ -262,7 +266,7 @@ export class UIScene extends Phaser.Scene {
   }
 
   private beltAt(x: number, y: number): BeltSlot | null {
-    for (const b of this.belt) if (Math.abs(x - b.x) < 30 && Math.abs(y - b.y) < 30) return b;
+    for (const b of this.belt) if (Math.abs(x - b.x) < 38 && Math.abs(y - b.y) < 38) return b;
     return null;
   }
 
@@ -533,8 +537,8 @@ export class UIScene extends Phaser.Scene {
     this.mpText.setText(`${Math.floor(p.mana)}/${p.maxMana}`);
 
     for (const b of this.belt) {
-      g.fillStyle(0x140c0a, 0.85).fillRoundedRect(b.x - 26, b.y - 26, 52, 52, 6);
-      g.lineStyle(2, 0x5a4430, 1).strokeRoundedRect(b.x - 26, b.y - 26, 52, 52, 6);
+      g.fillStyle(0x140c0a, 0.85).fillRoundedRect(b.x - 32, b.y - 32, 64, 64, 8);
+      g.lineStyle(2, 0x5a4430, 1).strokeRoundedRect(b.x - 32, b.y - 32, 64, 64, 8);
       if (b.kind) {
         const n = c.belt[b.kind];
         b.icon?.setAlpha(n > 0 ? 1 : 0.3);

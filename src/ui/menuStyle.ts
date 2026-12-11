@@ -9,7 +9,7 @@ export const MENU_CSS = `
   color: #ece2cf; font-family: serif; font-size: 15px; line-height: 1.45;
   padding: max(6px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
   box-sizing: border-box; touch-action: manipulation; user-select: none; -webkit-user-select: none;
-  --cell: min(54px, 11.2vh);
+  --cell: min(64px, 13.5vh);
   --node: min(56px, 11.5vh);
   --rowh: calc(var(--node) + min(14px, 3vh));
   --panel: #15110f;
@@ -68,7 +68,8 @@ export const MENU_CSS = `
 .overlay .slotname { font-size: 11px; color: #6a5a48; line-height: 1.1; }
 .overlay .invgrid { display: grid; grid-template-columns: repeat(8, var(--cell)); gap: 4px; }
 .overlay .shopgrid { display: grid; grid-template-columns: repeat(4, var(--cell)); gap: 4px; }
-.overlay .stashgrid { display: grid; grid-template-columns: repeat(8, var(--cell)); gap: 4px; }
+.overlay .stashgrid { display: grid; grid-template-columns: repeat(5, var(--cell)); gap: 5px; }
+.overlay .invgrid.g5 { grid-template-columns: repeat(5, var(--cell)); gap: 5px; }
 .overlay .eqrow { display: grid; grid-template-columns: repeat(5, var(--cell)); gap: 4px; margin-bottom: 8px; }
 .overlay .mats { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
 .overlay .mats span { display: flex; align-items: center; gap: 3px; }
@@ -105,6 +106,12 @@ export const MENU_CSS = `
 .overlay .enhtxt { color: #fff; }
 .overlay .tt-sub { color: var(--dim); font-size: 13px; }
 .overlay .aff { color: #9cc0ff; }
+.overlay .a-skill { color: #ff7a66; }
+.overlay .a-dmg { color: #74b0ff; }
+.overlay .a-heal { color: #74e07e; }
+.overlay .a-def { color: #c4ccd6; }
+.overlay .a-stat { color: #f2c464; }
+.overlay .a-util { color: #cf9cff; }
 .overlay .tier { color: #f0c070; font-size: 13px; }
 .overlay .setname { color: #5fe87a; }
 .overlay .set-on { color: #8ff0a0; }
@@ -164,6 +171,7 @@ export const MENU_CSS = `
 .overlay .goods > div { flex: 1; }
 .overlay .chk { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 15px; }
 .overlay .chk input { width: 22px; height: 22px; }
+.overlay input[type=range] { accent-color: #c89a5a; height: 28px; }
 .overlay .affixlist { display: flex; flex-direction: column; }
 .overlay .affix { text-align: left; }
 .overlay .smith { width: min(380px, 44vw); }

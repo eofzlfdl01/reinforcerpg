@@ -5,6 +5,7 @@
 import { AUDIO } from '../data/audio';
 import type { ThemeId } from '../data/themes';
 import { sfx } from './sfx';
+import { Settings, onSettingsChange } from '../game/settings';
 
 const ROOT: Record<ThemeId, number> = {
   forest: 73.42, // D2
@@ -29,6 +30,13 @@ class Music {
   private cur: Playing | null = null;
   private enabled = true;
 
+  constructor() {
+    onSettingsChange(() => {
+      if (this.cur && Settings.music > 0) this.cur.gain.gain.value = AUDIO.music * Settings.music;
+      if (Settings.music <= 0) this.stop();
+    });
+  }
+
   setEnabled(on: boolean): void {
     this.enabled = on;
     if (!on) this.stop();
@@ -50,7 +58,7 @@ class Music {
 
   play(theme: ThemeId, town: boolean): void {
     const key = `${theme}:${town}`;
-    if (!this.enabled || this.cur?.key === key) return;
+    if (!this.enabled || Settings.music <= 0 || this.cur?.key === key) return;
     const ctx = sfx.context;
     if (!ctx || ctx.state !== 'running') return;
     this.stop();
@@ -58,7 +66,7 @@ class Music {
     const out = ctx.createGain();
     out.gain.value = 0;
     out.connect(ctx.destination);
-    out.gain.linearRampToValueAtTime(AUDIO.music * (town ? 0.8 : 1), ctx.currentTime + 3);
+    out.gain.linearRampToValueAtTime(AUDIO.music * Settings.music * (town ? 0.8 : 1), ctx.currentTime + 3);
     const p: Playing = { key, gain: out, nodes: [], timers: [] };
 
     // 1) 드론: 근음 + 5도, 살짝 어긋나게 → 웅웅거림. 느리게 열리고 닫히는 필터

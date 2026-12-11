@@ -9,6 +9,10 @@ export const SPAWN = {
   packSpread: 2.2,
   /** 랜드마크(준보스 굴, 제단, 입구) 주변에는 일반 무리를 두지 않음 (칸) */
   landmarkClearance: 9,
+  /** 이 거리 안으로 들어오면 그 지점의 무리가 생긴다 (칸) */
+  activateRange: 30,
+  /** 이보다 멀어지면 무리를 치운다 (칸) */
+  deactivateRange: 42,
   /** 이보다 멀리 있는 몹은 잠시 쉼 (성능) */
-  sleepDistance: 34,
+  sleepDistance: 28,
 };

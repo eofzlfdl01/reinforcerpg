@@ -195,7 +195,8 @@ export class Monster implements Targetable {
       // 준보스·보스는 기절이 짧다
       this.stunT = Math.max(this.stunT, stun * (this.isBossLike ? 0.25 : 1));
     }
-    if (this.state === 'windup') {
+    // 강한 공격(기절)만 몹의 공격 준비를 끊는다. 회전베기·기본공격으로는 끊기지 않음
+    if (this.state === 'windup' && stun >= 0.15 && !this.isBossLike) {
       this.state = 'recover';
       this.stateT = 0.25;
     }

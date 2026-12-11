@@ -34,6 +34,7 @@ import { Hazards } from '../entities/Hazards';
 import { Monster, type MonsterWorld, type PatternMotion, type SpawnMods } from '../entities/Monster';
 import { Player, type MeleeSpec, type PlayerWorld } from '../entities/Player';
 import { Game } from '../game/state';
+import { Settings, vibrate } from '../game/settings';
 import { createInputState, type InputState } from '../input/inputState';
 import { Effects } from '../render/effects';
 import { GroundRenderer } from '../render/ground';
@@ -51,8 +52,8 @@ export type Entry = 'start' | 'gate' | 'waypoint' | 'portal' | 'death';
 interface ActiveBuff {
   t: number;
   values: Partial<Buffs>;
-  /** 켜두기 버프: 최대 마나 묶음 (%) */
-  reservePct?: number;
+  /** 켜두기 버프: 모든 스킬 마나 소모 증가 (%) */
+  manaCostPct?: number;
 }
 
 interface Scheduled {
@@ -206,21 +207,16 @@ export class WorldScene extends Phaser.Scene {
 
     if (this.area.kind === 'field') {
       const area = this.area;
-      this.spawner = new Spawner(this.map.monsterSpawnPoints, this.map, this.rng, area.spawn.packWeights, area.spawn.maxMonsters, area.spawn.packMul ?? 1, area.spawn.respawnMul ?? 1);
+      this.spawner = new Spawner(this.map.monsterSpawnPoints, this.map, this.rng, area.spawn.packWeights, area.spawn.packMul ?? 1, area.spawn.respawnMul ?? 1);
       const gate = this.map.landmarks.gate;
       this.maxSpawnDist = Math.max(1, ...this.map.monsterSpawnPoints.map((p) => Math.hypot(p.x - gate.x, p.y - gate.y)));
-      let initial = 0;
-      for (const req of this.spawner.initialRequests()) {
-        if (initial >= area.spawn.maxMonsters) break; // 처음에도 최대 수를 넘지 않게 (성능)
-        initial += req.positions.length;
-        this.spawnPack(req.pointIndex, req.monsterId, req.positions);
-      }
+      this.spawnCheckT = 0; // 첫 프레임에 근처 무리 생성
       for (const sb of area.subbosses) {
         const slot: SubbossSlot = { id: sb.id, pos: this.map.landmarks[sb.landmark], level: this.levelRange().max + 1, monster: null, respawnAt: null };
         this.subbosses.push(slot);
         this.spawnSubboss(slot);
       }
-      for (let i = 0; i < FOG.count; i++) {
+      for (let i = 0; i < (Settings.quality === 'low' ? 0 : FOG.count); i++) {
         const img = this.add.image(0, 0, TEX.fog).setDepth(LAYER.fog).setAlpha(theme.fogAlpha).setTint(theme.fogColor).setScale(randRange(this.rng, 2.5, 4.5));
         const ang = randRange(this.rng, 0, Math.PI * 2);
         this.fog.push({ img, x: start.x + randRange(this.rng, -12, 12), y: start.y + randRange(this.rng, -12, 12), vx: Math.cos(ang) * FOG.driftSpeed, vy: Math.sin(ang) * FOG.driftSpeed });
@@ -231,6 +227,9 @@ export class WorldScene extends Phaser.Scene {
 
     const cam = this.cameras.main;
     cam.setZoom(CAMERA.zoom);
+    // 설정에서 화면 흔들림을 끄면 흔들지 않는다
+    const origShake = cam.shake.bind(cam);
+    cam.shake = ((d: number, i?: number | Phaser.Math.Vector2, f?: boolean) => (Settings.shake ? origShake(d, i, f) : cam)) as typeof cam.shake;
     const p = this.player.screenPos();
     cam.setScroll(p.sx - cam.width / 2, p.sy - 40 - cam.height / 2);
     cam.fadeIn(700, 0, 0, 0);
@@ -393,13 +392,13 @@ export class WorldScene extends Phaser.Scene {
     const b: Buffs = { dmgPct: 0, atkSpdPct: 0, moveSpdPct: 0, crushingPct: 0 };
     // 켜두기 버프는 스킬 레벨이 바뀌면 값도 바로 바뀐다
     for (const [id, ab] of this.buffs) {
-      if (ab.reservePct === undefined) continue;
+      if (ab.manaCostPct === undefined) continue;
       const base = this.stats ?? deriveStats(this.character);
       const lv = skillLevelOf(this.character, base, id);
       if (lv <= 0) continue;
       const v = skillValues(id, lv, base.skillMods).p;
       ab.values = id === 'battleCry' ? { dmgPct: v.dmgPct } : { atkSpdPct: v.atkSpd, moveSpdPct: v.moveSpd, crushingPct: v.crushing };
-      ab.reservePct = v.reservePct;
+      ab.manaCostPct = v.manaCostPct;
     }
     for (const ab of this.buffs.values()) {
       b.dmgPct += ab.values.dmgPct ?? 0;
@@ -414,15 +413,12 @@ export class WorldScene extends Phaser.Scene {
     this.stats = deriveStats(this.character, this.currentBuffs());
     const p = this.player;
     p.maxHp = this.stats.maxHp;
-    let reserve = 0;
-    for (const ab of this.buffs.values()) reserve += ab.reservePct ?? 0;
-    if (reserve > 0) this.stats.maxMana = Math.max(1, Math.round(this.stats.maxMana * (1 - Math.min(90, reserve) / 100)));
     p.maxMana = this.stats.maxMana;
     p.hp = Math.min(p.hp, p.maxHp);
     p.mana = Math.min(p.mana, p.maxMana);
     // 장비가 바뀌면 강화 빛 효과 갱신
     const eq = this.character.equipment;
-    const armorEnh = Math.max(0, ...(['armor', 'helm', 'gloves', 'boots', 'belt', 'offhand'] as const).map((k) => eq[k]?.enhance ?? 0));
+    const armorEnh = (['armor', 'helm', 'gloves', 'boots', 'belt', 'offhand'] as const).map((k) => eq[k]?.enhance ?? 0).join(',');
     const key = `${eq.weapon?.uid ?? ''}:${eq.weapon?.enhance ?? 0}:${armorEnh}:${eq.offhand?.uid ?? ''}`;
     if (key !== this.equipKey) {
       this.equipKey = key;
@@ -438,7 +434,17 @@ export class WorldScene extends Phaser.Scene {
         if (!this.textures.exists(sKey)) this.textures.addCanvas(sKey, itemIcon(eq.offhand));
       }
       this.player.setGear(wKey, !!eq.weapon?.twoHanded, sKey);
-      this.player.setEnhanceVisuals(eq.weapon?.enhance ?? 0, armorEnh);
+      // 부위별 강화 빛 (허리띠는 갑옷 부위로 함께 표시)
+      this.player.setEnhanceVisuals(
+        eq.weapon?.enhance ?? 0,
+        {
+          helm: eq.helm?.enhance ?? 0,
+          armor: Math.max(eq.armor?.enhance ?? 0, eq.belt?.enhance ?? 0),
+          gloves: eq.gloves?.enhance ?? 0,
+          boots: eq.boots?.enhance ?? 0,
+        },
+        eq.offhand?.enhance ?? 0,
+      );
     }
   }
 
@@ -449,7 +455,12 @@ export class WorldScene extends Phaser.Scene {
   skill(id: LearnableSkillId): SkillValues | null {
     const lv = this.skillLevel(id);
     if (lv <= 0) return null;
-    return skillValues(id, lv, this.stats.skillMods);
+    const v = skillValues(id, lv, this.stats.skillMods);
+    // 켜둔 버프만큼 마나 소모 증가
+    let pct = 0;
+    for (const ab of this.buffs.values()) pct += ab.manaCostPct ?? 0;
+    if (pct) v.mana *= 1 + pct / 100;
+    return v;
   }
 
   private spendMana(amount: number): boolean {
@@ -685,7 +696,7 @@ export class WorldScene extends Phaser.Scene {
   private applyHit(m: Monster, skillMul: number, kind: FeelKind, kbDir: Vec2, stun = 0): void {
     if (!m.alive) return;
     const res = computeDamage(this.playerAttack(skillMul), { defense: m.defense }, this.rng);
-    const killed = m.takeHit(res.amount, kbDir, FEEL.knockback[kind], Math.max(stun, kind === 'heavy' ? 0.2 : 0.08));
+    const killed = m.takeHit(res.amount, kbDir, FEEL.knockback[kind], Math.max(stun, kind === 'heavy' ? 0.2 : 0));
     this.hitstopT = Math.max(this.hitstopT, FEEL.hitstop[kind], killed ? FEEL.hitstop.kill : 0);
     const p = this.player;
     if (this.stats.lifeStealPct > 0) p.hp = Math.min(p.maxHp, p.hp + (res.amount * this.stats.lifeStealPct) / 100);
@@ -699,6 +710,7 @@ export class WorldScene extends Phaser.Scene {
     if (kind === 'heavy') sfx.heavyHit();
     else sfx.hit();
     if (res.crushing) {
+      vibrate(15);
       const s = FEEL.shake.crushing;
       this.cameras.main.shake(s.duration, s.intensity);
       sfx.heavyHit();
@@ -799,10 +811,10 @@ export class WorldScene extends Phaser.Scene {
           this.buffs.delete(id);
           this.toast(`${SKILLS[id].name} 꺼짐`, '#a09080');
         } else {
-          this.buffs.set(id, { t: Infinity, values: {}, reservePct: v.p.reservePct });
+          this.buffs.set(id, { t: Infinity, values: {}, manaCostPct: v.p.manaCostPct });
           this.effects.shockwave(sx, sy, 2.5, id === 'frenzy' ? 0xff2020 : 0xff4030, 0.5);
           if (id === 'frenzy') this.effects.sparkBurst(sx, sy - 40, 20);
-          this.toast(`${SKILLS[id].name} 켜짐 (최대 마나 ${Math.round(v.p.reservePct)}% 묶임)`, '#ff8060');
+          this.toast(`${SKILLS[id].name} 켜짐 (스킬 마나 +${Math.round(v.p.manaCostPct)}%)`, '#ff8060');
         }
         break;
       }
@@ -967,6 +979,7 @@ export class WorldScene extends Phaser.Scene {
     prog.bossKills++;
     this.boss = null;
     this.cameras.main.flash(600, 255, 220, 180);
+    vibrate([80, 60, 160]);
     this.toast(`${m.data.name} 처치!`, '#ffd890');
     if (this.area.next) this.toast('다음 액트로 가는 길이 열렸다', '#ffd890');
     if (this.area.act === ACT_COUNT && this.character.difficulty === 'normal' && !this.character.hardUnlocked) {
@@ -985,6 +998,7 @@ export class WorldScene extends Phaser.Scene {
     const { sx, sy } = p.screenPos();
     this.effects.beam(sx, sy, 0xffd890);
     sfx.levelUp();
+    vibrate([40, 40, 40]);
     this.toast(`레벨 업! Lv ${this.character.level}${levels > 1 ? ` (+${levels})` : ''}`, '#ffd890');
     this.game.events.emit('changed');
     void Game.persist();
@@ -1015,6 +1029,7 @@ export class WorldScene extends Phaser.Scene {
       this.effects.damageNumber(sx, sy - 80, Math.round(dmg), 'playerHurt');
       this.effects.bloodBurst(sx, sy - 40, 5);
       sfx.playerHurt();
+      vibrate(dmg > p.maxHp * 0.15 ? 60 : 25);
       const s = FEEL.shake.playerHurt;
       this.cameras.main.shake(s.duration, s.intensity);
     }
@@ -1579,16 +1594,22 @@ export class WorldScene extends Phaser.Scene {
 
     this.spawnCheckT -= dt;
     if (this.spawnCheckT <= 0 && this.spawner) {
-      this.spawnCheckT = 1;
+      this.spawnCheckT = 0.5;
       const counts = new Array(this.spawner.pointCount).fill(0);
-      let total = 0;
+      const near = new Array(this.spawner.pointCount).fill(false);
+      const nr2 = SPAWN.activateRange ** 2;
       for (const m of this.monsters) {
-        if (m.alive) {
-          total++;
-          if (m.pointIndex >= 0) counts[m.pointIndex]++;
-        }
+        if (!m.alive || m.pointIndex < 0) continue;
+        counts[m.pointIndex]++;
+        if ((m.x - this.player.x) ** 2 + (m.y - this.player.y) ** 2 < nr2) near[m.pointIndex] = true;
       }
-      for (const req of this.spawner.update(this.elapsed, this.player, (i) => counts[i], total)) this.spawnPack(req.pointIndex, req.monsterId, req.positions);
+      const res = this.spawner.update(this.elapsed, this.player, (i) => counts[i], (i) => near[i]);
+      // 멀어진 무리는 치운다 (다시 가까이 오면 새로 생김)
+      if (res.despawn.length) {
+        const gone = new Set(res.despawn);
+        for (const m of this.monsters) if (m.alive && gone.has(m.pointIndex)) m.release();
+      }
+      for (const req of res.spawn) this.spawnPack(req.pointIndex, req.monsterId, req.positions);
       // 준보스 리젠 (3~5분)
       for (const s of this.subbosses) {
         if (s.monster || s.respawnAt === null || this.elapsed < s.respawnAt) continue;

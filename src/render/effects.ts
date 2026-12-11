@@ -6,13 +6,45 @@ import { FEEL } from '../data/feel';
 import { ISO_UNIT } from './iso';
 import { LAYER } from './layers';
 import { TEX } from './textures';
+import { Settings } from '../game/settings';
+
+const DMG_FONT = 'dmgfont';
+const DMG_CHARS = '0123456789!';
+const DMG_W = 22;
+const DMG_H = 30;
+
+/** 데미지 숫자용 비트맵 글꼴: 글자를 한 번만 그려두고 재사용 (Text보다 훨씬 가볍다) */
+function ensureDamageFont(scene: Phaser.Scene): void {
+  if (scene.cache.bitmapFont.exists(DMG_FONT)) return;
+  const tex = scene.textures.createCanvas(DMG_FONT, DMG_W * DMG_CHARS.length, DMG_H)!;
+  const ctx = tex.getContext();
+  ctx.font = 'bold 26px serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = '#000';
+  ctx.fillStyle = '#fff';
+  for (let i = 0; i < DMG_CHARS.length; i++) {
+    const x = i * DMG_W + DMG_W / 2;
+    ctx.strokeText(DMG_CHARS[i], x, DMG_H / 2 + 1);
+    ctx.fillText(DMG_CHARS[i], x, DMG_H / 2 + 1);
+  }
+  tex.refresh();
+  const data = Phaser.GameObjects.RetroFont.Parse(scene, {
+    image: DMG_FONT, width: DMG_W, height: DMG_H, chars: DMG_CHARS, charsPerRow: DMG_CHARS.length,
+    'spacing.x': 0, 'spacing.y': 0, 'offset.x': 0, 'offset.y': 0, lineSpacing: 0,
+  } as unknown as Phaser.Types.GameObjects.BitmapText.RetroFontConfig);
+  scene.cache.bitmapFont.add(DMG_FONT, data);
+}
 
 export type DamageTextKind = 'normal' | 'heavy' | 'crushing' | 'playerHurt';
 
 interface FloatingText {
-  text: Phaser.GameObjects.Text;
+  text: Phaser.GameObjects.BitmapText;
   life: number;
   vy: number;
+  base: number;
+  pop: number;
 }
 
 interface TimedSprite {
@@ -26,7 +58,7 @@ interface TimedSprite {
 
 export class Effects {
   private texts: FloatingText[] = [];
-  private textPool: Phaser.GameObjects.Text[] = [];
+  private textPool: Phaser.GameObjects.BitmapText[] = [];
   private sprites: TimedSprite[] = [];
   private spritePool: TimedSprite[] = [];
   private blood: Phaser.GameObjects.Particles.ParticleEmitter;
@@ -37,6 +69,7 @@ export class Effects {
   private decalPool: Phaser.GameObjects.Image[] = [];
 
   constructor(private scene: Phaser.Scene) {
+    ensureDamageFont(scene);
     this.blood = scene.add.particles(0, 0, TEX.bloodDrop, {
       emitting: false,
       lifespan: { min: 250, max: 500 },
@@ -80,7 +113,13 @@ export class Effects {
 
   damageNumber(sx: number, sy: number, amount: number, kind: DamageTextKind): void {
     const cfg = FEEL.damageText;
-    const t = this.textPool.pop() ?? this.scene.add.text(0, 0, '', { fontFamily: 'serif', fontStyle: 'bold' }).setOrigin(0.5);
+    // 너무 많으면 가장 오래된 숫자를 재사용
+    if (this.texts.length > 40) {
+      const old = this.texts.shift()!;
+      old.text.setVisible(false);
+      this.textPool.push(old.text);
+    }
+    const t = this.textPool.pop() ?? this.scene.add.bitmapText(0, 0, DMG_FONT, '').setOrigin(0.5);
     let color = cfg.normalColor;
     let size = cfg.normalSize;
     if (kind === 'heavy') size = cfg.heavySize;
@@ -89,16 +128,16 @@ export class Effects {
       size = cfg.crushingSize;
     }
     if (kind === 'playerHurt') color = cfg.playerHurtColor;
+    const base = size / 26;
+    const pop = kind === 'normal' || kind === 'playerHurt' ? 1 : 1.4;
     t.setText(kind === 'crushing' ? `${amount}!` : `${amount}`)
-      .setFontSize(size)
-      .setColor(color)
-      .setStroke('#000000', kind === 'crushing' ? 6 : 4)
+      .setTint(Phaser.Display.Color.HexStringToColor(color).color)
       .setPosition(sx + Phaser.Math.Between(-10, 10), sy)
       .setDepth(LAYER.damageText)
       .setAlpha(1)
-      .setScale(kind === 'normal' || kind === 'playerHurt' ? 1 : 1.4)
+      .setScale(base * pop)
       .setVisible(true);
-    this.texts.push({ text: t, life: cfg.life, vy: -cfg.riseSpeed });
+    this.texts.push({ text: t, life: cfg.life, vy: -cfg.riseSpeed, base, pop });
   }
 
   /** 베기 궤적. worldAngle = 월드 기준 방향 (라디안) */
@@ -153,11 +192,11 @@ export class Effects {
 
   /** 처치 시 살점이 튐 */
   goreBurst(sx: number, sy: number, count: number): void {
-    this.gore.explode(count, sx, sy);
+    this.gore.explode(Settings.quality === 'low' ? Math.ceil(count / 2) : count, sx, sy);
   }
 
   bloodBurst(sx: number, sy: number, count: number): void {
-    this.blood.explode(count, sx, sy);
+    this.blood.explode(Settings.quality === 'low' ? Math.ceil(count / 2) : count, sx, sy);
   }
 
   sparkBurst(sx: number, sy: number, count: number): void {
@@ -189,7 +228,10 @@ export class Effects {
       f.text.y += f.vy * dt;
       f.vy *= 1 - 2.5 * dt;
       const t = f.life / FEEL.damageText.life;
-      if (f.text.scale > 1) f.text.setScale(Math.max(1, f.text.scale - dt * 4));
+      if (f.pop > 1) {
+        f.pop = Math.max(1, f.pop - dt * 4);
+        f.text.setScale(f.base * f.pop);
+      }
       f.text.setAlpha(Math.min(1, t * 2.5));
       if (f.life <= 0) {
         f.text.setVisible(false);

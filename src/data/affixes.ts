@@ -69,7 +69,7 @@ export const AFFIXES: AffixDef[] = [
   A('manaSteal', 'manaSteal', 'rare', '피해의 {v}% 마나 흡수', 1, 3, 0.03, 0, 6),
   A('crushing', 'crushing', 'rare', '강타 확률 +{v}%', 3, 6, 0.05, 0, 7),
   A('dmgPct', 'dmgPct', 'rare', '피해 +{v}%', 5, 12, 0.2, 0, 8),
-  A('magicFind', 'magicFind', 'rare', '아이템 발견 확률 +{v}%', 5, 15, 0.2, 0, 5),
+  A('magicFind', 'magicFind', 'rare', '상위 등급 확률 +{v}%', 5, 15, 0.2, 0, 5),
   // ── 유니크 이상 전용 ──
   A('classSkills', 'classSkills', 'unique', '+{v} 광전사 스킬', 1, 1.4, 0, 0, 6),
   A('skillLevel', 'skillLevel', 'unique', '+{v} {s}', 1, 2.4, 0, 0, 8),

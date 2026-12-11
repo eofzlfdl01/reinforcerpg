@@ -278,7 +278,7 @@ for (const a of ACTS) {
     id: fieldId, kind: 'field', act: a.act, name: a.fieldName, subtitle: `제${a.act}장`, theme: a.theme,
     town: townId, next: a.act < 5 ? `act${a.act + 1}Town` : null,
     map: fieldMap(a.seed, a.mirror),
-    spawn: { pointCount: 115, maxMonsters: 270, packWeights: a.packWeights, packMul: 1.8 },
+    spawn: { pointCount: 170, maxMonsters: 0, packWeights: a.packWeights, packMul: 1.9 },
     subbosses: a.subbosses.map((id, i) => ({ id, landmark: ['lairA', 'lairB', 'lairC'][i] })),
     boss: { id: a.boss, landmark: 'altar' },
     subbossRespawn: { min: 180, max: 300 },
@@ -304,8 +304,8 @@ AREAS.rift = {
     clearingRadius: { min: 9, max: 13 },
   },
   spawn: {
-    pointCount: 80,
-    maxMonsters: 280,
+    pointCount: 120,
+    maxMonsters: 0,
     packWeights: { fleshMass: 2, eyeStalk: 2, imp: 4, hellGhoul: 3, demon: 1, flamePriest: 2, burningCorpse: 1 },
     packMul: 2,
     /** 균열은 다시 생기지 않는다 (처음에 많이) */

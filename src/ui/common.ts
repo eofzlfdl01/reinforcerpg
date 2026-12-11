@@ -3,6 +3,8 @@
 import { AFFIX_TIERS } from '../data/affixes';
 import { GRADES, SLOT_NAMES } from '../data/items';
 import { setById } from '../data/sets';
+import type { StatKey } from '../data/affixes';
+import { affixDef } from '../core/items';
 import type { Character } from '../core/character';
 import { compareEquip } from '../core/compare';
 import { enhanceMul } from '../core/enhance';
@@ -53,7 +55,7 @@ export function tooltip(item: Item, c: Character, s: DerivedStats, title = ''): 
   if (item.reqStr) req.push(`<span class="${s.str < item.reqStr ? 'bad' : 'dim'}">요구 힘 ${item.reqStr}</span>`);
   lines.push(`<div>${req.join(' · ')}</div>`);
   if (item.affixes.length) lines.push('<div class="sep"></div>');
-  for (const a of item.affixes) lines.push(`<div class="aff">${esc(affixText(a))} <span class="tier">${AFFIX_TIERS.names[a.tier]}</span></div>`);
+  for (const a of item.affixes) lines.push(`<div class="aff ${affixClass(affixDef(a.id).stat)}">${esc(affixText(a))} <span class="tier">${AFFIX_TIERS.names[a.tier]}</span></div>`);
   lines.push(`<div class="dim small">재련 남은 횟수 ${item.refineLeft}/${item.refineMax}</div>`);
   const set = item.setId ? setById(item.setId) : undefined;
   if (set) {
@@ -69,6 +71,24 @@ export function tooltip(item: Item, c: Character, s: DerivedStats, title = ''): 
     }
   }
   return `<div class="tt">${lines.join('')}</div>`;
+}
+
+/** 옵션 분류별 색: 스킬=빨강, 피해=파랑, 회복·흡수=초록, 방어·저항=은회색, 기본 스탯=금색, 편의(이동·골드·등급)=보라 */
+export function affixClass(stat: StatKey): string {
+  switch (stat) {
+    case 'classSkills': case 'skillLevel': case 'skillMod':
+      return 'a-skill';
+    case 'atkFlat': case 'atkPct': case 'magFlat': case 'magPct': case 'dmgPct': case 'crushing': case 'atkSpd':
+      return 'a-dmg';
+    case 'hpFlat': case 'hpPct': case 'hpRegen': case 'mpFlat': case 'mpPct': case 'mpRegen': case 'lifeSteal': case 'manaSteal':
+      return 'a-heal';
+    case 'defFlat': case 'defPct': case 'resFire': case 'resCold': case 'resLight': case 'resPoison':
+      return 'a-def';
+    case 'str': case 'dex': case 'int': case 'vit':
+      return 'a-stat';
+    default:
+      return 'a-util';
+  }
 }
 
 /** 착용하면 바뀌는 능력치 (초록=오름, 빨강=내림) */

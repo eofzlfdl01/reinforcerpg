@@ -20,4 +20,6 @@ npm run dev     # 로컬 실행
 npm test        # 계산 로직 테스트
 npm run build   # 배포용 빌드
 ```
+폰 앱 만들기: [docs/앱_만들기.md](docs/앱_만들기.md)
+
 PC 조작: WASD 이동, J/Space 공격, K L U I 스킬 1~4번, M 메뉴, 1 2 물약

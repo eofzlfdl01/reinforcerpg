@@ -208,7 +208,7 @@ export function generateFieldMap(p: MapGenParams, rng: Rng): FieldMap {
     const pt = { x: (c % W) + 0.5, y: Math.floor(c / W) + 0.5 };
     if ((pt.x - playerStart.x) ** 2 + (pt.y - playerStart.y) ** 2 < p.minSpawnDistanceFromStart ** 2) continue;
     if (Object.values(landmarks).some((l) => (l.x - pt.x) ** 2 + (l.y - pt.y) ** 2 < p.landmarkClearance ** 2)) continue;
-    if (spawnPoints.some((s) => (s.x - pt.x) ** 2 + (s.y - pt.y) ** 2 < 49)) continue;
+    if (spawnPoints.some((s) => (s.x - pt.x) ** 2 + (s.y - pt.y) ** 2 < 30)) continue;
     spawnPoints.push(pt);
   }
 

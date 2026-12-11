@@ -47,7 +47,7 @@ export const PROGRESSION = {
   /** 1레벨에 주는 스킬 포인트 */
   startingSkillPoints: 1,
   /** 다음 레벨까지 필요 경험치 = base × 레벨^exponent */
-  expCurve: { base: 60, exponent: 1.75 },
+  expCurve: { base: 60, exponent: 1.86 },
   /** 캐릭터가 몹보다 freeGap 레벨 넘게 높으면, 넘은 1레벨당 perLevel 감소, 최저 floor */
   expPenalty: { freeGap: 5, perLevel: 0.15, floor: 0.1 },
 };

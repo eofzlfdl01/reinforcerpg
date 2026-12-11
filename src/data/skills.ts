@@ -15,7 +15,7 @@ export type SkillTree = 'combat' | 'shout' | 'earth';
 export type SkillKind =
   | 'melee' // 근접 타격 (누르고 있으면 반복)
   | 'channel' // 누르고 있는 동안 지속
-  | 'buff' // 자기 강화 (켜두는 동안 최대 마나 일부를 묶어둠)
+  | 'buff' // 자기 강화 (켜두는 동안 모든 스킬의 마나 소모가 늘어남)
   | 'shout' // 주변 범위 즉시 효과
   | 'leap' // 위치 지정 도약
   | 'line'; // 방향 지정 직선 연쇄
@@ -123,10 +123,10 @@ export const SKILLS: Record<Exclude<SkillId, 'basicAttack'>, SkillDef> = {
   frenzy: {
     id: 'frenzy', name: '광폭화', tree: 'combat', tier: 3, prereq: 'whirlwind', reqLevel: 24,
     kind: 'buff', aim: false,
-    desc: '켜두는 동안 공격 속도·이동 속도·강타 확률이 오른다. 대신 최대 마나 일부가 묶인다. 다시 누르면 꺼진다.',
+    desc: '켜두는 동안 공격 속도·이동 속도·강타 확률이 오른다. 대신 모든 스킬의 마나 소모가 늘어난다. 다시 누르면 꺼진다.',
     mana: { base: 0 },
     params: {
-      reservePct: { base: 25 },
+      manaCostPct: { base: 30 },
       atkSpd: { base: 20, perLevel: 2 },
       moveSpd: { base: 10, perLevel: 0.5 },
       crushing: { base: 5, perLevel: 0.5, at: { 10: 5, 20: 5 } },
@@ -137,10 +137,10 @@ export const SKILLS: Record<Exclude<SkillId, 'basicAttack'>, SkillDef> = {
   battleCry: {
     id: 'battleCry', name: '전투 함성', tree: 'shout', tier: 0, prereq: null, reqLevel: 1,
     kind: 'buff', aim: false,
-    desc: '켜두는 동안 주는 피해가 늘어난다. 대신 최대 마나 일부가 묶인다. 다시 누르면 꺼진다.',
+    desc: '켜두는 동안 주는 피해가 늘어난다. 대신 모든 스킬의 마나 소모가 늘어난다. 다시 누르면 꺼진다.',
     mana: { base: 0 },
     params: {
-      reservePct: { base: 15 },
+      manaCostPct: { base: 20 },
       dmgPct: { base: 15, perLevel: 3, at: { 5: 5, 10: 10, 15: 10, 20: 15 } },
     },
     milestones: { 5: '피해 +5%', 10: '피해 +10%', 15: '피해 +10%', 20: '피해 +15%' },

@@ -4,7 +4,7 @@ export const FEEL = {
   /** 히트스톱 (초): 맞는 순간 화면이 잠깐 멈춤 */
   hitstop: { basic: 0.045, heavy: 0.1, whirl: 0.02, kill: 0.06 },
   /** 넉백 (칸/초 초기 속도) */
-  knockback: { basic: 5, heavy: 13, whirl: 3.5 },
+  knockback: { basic: 3, heavy: 11, whirl: 0.6 },
   /** 넉백 감속 (초당 감소 비율, 클수록 빨리 멈춤) */
   knockbackFriction: 10,
   /** 피격 시 하얗게 번쩍이는 시간 (초) */

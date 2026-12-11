@@ -140,7 +140,7 @@ export class TownPanel {
     const c = this.c;
     const used = c.inventory.filter(Boolean).length;
     return `<div class="col"><div class="h">가방 ${used}/${c.inventory.length} <span class="dim small">${title}</span></div>
-      <div class="invgrid">${c.inventory.map((it, i) => itemCell(it, 'inv', String(i), this.sel?.where === 'inv' && this.sel.index === i)).join('')}</div>
+      <div class="invgrid g5">${c.inventory.map((it, i) => itemCell(it, 'inv', String(i), this.sel?.where === 'inv' && this.sel.index === i)).join('')}</div>
       ${this.lastResult}</div>`;
   }
 
@@ -214,7 +214,7 @@ export class TownPanel {
     const c = this.c;
     const eq = EQUIP_SLOT_KEYS.map((k) => itemCell(c.equipment[k], 'eq', k, this.work?.where === 'eq' && this.work.key === k)).join('');
     const inv = c.inventory.map((it, i) => itemCell(it, 'inv', String(i), this.work?.where === 'inv' && this.work.index === i)).join('');
-    return `<div class="col"><div class="h">착용 중</div><div class="eqrow">${eq}</div><div class="h">가방</div><div class="invgrid">${inv}</div></div>`;
+    return `<div class="col"><div class="h">착용 중</div><div class="eqrow">${eq}</div><div class="h">가방</div><div class="invgrid g5">${inv}</div></div>`;
   }
 
   private renderForge(): string {

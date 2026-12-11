@@ -14,6 +14,7 @@ import type { InputState } from '../input/inputState';
 import { depthOf, isoX, isoY, screenDirToWorld, worldDirToScreen } from '../render/iso';
 import { LAYER } from '../render/layers';
 import { TEX } from '../render/textures';
+import { PlayerBody, type ArmorPart } from '../render/playerParts';
 
 export type MeleeId = 'basicAttack' | 'smash' | 'doubleStrike';
 
@@ -79,13 +80,14 @@ export class Player {
   private respawnT = 0;
   private moving = false;
 
-  private body: Phaser.GameObjects.Image;
+  private body: PlayerBody;
   private weapon: Phaser.GameObjects.Image;
   private shadow: Phaser.GameObjects.Image;
   private shield: Phaser.GameObjects.Image;
   private weaponScale = 1;
   private glowFx: Phaser.FX.Glow | null = null;
-  private shineFx: Phaser.FX.Shine | null = null;
+  private shieldGlow: Phaser.FX.Glow | null = null;
+  private shieldShine: { color: number; every: number } | null = null;
   private glowPulse = false;
   private weaponEnh = 0;
 
@@ -93,7 +95,7 @@ export class Player {
     this.x = start.x;
     this.y = start.y;
     this.shadow = scene.add.image(0, 0, TEX.shadow).setDepth(LAYER.shadow);
-    this.body = scene.add.image(0, 0, TEX.player).setOrigin(0.5, 0.95);
+    this.body = new PlayerBody(scene);
     this.weapon = scene.add.image(0, 0, TEX.axe).setOrigin(0.5, 0.92);
     this.shield = scene.add.image(0, 0, TEX.axe).setVisible(false);
   }
@@ -110,10 +112,20 @@ export class Player {
   /**
    * 강화 빛 효과 (설계서 10장): 무기는 실루엣 외곽선 발광, 방어구는 표면에 빛이 스쳐 지나감
    */
-  setEnhanceVisuals(weaponEnh: number, armorEnh: number): void {
+  setEnhanceVisuals(weaponEnh: number, parts: Record<ArmorPart, number>, shieldEnh: number): void {
     this.weaponEnh = weaponEnh;
     const wfx = this.weapon.preFX;
-    const bfx = this.body.preFX;
+    // 방어구: 부위마다 따로, 강화 단계별 색으로 빛이 스친다
+    this.body.setEnhance(parts);
+    // 방패: 같은 색으로 주기적으로 번쩍
+    const sfx = this.shield.preFX;
+    if (sfx && this.shieldGlow) {
+      sfx.remove(this.shieldGlow);
+      this.shieldGlow = null;
+    }
+    const st = ENHANCE_GLOW.find((t) => shieldEnh >= t.from && shieldEnh <= t.to);
+    this.shieldShine = st ? { color: shieldEnh >= 9 ? ENHANCE_GLOW_MAX_COLOR : st.weapon.color, every: st.armorShineEvery } : null;
+    if (sfx && this.shieldShine) this.shieldGlow = sfx.addGlow(this.shieldShine.color, 0, 0, false, 0.1, 10);
     if (wfx) {
       if (this.glowFx) {
         wfx.remove(this.glowFx);
@@ -125,14 +137,6 @@ export class Player {
         this.glowFx = wfx.addGlow(color, tier.weapon.strength, 0, false, 0.1, 12);
         this.glowPulse = tier.weapon.pulse;
       }
-    }
-    if (bfx) {
-      if (this.shineFx) {
-        bfx.remove(this.shineFx);
-        this.shineFx = null;
-      }
-      const tier = ENHANCE_GLOW.find((t) => armorEnh >= t.from && armorEnh <= t.to);
-      if (tier) this.shineFx = bfx.addShine(1 / tier.armorShineEvery, 0.25, 4, false);
     }
   }
 
@@ -581,6 +585,11 @@ export class Player {
   }
 
   private applyHurtTint() {
+    this.body.animate(this.animT);
+    if (this.shieldGlow && this.shieldShine) {
+      const t = (this.animT + 0.5) % this.shieldShine.every;
+      this.shieldGlow.outerStrength = t < 0.45 ? Math.sin((t / 0.45) * Math.PI) * 5 : 0;
+    }
     if (this.glowFx && this.glowPulse) this.glowFx.outerStrength = 4 + Math.sin(this.animT * 6) * 3;
     if (this.hurtT > 0) this.body.setTint(0xff6060);
     else this.body.clearTint();
