@@ -136,6 +136,10 @@ export const MENU_CSS = `
 .pwrap { position: relative; overflow: hidden; }
 .pwrap > img, .pwrap > .psheen { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .pwrap > .pglow { mix-blend-mode: screen; opacity: 0.25; animation: pglow 2s ease-in-out infinite; }
+.pwrap > .pglow.arm { animation-name: pglowArm; }
+.pwrap > .pglow.wpn { animation-name: pglowWpn; }
+.pwrap > .psheen.arm { opacity: 0.35; }
+.pwrap > .psheen.plain { opacity: 0.45; }
 .pwrap > .psheen {
   background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,0.95) 50%, transparent 65%) no-repeat;
   background-size: 250% 100%;
@@ -143,6 +147,8 @@ export const MENU_CSS = `
   mix-blend-mode: screen; animation: psheen 2.8s linear infinite;
 }
 @keyframes pglow { 0%, 100% { opacity: 0.2; } 50% { opacity: 0.7; } }
+@keyframes pglowArm { 0%, 100% { opacity: 0.05; } 50% { opacity: 0.22; } }
+@keyframes pglowWpn { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
 @keyframes psheen { 0% { background-position: 140% 0; } 60%, 100% { background-position: -40% 0; } }
 .overlay .quick { display: grid; grid-template-columns: repeat(2, auto); gap: 2px 14px; margin-top: 8px; font-size: 14px; }
 .overlay .quick b { color: #fff0d0; font-weight: normal; }

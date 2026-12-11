@@ -100,6 +100,8 @@ export class Player {
   private shield: Phaser.GameObjects.Image;
   private weaponScale = 1;
   private glowFx: Phaser.FX.Glow | null = null;
+  private shineFx: Phaser.FX.Shine | null = null;
+  private glowBase = 0;
   private shieldGlow: Phaser.FX.Glow | null = null;
   private shieldShine: { color: number; every: number } | null = null;
   private glowPulse = false;
@@ -145,18 +147,26 @@ export class Player {
         wfx.remove(this.glowFx);
         this.glowFx = null;
       }
+      if (this.shineFx) {
+        wfx.remove(this.shineFx);
+        this.shineFx = null;
+      }
       const tier = ENHANCE_GLOW.find((t) => weaponEnh >= t.from && weaponEnh <= t.to);
       if (tier) {
         const color = weaponEnh >= 9 ? ENHANCE_GLOW_MAX_COLOR : tier.weapon.color;
-        this.glowFx = wfx.addGlow(color, tier.weapon.strength, 0, false, 0.1, 12);
-        this.glowPulse = tier.weapon.pulse;
+        // 외곽선 빛은 진하게, 늘 은은히 맥동 (+8부터 크게)
+        this.glowBase = tier.weapon.strength * 1.6;
+        this.glowFx = wfx.addGlow(color, this.glowBase, 1, false, 0.1, 16);
+        this.glowPulse = true;
+        // 칼날 위로 빛줄기가 스쳐 지나간다 (높은 강화일수록 빠르게)
+        this.shineFx = wfx.addShine(0.4 + (weaponEnh - 4) * 0.12, 0.35, 4);
       }
     }
   }
 
   /** +8 이상 무기의 작은 빛 파티클 위치 (없으면 null) */
   weaponSparkle(): { sx: number; sy: number } | null {
-    if (this.weaponEnh < 8 || !this.weapon.visible) return null;
+    if (this.weaponEnh < 6 || !this.weapon.visible) return null;
     const len = 46;
     return { sx: this.weapon.x + Math.sin(this.weapon.rotation) * len * (this.weapon.flipX ? -1 : 1) * 0.5, sy: this.weapon.y - Math.cos(this.weapon.rotation) * len };
   }
@@ -715,7 +725,10 @@ export class Player {
       const t = (this.animT + 0.5) % this.shieldShine.every;
       this.shieldGlow.outerStrength = t < 0.45 ? Math.sin((t / 0.45) * Math.PI) * 5 : 0;
     }
-    if (this.glowFx && this.glowPulse) this.glowFx.outerStrength = 4 + Math.sin(this.animT * 6) * 3;
+    if (this.glowFx && this.glowPulse) {
+      const amp = this.weaponEnh >= 8 ? 0.6 : 0.3;
+      this.glowFx.outerStrength = this.glowBase * (1 + Math.sin(this.animT * 5) * amp);
+    }
     if (this.hurtT > 0) this.body.setTint(0xff6060);
     else this.body.clearTint();
   }

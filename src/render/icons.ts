@@ -482,10 +482,42 @@ function glowCss(enh: number): string {
   return '#' + col.toString(16).padStart(6, '0');
 }
 
-const glowCache = new Map<string, { url: string; every: number }>();
+/** 초상화 속 무기 위치·크기 (본 그림과 빛 층이 같이 쓴다) */
+const WPN = { x: 136, y: 150, rot1: -0.38, rot2: -0.55 };
+const wpnScale = (twoH: boolean) => (twoH ? 2.75 : 2.5);
 
-/** 초상화 위에 겹치는 강화 빛 층: +4 이상 방어구 부위만 그 색으로 칠한 그림 (없으면 null) */
-export function portraitGlow(eq: Record<string, Item | null>): { url: string; every: number } | null {
+interface GlowLayer {
+  url: string;
+  every: number;
+  /** 빛 층(색 번짐)을 깔지: 강화 +4 이상일 때만 */
+  glow: boolean;
+  /** 빛줄기가 지나갈 모양 (없으면 url) */
+  mask?: string;
+}
+const glowCache = new Map<string, GlowLayer | null>();
+
+function newCanvas(): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  const c = document.createElement('canvas');
+  c.width = 180;
+  c.height = 240;
+  return [c, c.getContext('2d')!];
+}
+
+/** 그림 모양 그대로 한 가지 색으로 칠한 캔버스 */
+function silhouette(src: HTMLCanvasElement, color: string): HTMLCanvasElement {
+  const tmp = document.createElement('canvas');
+  tmp.width = src.width;
+  tmp.height = src.height;
+  const t = tmp.getContext('2d')!;
+  t.drawImage(src, 0, 0);
+  t.globalCompositeOperation = 'source-in';
+  t.fillStyle = color;
+  t.fillRect(0, 0, tmp.width, tmp.height);
+  return tmp;
+}
+
+/** 방어구 강화 빛 층: +4 이상 부위만 그 색으로 (없으면 null) */
+function armorGlow(eq: Record<string, Item | null>): GlowLayer | null {
   const enh = (k: string) => eq[k]?.enhance ?? 0;
   const parts = {
     helm: enh('helm'),
@@ -494,23 +526,18 @@ export function portraitGlow(eq: Record<string, Item | null>): { url: string; ev
     boots: enh('boots'),
     offhand: enh('offhand'),
   };
-  const wEnh = eq.weapon ? enh('weapon') : 0;
-  const top = Math.max(wEnh, ...Object.values(parts));
+  const top = Math.max(...Object.values(parts));
   if (top < 4) return null;
-  const key = Object.values(parts).join(',') + '|' + (eq.offhand?.baseId ?? '') + '|' + (eq.weapon?.baseId ?? '') + ':' + wEnh;
-  const hit = glowCache.get(key);
-  if (hit) return hit;
-  const c = document.createElement('canvas');
-  c.width = 180;
-  c.height = 240;
-  const g = c.getContext('2d')!;
+  const key = 'a' + Object.values(parts).join(',') + '|' + (eq.offhand?.baseId ?? '');
+  if (glowCache.has(key)) return glowCache.get(key)!;
+  const [c, g] = newCanvas();
   const shape = (k: keyof typeof parts, draw: () => void) => {
     const col = glowCss(parts[k]);
     if (!col) return;
     g.save();
     g.fillStyle = col;
     g.shadowColor = col;
-    g.shadowBlur = 6 + parts[k];
+    g.shadowBlur = 4 + parts[k] * 0.5;
     draw();
     g.restore();
   };
@@ -542,57 +569,87 @@ export function portraitGlow(eq: Record<string, Item | null>): { url: string; ev
   });
   shape('helm', () => pts([68, 58, 70, 34, 80, 26, 100, 26, 110, 34, 112, 58]));
   if (eq.offhand && parts.offhand >= 4) {
-    // 방패 모양 그대로 색칠
-    const tmp = document.createElement('canvas');
-    tmp.width = 62;
-    tmp.height = 62;
-    const t = tmp.getContext('2d')!;
-    t.drawImage(itemIcon(eq.offhand), 0, 0, 62, 62);
-    t.globalCompositeOperation = 'source-in';
-    t.fillStyle = glowCss(parts.offhand);
-    t.fillRect(0, 0, 62, 62);
+    const col = glowCss(parts.offhand);
+    const icon = document.createElement('canvas');
+    icon.width = 62;
+    icon.height = 62;
+    icon.getContext('2d')!.drawImage(itemIcon(eq.offhand), 0, 0, 62, 62);
     g.save();
-    g.shadowColor = glowCss(parts.offhand);
-    g.shadowBlur = 6 + parts.offhand;
-    g.drawImage(tmp, 6, 96);
+    g.shadowColor = col;
+    g.shadowBlur = 4 + parts.offhand * 0.5;
+    g.drawImage(silhouette(icon, col), 6, 96);
     g.restore();
   }
-  if (eq.weapon && wEnh >= 4) {
-    // 무기 모양 그대로 색칠 (초상화와 같은 위치·각도), 두 번 겹쳐 더 진하게
-    const col = glowCss(wEnh);
-    const wc = weaponCanvas(eq.weapon.baseId);
-    const tmp = document.createElement('canvas');
-    tmp.width = wc.width;
-    tmp.height = wc.height;
-    const t = tmp.getContext('2d')!;
-    t.drawImage(wc, 0, 0);
-    t.globalCompositeOperation = 'source-in';
-    t.fillStyle = col;
-    t.fillRect(0, 0, tmp.width, tmp.height);
-    const s = eq.weapon.twoHanded ? 2.4 : 2.1;
-    for (let k = 0; k < 2; k++) {
-      g.save();
-      g.translate(140, 140);
-      g.rotate(eq.weapon.twoHanded ? -0.5 : -0.25);
-      g.shadowColor = col;
-      g.shadowBlur = 10 + wEnh * 2;
-      g.drawImage(tmp, -32 * s * 0.5, -60 * s, 64 * s, 64 * s);
-      g.restore();
-    }
-  }
   const tier = ENHANCE_GLOW.find((x) => top >= x.from && top <= x.to);
-  const out = { url: c.toDataURL(), every: tier?.armorShineEvery ?? 2 };
+  const out = { url: c.toDataURL(), every: tier?.armorShineEvery ?? 2, glow: true };
   glowCache.set(key, out);
   return out;
 }
 
-/** 초상화 + 강화 반짝임 (HTML) */
+/** 무기 빛 층: 어떤 무기든 금속 반짝임, +4 이상이면 강화 색으로 진하게 번진다 */
+function weaponGlow(eq: Record<string, Item | null>, cls: ClassId): GlowLayer {
+  const w = eq.weapon;
+  const baseId = w?.baseId ?? CLASSES[cls].defaultWeapon;
+  const twoH = w ? !!w.twoHanded : cls === 'mage' || cls === 'archer';
+  const wEnh = w?.enhance ?? 0;
+  const key = `w${baseId}:${wEnh}:${twoH}`;
+  if (glowCache.has(key)) return glowCache.get(key)!;
+  const col = glowCss(wEnh) || '#ffffff';
+  const sil = silhouette(weaponCanvas(baseId), col);
+  const s = wpnScale(twoH);
+  const put = (g: CanvasRenderingContext2D) => {
+    g.translate(WPN.x, WPN.y);
+    g.rotate(twoH ? WPN.rot2 : WPN.rot1);
+    g.drawImage(sil, -32 * s * 0.5, -60 * s, 64 * s, 64 * s);
+  };
+  // 빛줄기 모양: 무기 모양 그대로
+  const [mc, mg] = newCanvas();
+  mg.save();
+  put(mg);
+  mg.restore();
+  const mask = mc.toDataURL();
+  if (wEnh < 4) {
+    const plain = { url: mask, every: 3, glow: false };
+    glowCache.set(key, plain);
+    return plain;
+  }
+  // 외곽 번짐: 그림자를 여러 번 겹친 뒤 무기 자리는 비워서, 무기 그림이 가려지지 않게
+  const [c, g] = newCanvas();
+  for (let k = 0; k < 3; k++) {
+    g.save();
+    g.shadowColor = col;
+    g.shadowBlur = 8 + wEnh * 2.5;
+    put(g);
+    g.restore();
+  }
+  g.globalCompositeOperation = 'destination-out';
+  g.save();
+  put(g);
+  g.restore();
+  g.globalCompositeOperation = 'source-over';
+  g.globalAlpha = 0.18;
+  g.save();
+  put(g);
+  g.restore();
+  const tier = ENHANCE_GLOW.find((x) => wEnh >= x.from && wEnh <= x.to);
+  const out = { url: c.toDataURL(), mask, every: tier ? Math.max(0.8, tier.armorShineEvery * 0.8) : 3, glow: true };
+  glowCache.set(key, out);
+  return out;
+}
+
+function glowLayers(layer: GlowLayer | null, kind: 'arm' | 'wpn'): string {
+  if (!layer) return '';
+  const m = layer.mask ?? layer.url;
+  const mask = `-webkit-mask-image:url(${m});mask-image:url(${m})`;
+  return (
+    (layer.glow ? `<img class="pglow ${kind}" src="${layer.url}" alt="" style="animation-duration:${layer.every}s">` : '') +
+    `<div class="psheen ${kind}${layer.glow ? '' : ' plain'}" style="${mask};animation-duration:${layer.every * 1.4}s"></div>`
+  );
+}
+
+/** 초상화 + 강화 반짝임 (HTML). 방어구 빛은 은은하게, 무기 빛은 진하게 */
 export function portraitHtml(eq: Record<string, Item | null>, cls: ClassId, extraClass = ''): string {
-  const glow = portraitGlow(eq);
-  const layers = glow
-    ? `<img class="pglow" src="${glow.url}" alt="" style="animation-duration:${glow.every}s"><div class="psheen" style="-webkit-mask-image:url(${glow.url});mask-image:url(${glow.url});animation-duration:${glow.every * 1.4}s"></div>`
-    : '';
-  return `<div class="pwrap ${extraClass}"><img class="pbase" src="${portraitUrl(eq, cls)}" alt="">${layers}</div>`;
+  return `<div class="pwrap ${extraClass}"><img class="pbase" src="${portraitUrl(eq, cls)}" alt="">${glowLayers(armorGlow(eq), 'arm')}${glowLayers(weaponGlow(eq, cls), 'wpn')}</div>`;
 }
 
 export function portraitUrl(eq: Record<string, Item | null>, cls: ClassId = 'berserker'): string {
@@ -703,13 +760,13 @@ export function portraitUrl(eq: Record<string, Item | null>, cls: ClassId = 'ber
     const twoH = eq.weapon ? !!eq.weapon.twoHanded : cls === 'mage' || cls === 'archer';
     const wc = weaponCanvas(wBase);
     g.save();
-    g.translate(140, 140);
-    g.rotate(twoH ? -0.5 : -0.25);
+    g.translate(WPN.x, WPN.y);
+    g.rotate(twoH ? WPN.rot2 : WPN.rot1);
     if (glow) {
       g.shadowColor = glow;
       g.shadowBlur = 8 + (we - 4) * 2;
     }
-    const s = twoH ? 2.4 : 2.1;
+    const s = wpnScale(twoH);
     g.drawImage(wc, -32 * s * 0.5, -60 * s, 64 * s, 64 * s);
     g.restore();
   }
