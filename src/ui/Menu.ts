@@ -56,7 +56,33 @@ const PARAM_LABELS: Record<string, (v: number) => string> = {
   manaCostPct: (v) => `켜두는 동안 모든 스킬 마나 소모 +${Math.round(v)}%`,
   range: (v) => `거리 ${v.toFixed(1)}칸`,
   count: (v) => `폭발 ${Math.round(v)}회`,
+  explodeRadius: (v) => (v > 0 ? `폭발 범위 ${v.toFixed(1)}칸` : ''),
+  pierce: (v) => (v >= 50 ? '모든 적 관통' : v > 0 ? `${Math.round(v)}마리 관통` : ''),
+  slowPct: (v) => `감속 ${Math.round(v)}%`,
+  slowDur: (v) => `감속 ${v.toFixed(1)}초`,
+  defPct: (v) => `방어력 +${Math.round(v)}%`,
+  blockPct: (v) => `막기 확률 +${Math.round(v)}%`,
+  reflectPct: (v) => `받은 근접 피해 ${Math.round(v)}% 되돌려줌`,
+  healPct: (v) => `초당 최대 체력 ${v.toFixed(1)}% 회복`,
+  chillPct: (v) => `나를 때린 적 ${Math.round(v)}% 감속`,
+  bounces: (v) => `${Math.round(v)}번 튕김`,
+  length: (v) => `길이 ${v.toFixed(1)}칸`,
+  delay: (v) => `${v.toFixed(1)}초 뒤 떨어짐`,
+  burnDuration: (v) => `불타는 땅 ${v.toFixed(1)}초`,
+  max: (v) => `최대 ${Math.round(v)}개 설치`,
 };
+
+/** 스킬마다 '개수'가 뜻하는 것 */
+function countLabel(id: LearnableSkillId, v: number): string {
+  const n = Math.round(v);
+  const k = SKILLS[id].kind;
+  if (k === 'hammers') return `망치 ${n}개`;
+  if (k === 'storm') return `낙뢰 ${n}번`;
+  if (k === 'projectile') return SKILLS[id].cls === 'archer' ? `화살 ${n}발` : `투사체 ${n}개`;
+  return `폭발 ${n}회`;
+}
+
+const ELEMENT_NAME: Record<string, string> = { fire: '화염', cold: '냉기', light: '번개', poison: '독' };
 
 const STAT_INFO: { id: BaseStat; name: string; desc: string }[] = [
   { id: 'str', name: '힘', desc: '물리 피해 +1%, 장비 착용 조건' },
@@ -279,12 +305,28 @@ export class Menu {
     const def = SKILLS[id];
     const eff = skillLevelOf(c, s, id);
     const learned = c.skills[id] ?? 0;
-    const values = (lv: number) => {
+    const lines = (lv: number): string[] => {
       const v = skillValues(id, lv, s.skillMods);
-      const parts = Object.entries(v.p).map(([k, val]) => (PARAM_LABELS[k] ? PARAM_LABELS[k](val) : '')).filter(Boolean);
+      const parts = Object.entries(v.p)
+        .map(([k, val]) => {
+          if (k === 'magMax') return '';
+          if (k === 'magMin') {
+            // 마법 피해: 지능·마법 옵션 보너스까지 넣은 실제 수치
+            const mul = 1 + (s.magStatPct + s.magOptionPct) / 100;
+            const el = def.element && def.element !== 'physical' ? ELEMENT_NAME[def.element] ?? '' : '';
+            return `${el} 마법 피해 ${Math.round((val + s.magFlat) * mul)}~${Math.round((v.p.magMax + s.magFlat) * mul)}`;
+          }
+          if (k === 'count') return countLabel(id, val);
+          return PARAM_LABELS[k] ? PARAM_LABELS[k](val) : '';
+        })
+        .filter(Boolean);
       const mana = def.kind === 'channel' ? `마나 초당 ${v.mana.toFixed(1)}부터` : def.kind === 'aura' ? `마나 초당 ${v.mana.toFixed(1)}` : def.kind === 'buff' ? '' : `마나 ${v.mana.toFixed(1)}`;
-      return [mana, ...parts].filter(Boolean).map((t) => `<div>${t}</div>`).join('');
+      return [mana, ...parts].filter(Boolean);
     };
+    // 현재 | 다음 레벨을 나란히: 다음 레벨에서 바뀌는 줄은 초록 굵게
+    const curL = eff ? lines(eff) : [];
+    const nextL = lines(Math.max(1, eff + 1));
+    const cmp = `<div class="cmp"><div><div class="h2">현재${eff ? ` (Lv ${eff})` : ''}</div>${eff ? curL.map((t) => `<div>${t}</div>`).join('') : '<div class="dim">아직 안 배움</div>'}</div><div class="nx"><div class="h2">다음 (Lv ${eff + 1})</div>${nextL.map((t, i) => `<div class="${curL[i] !== t ? 'chg' : ''}">${t}</div>`).join('')}</div></div>`;
     const ms = nextMilestone(id, eff);
     const can = canLearn(c, id);
     const prereq = def.prereq ? `${SKILLS[def.prereq].name} 1레벨 이상` : '없음';
@@ -320,8 +362,7 @@ export class Menu {
       <div class="dim small">남은 스킬 포인트 ${c.skillPoints}</div>
       <div>${def.desc}</div>
       <div class="dim small">요구: 캐릭터 Lv ${def.reqLevel} · 선행 스킬 ${prereq}</div>
-      ${eff ? `<div class="h2">현재</div>${values(eff)}` : ''}
-      <div class="h2">다음 레벨</div><div class="up">${values(Math.max(1, eff + 1))}</div>
+      ${cmp}
       ${ms ? `<div class="milestone">★ ${ms.at}레벨: ${ms.text}</div>` : ''}
       ${learned >= SKILL_MAX_LEVEL ? '<div class="dim">최대 레벨 (장비로 더 올릴 수 있음)</div>' : ''}
     </div>

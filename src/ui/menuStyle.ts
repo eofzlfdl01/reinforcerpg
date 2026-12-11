@@ -103,6 +103,11 @@ export const MENU_CSS = `
 .overlay .tt-iconwrap { position: relative; width: 52px; height: 52px; flex: none; border-radius: 6px; overflow: hidden; background: #0d0a08; }
 .overlay .tt-icon { width: 100%; height: 100%; }
 .overlay .tt-name { font-size: 18px; }
+.overlay .cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+.overlay .cmp > div { background: #120c09; border: 1px solid #3a2a1c; border-radius: 8px; padding: 6px 8px; min-width: 0; }
+.overlay .cmp .h2 { margin: 0 0 4px; }
+.overlay .cmp .nx { border-color: #4a6a3a; }
+.overlay .cmp .chg { color: #90ff90; font-weight: bold; }
 .overlay .tt-head .learnbtn { flex: none; align-self: center; padding: 8px 12px; font-size: 15px; white-space: nowrap; max-width: 46%; overflow: hidden; text-overflow: ellipsis; }
 .overlay .tt-head .learnbtn:disabled { font-size: 12px; white-space: normal; }
 .overlay .enhtxt { color: #fff; }
@@ -229,10 +234,13 @@ export const MENU_CSS = `
 @media (max-height: 440px) { #title .logo { font-size: 32px; } #title .sub { margin-bottom: 8px; } }
 @media (max-width: 600px) { #title .slot .who { flex-direction: column; align-items: stretch; } #title .slot .who .pt { width: 100%; } #title .slot { padding: 6px; } }
 #title input { font-family: serif; font-size: 17px; padding: 10px; background: #0e0a08; color: #f6e2b8; border: 1px solid #6a5034; border-radius: 6px; width: 240px; }
-#title .classes { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin: 10px 0; }
-#title .cls { width: 124px; padding: 10px; }
+#title .classes { display: flex; gap: 8px; flex-wrap: nowrap; justify-content: center; margin: 6px 0; }
+#title .cls { width: min(150px, calc((100vw - 64px) / 4)); flex: none; min-width: 0; min-height: 0; margin: 0; padding: 6px 4px 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+#title .cls .cpt { height: min(150px, calc(100vh - 290px)); min-height: 70px; width: auto; aspect-ratio: 3 / 4; max-width: 100%; border-radius: 8px; background: radial-gradient(circle at 50% 60%, #2a1a12, #0c0806 70%); filter: grayscale(0.6) brightness(0.65); transition: filter 0.2s, transform 0.2s; }
+#title .cls.on .cpt { filter: none; transform: scale(1.04); }
+#title .cls b { font-size: 16px; }
 #title .cls.on { border-color: #ffd070; color: #fff0d0; }
-#title .cls small { display: block; color: #9a8a70; font-size: 12px; }
+#title .cls small { display: block; color: #9a8a70; font-size: 11px; line-height: 1.2; }
 #title .diff { display: flex; gap: 4px; }
 #title .diff button { flex: 1; padding: 4px 6px; font-size: 13px; min-height: 0; }
 #title .acts { display: flex; gap: 6px; }

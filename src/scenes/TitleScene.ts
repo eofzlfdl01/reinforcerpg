@@ -55,7 +55,7 @@ export class TitleScene extends Phaser.Scene {
     if (this.creating >= 0) {
       body = `
         <div class="h">새 캐릭터</div>
-        <div class="classes">${CLASS_LIST.map((c) => `<button class="cls ${c.id === this.pickCls ? 'on' : ''}" data-a="pickCls" data-c="${c.id}">${CLASSES[c.id].name}<small>${c.desc}</small></button>`).join('')}</div>
+        <div class="classes">${CLASS_LIST.map((c) => `<button class="cls ${c.id === this.pickCls ? 'on' : ''}" data-a="pickCls" data-c="${c.id}">${portraitHtml({}, c.id, 'cpt')}<b>${CLASSES[c.id].name}</b><small>${c.desc}</small></button>`).join('')}</div>
         <input id="charname" maxlength="12" placeholder="이름 (최대 12자)" autocomplete="off">
         <div class="btns"><button class="main big" data-a="doCreate">생성</button><button data-a="cancel">취소</button></div>`;
     } else {
