@@ -3,6 +3,7 @@
 
 import { SKILLS, type LearnableSkillId } from '../data/skills';
 import { CLASSES, type ClassId } from '../data/classes';
+import { ENHANCE_GLOW, ENHANCE_GLOW_MAX_COLOR } from '../data/enhance';
 import type { Item } from '../core/items';
 
 const SIZE = 64;
@@ -473,6 +474,103 @@ export function weaponCanvas(baseId: string): HTMLCanvasElement {
 const portraitCache = new Map<string, string>();
 
 /** 입은 장비가 보이는 캐릭터 그림 */
+/** 강화 단계 → 빛 색 (게임 화면의 부위별 반짝임과 같은 색) */
+function glowCss(enh: number): string {
+  const t = ENHANCE_GLOW.find((x) => enh >= x.from && enh <= x.to);
+  if (!t) return '';
+  const col = enh >= 9 ? ENHANCE_GLOW_MAX_COLOR : t.weapon.color === 0xdde8ff ? 0xffffff : t.weapon.color;
+  return '#' + col.toString(16).padStart(6, '0');
+}
+
+const glowCache = new Map<string, { url: string; every: number }>();
+
+/** 초상화 위에 겹치는 강화 빛 층: +4 이상 방어구 부위만 그 색으로 칠한 그림 (없으면 null) */
+export function portraitGlow(eq: Record<string, Item | null>): { url: string; every: number } | null {
+  const enh = (k: string) => eq[k]?.enhance ?? 0;
+  const parts = {
+    helm: enh('helm'),
+    armor: Math.max(enh('armor'), enh('belt')),
+    gloves: enh('gloves'),
+    boots: enh('boots'),
+    offhand: enh('offhand'),
+  };
+  const top = Math.max(...Object.values(parts));
+  if (top < 4) return null;
+  const key = Object.values(parts).join(',') + '|' + (eq.offhand?.baseId ?? '');
+  const hit = glowCache.get(key);
+  if (hit) return hit;
+  const c = document.createElement('canvas');
+  c.width = 180;
+  c.height = 240;
+  const g = c.getContext('2d')!;
+  const shape = (k: keyof typeof parts, draw: () => void) => {
+    const col = glowCss(parts[k]);
+    if (!col) return;
+    g.save();
+    g.fillStyle = col;
+    g.shadowColor = col;
+    g.shadowBlur = 6 + parts[k];
+    draw();
+    g.restore();
+  };
+  const rect = (x: number, y: number, w: number, h: number) => g.fillRect(x, y, w, h);
+  const circ = (x: number, y: number, r: number) => {
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fill();
+  };
+  const pts = (p: number[]) => {
+    g.beginPath();
+    g.moveTo(p[0], p[1]);
+    for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]);
+    g.closePath();
+    g.fill();
+  };
+  shape('boots', () => {
+    rect(62, 194, 26, 30);
+    rect(92, 194, 26, 30);
+  });
+  shape('armor', () => {
+    pts([56, 72, 124, 72, 120, 156, 60, 156]);
+    circ(54, 78, 16);
+    circ(126, 78, 16);
+  });
+  shape('gloves', () => {
+    rect(34, 124, 18, 18);
+    rect(128, 124, 18, 18);
+  });
+  shape('helm', () => pts([68, 58, 70, 34, 80, 26, 100, 26, 110, 34, 112, 58]));
+  if (eq.offhand && parts.offhand >= 4) {
+    // 방패 모양 그대로 색칠
+    const tmp = document.createElement('canvas');
+    tmp.width = 62;
+    tmp.height = 62;
+    const t = tmp.getContext('2d')!;
+    t.drawImage(itemIcon(eq.offhand), 0, 0, 62, 62);
+    t.globalCompositeOperation = 'source-in';
+    t.fillStyle = glowCss(parts.offhand);
+    t.fillRect(0, 0, 62, 62);
+    g.save();
+    g.shadowColor = glowCss(parts.offhand);
+    g.shadowBlur = 6 + parts.offhand;
+    g.drawImage(tmp, 6, 96);
+    g.restore();
+  }
+  const tier = ENHANCE_GLOW.find((x) => top >= x.from && top <= x.to);
+  const out = { url: c.toDataURL(), every: tier?.armorShineEvery ?? 2 };
+  glowCache.set(key, out);
+  return out;
+}
+
+/** 초상화 + 강화 반짝임 (HTML) */
+export function portraitHtml(eq: Record<string, Item | null>, cls: ClassId, extraClass = ''): string {
+  const glow = portraitGlow(eq);
+  const layers = glow
+    ? `<img class="pglow" src="${glow.url}" alt="" style="animation-duration:${glow.every}s"><div class="psheen" style="-webkit-mask-image:url(${glow.url});mask-image:url(${glow.url});animation-duration:${glow.every * 1.4}s"></div>`
+    : '';
+  return `<div class="pwrap ${extraClass}"><img class="pbase" src="${portraitUrl(eq, cls)}" alt="">${layers}</div>`;
+}
+
 export function portraitUrl(eq: Record<string, Item | null>, cls: ClassId = 'berserker'): string {
   const key = cls + '#' + ['weapon', 'offhand', 'helm', 'armor', 'gloves', 'belt', 'boots']
     .map((k) => `${eq[k]?.baseId ?? '-'}:${eq[k]?.enhance ?? 0}`)

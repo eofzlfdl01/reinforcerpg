@@ -5,7 +5,7 @@ import { sfx } from '../audio/sfx';
 import { AREAS } from '../data/areas';
 import { createCharacter } from '../core/character';
 import { CLASSES, type ClassId } from '../data/classes';
-import { portraitUrl } from '../render/icons';
+import { portraitHtml } from '../render/icons';
 import { CHARACTER_SLOTS } from '../core/save';
 import { Game } from '../game/state';
 import type { Difficulty } from '../data/difficulty';
@@ -66,7 +66,7 @@ export class TitleScene extends Phaser.Scene {
           const del = this.confirmDelete === i;
           return `<div class="slot">
             <div class="who">
-              <img class="pt" src="${portraitUrl(c.equipment, c.className ?? 'berserker')}" alt="">
+              ${portraitHtml(c.equipment, c.className ?? 'berserker', 'pt')}
               <div class="info">
                 <div class="nm">${esc(c.name)}</div>
                 <div>${CLASSES[c.className ?? 'berserker'].name}</div>

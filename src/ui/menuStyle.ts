@@ -129,7 +129,19 @@ export const MENU_CSS = `
 /* 가방: 캐릭터 + 장비 칸 | 가방 */
 .overlay .bag { display: grid; grid-template-columns: auto auto; gap: 18px; height: 100%; justify-content: center; }
 .overlay .doll { display: grid; grid-template-columns: var(--cell) minmax(120px, 30vh) var(--cell); grid-template-rows: repeat(5, var(--cell)); gap: 6px 8px; align-items: center; }
-.overlay .doll .portrait { grid-column: 2; grid-row: 1 / span 5; width: 100%; height: 100%; object-fit: contain; }
+.overlay .doll .portrait { grid-column: 2; grid-row: 1 / span 5; width: 100%; height: 100%; min-height: 0; }
+/* 초상화 + 강화 반짝임 층 (모든 층이 같은 크기·같은 맞춤이라 겹쳐진다) */
+.pwrap { position: relative; overflow: hidden; }
+.pwrap > img, .pwrap > .psheen { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.pwrap > .pglow { mix-blend-mode: screen; opacity: 0.25; animation: pglow 2s ease-in-out infinite; }
+.pwrap > .psheen {
+  background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,0.95) 50%, transparent 65%) no-repeat;
+  background-size: 250% 100%;
+  -webkit-mask-size: contain; mask-size: contain; -webkit-mask-position: center; mask-position: center; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  mix-blend-mode: screen; animation: psheen 2.8s linear infinite;
+}
+@keyframes pglow { 0%, 100% { opacity: 0.15; } 50% { opacity: 0.55; } }
+@keyframes psheen { 0% { background-position: 140% 0; } 60%, 100% { background-position: -40% 0; } }
 .overlay .quick { display: grid; grid-template-columns: repeat(2, auto); gap: 2px 14px; margin-top: 8px; font-size: 14px; }
 .overlay .quick b { color: #fff0d0; font-weight: normal; }
 
@@ -197,16 +209,17 @@ export const MENU_CSS = `
 #title { align-items: center; justify-content: safe center; overflow-y: auto; background: radial-gradient(#1a0806, #030202); }
 #title .logo { font-size: 46px; color: #d8c090; text-shadow: 0 0 14px #a01810, 0 2px 0 #000; letter-spacing: 6px; margin-bottom: 4px; }
 #title .sub { color: #8a7458; margin-bottom: 18px; }
-#title .slots { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
-#title .slot { width: 236px; min-height: 160px; padding: 10px; border: 1px solid #4a3424; border-radius: 10px; background: #15100d; display: flex; flex-direction: column; gap: 6px; }
+#title .slots { display: flex; gap: 10px; flex-wrap: nowrap; justify-content: center; max-width: 100%; }
+#title .slot { width: min(236px, calc((100vw - 44px) / 3)); flex: none; min-width: 0; min-height: 160px; padding: 10px; border: 1px solid #4a3424; border-radius: 10px; background: #15100d; display: flex; flex-direction: column; gap: 6px; }
 #title .slot.empty { align-items: center; justify-content: center; color: #8a7458; }
 #title .slot .nm { font-size: 19px; color: #f6e2b8; }
 #title .slot .who { display: flex; gap: 8px; align-items: center; }
-#title .slot .who .pt { width: 120px; height: 160px; flex: none; object-fit: contain; background: radial-gradient(circle at 50% 60%, #2a1a12, #0c0806 70%); border: 1px solid #3a2a1c; border-radius: 8px; }
+#title .slot .who .pt { width: 52%; height: auto; aspect-ratio: 3 / 4; flex: none; object-fit: contain; background: radial-gradient(circle at 50% 60%, #2a1a12, #0c0806 70%); border: 1px solid #3a2a1c; border-radius: 8px; }
 #title .slot .who .info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 #title .slot .who .info > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #title .slot .who .info > div:nth-child(2), #title .slot .who .info > div:nth-child(3) { font-size: 15px; }
 @media (max-height: 440px) { #title .logo { font-size: 32px; } #title .sub { margin-bottom: 8px; } }
+@media (max-width: 600px) { #title .slot .who { flex-direction: column; align-items: stretch; } #title .slot .who .pt { width: 100%; } #title .slot { padding: 6px; } }
 #title input { font-family: serif; font-size: 17px; padding: 10px; background: #0e0a08; color: #f6e2b8; border: 1px solid #6a5034; border-radius: 6px; width: 240px; }
 #title .classes { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin: 10px 0; }
 #title .cls { width: 124px; padding: 10px; }

@@ -15,7 +15,7 @@ import { skillLevelOf } from '../core/stats';
 import { Game } from '../game/state';
 import { CLASSES } from '../data/classes';
 import { Settings, saveSettings } from '../game/settings';
-import { miscIconUrl, portraitUrl, skillIconUrl } from '../render/icons';
+import { miscIconUrl, portraitHtml, skillIconUrl } from '../render/icons';
 import type { WorldScene } from '../scenes/WorldScene';
 import { compareHtml, esc, fmt, itemCell, makeOverlay, popup, tooltip } from './common';
 
@@ -145,7 +145,7 @@ export class Menu {
     const doll = [
       ...DOLL_LEFT.map((k, i) => slot(k, 1, i + 1)),
       ...DOLL_RIGHT.map((k, i) => slot(k, 3, i + 1)),
-      `<img class="portrait" src="${portraitUrl(c.equipment, c.className)}" alt="">`,
+      portraitHtml(c.equipment, c.className, 'portrait'),
     ].join('');
     const inv = c.inventory.map((it, i) => itemCell(it, 'inv', String(i), this.sel?.where === 'inv' && this.sel.index === i)).join('');
     const used = c.inventory.filter(Boolean).length;
