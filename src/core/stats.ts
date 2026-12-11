@@ -5,6 +5,7 @@ import { FIST_DAMAGE, EQUIP_SLOT_KEYS } from '../data/items';
 import { PLAYER_BASE, STAT_EFFECTS } from '../data/player';
 import type { LearnableSkillId } from '../data/skills';
 import { SETS } from '../data/sets';
+import { CLASSES, type ClassId } from '../data/classes';
 import type { Character } from './character';
 import { enhanceMul } from './enhance';
 import { affixDef, affixValue, type Item } from './items';
@@ -15,6 +16,8 @@ export interface Buffs {
   atkSpdPct: number;
   moveSpdPct: number;
   crushingPct: number;
+  defPct?: number;
+  blockPct?: number;
 }
 
 export const NO_BUFFS: Buffs = { dmgPct: 0, atkSpdPct: 0, moveSpdPct: 0, crushingPct: 0 };
@@ -54,10 +57,14 @@ export interface DerivedStats {
   classSkills: number;
   skillBonus: Partial<Record<LearnableSkillId, number>>;
   skillMods: SkillMods;
+  /** 막기 확률 0~1 (방패) */
+  block: number;
+  /** 원거리 물리 스탯 보너스 % (힘 + 민첩 절반) */
+  rangedStatPct: number;
 }
 
 /** 장비 옵션 합계 */
-export function sumAffixes(items: (Item | null)[]): {
+export function sumAffixes(items: (Item | null)[], cls: ClassId = 'berserker'): {
   totals: Partial<Record<StatKey, number>>;
   skillBonus: Partial<Record<LearnableSkillId, number>>;
   skillMods: SkillMods;
@@ -67,9 +74,12 @@ export function sumAffixes(items: (Item | null)[]): {
   const skillMods: SkillMods = {};
   for (const it of items) {
     if (!it) continue;
+    if (it.implicit) totals[it.implicit.stat] = (totals[it.implicit.stat] ?? 0) + it.implicit.value;
     for (const a of it.affixes) {
       const d = affixDef(a.id);
       const v = affixValue(a);
+      // 다른 직업의 "+직업 스킬"은 효과 없음
+      if (d.stat === 'classSkills' && (d.cls ?? 'berserker') !== cls) continue;
       if (d.stat === 'skillLevel' && a.skill) {
         skillBonus[a.skill] = (skillBonus[a.skill] ?? 0) + v;
       } else if (d.stat === 'skillMod' && d.skill && d.param) {
@@ -98,7 +108,8 @@ export function equippedItems(c: Character): (Item | null)[] {
 
 export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats {
   const items = equippedItems(c);
-  const { totals: t, skillBonus, skillMods } = sumAffixes(items);
+  const { totals: t, skillBonus, skillMods } = sumAffixes(items, c.className);
+  const C = CLASSES[c.className];
   const g = (k: StatKey) => t[k] ?? 0;
   const E = STAT_EFFECTS;
 
@@ -108,15 +119,15 @@ export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats
   const vit = c.stats.vit + g('vit');
 
   const maxHp = Math.round(
-    (PLAYER_BASE.baseHp + vit * E.vitHp + (c.level - 1) * PLAYER_BASE.hpPerLevel + g('hpFlat')) * (1 + g('hpPct') / 100),
+    (C.baseHp + vit * E.vitHp + (c.level - 1) * C.hpPerLevel + g('hpFlat')) * (1 + g('hpPct') / 100),
   );
   const maxMana = Math.round(
-    (PLAYER_BASE.baseMana + int * E.intMana + (c.level - 1) * PLAYER_BASE.manaPerLevel + g('mpFlat')) * (1 + g('mpPct') / 100),
+    (C.baseMana + int * E.intMana + (c.level - 1) * C.manaPerLevel + g('mpFlat')) * (1 + g('mpPct') / 100),
   );
 
   let armorDef = 0;
   for (const it of items) if (it?.defense) armorDef += it.defense * enhanceMul(it.enhance);
-  const defense = Math.round((PLAYER_BASE.defense + dex * E.dexDefense + armorDef + g('defFlat')) * (1 + g('defPct') / 100));
+  const defense = Math.round((PLAYER_BASE.defense + dex * E.dexDefense + armorDef + g('defFlat')) * (1 + (g('defPct') + (buffs.defPct ?? 0)) / 100));
 
   const weapon = c.equipment.weapon;
   const wd = weapon?.damage ?? FIST_DAMAGE;
@@ -142,11 +153,11 @@ export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats
     magStatPct: int * E.intMagicPct,
     physOptionPct: g('atkPct') + g('dmgPct') + buffs.dmgPct,
     magOptionPct: g('magPct') + g('dmgPct') + buffs.dmgPct,
-    attacksPerSec: PLAYER_BASE.attacksPerSec * (1 + atkSpdPct / 100),
+    attacksPerSec: C.attacksPerSec * (1 + atkSpdPct / 100),
     atkSpdPct,
     moveSpeed: PLAYER_BASE.moveSpeed * (1 + (g('moveSpd') + buffs.moveSpdPct) / 100),
     hpRegen: PLAYER_BASE.hpRegenPerSec + vit * E.vitHpRegen + g('hpRegen'),
-    manaRegen: PLAYER_BASE.manaRegenPerSec + int * E.intManaRegen + g('mpRegen'),
+    manaRegen: C.manaRegenPerSec + int * E.intManaRegen + g('mpRegen'),
     crushing: Math.min(0.75, crushingPct / 100),
     lifeStealPct: g('lifeSteal'),
     manaStealPct: g('manaSteal'),
@@ -156,6 +167,8 @@ export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats
     classSkills: g('classSkills'),
     skillBonus,
     skillMods,
+    block: Math.min(0.75, ((c.equipment.offhand?.defense ? C.shieldBlockPct : 0) + (buffs.blockPct ?? 0)) / 100),
+    rangedStatPct: str * E.strPhysicalPct + dex * E.dexRangedPct,
   };
 }
 

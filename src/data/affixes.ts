@@ -3,6 +3,7 @@
 // 단계 배율: I=1, II=1.25, III=1.5, IV=1.75, V=2 (재련으로 단계가 오른다)
 
 import type { SkillId } from './skills';
+import type { ClassId } from './classes';
 
 export type AffixPool = 'common' | 'rare' | 'unique';
 
@@ -32,6 +33,8 @@ export interface AffixDef {
   /** 특정 스킬 강화 옵션: 대상 스킬과 바꾸는 수치 이름 */
   skill?: SkillId;
   param?: string;
+  /** +직업 스킬: 이 직업일 때만 효과 */
+  cls?: ClassId;
 }
 
 const A = (
@@ -71,13 +74,25 @@ export const AFFIXES: AffixDef[] = [
   A('dmgPct', 'dmgPct', 'rare', '피해 +{v}%', 5, 12, 0.2, 0, 8),
   A('magicFind', 'magicFind', 'rare', '상위 등급 확률 +{v}%', 5, 15, 0.2, 0, 5),
   // ── 유니크 이상 전용 ──
-  A('classSkills', 'classSkills', 'unique', '+{v} 광전사 스킬', 1, 1.4, 0, 0, 6),
+  { ...A('classSkills', 'classSkills', 'unique', '+{v} 광전사 스킬', 1, 1.4, 0, 0, 3), cls: 'berserker' },
+  { ...A('classSkillsPaladin', 'classSkills', 'unique', '+{v} 수호기사 스킬', 1, 1.4, 0, 0, 3), cls: 'paladin' },
+  { ...A('classSkillsMage', 'classSkills', 'unique', '+{v} 마법사 스킬', 1, 1.4, 0, 0, 3), cls: 'mage' },
+  { ...A('classSkillsArcher', 'classSkills', 'unique', '+{v} 궁수 스킬', 1, 1.4, 0, 0, 3), cls: 'archer' },
   A('skillLevel', 'skillLevel', 'unique', '+{v} {s}', 1, 2.4, 0, 0, 8),
   { ...A('wwRadius', 'skillMod', 'unique', '회전베기 범위 +{v}%', 10, 20, 0, 0, 3), skill: 'whirlwind', param: 'radius' },
   { ...A('wwSpeed', 'skillMod', 'unique', '회전베기 타격 속도 +{v}%', 10, 20, 0, 0, 3), skill: 'whirlwind', param: 'tickRate' },
   { ...A('smashSplash', 'skillMod', 'unique', '내려찍기 충격 범위 +{v}%', 15, 30, 0, 0, 3), skill: 'smash', param: 'splashRadius' },
   { ...A('quakeCount', 'skillMod', 'unique', '지진 폭발 수 +{v}', 1, 2.4, 0, 0, 3), skill: 'earthquake', param: 'count' },
   { ...A('slamRadius', 'skillMod', 'unique', '도약 강타 범위 +{v}%', 10, 25, 0, 0, 3), skill: 'leapSlam', param: 'radius' },
+  { ...A('multiArrows', 'skillMod', 'unique', '멀티샷 화살 +{v}', 2, 2, 0, 0, 3), skill: 'multishot', param: 'count' },
+  { ...A('chainBounce', 'skillMod', 'unique', '체인 라이트닝 튕김 +{v}', 1, 1.4, 0, 0, 3), skill: 'chainLightning', param: 'bounces' },
+  { ...A('meteorRadius', 'skillMod', 'unique', '메테오 폭발 범위 +{v}%', 15, 30, 0, 0, 3), skill: 'meteor', param: 'radius' },
+  { ...A('blizzRadius', 'skillMod', 'unique', '블리자드 범위 +{v}%', 15, 30, 0, 0, 3), skill: 'blizzard', param: 'radius' },
+  { ...A('fireballRadius', 'skillMod', 'unique', '파이어볼 폭발 범위 +{v}%', 15, 30, 0, 0, 3), skill: 'fireball', param: 'explodeRadius' },
+  { ...A('hammerCount', 'skillMod', 'unique', '심판의 망치 +{v}개', 1, 1.4, 0, 0, 3), skill: 'judgmentHammer', param: 'count' },
+  { ...A('holyFireRadius', 'skillMod', 'unique', '신성 화염 오라 범위 +{v}%', 15, 30, 0, 0, 3), skill: 'holyFireAura', param: 'radius' },
+  { ...A('arrowRainRadius', 'skillMod', 'unique', '화살비 범위 +{v}%', 15, 30, 0, 0, 3), skill: 'arrowRain', param: 'radius' },
+  { ...A('boltCount', 'skillMod', 'unique', '파이어볼트 +{v}발', 1, 1.4, 0, 0, 3), skill: 'fireBolt', param: 'count' },
 ];
 
 /** 옵션 단계 */
@@ -91,4 +106,4 @@ export const AFFIX_TIERS = {
 };
 
 /** 옵션이 퍼센트(%)로 더해지는 스킬 강화 수치. 나머지(count 등)는 그대로 더함 */
-export const PERCENT_SKILL_PARAMS = new Set(['radius', 'tickRate', 'splashRadius']);
+export const PERCENT_SKILL_PARAMS = new Set(['radius', 'tickRate', 'splashRadius', 'explodeRadius']);

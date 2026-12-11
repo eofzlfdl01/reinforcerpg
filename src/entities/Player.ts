@@ -15,8 +15,9 @@ import { depthOf, isoX, isoY, screenDirToWorld, worldDirToScreen } from '../rend
 import { LAYER } from '../render/layers';
 import { TEX } from '../render/textures';
 import { PlayerBody, type ArmorPart } from '../render/playerParts';
+import type { ClassId } from '../data/classes';
 
-export type MeleeId = 'basicAttack' | 'smash' | 'doubleStrike';
+export type MeleeId = 'basicAttack' | LearnableSkillId;
 
 export interface MeleeSpec {
   id: MeleeId;
@@ -34,6 +35,10 @@ export interface PlayerWorld {
   slots: (LearnableSkillId | null)[];
   moveSpeed: number;
   attacksPerSec: number;
+  /** 직업 기본 공격 속도 (스킬 동작 속도 기준) */
+  baseAttacksPerSec: number;
+  /** 기본 공격 방식 */
+  basicKind: 'melee' | 'magicMissile' | 'arrow';
   /** 사용 가능한 스킬 수치 (배우지 않았으면 null) */
   skill(id: LearnableSkillId): SkillValues | null;
   /** 마나가 충분하면 소모하고 true */
@@ -43,10 +48,16 @@ export interface PlayerWorld {
   onInstant(id: LearnableSkillId): void;
   onLeapLand(id: LearnableSkillId, x: number, y: number): void;
   onLine(id: LearnableSkillId, dir: Vec2): void;
+  /** 투사체·번개 (기본 원거리 공격은 'basicAttack') */
+  onShoot(id: LearnableSkillId | 'basicAttack', dir: Vec2, focus: Targetable | null): void;
+  /** 위치 지정 스킬 (메테오·블리자드·화살비·화염벽·덫·순간이동) */
+  onAimCast(id: LearnableSkillId, dest: Vec2, from: Vec2): void;
+  /** 돌진 중 매 프레임 */
+  onDashStep(id: LearnableSkillId, x: number, y: number): void;
   onArriveAt(tag: unknown): void;
 }
 
-type PlayerState = 'normal' | 'attack' | 'channel' | 'cast' | 'leap' | 'dead';
+type PlayerState = 'normal' | 'attack' | 'channel' | 'cast' | 'leap' | 'dash' | 'dead';
 
 interface Action {
   spec: MeleeSpec;
@@ -74,6 +85,9 @@ export class Player {
   private channelT = 0;
   private channelTickT = 0;
   private castT = 0;
+  private dash: { id: LearnableSkillId; dx: number; dy: number; left: number; speed: number } | null = null;
+  /** 시전 동작 모양: 원거리 쏘기 / 함성·주문 */
+  private castPose: 'shoot' | 'spell' = 'spell';
   private leap: { id: LearnableSkillId; fx: number; fy: number; tx: number; ty: number; t: number; dur: number } | null = null;
   private animT = 0;
   private hurtT = 0;
@@ -91,11 +105,11 @@ export class Player {
   private glowPulse = false;
   private weaponEnh = 0;
 
-  constructor(scene: Phaser.Scene, start: Vec2, private respawnPoint: Vec2) {
+  constructor(scene: Phaser.Scene, start: Vec2, private respawnPoint: Vec2, private cls: ClassId = 'berserker') {
     this.x = start.x;
     this.y = start.y;
     this.shadow = scene.add.image(0, 0, TEX.shadow).setDepth(LAYER.shadow);
-    this.body = new PlayerBody(scene);
+    this.body = new PlayerBody(scene, cls);
     this.weapon = scene.add.image(0, 0, TEX.axe).setOrigin(0.5, 0.92);
     this.shield = scene.add.image(0, 0, TEX.axe).setVisible(false);
   }
@@ -151,8 +165,9 @@ export class Player {
     return this.state === 'channel';
   }
 
+  /** 도약·구르기 중에는 맞지 않는다 */
   get isAirborne(): boolean {
-    return this.state === 'leap';
+    return this.state === 'leap' || (this.state === 'dash' && this.dash?.id === 'roll');
   }
 
   get channelSkill(): LearnableSkillId | null {
@@ -177,6 +192,7 @@ export class Player {
       this.approach = null;
       this.walkTo = null;
       this.leap = null;
+      this.dash = null;
       this.respawnT = PLAYER_BASE.respawnDelay;
       this.body.setTint(0x502020).setRotation(1.4).setOrigin(0.5, 0.6);
       this.weapon.setVisible(false);
@@ -195,9 +211,9 @@ export class Player {
     const v = w.skill(id);
     if (!v) return null;
     // 공격 속도가 스킬 동작에도 일부 적용
-    const spd = Math.sqrt(w.attacksPerSec / PLAYER_BASE.attacksPerSec);
-    if (id === 'smash') {
-      return { id, reach: v.p.reach, arcDeg: 0, windup: v.p.windup / spd, duration: v.p.swingTime / spd, hits: 1, hitInterval: 0 };
+    const spd = Math.sqrt(w.attacksPerSec / w.baseAttacksPerSec);
+    if ((v.p.hits ?? 1) <= 1) {
+      return { id, reach: v.p.reach, arcDeg: v.p.arcDeg ?? 0, windup: (v.p.windup ?? 0.12) / spd, duration: (v.p.swingTime ?? 0.4) / spd, hits: 1, hitInterval: 0 };
     }
     const hits = Math.round(v.p.hits);
     const windup = 0.1 / spd;
@@ -237,6 +253,24 @@ export class Player {
         this.state = 'normal';
         this.leap = null;
         w.onLeapLand(L.id, this.x, this.y);
+      }
+      this.render();
+      return;
+    }
+
+    // ── 돌진·구르기 중 ──
+    if (this.state === 'dash' && this.dash) {
+      const D = this.dash;
+      const step = Math.min(D.left, D.speed * dt);
+      const bx = this.x;
+      const by = this.y;
+      moveWithCollision(w.grid, this, D.dx * step, D.dy * step, this.radius);
+      D.left -= step;
+      w.onDashStep(D.id, this.x, this.y);
+      // 막혀서 못 가면 끝
+      if (D.left <= 0.01 || (dt > 0 && Math.hypot(this.x - bx, this.y - by) < step * 0.3)) {
+        this.state = 'normal';
+        this.dash = null;
       }
       this.render();
       return;
@@ -334,8 +368,50 @@ export class Player {
         wantCost = v.mana;
         break;
       }
-      if ((def.kind === 'buff' || def.kind === 'shout') && input.skillPressed[i]) {
+      const spd = Math.sqrt(w.attacksPerSec / w.baseAttacksPerSec);
+      // 투사체·번개: 누르고 있으면 계속 쏜다
+      if ((def.kind === 'projectile' || def.kind === 'chain') && (input.skillHeld[i] || input.skillPressed[i])) {
         if (w.spendMana(v.mana)) {
+          const aim = this.rangedAim(w, mv, v.p.range ?? 10);
+          this.facing = aim.dir;
+          this.state = 'cast';
+          this.castPose = 'shoot';
+          this.castT = (v.p.castTime ?? 0.4) / spd;
+          this.walkTo = null;
+          this.approach = null;
+          w.onShoot(id, aim.dir, aim.focus);
+          this.render();
+          return;
+        }
+        continue;
+      }
+      // 돌진·구르기
+      if (def.kind === 'dash' && input.skillPressed[i]) {
+        if (w.spendMana(v.mana)) {
+          let dir: Vec2;
+          if (hasMove) dir = normalize(mv.x, mv.y);
+          else if (id === 'roll') {
+            // 조이스틱이 없으면 가장 가까운 적의 반대쪽으로
+            const ti = pickSoftTarget(this, w.targets, 8, null);
+            dir = ti >= 0 ? normalize(this.x - w.targets[ti].x, this.y - w.targets[ti].y) : { x: -this.facing.x, y: -this.facing.y };
+          } else {
+            const ti = pickSoftTarget(this, w.targets, v.p.range, null);
+            dir = ti >= 0 ? normalize(w.targets[ti].x - this.x, w.targets[ti].y - this.y) : this.facing;
+          }
+          if (id !== 'roll') this.facing = dir;
+          this.state = 'dash';
+          this.dash = { id, dx: dir.x, dy: dir.y, left: v.p.range, speed: v.p.speed };
+          this.walkTo = null;
+          this.approach = null;
+          this.render();
+          return;
+        }
+        continue;
+      }
+      if ((def.kind === 'buff' || def.kind === 'shout' || def.kind === 'aura' || def.kind === 'storm' || def.kind === 'hammers') && input.skillPressed[i]) {
+        // 오라는 켜고 끌 때 마나를 쓰지 않는다 (켜둔 동안 초당 소모)
+        if (w.spendMana(def.kind === 'aura' ? 0 : v.mana)) {
+          this.castPose = 'spell';
           this.state = 'cast';
           this.castT = 0.3;
           this.walkTo = null;
@@ -354,6 +430,17 @@ export class Player {
             this.facing = normalize(dest.x - this.x, dest.y - this.y);
             this.state = 'leap';
             this.leap = { id, fx: this.x, fy: this.y, tx: dest.x, ty: dest.y, t: 0, dur: v.p.airTime };
+          } else if (def.kind === 'blink') {
+            const from = { x: this.x, y: this.y };
+            this.x = dest.x;
+            this.y = dest.y;
+            w.onAimCast(id, dest, from);
+          } else if (def.kind === 'area' || def.kind === 'trap') {
+            this.facing = normalize(dest.x - this.x, dest.y - this.y);
+            this.state = 'cast';
+            this.castPose = 'spell';
+            this.castT = 0.4;
+            w.onAimCast(id, dest, { x: this.x, y: this.y });
           } else {
             this.facing = normalize(dest.x - this.x, dest.y - this.y);
             this.state = 'cast';
@@ -364,6 +451,19 @@ export class Player {
           return;
         }
       }
+    }
+    // 원거리 기본 공격 (마법사·궁수)
+    if (w.basicKind !== 'melee' && (input.attackHeld || input.attackPressed)) {
+      const aim = this.rangedAim(w, mv, 10);
+      this.facing = aim.dir;
+      this.state = 'cast';
+      this.castPose = 'shoot';
+      this.castT = 1 / w.attacksPerSec;
+      this.walkTo = null;
+      this.approach = null;
+      w.onShoot('basicAttack', aim.dir, aim.focus);
+      this.render();
+      return;
     }
     if (!want && (input.attackHeld || input.attackPressed)) want = this.meleeSpec('basicAttack', w);
 
@@ -440,13 +540,24 @@ export class Player {
         dir = this.facing;
       }
     }
-    if (SKILLS[id].kind !== 'leap') return { x: this.x + dir.x * dist, y: this.y + dir.y * dist };
+    if (SKILLS[id].kind !== 'leap' && SKILLS[id].kind !== 'blink') return { x: this.x + dir.x * dist, y: this.y + dir.y * dist };
     // 도약: 막힌 곳이면 걸을 수 있는 곳까지 당긴다
     for (let d = dist; d >= 0; d -= 0.25) {
       const p = { x: this.x + dir.x * d, y: this.y + dir.y * d };
       if (this.clear(w.grid, p)) return p;
     }
     return null;
+  }
+
+  /** 원거리 조준: 조이스틱 방향을 우선한 가까운 적, 없으면 조이스틱·바라보는 방향 */
+  private rangedAim(w: PlayerWorld, mv: Vec2, range: number): { dir: Vec2; focus: Targetable | null } {
+    const hasMove = mv.x !== 0 || mv.y !== 0;
+    const ti = pickSoftTarget(this, w.targets, range, hasMove ? mv : null);
+    if (ti >= 0) {
+      const t = w.targets[ti];
+      return { dir: normalize(t.x - this.x, t.y - this.y), focus: t };
+    }
+    return { dir: hasMove ? normalize(mv.x, mv.y) : this.facing, focus: null };
   }
 
   private clear(g: Grid, p: Vec2): boolean {
@@ -537,8 +648,22 @@ export class Player {
       this.shadow.setScale(1);
     }
 
-    if (this.state === 'cast') {
-      // 함성: 몸을 젖히고 무기를 치켜든다
+    if (this.state === 'cast' && this.castPose === 'shoot' && this.cls === 'archer') {
+      // 활을 목표 쪽으로 겨눈다
+      weaponRot = Math.atan2(fs.y, fs.x) + (left ? Math.PI : 0);
+      handX = side * 18;
+      handY = -36;
+    } else if (this.state === 'cast' && this.castPose === 'shoot') {
+      // 마법: 지팡이·무기를 앞으로 내민다
+      weaponRot = side * 0.9;
+      handX = side * 20;
+      handY = -42;
+      bodyRot = side * 0.06;
+    } else if (this.state === 'dash') {
+      weaponRot = side * 1.3;
+      bodyRot = side * (this.dash?.id === 'roll' ? (this.animT * 20) % (Math.PI * 2) : 0.2);
+    } else if (this.state === 'cast') {
+      // 함성·주문: 몸을 젖히고 무기를 치켜든다
       weaponRot = side * -1.2;
       handY = -48;
       scaleY = 1.08;

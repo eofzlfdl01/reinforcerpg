@@ -1,16 +1,33 @@
-// 광전사 스킬 트리 (설계서 6-1). 모든 수치는 여기서 조정.
+// 스킬 트리 (설계서 6장). 광전사는 이 파일, 수호기사·마법사·궁수는 skills_classes.ts. 모든 수치는 여기서 조정.
 //
 // 수치 표기 { base, perLevel, at } :
 //   값 = base + perLevel × (스킬레벨 - 1) + (도달한 마일스톤 at[5/10/15/20] 보너스 합)
 //   → 5/10/15/20 레벨에서 "눈에 띄는 변화"를 준다.
 
+import type { ClassId } from './classes';
+import type { Element } from './monsters';
+import { ARCHER_SKILLS, MAGE_SKILLS, PALADIN_SKILLS } from './skills_classes';
+
 export type SkillId =
   | 'basicAttack'
+  // 광전사
   | 'smash' | 'doubleStrike' | 'whirlwind' | 'frenzy'
   | 'battleCry' | 'terror' | 'warRoar'
-  | 'leap' | 'leapSlam' | 'earthquake';
+  | 'leap' | 'leapSlam' | 'earthquake'
+  // 수호기사
+  | 'shieldBash' | 'shieldCharge' | 'holyShield'
+  | 'thornsAura' | 'holyFireAura' | 'blessingAura'
+  | 'justiceStrike' | 'judgmentHammer' | 'divineWrath'
+  // 마법사
+  | 'fireBolt' | 'fireball' | 'fireWall' | 'meteor'
+  | 'frostBolt' | 'iceShard' | 'frostArmor' | 'blizzard'
+  | 'chargedBolt' | 'chainLightning' | 'teleport' | 'thunderStorm'
+  // 궁수
+  | 'aimedShot' | 'multishot' | 'pierceShot' | 'arrowRain'
+  | 'fireArrow' | 'coldArrow' | 'explosiveArrow'
+  | 'roll' | 'focus' | 'trap';
 
-export type SkillTree = 'combat' | 'shout' | 'earth';
+export type SkillTree = string;
 
 export type SkillKind =
   | 'melee' // 근접 타격 (누르고 있으면 반복)
@@ -18,7 +35,16 @@ export type SkillKind =
   | 'buff' // 자기 강화 (켜두는 동안 모든 스킬의 마나 소모가 늘어남)
   | 'shout' // 주변 범위 즉시 효과
   | 'leap' // 위치 지정 도약
-  | 'line'; // 방향 지정 직선 연쇄
+  | 'line' // 방향 지정 직선 연쇄
+  | 'projectile' // 날아가는 투사체 (누르고 있으면 반복)
+  | 'area' // 위치 지정 범위 (메테오·블리자드·화살비·화염벽)
+  | 'chain' // 적 사이를 튀는 번개
+  | 'storm' // 주변 적에게 무작위 낙뢰
+  | 'hammers' // 나선으로 퍼지는 망치
+  | 'blink' // 순간이동
+  | 'dash' // 돌진·구르기
+  | 'trap' // 덫 설치
+  | 'aura'; // 오라 (하나만, 켜두면 마나가 초당 줄어듦)
 
 export interface Scaled {
   base: number;
@@ -28,6 +54,10 @@ export interface Scaled {
 
 export interface SkillDef {
   id: Exclude<SkillId, 'basicAttack'>;
+  /** 직업 (없으면 광전사) */
+  cls?: ClassId;
+  /** 마법 피해 속성 */
+  element?: Element;
   name: string;
   tree: SkillTree;
   /** 트리 안에서의 순서 (0부터) */
@@ -48,11 +78,28 @@ export interface SkillDef {
 
 export const SKILL_MAX_LEVEL = 20;
 
-export const SKILL_TREES: { id: SkillTree; name: string }[] = [
-  { id: 'combat', name: '전투술' },
-  { id: 'shout', name: '함성' },
-  { id: 'earth', name: '대지' },
-];
+export const SKILL_TREES: Record<ClassId, { id: SkillTree; name: string }[]> = {
+  berserker: [
+    { id: 'combat', name: '전투술' },
+    { id: 'shout', name: '함성' },
+    { id: 'earth', name: '대지' },
+  ],
+  paladin: [
+    { id: 'pShield', name: '방패술' },
+    { id: 'pAura', name: '오라' },
+    { id: 'pJudge', name: '심판' },
+  ],
+  mage: [
+    { id: 'mFire', name: '화염' },
+    { id: 'mCold', name: '냉기' },
+    { id: 'mLight', name: '번개' },
+  ],
+  archer: [
+    { id: 'aShoot', name: '사격술' },
+    { id: 'aElem', name: '원소 화살' },
+    { id: 'aSkill', name: '기교' },
+  ],
+};
 
 /** 기본 공격 (스킬 트리 밖, 항상 사용 가능) */
 export const BASIC_ATTACK = {
@@ -63,7 +110,7 @@ export const BASIC_ATTACK = {
   acquireRange: 6,
 };
 
-export const SKILLS: Record<Exclude<SkillId, 'basicAttack'>, SkillDef> = {
+const BERSERKER_SKILLS: Record<string, SkillDef> = {
   // ───────── 전투술 ─────────
   smash: {
     id: 'smash', name: '내려찍기', tree: 'combat', tier: 0, prereq: null, reqLevel: 1,
@@ -211,8 +258,18 @@ export const SKILLS: Record<Exclude<SkillId, 'basicAttack'>, SkillDef> = {
   },
 };
 
-export type LearnableSkillId = keyof typeof SKILLS;
+export type LearnableSkillId = Exclude<SkillId, 'basicAttack'>;
+
+export const SKILLS = { ...BERSERKER_SKILLS, ...PALADIN_SKILLS, ...MAGE_SKILLS, ...ARCHER_SKILLS } as Record<LearnableSkillId, SkillDef>;
 export const LEARNABLE_SKILLS = Object.keys(SKILLS) as LearnableSkillId[];
+
+export function skillClass(id: LearnableSkillId): ClassId {
+  return SKILLS[id].cls ?? 'berserker';
+}
+
+export function classSkills(cls: ClassId): LearnableSkillId[] {
+  return LEARNABLE_SKILLS.filter((id) => skillClass(id) === cls);
+}
 
 /** 처음 시작할 때 스킬 버튼 4칸 (배우면 빈 칸에 자동 등록) */
 export const DEFAULT_SKILL_SLOTS: (LearnableSkillId | null)[] = [null, null, null, null];

@@ -582,10 +582,22 @@ export class UIScene extends Phaser.Scene {
       g.lineStyle(b.slot < 0 ? 5 : 3, pressed ? 0xe0b070 : empty ? 0x3a3028 : noMana ? 0x30406a : 0x7a6040, 1);
       g.strokeCircle(b.x, b.y, b.r);
       if (b.slot < 0) {
-        g.fillStyle(0xc8c0b0, pressed ? 1 : 0.85);
-        g.fillTriangle(b.x - 4, b.y - 26, b.x + 24, b.y - 34, b.x + 18, b.y - 4);
-        g.fillStyle(0x6a4a2a, 1);
-        g.fillRect(b.x - 6, b.y - 28, 5, 50);
+        // 기본 공격 그림: 직업별 (도끼·마법 구슬·활)
+        if (c.className === 'mage') {
+          g.fillStyle(0x8060ff, pressed ? 0.5 : 0.3).fillCircle(b.x, b.y - 6, 22);
+          g.fillStyle(0xc0b0ff, pressed ? 1 : 0.85).fillCircle(b.x, b.y - 6, 12);
+          g.fillStyle(0xffffff, 0.9).fillCircle(b.x - 3, b.y - 9, 4);
+        } else if (c.className === 'archer') {
+          g.lineStyle(4, 0x8a6a3a, 1).beginPath().arc(b.x - 8, b.y - 4, 26, -1.1, 1.1).strokePath();
+          g.lineStyle(1.5, 0xe0d8c8, 0.9).lineBetween(b.x + 3, b.y - 27, b.x + 3, b.y + 19);
+          g.lineStyle(3, 0xc8c0b0, pressed ? 1 : 0.85).lineBetween(b.x - 14, b.y - 4, b.x + 26, b.y - 4);
+          g.fillStyle(0xc8c0b0, 1).fillTriangle(b.x + 30, b.y - 4, b.x + 22, b.y - 9, b.x + 22, b.y + 1);
+        } else {
+          g.fillStyle(0xc8c0b0, pressed ? 1 : 0.85);
+          g.fillTriangle(b.x - 4, b.y - 26, b.x + 24, b.y - 34, b.x + 18, b.y - 4);
+          g.fillStyle(0x6a4a2a, 1);
+          g.fillRect(b.x - 6, b.y - 28, 5, 50);
+        }
         b.label.setText('공격').setPosition(b.x, b.y + 46).setFontSize(18).setColor('#e8dcc0');
         b.sub.setText('');
       } else if (empty) {
@@ -596,6 +608,8 @@ export class UIScene extends Phaser.Scene {
         b.icon?.setTexture(`skillicon_${id}`).setDisplaySize(b.r * 1.75, b.r * 1.75).setVisible(true).setAlpha(noMana || w.isTown ? 0.4 : pressed ? 1 : 0.92);
         b.label.setText('');
         b.sub.setText(v ? `${Math.round(v.mana)}` : '').setPosition(b.x, b.y + b.r - 8);
+        // 켜둔 버프·오라는 금빛 테두리
+        if (w.buffs.has(id!) || w.activeAura === id) g.lineStyle(4, 0xffd060, 0.6 + Math.sin(this.time.now / 200) * 0.3).strokeCircle(b.x, b.y, b.r + 4);
       }
       if (b.slot >= 0 && pressed && w.input2.aim[b.slot].active) {
         const a = w.input2.aim[b.slot];

@@ -1,0 +1,59 @@
+// 직업 (설계서 6장): 기본 스탯·체력·마나·공격 방식
+
+export type ClassId = 'berserker' | 'paladin' | 'mage' | 'archer';
+
+export interface ClassData {
+  id: ClassId;
+  name: string;
+  desc: string;
+  /** 1레벨 기본 스탯 */
+  stats: { str: number; dex: number; int: number; vit: number };
+  baseHp: number;
+  hpPerLevel: number;
+  baseMana: number;
+  manaPerLevel: number;
+  manaRegenPerSec: number;
+  /** 기본 공격: 근접 or 원거리 (마법 화살 / 화살) */
+  basic: 'melee' | 'magicMissile' | 'arrow';
+  /** 초당 기본공격 횟수 */
+  attacksPerSec: number;
+  /** 방패를 들었을 때 기본 막기 확률 % */
+  shieldBlockPct: number;
+  /** 무기가 없을 때 손에 보이는 기본 무기 그림 */
+  defaultWeapon: string;
+}
+
+export const CLASSES: Record<ClassId, ClassData> = {
+  berserker: {
+    id: 'berserker', name: '광전사', desc: '근접 광역 최강',
+    stats: { str: 25, dex: 15, int: 10, vit: 20 },
+    baseHp: 60, hpPerLevel: 2, baseMana: 30, manaPerLevel: 1, manaRegenPerSec: 1.2,
+    basic: 'melee', attacksPerSec: 1.7, shieldBlockPct: 8, defaultWeapon: 'axe1',
+  },
+  paladin: {
+    id: 'paladin', name: '수호기사', desc: '생존 최강 · 오라',
+    stats: { str: 22, dex: 15, int: 15, vit: 25 },
+    baseHp: 70, hpPerLevel: 2.5, baseMana: 32, manaPerLevel: 1, manaRegenPerSec: 1.3,
+    basic: 'melee', attacksPerSec: 1.5, shieldBlockPct: 20, defaultWeapon: 'mace1',
+  },
+  mage: {
+    id: 'mage', name: '마법사', desc: '원거리 광역 최강 · 체력 낮음',
+    stats: { str: 10, dex: 15, int: 35, vit: 15 },
+    baseHp: 40, hpPerLevel: 1.5, baseMana: 50, manaPerLevel: 2, manaRegenPerSec: 2,
+    basic: 'magicMissile', attacksPerSec: 1.6, shieldBlockPct: 5, defaultWeapon: 'staff1',
+  },
+  archer: {
+    id: 'archer', name: '궁수', desc: '단일 딜 최강 · 원거리 물리',
+    stats: { str: 15, dex: 35, int: 15, vit: 18 },
+    baseHp: 50, hpPerLevel: 2, baseMana: 34, manaPerLevel: 1.2, manaRegenPerSec: 1.4,
+    basic: 'arrow', attacksPerSec: 1.9, shieldBlockPct: 5, defaultWeapon: 'bow1',
+  },
+};
+
+export const CLASS_IDS: ClassId[] = ['berserker', 'paladin', 'mage', 'archer'];
+
+/** 원거리 기본 공격 */
+export const RANGED_BASIC = {
+  magicMissile: { speed: 13, range: 9, radius: 0.3, magMin: 3, magMax: 6, perLevel: 0.6, element: 'light' as const, tint: 0xb0a0ff },
+  arrow: { speed: 16, range: 10, radius: 0.25, damageMul: 1.0, tint: 0xffffff },
+};

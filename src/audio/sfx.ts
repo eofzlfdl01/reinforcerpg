@@ -105,6 +105,18 @@ class Sfx {
     this.noiseBurst('bandpass', 700, 2, this.vol('swing'), 0.03, 0.1, 2400);
   }
 
+  /** 마법 시전 (원소별 음색) */
+  cast(el: string): void {
+    if (!this.gate('cast', 70)) return;
+    const v = this.vol('swing');
+    if (el === 'fire') this.noiseBurst('lowpass', 900, 1, v * 1.1, 0.02, 0.25, 300);
+    else if (el === 'cold') this.tone('sine', 1600, 900, v * 0.5, 0.01, 0.2);
+    else {
+      this.tone('square', 900, 1800, v * 0.25, 0.005, 0.08);
+      this.noiseBurst('highpass', 3000, 1, v * 0.5, 0.005, 0.08);
+    }
+  }
+
   whirlTick(): void {
     if (!this.gate('whirl', 100)) return;
     this.noiseBurst('bandpass', 500, 3, this.vol('whirl'), 0.04, 0.14, 1600);

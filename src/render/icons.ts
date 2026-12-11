@@ -1,7 +1,8 @@
 // 아이템·스킬 아이콘: 코드로 그린 그림 (64×64). 메뉴(HTML)와 게임 화면 버튼에서 같이 쓴다.
 // 나중에 아이콘 이미지 에셋으로 바꿀 때는 이 파일의 함수가 이미지 주소를 돌려주게 하면 된다.
 
-import type { LearnableSkillId } from '../data/skills';
+import { SKILLS, type LearnableSkillId } from '../data/skills';
+import { CLASSES, type ClassId } from '../data/classes';
 import type { Item } from '../core/items';
 
 const SIZE = 64;
@@ -362,6 +363,69 @@ function drawItem(g: Ctx, baseId: string, grade: string) {
       if (t === 5) poly(g, [54, 50, 62, 52, 54, 56], '#a02020');
       break;
     }
+    case 'bow': {
+      g.strokeStyle = t >= 4 ? '#d8cfbf' : leather;
+      g.lineWidth = 5;
+      g.beginPath();
+      g.arc(14, 32, 30, -1.1, 1.1);
+      g.stroke();
+      g.strokeStyle = '#e0d8c8';
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(14 + Math.cos(-1.1) * 30, 32 + Math.sin(-1.1) * 30);
+      g.lineTo(14 + Math.cos(1.1) * 30, 32 + Math.sin(1.1) * 30);
+      g.stroke();
+      if (t >= 3) circle(g, 44, 32, 3, t === 5 ? '#ff3020' : '#c0a060');
+      if (t === 5) for (const y of [8, 56]) poly(g, [26, y, 32, y - 4, 30, y + 4], '#a02020');
+      break;
+    }
+    case 'staff': {
+      shaft(g, 32, 14, 62, 4, t >= 4 ? '#3a2a3a' : '#5a3a20');
+      const gem = ['#8a8a90', '#60a0ff', '#d0d0e0', '#a060ff', '#ff60ff', '#40ffb0'][t];
+      if (t === 2) circle(g, 32, 12, 8, '#d8cfbf');
+      g.fillStyle = gem;
+      g.shadowColor = gem;
+      g.shadowBlur = 10;
+      g.beginPath();
+      g.arc(32, 10, 6 + t, 0, Math.PI * 2);
+      g.fill();
+      g.shadowBlur = 0;
+      if (t >= 3) {
+        g.strokeStyle = '#c0a060';
+        g.lineWidth = 2;
+        g.beginPath();
+        g.arc(32, 10, 9 + t, Math.PI * 0.2, Math.PI * 0.8, true);
+        g.stroke();
+      }
+      break;
+    }
+    case 'orb': {
+      const c = ['#888', '#8090b0', '#80c0ff', '#a080ff', '#601080', '#20ff90'][t];
+      const grd = g.createRadialGradient(26, 24, 2, 32, 32, 22);
+      grd.addColorStop(0, '#ffffff');
+      grd.addColorStop(0.4, c);
+      grd.addColorStop(1, '#100818');
+      g.fillStyle = grd;
+      g.beginPath();
+      g.arc(32, 32, 20, 0, Math.PI * 2);
+      g.fill();
+      if (t === 5) {
+        g.fillStyle = '#000';
+        g.beginPath();
+        g.ellipse(32, 32, 3, 9, 0, 0, Math.PI * 2);
+        g.fill();
+      }
+      break;
+    }
+    case 'quiver': {
+      poly(g, [20, 14, 42, 10, 46, 56, 24, 60], leather);
+      for (let i = 0; i < 4; i++) {
+        stroke(g, '#c8b890', 2, [24 + i * 5, 14 - i, 22 + i * 5, 2]);
+        poly(g, [20 + i * 5, 4, 24 + i * 5, 4, 22 + i * 5, -2], t >= 4 ? '#ff4030' : '#e8e0d0');
+      }
+      if (t >= 3) g.fillStyle = '#c0a060', g.fillRect(22, 30, 22, 4);
+      break;
+    }
     case 'amulet': {
       const gem = grade === 'unique' ? '#e0a030' : grade === 'set' ? '#3fd16a' : grade === 'rare' ? '#4060e0' : '#a02030';
       g.strokeStyle = '#a08040';
@@ -409,8 +473,8 @@ export function weaponCanvas(baseId: string): HTMLCanvasElement {
 const portraitCache = new Map<string, string>();
 
 /** 입은 장비가 보이는 캐릭터 그림 */
-export function portraitUrl(eq: Record<string, Item | null>): string {
-  const key = ['weapon', 'offhand', 'helm', 'armor', 'gloves', 'belt', 'boots']
+export function portraitUrl(eq: Record<string, Item | null>, cls: ClassId = 'berserker'): string {
+  const key = cls + '#' + ['weapon', 'offhand', 'helm', 'armor', 'gloves', 'belt', 'boots']
     .map((k) => `${eq[k]?.baseId ?? '-'}:${eq[k]?.enhance ?? 0}`)
     .join('|');
   const hit = portraitCache.get(key);
@@ -446,7 +510,8 @@ export function portraitUrl(eq: Record<string, Item | null>): string {
   g.fillRect(92, 194, 26, 30);
   // 몸통
   const at = tier('armor');
-  const torso = at === 0 ? '#5a2f22' : at === 1 ? LEATHER[1] : at === 5 ? '#3a1414' : METAL[at];
+  const baseTorso = cls === 'paladin' ? '#8a909e' : cls === 'mage' ? '#3a2050' : cls === 'archer' ? '#4a5a30' : '#5a2f22';
+  const torso = at === 0 ? baseTorso : at === 1 ? LEATHER[1] : at === 5 ? '#3a1414' : METAL[at];
   poly(g, [56, 72, 124, 72, 120, 156, 60, 156], torso);
   if (at >= 2) {
     g.strokeStyle = 'rgba(0,0,0,0.45)';
@@ -483,8 +548,20 @@ export function portraitUrl(eq: Record<string, Item | null>): string {
   circle(g, 90, 50, 20, skin);
   const ht = tier('helm');
   if (ht === 0) {
-    g.fillStyle = '#2a1a10';
-    g.fillRect(70, 30, 40, 12);
+    if (cls === 'mage') poly(g, [66, 62, 90, 0, 114, 62], '#2a1640');
+    else if (cls === 'archer') poly(g, [66, 60, 70, 34, 90, 24, 110, 34, 114, 60], '#3a4a26');
+    else if (cls === 'paladin') {
+      poly(g, [68, 58, 70, 34, 80, 26, 100, 26, 110, 34, 112, 58], '#b0b4c0');
+      g.fillStyle = '#120a08';
+      g.fillRect(76, 44, 28, 4);
+    } else {
+      g.fillStyle = '#2a1a10';
+      g.fillRect(70, 30, 40, 12);
+    }
+    if (cls === 'mage' || cls === 'archer') {
+      circle(g, 90, 50, 14, cls === 'mage' ? '#100818' : '#1a1a14');
+      if (cls === 'archer') circle(g, 90, 54, 10, skin);
+    }
   } else {
     const hc = ht === 1 ? LEATHER[1] : ht === 5 ? '#3a1414' : METAL[ht];
     poly(g, [68, 58, 70, 34, 80, 26, 100, 26, 110, 34, 112, 58], hc);
@@ -499,16 +576,18 @@ export function portraitUrl(eq: Record<string, Item | null>): string {
   const we = eq.weapon?.enhance ?? 0;
   const glow = we >= 9 ? '#ff3050' : we >= 8 ? '#b050ff' : we >= 6 ? '#5aa0ff' : we >= 4 ? '#dde8ff' : '';
   // 무기 (오른손)
-  if (eq.weapon) {
-    const wc = weaponCanvas(eq.weapon.baseId);
+  {
+    const wBase = eq.weapon?.baseId ?? CLASSES[cls].defaultWeapon;
+    const twoH = eq.weapon ? !!eq.weapon.twoHanded : cls === 'mage' || cls === 'archer';
+    const wc = weaponCanvas(wBase);
     g.save();
     g.translate(140, 132);
-    g.rotate(eq.weapon.twoHanded ? -0.5 : -0.25);
+    g.rotate(twoH ? -0.5 : -0.25);
     if (glow) {
       g.shadowColor = glow;
       g.shadowBlur = 8 + (we - 4) * 2;
     }
-    const s = eq.weapon.twoHanded ? 2.2 : 1.7;
+    const s = twoH ? 2.2 : 1.7;
     g.drawImage(wc, -32 * s * 0.5, -60 * s, 64 * s, 64 * s);
     g.restore();
   }
@@ -528,6 +607,15 @@ const TREE_COLOR: Record<string, [string, string]> = {
   combat: ['#5a1414', '#1a0606'],
   shout: ['#6a3a10', '#1a0c04'],
   earth: ['#3a3a1a', '#0c0c04'],
+  pShield: ['#3a4050', '#0a0c12'],
+  pAura: ['#4a4020', '#100c04'],
+  pJudge: ['#5a5030', '#14100a'],
+  mFire: ['#6a2008', '#1a0602'],
+  mCold: ['#183a6a', '#040a1a'],
+  mLight: ['#3a2a6a', '#0a061a'],
+  aShoot: ['#3a3020', '#0e0a06'],
+  aElem: ['#5a2818', '#140806'],
+  aSkill: ['#2a4020', '#081006'],
 };
 
 function skillBg(g: Ctx, tree: string) {
@@ -549,9 +637,258 @@ function stroke(g: Ctx, color: string, width: number, pts: number[]) {
 }
 
 function drawSkill(g: Ctx, id: LearnableSkillId) {
-  const tree = ({ smash: 'combat', doubleStrike: 'combat', whirlwind: 'combat', frenzy: 'combat', battleCry: 'shout', terror: 'shout', warRoar: 'shout', leap: 'earth', leapSlam: 'earth', earthquake: 'earth' } as const)[id];
+  const tree = SKILLS[id].tree;
   skillBg(g, tree);
   switch (id) {
+    // ───── 수호기사 ─────
+    case 'shieldBash':
+      poly(g, [14, 10, 44, 10, 42, 34, 29, 50, 16, 34], '#b8bcc8');
+      poly(g, [20, 16, 38, 16, 36, 32, 29, 42, 22, 32], '#3050a0');
+      stroke(g, '#ffe090', 3, [46, 20, 58, 14]);
+      stroke(g, '#ffe090', 3, [46, 30, 60, 30]);
+      stroke(g, '#ffe090', 3, [46, 40, 58, 46]);
+      break;
+    case 'shieldCharge':
+      for (let i = 0; i < 3; i++) stroke(g, `rgba(255,220,140,${0.3 + i * 0.25})`, 3, [6 + i * 6, 20 + i * 4, 6 + i * 6, 44 - i * 4]);
+      poly(g, [26, 10, 54, 10, 52, 34, 40, 50, 28, 34], '#b8bcc8');
+      poly(g, [32, 16, 48, 16, 46, 32, 40, 42, 34, 32], '#3050a0');
+      break;
+    case 'holyShield':
+      g.fillStyle = 'rgba(255,230,140,0.3)';
+      g.beginPath();
+      g.arc(32, 32, 26, 0, Math.PI * 2);
+      g.fill();
+      poly(g, [16, 12, 48, 12, 46, 36, 32, 54, 18, 36], '#e8d8a0');
+      stroke(g, '#fff6d0', 4, [32, 18, 32, 44]);
+      stroke(g, '#fff6d0', 4, [22, 28, 42, 28]);
+      break;
+    case 'thornsAura':
+    case 'holyFireAura':
+    case 'blessingAura': {
+      const col = id === 'thornsAura' ? '#c0c0c0' : id === 'holyFireAura' ? '#ff9030' : '#60e080';
+      g.strokeStyle = col;
+      for (let i = 0; i < 3; i++) {
+        g.lineWidth = 3 - i * 0.6;
+        g.globalAlpha = 1 - i * 0.25;
+        g.beginPath();
+        g.ellipse(32, 40, 12 + i * 8, 6 + i * 4, 0, 0, Math.PI * 2);
+        g.stroke();
+      }
+      g.globalAlpha = 1;
+      if (id === 'thornsAura') for (let i = 0; i < 6; i++) poly(g, [16 + i * 6, 40, 19 + i * 6, 20, 22 + i * 6, 40], '#d8d8d8');
+      else if (id === 'holyFireAura') {
+        poly(g, [22, 42, 32, 8, 42, 42], '#ff7020');
+        poly(g, [27, 42, 32, 20, 37, 42], '#ffe060');
+      } else {
+        g.fillStyle = '#60e080';
+        g.fillRect(28, 14, 8, 26);
+        g.fillRect(20, 22, 24, 8);
+      }
+      break;
+    }
+    case 'justiceStrike':
+      g.fillStyle = 'rgba(255,240,160,0.4)';
+      g.fillRect(28, 0, 8, 64);
+      poly(g, [29, 6, 35, 6, 36, 42, 28, 42], '#f0f0f8');
+      g.fillStyle = '#d0a040';
+      g.fillRect(20, 42, 24, 5);
+      g.fillRect(29, 47, 6, 12);
+      break;
+    case 'judgmentHammer':
+      g.strokeStyle = '#ffd070';
+      g.lineWidth = 2;
+      g.beginPath();
+      for (let t = 0; t < 12; t += 0.2) g.lineTo(32 + Math.cos(t) * t * 2.2, 32 + Math.sin(t) * t * 2.2);
+      g.stroke();
+      poly(g, [36, 6, 54, 6, 54, 18, 36, 18], '#e0d8c0');
+      g.fillStyle = '#8a6a40';
+      g.fillRect(43, 18, 4, 16);
+      break;
+    case 'divineWrath':
+    case 'thunderStorm': {
+      g.fillStyle = id === 'divineWrath' ? '#3a3420' : '#202838';
+      g.beginPath();
+      g.ellipse(32, 14, 26, 10, 0, 0, Math.PI * 2);
+      g.fill();
+      const c2 = id === 'divineWrath' ? '#fff0a0' : '#a0c8ff';
+      stroke(g, c2, 3, [20, 20, 14, 34, 22, 34, 16, 54]);
+      stroke(g, c2, 3, [42, 20, 36, 36, 46, 36, 40, 58]);
+      break;
+    }
+    // ───── 마법사 ─────
+    case 'fireBolt':
+    case 'frostBolt':
+    case 'chargedBolt': {
+      const c3 = id === 'fireBolt' ? ['#ff8020', '#ffe080'] : id === 'frostBolt' ? ['#60a0ff', '#e0f0ff'] : ['#a080ff', '#f0e8ff'];
+      for (let i = 0; i < 4; i++) {
+        g.fillStyle = c3[0];
+        g.globalAlpha = 0.25 + i * 0.15;
+        g.beginPath();
+        g.arc(14 + i * 8, 46 - i * 8, 5 + i, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.globalAlpha = 1;
+      g.fillStyle = c3[1];
+      g.beginPath();
+      g.arc(46, 18, 9, 0, Math.PI * 2);
+      g.fill();
+      if (id === 'chargedBolt') for (const a of [0.5, 2, 3.6]) stroke(g, '#e0d8ff', 2, [32, 32, 32 + Math.cos(a) * 24, 32 + Math.sin(a) * 24]);
+      break;
+    }
+    case 'fireball':
+      g.fillStyle = '#ff5010';
+      g.beginPath();
+      g.arc(32, 32, 20, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#ffb030';
+      g.beginPath();
+      g.arc(30, 30, 13, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#fff0a0';
+      g.beginPath();
+      g.arc(28, 28, 6, 0, Math.PI * 2);
+      g.fill();
+      break;
+    case 'fireWall':
+      for (let i = 0; i < 5; i++) {
+        poly(g, [6 + i * 11, 54, 12 + i * 11, 18 + (i % 2) * 8, 18 + i * 11, 54], '#ff6010');
+        poly(g, [9 + i * 11, 54, 12 + i * 11, 32, 15 + i * 11, 54], '#ffd040');
+      }
+      break;
+    case 'meteor':
+      stroke(g, 'rgba(255,140,40,0.6)', 10, [8, 6, 34, 34]);
+      g.fillStyle = '#5a3020';
+      g.beginPath();
+      g.arc(38, 38, 13, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#ff6020';
+      g.beginPath();
+      g.arc(42, 34, 6, 0, Math.PI * 2);
+      g.fill();
+      break;
+    case 'iceShard':
+      for (let i = 0; i < 3; i++) poly(g, [10 + i * 6, 50 - i * 14, 46 + i * 4, 30 - i * 10, 14 + i * 6, 44 - i * 14], '#a0d0ff');
+      break;
+    case 'frostArmor':
+      poly(g, [16, 10, 26, 14, 38, 14, 48, 10, 56, 22, 48, 26, 48, 56, 16, 56, 16, 26, 8, 22], '#90c0ff');
+      stroke(g, '#e0f4ff', 2, [32, 22, 32, 50]);
+      stroke(g, '#e0f4ff', 2, [20, 36, 44, 36]);
+      stroke(g, '#e0f4ff', 2, [24, 26, 40, 46]);
+      stroke(g, '#e0f4ff', 2, [40, 26, 24, 46]);
+      break;
+    case 'blizzard':
+      g.fillStyle = '#2a3a5a';
+      g.beginPath();
+      g.ellipse(32, 14, 26, 10, 0, 0, Math.PI * 2);
+      g.fill();
+      for (let i = 0; i < 9; i++) poly(g, [10 + (i % 3) * 18, 26 + Math.floor(i / 3) * 12, 14 + (i % 3) * 18, 34 + Math.floor(i / 3) * 12, 8 + (i % 3) * 18, 32 + Math.floor(i / 3) * 12], '#d0e8ff');
+      break;
+    case 'chainLightning':
+      stroke(g, '#c0a8ff', 4, [6, 50, 20, 30, 30, 44, 42, 18, 58, 28]);
+      stroke(g, '#ffffff', 1.5, [6, 50, 20, 30, 30, 44, 42, 18, 58, 28]);
+      for (const [x, y] of [[20, 30], [42, 18]]) {
+        g.fillStyle = '#e0d8ff';
+        g.beginPath();
+        g.arc(x, y, 4, 0, Math.PI * 2);
+        g.fill();
+      }
+      break;
+    case 'teleport':
+      g.strokeStyle = '#a080ff';
+      for (let i = 0; i < 4; i++) {
+        g.lineWidth = 3;
+        g.beginPath();
+        g.arc(32, 32, 6 + i * 6, i, i + Math.PI * 1.4);
+        g.stroke();
+      }
+      break;
+    // ───── 궁수 ─────
+    case 'aimedShot':
+      g.strokeStyle = '#d0c0a0';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(32, 32, 20, 0, Math.PI * 2);
+      g.stroke();
+      stroke(g, '#ff5040', 2, [32, 6, 32, 58]);
+      stroke(g, '#ff5040', 2, [6, 32, 58, 32]);
+      stroke(g, '#e8e0d0', 3, [10, 54, 40, 24]);
+      poly(g, [40, 24, 34, 26, 38, 30], '#e8e0d0');
+      break;
+    case 'multishot':
+    case 'pierceShot':
+    case 'fireArrow':
+    case 'coldArrow':
+    case 'explosiveArrow': {
+      const col = id === 'fireArrow' || id === 'explosiveArrow' ? '#ff8030' : id === 'coldArrow' ? '#80c0ff' : '#e8e0d0';
+      const angles = id === 'multishot' ? [-0.5, -0.25, 0, 0.25, 0.5] : [0];
+      for (const a of angles) {
+        const ex = 32 + Math.cos(-Math.PI / 4 + a) * 26;
+        const ey = 32 + Math.sin(-Math.PI / 4 + a) * 26;
+        stroke(g, col, 3, [12, 52, ex, ey]);
+        g.fillStyle = col;
+        g.beginPath();
+        g.arc(ex, ey, 3, 0, Math.PI * 2);
+        g.fill();
+      }
+      if (id === 'pierceShot') for (const [x, y] of [[24, 40], [36, 28]]) {
+        g.fillStyle = '#7a2020';
+        g.beginPath();
+        g.arc(x, y, 6, 0, Math.PI * 2);
+        g.fill();
+      }
+      if (id === 'explosiveArrow') {
+        g.fillStyle = 'rgba(255,120,30,0.8)';
+        g.beginPath();
+        g.arc(48, 16, 12, 0, Math.PI * 2);
+        g.fill();
+      }
+      break;
+    }
+    case 'arrowRain':
+      for (let i = 0; i < 7; i++) {
+        const x = 8 + i * 8;
+        stroke(g, '#e8e0d0', 2, [x, 6 + (i % 2) * 8, x, 30 + (i % 3) * 8]);
+        poly(g, [x - 3, 30 + (i % 3) * 8, x + 3, 30 + (i % 3) * 8, x, 36 + (i % 3) * 8], '#e8e0d0');
+      }
+      g.fillStyle = 'rgba(200,180,140,0.4)';
+      g.beginPath();
+      g.ellipse(32, 54, 26, 7, 0, 0, Math.PI * 2);
+      g.fill();
+      break;
+    case 'roll':
+      g.strokeStyle = '#c0d0a0';
+      g.lineWidth = 4;
+      g.beginPath();
+      g.arc(32, 32, 16, 0.5, Math.PI * 1.7);
+      g.stroke();
+      poly(g, [46, 16, 52, 30, 38, 26], '#c0d0a0');
+      break;
+    case 'focus':
+      g.fillStyle = '#e0e8c0';
+      g.beginPath();
+      g.ellipse(32, 32, 22, 11, 0, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#3a6a2a';
+      g.beginPath();
+      g.arc(32, 32, 8, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#0a1a0a';
+      g.beginPath();
+      g.arc(32, 32, 3, 0, Math.PI * 2);
+      g.fill();
+      break;
+    case 'trap':
+      g.fillStyle = '#5a5a60';
+      g.beginPath();
+      g.ellipse(32, 40, 22, 10, 0, 0, Math.PI * 2);
+      g.fill();
+      for (let i = 0; i < 7; i++) poly(g, [12 + i * 6, 40, 15 + i * 6, 22, 18 + i * 6, 40], '#a0a0a8');
+      g.fillStyle = '#ff4020';
+      g.beginPath();
+      g.arc(32, 40, 4, 0, Math.PI * 2);
+      g.fill();
+      break;
+
     case 'smash':
       g.fillStyle = '#3a2418';
       g.fillRect(28, 6, 7, 34);

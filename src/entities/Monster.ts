@@ -82,6 +82,9 @@ export class Monster implements Targetable {
   /** 잠자기 (멀리 있어서 업데이트 생략) */
   asleep = false;
   speedMul = 1;
+  /** 냉기 감속 (0~1) */
+  private slowPct = 0;
+  private slowT = 0;
   element: Element = 'physical';
   knockbackResist = 0;
   elite: SpawnMods['elite'] | null = null;
@@ -208,6 +211,14 @@ export class Monster implements Targetable {
     return false;
   }
 
+  /** 냉기: 잠시 느려진다 */
+  slow(pct: number, dur: number): void {
+    if (!this.alive) return;
+    this.slowPct = Math.max(this.slowPct, pct / 100 * (this.isBossLike ? 0.5 : 1));
+    this.slowT = Math.max(this.slowT, dur);
+  }
+
+  /** 공포: 플레이어에게서 달아난다 */
   fear(duration: number): void {
     if (!this.alive || this.isBossLike) return;
     this.state = 'flee';
@@ -263,7 +274,11 @@ export class Monster implements Targetable {
 
     let moveX = 0;
     let moveY = 0;
-    let speed = this.data.moveSpeed * this.speedMul;
+    if (this.slowT > 0) {
+      this.slowT -= dt;
+      if (this.slowT <= 0) this.slowPct = 0;
+    }
+    let speed = this.data.moveSpeed * this.speedMul * (1 - this.slowPct);
     const p = w.player;
     const dPlayer = dist(this, p);
     const reach = this.data.attackRange + p.radius + this.radius;
@@ -506,6 +521,7 @@ export class Monster implements Targetable {
       .setRotation(lean)
       .setScale(s, s * scaleY);
     if (this.flashT > 0) this.body.setTintFill(0xffffff);
+    else if (this.slowT > 0) this.body.setTint(0x80b8ff);
     else this.applyBaseTint();
 
     // 일반 몹만 머리 위 체력바 (준보스·보스는 화면 위 큰 체력바)

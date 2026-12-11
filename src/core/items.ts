@@ -1,7 +1,7 @@
 // 아이템 생성과 옵션 계산 (설계서 9장). 순수 로직.
 // [ONLINE] 아이템 생성은 서버에서 해야 한다 (복제·조작 방지). uid도 서버가 발급.
 
-import { AFFIXES, AFFIX_TIERS, type AffixDef } from '../data/affixes';
+import { AFFIXES, AFFIX_TIERS, type AffixDef, type StatKey } from '../data/affixes';
 import { GRADE_RULES, ITEM_BASES, RARE_PREFIXES, UNIQUE_NAMES, type EquipSlot, type ItemBase, type ItemGrade } from '../data/items';
 import { SETS } from '../data/sets';
 import { LEARNABLE_SKILLS, SKILLS, type LearnableSkillId } from '../data/skills';
@@ -30,6 +30,8 @@ export interface Item {
   defense?: number;
   /** 양손 무기 */
   twoHanded?: boolean;
+  /** 기본으로 붙어 있는 능력 */
+  implicit?: { stat: StatKey; value: number; text: string };
   /** 강화 단계 (Phase 3) */
   enhance: number;
   refineLeft: number;
@@ -139,11 +141,37 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
     damage: base.damage ? { ...base.damage } : undefined,
     defense: base.defense,
     twoHanded: base.twoHanded,
+    implicit: base.implicit ? { ...base.implicit } : undefined,
     enhance: 0,
     refineLeft: rules.refines,
     refineMax: rules.refines,
     affixes,
     setId: setPiece?.setId,
+  };
+}
+
+/** 옵션 없는 일반 등급 아이템 (새 캐릭터 시작 무기 등) */
+export function makeBaseItem(baseId: string, rng: Rng): Item {
+  const base = ITEM_BASES.find((b) => b.id === baseId);
+  if (!base) throw new Error('unknown base ' + baseId);
+  const rules = GRADE_RULES.normal;
+  return {
+    uid: newUid(rng),
+    baseId: base.id,
+    name: base.name,
+    grade: 'normal',
+    slot: base.slot,
+    itemLevel: 1,
+    reqLevel: base.levelReq,
+    reqStr: base.strReq,
+    damage: base.damage ? { ...base.damage } : undefined,
+    defense: base.defense,
+    twoHanded: base.twoHanded,
+    implicit: base.implicit ? { ...base.implicit } : undefined,
+    enhance: 0,
+    refineLeft: rules.refines,
+    refineMax: rules.refines,
+    affixes: [],
   };
 }
 

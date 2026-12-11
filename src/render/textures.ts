@@ -131,6 +131,23 @@ function makeTiles(scene: Phaser.Scene) {
 
 /** 2~5액트·균열 그림: 지형 소품과 몬스터 */
 function makeActs(scene: Phaser.Scene) {
+  // 덫
+  gen(scene, 'trap_tex', 44, 26, (g) => {
+    g.fillStyle(0x4a4a50, 1);
+    g.fillEllipse(22, 16, 40, 18);
+    g.fillStyle(0xa0a0a8, 1);
+    for (let i = 0; i < 7; i++) g.fillTriangle(6 + i * 5, 16, 8 + i * 5, 2, 10 + i * 5, 16);
+    g.fillStyle(0xff4020, 1);
+    g.fillCircle(22, 16, 3);
+  });
+  // 심판의 망치 (흰색으로 그려 색을 입힌다)
+  gen(scene, 'hammer_tex', 34, 34, (g) => {
+    g.fillStyle(0xffffff, 0.35);
+    g.fillCircle(17, 17, 16);
+    g.fillStyle(0xffffff, 1);
+    g.fillRect(6, 6, 22, 10);
+    g.fillRect(15, 16, 4, 14);
+  });
   for (let v = 0; v < 4; v++) {
     const r = prng(300 + v);
     // 사막: 선인장

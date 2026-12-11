@@ -43,7 +43,7 @@ export function normalizeSave(raw: unknown): SaveData {
 }
 
 function normalizeCharacter(c: Character): Character {
-  const fresh = createCharacter(c.name, c.id);
+  const fresh = createCharacter(c.name, c.id, c.className ?? 'berserker');
   const merged = { ...fresh, ...c } as Character;
   merged.equipment = { ...fresh.equipment, ...(c.equipment ?? {}) };
   merged.belt = { ...fresh.belt, ...(c.belt ?? {}) };

@@ -4,6 +4,7 @@
 
 import Phaser from 'phaser';
 import { ENHANCE_GLOW, ENHANCE_GLOW_MAX_COLOR } from '../data/enhance';
+import type { ClassId } from '../data/classes';
 
 export type BodyPart = 'base' | 'boots' | 'armor' | 'gloves' | 'helm';
 export const BODY_PARTS: BodyPart[] = ['base', 'boots', 'armor', 'gloves', 'helm'];
@@ -43,13 +44,14 @@ function tri(g: Ctx, a: number, b: number, c: number, d: number, e: number, f: n
   g.fill();
 }
 
-function drawPart(g: Ctx, part: BodyPart): void {
+function drawPart(g: Ctx, part: BodyPart, cls: ClassId): void {
+  const skin = '#a58a72';
   switch (part) {
     case 'base':
       g.fillStyle = '#1c1714'; // 다리
       g.fillRect(15, 52, 7, 18);
       g.fillRect(26, 52, 7, 18);
-      g.fillStyle = '#a58a72'; // 얼굴·팔
+      g.fillStyle = skin; // 얼굴·팔
       g.beginPath();
       g.arc(24, 17, 8, 0, Math.PI * 2);
       g.fill();
@@ -57,58 +59,140 @@ function drawPart(g: Ctx, part: BodyPart): void {
       g.fillRect(38, 30, 6, 16);
       break;
     case 'boots':
-      g.fillStyle = '#2a1f18';
+      g.fillStyle = cls === 'paladin' ? '#7a7e88' : cls === 'mage' ? '#1e1424' : cls === 'archer' ? '#3a2c1c' : '#2a1f18';
       g.fillRect(13, 64, 10, 11);
       g.fillRect(25, 64, 10, 11);
-      g.fillStyle = '#3e3028';
+      g.fillStyle = cls === 'paladin' ? '#a8acb8' : '#3e3028';
       g.fillRect(13, 64, 10, 3);
       g.fillRect(25, 64, 10, 3);
       break;
     case 'armor':
-      g.fillStyle = '#5a2f22';
-      rr(g, 11, 26, 26, 30, 5);
-      g.fillStyle = '#3d1f17';
-      g.fillRect(11, 44, 26, 5);
-      g.fillStyle = '#8c6a3a';
-      g.fillRect(21, 44, 6, 5);
-      g.fillStyle = '#4b3f33';
-      ell(g, 12, 28, 16, 12);
-      ell(g, 36, 28, 16, 12);
-      g.fillStyle = '#5e5143';
-      ell(g, 12, 26, 10, 6);
-      ell(g, 36, 26, 10, 6);
+      if (cls === 'paladin') {
+        g.fillStyle = '#9aa0ae';
+        rr(g, 10, 25, 28, 31, 5);
+        g.fillStyle = '#2a4a90'; // 푸른 휘장
+        g.fillRect(19, 26, 10, 30);
+        g.fillStyle = '#e0c060';
+        g.fillRect(22, 32, 4, 12);
+        g.fillRect(19, 36, 10, 4);
+        g.fillStyle = '#c0c4d0'; // 어깨 갑주
+        ell(g, 11, 28, 16, 12);
+        ell(g, 37, 28, 16, 12);
+        g.fillStyle = '#e0c060';
+        g.fillRect(10, 46, 28, 4);
+      } else if (cls === 'mage') {
+        g.fillStyle = '#3a2050'; // 긴 로브
+        g.beginPath();
+        g.moveTo(13, 26);
+        g.lineTo(35, 26);
+        g.lineTo(40, 72);
+        g.lineTo(8, 72);
+        g.closePath();
+        g.fill();
+        g.fillStyle = '#d0a040';
+        g.fillRect(22, 26, 4, 46);
+        g.fillRect(8, 69, 32, 3);
+        g.fillStyle = '#4a2a66';
+        ell(g, 13, 29, 12, 9);
+        ell(g, 35, 29, 12, 9);
+      } else if (cls === 'archer') {
+        g.fillStyle = '#5a3a1e'; // 등의 화살통
+        g.fillRect(32, 14, 7, 26);
+        g.fillStyle = '#e0d8c8';
+        g.fillRect(33, 10, 2, 6);
+        g.fillRect(36, 9, 2, 7);
+        g.fillStyle = '#4a5a30';
+        rr(g, 11, 26, 26, 30, 5);
+        g.fillStyle = '#3a2a18';
+        g.fillRect(11, 44, 26, 4);
+        g.fillRect(12, 28, 3, 22);
+        g.fillStyle = '#5a6a3a';
+        ell(g, 12, 28, 12, 9);
+        ell(g, 36, 28, 12, 9);
+      } else {
+        g.fillStyle = '#5a2f22';
+        rr(g, 11, 26, 26, 30, 5);
+        g.fillStyle = '#3d1f17';
+        g.fillRect(11, 44, 26, 5);
+        g.fillStyle = '#8c6a3a';
+        g.fillRect(21, 44, 6, 5);
+        g.fillStyle = '#4b3f33';
+        ell(g, 12, 28, 16, 12);
+        ell(g, 36, 28, 16, 12);
+        g.fillStyle = '#5e5143';
+        ell(g, 12, 26, 10, 6);
+        ell(g, 36, 26, 10, 6);
+      }
       break;
     case 'gloves':
-      g.fillStyle = '#3a2c22';
+      g.fillStyle = cls === 'paladin' ? '#9aa0ae' : cls === 'mage' ? '#2a1a36' : cls === 'archer' ? '#5a4024' : '#3a2c22';
       rr(g, 2, 42, 10, 10, 3);
       rr(g, 36, 42, 10, 10, 3);
-      g.fillStyle = '#5a4434';
+      g.fillStyle = cls === 'paladin' ? '#c0c4d0' : '#5a4434';
       g.fillRect(2, 42, 10, 3);
       g.fillRect(36, 42, 10, 3);
       break;
     case 'helm':
-      g.fillStyle = '#3b3b42';
-      g.fillRect(15, 8, 18, 9);
-      g.fillStyle = '#55555e';
-      g.fillRect(15, 8, 18, 3);
-      g.fillStyle = '#1a1a1a';
-      g.fillRect(19, 17, 10, 2);
-      g.fillStyle = '#d8cfbf';
-      tri(g, 15, 10, 8, 2, 15, 14);
-      tri(g, 33, 10, 40, 2, 33, 14);
+      if (cls === 'paladin') {
+        g.fillStyle = '#b0b4c0'; // 투구 (얼굴을 덮는 대투구)
+        rr(g, 14, 6, 20, 19, 4);
+        g.fillStyle = '#1a1a1a';
+        g.fillRect(17, 14, 14, 2);
+        g.fillStyle = '#e0c060';
+        g.fillRect(23, 17, 2, 7);
+        g.fillStyle = '#b02020'; // 붉은 깃털
+        tri(g, 22, 6, 28, 6, 18, -2);
+      } else if (cls === 'mage') {
+        g.fillStyle = '#2a1640'; // 뾰족 두건
+        g.beginPath();
+        g.moveTo(24, -2);
+        g.lineTo(34, 18);
+        g.lineTo(34, 26);
+        g.lineTo(14, 26);
+        g.lineTo(14, 18);
+        g.closePath();
+        g.fill();
+        g.fillStyle = '#100818';
+        ell(g, 24, 19, 12, 10);
+        g.fillStyle = '#a0c0ff';
+        g.fillRect(20, 18, 2, 2);
+        g.fillRect(26, 18, 2, 2);
+      } else if (cls === 'archer') {
+        g.fillStyle = '#3a4a26'; // 두건
+        g.beginPath();
+        g.arc(24, 15, 11, Math.PI, 0);
+        g.lineTo(35, 24);
+        g.lineTo(13, 24);
+        g.closePath();
+        g.fill();
+        g.fillStyle = '#1a1a14';
+        ell(g, 24, 18, 12, 7);
+        g.fillStyle = skin;
+        ell(g, 24, 19, 9, 5);
+      } else {
+        g.fillStyle = '#3b3b42';
+        g.fillRect(15, 8, 18, 9);
+        g.fillStyle = '#55555e';
+        g.fillRect(15, 8, 18, 3);
+        g.fillStyle = '#1a1a1a';
+        g.fillRect(19, 17, 10, 2);
+        g.fillStyle = '#d8cfbf';
+        tri(g, 15, 10, 8, 2, 15, 14);
+        tri(g, 33, 10, 40, 2, 33, 14);
+      }
       break;
   }
 }
 
 /** 부위 텍스처 + 빛 스침 프레임 텍스처 만들기 (한 번만) */
-export function registerPlayerParts(scene: Phaser.Scene): void {
+export function registerPlayerParts(scene: Phaser.Scene, cls: ClassId): void {
   for (const part of BODY_PARTS) {
-    const key = `pl_${part}`;
+    const key = `pl_${cls}_${part}`;
     if (scene.textures.exists(key)) continue;
     const c = document.createElement('canvas');
     c.width = W;
     c.height = H;
-    drawPart(c.getContext('2d')!, part);
+    drawPart(c.getContext('2d')!, part, cls);
     scene.textures.addCanvas(key, c);
     if (part === 'base') continue;
     // 빛 띠 프레임: 부위 모양 안에서만 보이는 비스듬한 흰 띠
@@ -121,7 +205,7 @@ export function registerPlayerParts(scene: Phaser.Scene): void {
       tmp.width = W;
       tmp.height = H;
       const tg = tmp.getContext('2d')!;
-      drawPart(tg, part);
+      drawPart(tg, part, cls);
       tg.globalCompositeOperation = 'source-in';
       const t = f / (SHINE_FRAMES - 1);
       const cx = -20 + t * (W + 40);
@@ -153,15 +237,15 @@ export class PlayerBody {
   private shines = {} as Record<ArmorPart, Phaser.GameObjects.Image>;
   private style = {} as Record<ArmorPart, { color: number; every: number; phase: number } | null>;
 
-  constructor(scene: Phaser.Scene) {
-    registerPlayerParts(scene);
+  constructor(scene: Phaser.Scene, cls: ClassId = 'berserker') {
+    registerPlayerParts(scene, cls);
     const list: Phaser.GameObjects.Image[] = [];
     for (const part of BODY_PARTS) {
-      const img = scene.make.image({ key: `pl_${part}`, add: false }).setOrigin(0.5, 0.95);
+      const img = scene.make.image({ key: `pl_${cls}_${part}`, add: false }).setOrigin(0.5, 0.95);
       this.parts[part] = img;
       list.push(img);
       if (part !== 'base') {
-        const sh = scene.make.image({ key: `pl_${part}_shine`, frame: '0', add: false })
+        const sh = scene.make.image({ key: `pl_${cls}_${part}_shine`, frame: '0', add: false })
           .setOrigin(0.5, 0.95)
           .setBlendMode(Phaser.BlendModes.ADD)
           .setVisible(false);

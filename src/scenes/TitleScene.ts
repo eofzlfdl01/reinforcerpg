@@ -4,17 +4,18 @@ import Phaser from 'phaser';
 import { sfx } from '../audio/sfx';
 import { AREAS } from '../data/areas';
 import { createCharacter } from '../core/character';
+import { CLASSES, type ClassId } from '../data/classes';
 import { CHARACTER_SLOTS } from '../core/save';
 import { Game } from '../game/state';
 import type { Difficulty } from '../data/difficulty';
 import { esc, makeOverlay } from '../ui/common';
 import { MENU_CSS } from '../ui/menuStyle';
 
-const CLASSES = [
-  { id: 'berserker', name: '광전사', desc: '근접 광역 최강', ready: true },
-  { id: 'paladin', name: '수호기사', desc: '생존 최강', ready: false },
-  { id: 'mage', name: '마법사', desc: '원거리 광역 최강', ready: false },
-  { id: 'archer', name: '궁수', desc: '단일 딜 최강', ready: false },
+const CLASS_LIST: { id: ClassId; desc: string }[] = [
+  { id: 'berserker', desc: '근접 광역 · 휠윈드' },
+  { id: 'paladin', desc: '방패·오라 · 생존 최강' },
+  { id: 'mage', desc: '원거리 마법 · 광역 최강' },
+  { id: 'archer', desc: '원거리 화살 · 단일 딜 최강' },
 ];
 
 let styleAdded = false;
@@ -28,6 +29,7 @@ export function ensureMenuStyle(): void {
 
 export class TitleScene extends Phaser.Scene {
   private root!: HTMLDivElement;
+  private pickCls: ClassId = 'berserker';
   private creating = -1;
   private confirmDelete = -1;
 
@@ -52,7 +54,7 @@ export class TitleScene extends Phaser.Scene {
     if (this.creating >= 0) {
       body = `
         <div class="h">새 캐릭터</div>
-        <div class="classes">${CLASSES.map((c) => `<button class="cls ${c.ready ? 'on' : ''}" ${c.ready ? '' : 'disabled'}>${c.name}<small>${c.ready ? c.desc : '준비 중 (Phase 5)'}</small></button>`).join('')}</div>
+        <div class="classes">${CLASS_LIST.map((c) => `<button class="cls ${c.id === this.pickCls ? 'on' : ''}" data-a="pickCls" data-c="${c.id}">${CLASSES[c.id].name}<small>${c.desc}</small></button>`).join('')}</div>
         <input id="charname" maxlength="12" placeholder="이름 (최대 12자)" autocomplete="off">
         <div class="btns"><button class="main big" data-a="doCreate">생성</button><button data-a="cancel">취소</button></div>`;
     } else {
@@ -63,7 +65,7 @@ export class TitleScene extends Phaser.Scene {
           const del = this.confirmDelete === i;
           return `<div class="slot">
             <div class="nm">${esc(c.name)}</div>
-            <div>광전사 · Lv ${c.level}${c.difficulty === 'hard' ? ' · <span class="bad">어려움</span>' : ''}</div>
+            <div>${CLASSES[c.className ?? 'berserker'].name} · Lv ${c.level}${c.difficulty === 'hard' ? ' · <span class="bad">어려움</span>' : ''}</div>
             <div class="dim small">${AREAS[c.lastArea as keyof typeof AREAS]?.name ?? ''}</div>
             ${c.hardUnlocked ? `<div class="diff"><button class="${c.difficulty === 'normal' ? 'on' : ''}" data-a="diff" data-v="${i}" data-d="normal">일반</button><button class="${c.difficulty === 'hard' ? 'on' : ''}" data-a="diff" data-v="${i}" data-d="hard">어려움</button></div>` : ''}
             <button class="main big" data-a="start" data-v="${i}">시작</button>
@@ -91,9 +93,18 @@ export class TitleScene extends Phaser.Scene {
       case 'cancel':
         this.creating = -1;
         break;
+      case 'pickCls': {
+        // 이름 입력값을 지키면서 직업만 바꾼다
+        const nm = (this.root.querySelector('#charname') as HTMLInputElement | null)?.value ?? '';
+        this.pickCls = el.dataset.c as ClassId;
+        this.render();
+        const inp = this.root.querySelector('#charname') as HTMLInputElement | null;
+        if (inp) inp.value = nm;
+        return;
+      }
       case 'doCreate': {
         const name = (this.root.querySelector('#charname') as HTMLInputElement).value.trim() || '방랑자';
-        Game.save.characters[this.creating] = createCharacter(name.slice(0, 12));
+        Game.save.characters[this.creating] = createCharacter(name.slice(0, 12), undefined, this.pickCls);
         Game.slot = this.creating;
         this.creating = -1;
         void Game.persist();

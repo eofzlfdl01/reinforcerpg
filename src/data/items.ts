@@ -42,6 +42,8 @@ export const SLOT_NAMES: Record<EquipSlot, string> = {
   ring: '반지',
 };
 
+import type { StatKey } from './affixes';
+
 export interface ItemBase {
   id: string;
   name: string;
@@ -55,6 +57,8 @@ export interface ItemBase {
   defense?: number;
   /** 양손 무기: 보조(방패)를 낄 수 없다 */
   twoHanded?: boolean;
+  /** 기본으로 붙어 있는 능력 (지팡이 = 마법공격력 등) */
+  implicit?: { stat: StatKey; value: number; text: string };
 }
 
 const w = (id: string, name: string, levelReq: number, min: number, max: number, strReq: number): ItemBase => ({
@@ -62,6 +66,16 @@ const w = (id: string, name: string, levelReq: number, min: number, max: number,
 });
 const w2 = (id: string, name: string, levelReq: number, min: number, max: number, strReq: number): ItemBase => ({
   id, name, slot: 'weapon', levelReq, strReq, damage: { min, max }, twoHanded: true,
+});
+const bow = (id: string, name: string, levelReq: number, min: number, max: number, strReq: number): ItemBase => ({
+  id, name, slot: 'weapon', levelReq, strReq, damage: { min, max }, twoHanded: true,
+});
+const staff = (id: string, name: string, levelReq: number, min: number, max: number, mag: number): ItemBase => ({
+  id, name, slot: 'weapon', levelReq, strReq: 0, damage: { min, max }, twoHanded: true,
+  implicit: { stat: 'magFlat', value: mag, text: `마법공격력 +${mag}` },
+});
+const offImp = (id: string, name: string, levelReq: number, stat: StatKey, value: number, text: string): ItemBase => ({
+  id, name, slot: 'offhand', levelReq, strReq: 0, implicit: { stat, value, text },
 });
 const a = (id: string, name: string, slot: EquipSlot, levelReq: number, defense: number, strReq: number): ItemBase => ({
   id, name, slot, levelReq, strReq, defense,
@@ -99,6 +113,30 @@ export const ITEM_BASES: ItemBase[] = [
   w2('maul3', '전쟁 마울', 18, 34, 46, 70),
   w2('maul4', '지진 망치', 30, 54, 72, 100),
   w2('maul5', '신의 철퇴', 42, 80, 104, 130),
+  // 활 (궁수 화살 피해의 바탕)
+  bow('bow1', '짧은 활', 1, 4, 10, 10),
+  bow('bow2', '사냥 활', 8, 9, 20, 20),
+  bow('bow3', '장궁', 18, 16, 34, 32),
+  bow('bow4', '뼈 활', 30, 26, 54, 48),
+  bow('bow5', '악마의 활', 42, 38, 80, 64),
+  // 지팡이 (마법공격력이 붙어 있음)
+  staff('staff1', '참나무 지팡이', 1, 2, 6, 3),
+  staff('staff2', '해골 지팡이', 8, 4, 10, 8),
+  staff('staff3', '룬 지팡이', 18, 6, 14, 16),
+  staff('staff4', '별의 지팡이', 30, 9, 20, 28),
+  staff('staff5', '공허의 지팡이', 42, 12, 28, 42),
+  // 구슬 (마법사 보조)
+  offImp('orb1', '흐린 구슬', 1, 'magPct', 8, '마법공격력 +8%'),
+  offImp('orb2', '수정 구슬', 8, 'magPct', 15, '마법공격력 +15%'),
+  offImp('orb3', '영혼 구슬', 18, 'magPct', 22, '마법공격력 +22%'),
+  offImp('orb4', '심연의 구슬', 30, 'magPct', 30, '마법공격력 +30%'),
+  offImp('orb5', '공허의 눈', 42, 'magPct', 40, '마법공격력 +40%'),
+  // 화살통 (궁수 보조)
+  offImp('quiver1', '가죽 화살통', 1, 'atkPct', 6, '공격력 +6%'),
+  offImp('quiver2', '사냥꾼의 화살통', 8, 'atkPct', 10, '공격력 +10%'),
+  offImp('quiver3', '뼈 화살통', 18, 'atkPct', 15, '공격력 +15%'),
+  offImp('quiver4', '그림자 화살통', 30, 'atkPct', 20, '공격력 +20%'),
+  offImp('quiver5', '악마의 화살통', 42, 'atkPct', 26, '공격력 +26%'),
   // 방패
   a('shield1', '버클러', 'offhand', 1, 5, 10),
   a('shield2', '원형 방패', 'offhand', 8, 12, 25),

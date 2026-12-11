@@ -2,10 +2,12 @@
 // [ONLINE] 캐릭터 데이터는 서버 DB에 저장하고, 장착·스킬 배우기 같은 변경은 서버가 검증한다.
 
 import { EQUIP_SLOT_KEYS, type EquipSlotKey } from '../data/items';
-import { INVENTORY, PLAYER_BASE, PROGRESSION } from '../data/player';
-import { SKILL_MAX_LEVEL, SKILLS, type LearnableSkillId } from '../data/skills';
+import { INVENTORY, PROGRESSION } from '../data/player';
+import { SKILL_MAX_LEVEL, SKILLS, skillClass, type LearnableSkillId } from '../data/skills';
 import type { Difficulty } from '../data/difficulty';
-import type { Item } from './items';
+import { CLASSES, type ClassId } from '../data/classes';
+import { makeBaseItem, type Item } from './items';
+import { mathRng } from './rng';
 
 export type BaseStat = 'str' | 'dex' | 'int' | 'vit';
 
@@ -20,7 +22,7 @@ export interface Character {
   id: string;
   name: string;
   createdAt: number;
-  className: 'berserker';
+  className: ClassId;
   level: number;
   /** 현재 레벨에서 쌓은 경험치 */
   exp: number;
@@ -57,19 +59,21 @@ export interface Character {
   lastArea: string;
 }
 
-export function createCharacter(name = '방랑자', id = `c${Date.now().toString(36)}`): Character {
+export function createCharacter(name = '방랑자', id = `c${Date.now().toString(36)}`, cls: ClassId = 'berserker'): Character {
   const equipment = {} as Record<EquipSlotKey, Item | null>;
   for (const k of EQUIP_SLOT_KEYS) equipment[k] = null;
+  // 직업 시작 무기 (궁수는 활, 마법사는 지팡이)
+  equipment.weapon = makeBaseItem(CLASSES[cls].defaultWeapon, mathRng);
   return {
     id,
     name,
     createdAt: Date.now(),
-    className: 'berserker',
+    className: cls,
     level: 1,
     exp: 0,
     statPoints: 0,
     skillPoints: PROGRESSION.startingSkillPoints,
-    stats: { ...PLAYER_BASE.stats },
+    stats: { ...CLASSES[cls].stats },
     skills: {},
     slots: [null, null, null, null],
     inventory: new Array(INVENTORY.size).fill(null),
@@ -102,9 +106,10 @@ export function wpKey(c: Character, id: string): string {
 /** 스탯 초기화: 분배한 포인트를 모두 돌려받는다 */
 export function respecStats(c: Character): void {
   let refund = 0;
-  for (const k of Object.keys(PLAYER_BASE.stats) as BaseStat[]) {
-    refund += c.stats[k] - PLAYER_BASE.stats[k];
-    c.stats[k] = PLAYER_BASE.stats[k];
+  const base = CLASSES[c.className].stats;
+  for (const k of Object.keys(base) as BaseStat[]) {
+    refund += c.stats[k] - base[k];
+    c.stats[k] = base[k];
   }
   c.statPoints += refund;
 }
@@ -160,6 +165,7 @@ export type LearnCheck = { ok: true } | { ok: false; reason: string };
 export function canLearn(c: Character, id: LearnableSkillId): LearnCheck {
   const def = SKILLS[id];
   const cur = c.skills[id] ?? 0;
+  if (skillClass(id) !== c.className) return { ok: false, reason: '다른 직업의 스킬' };
   if (cur >= SKILL_MAX_LEVEL) return { ok: false, reason: '최대 레벨' };
   if (c.skillPoints <= 0) return { ok: false, reason: '스킬 포인트 부족' };
   if (c.level < def.reqLevel) return { ok: false, reason: `캐릭터 Lv ${def.reqLevel} 필요` };

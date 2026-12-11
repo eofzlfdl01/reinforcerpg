@@ -67,9 +67,12 @@ export class Effects {
   private gore: Phaser.GameObjects.Particles.ParticleEmitter;
   private decals: { img: Phaser.GameObjects.Image; life: number; maxLife: number }[] = [];
   private decalPool: Phaser.GameObjects.Image[] = [];
+  private bolts: { pts: number[]; life: number; color: number }[] = [];
+  private boltGfx!: Phaser.GameObjects.Graphics;
 
   constructor(private scene: Phaser.Scene) {
     ensureDamageFont(scene);
+    this.boltGfx = scene.add.graphics().setDepth(LAYER.glowOverDark).setBlendMode(Phaser.BlendModes.ADD);
     this.blood = scene.add.particles(0, 0, TEX.bloodDrop, {
       emitting: false,
       lifespan: { min: 250, max: 500 },
@@ -190,6 +193,25 @@ export class Effects {
     this.sparks.explode(30, sx, sy - 40);
   }
 
+/** 번개 줄기 (지그재그) */
+  lightning(x1: number, y1: number, x2: number, y2: number, color: number): void {
+    const pts: number[] = [x1, y1];
+    const n = 7;
+    for (let i = 1; i < n; i++) {
+      const t = i / n;
+      pts.push(x1 + (x2 - x1) * t + (Math.random() - 0.5) * 26, y1 + (y2 - y1) * t + (Math.random() - 0.5) * 18);
+    }
+    pts.push(x2, y2);
+    this.bolts.push({ pts, life: 0.18, color });
+    this.sparks.explode(5, x2, y2);
+  }
+
+  /** 하늘에서 떨어지는 벼락 */
+  strike(sx: number, sy: number, color: number): void {
+    this.lightning(sx + (Math.random() - 0.5) * 30, sy - 260, sx, sy, color);
+    this.shockwave(sx, sy, 0.8, color, 0.25);
+  }
+
   /** 처치 시 살점이 튐 */
   goreBurst(sx: number, sy: number, count: number): void {
     this.gore.explode(Settings.quality === 'low' ? Math.ceil(count / 2) : count, sx, sy);
@@ -222,6 +244,27 @@ export class Effects {
   }
 
   update(dt: number): void {
+    const bg = this.boltGfx;
+    bg.clear();
+    for (let i = this.bolts.length - 1; i >= 0; i--) {
+      const b = this.bolts[i];
+      b.life -= dt;
+      if (b.life <= 0) {
+        this.bolts.splice(i, 1);
+        continue;
+      }
+      const a = b.life / 0.18;
+      bg.lineStyle(6, b.color, 0.35 * a);
+      bg.beginPath();
+      bg.moveTo(b.pts[0], b.pts[1]);
+      for (let k = 2; k < b.pts.length; k += 2) bg.lineTo(b.pts[k], b.pts[k + 1]);
+      bg.strokePath();
+      bg.lineStyle(2, 0xffffff, a);
+      bg.beginPath();
+      bg.moveTo(b.pts[0], b.pts[1]);
+      for (let k = 2; k < b.pts.length; k += 2) bg.lineTo(b.pts[k], b.pts[k + 1]);
+      bg.strokePath();
+    }
     for (let i = this.texts.length - 1; i >= 0; i--) {
       const f = this.texts[i];
       f.life -= dt;

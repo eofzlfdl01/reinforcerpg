@@ -13,6 +13,7 @@ import { averageHit, summaryLines } from '../core/compare';
 import { nextMilestone, skillValues } from '../core/skillcalc';
 import { skillLevelOf } from '../core/stats';
 import { Game } from '../game/state';
+import { CLASSES } from '../data/classes';
 import { Settings, saveSettings } from '../game/settings';
 import { miscIconUrl, portraitUrl, skillIconUrl } from '../render/icons';
 import type { WorldScene } from '../scenes/WorldScene';
@@ -144,7 +145,7 @@ export class Menu {
     const doll = [
       ...DOLL_LEFT.map((k, i) => slot(k, 1, i + 1)),
       ...DOLL_RIGHT.map((k, i) => slot(k, 3, i + 1)),
-      `<img class="portrait" src="${portraitUrl(c.equipment)}" alt="">`,
+      `<img class="portrait" src="${portraitUrl(c.equipment, c.className)}" alt="">`,
     ].join('');
     const inv = c.inventory.map((it, i) => itemCell(it, 'inv', String(i), this.sel?.where === 'inv' && this.sel.index === i)).join('');
     const used = c.inventory.filter(Boolean).length;
@@ -209,7 +210,7 @@ export class Menu {
     return `
       <div class="stats">
         <div class="col">
-          <div class="h">${esc(c.name)} · Lv ${c.level} 광전사</div>
+          <div class="h">${esc(c.name)} · Lv ${c.level} ${CLASSES[c.className].name}</div>
           <div class="dim">경험치 ${c.exp} / ${expToNext(c.level)}</div>
           <div class="h2">남은 스탯 포인트: <b class="${c.statPoints ? 'up' : ''}">${c.statPoints}</b></div>
           ${rows}
@@ -229,7 +230,7 @@ export class Menu {
   private renderSkills(): string {
     const c = this.c;
     const s = this.w.stats;
-    const cols = SKILL_TREES.map((tree) => {
+    const cols = SKILL_TREES[c.className].map((tree) => {
       const ids = LEARNABLE_SKILLS.filter((id) => SKILLS[id].tree === tree.id);
       const nodes = ids
         .map((id) => {

@@ -15,6 +15,7 @@ import { BOSS_PATTERNS, MONSTERS, type BossPatternId, type Element, type Monster
 import { INVENTORY, PLAYER_BASE } from '../data/player';
 import { POTIONS, type PotionKind } from '../data/potions';
 import { BASIC_ATTACK, SKILLS, type LearnableSkillId } from '../data/skills';
+import { CLASSES, RANGED_BASIC } from '../data/classes';
 import { SPAWN } from '../data/spawn';
 import { actProgress, addExp, addToInventory, expPenaltyMul, levelUp, wpKey, type Character } from '../core/character';
 import { isWalkable } from '../core/collision';
@@ -33,6 +34,7 @@ import { GroundItems, type GroundEntry, type PickupHandlers } from '../entities/
 import { Hazards } from '../entities/Hazards';
 import { Monster, type MonsterWorld, type PatternMotion, type SpawnMods } from '../entities/Monster';
 import { Player, type MeleeSpec, type PlayerWorld } from '../entities/Player';
+import { PlayerAttacks, type HitSpec } from '../entities/PlayerAttacks';
 import { Game } from '../game/state';
 import { Settings, vibrate } from '../game/settings';
 import { createInputState, type InputState } from '../input/inputState';
@@ -102,6 +104,7 @@ export class WorldScene extends Phaser.Scene {
   private lighting!: Lighting;
   private effects!: Effects;
   private hazards!: Hazards;
+  private attacks!: PlayerAttacks;
   player!: Player;
   private monsters: Monster[] = [];
   private spawner: Spawner | null = null;
@@ -166,6 +169,9 @@ export class WorldScene extends Phaser.Scene {
     this.glowPools = [];
     this.curseT = 0;
     this.scheduled = [];
+    this.aura = null;
+    this.auraImg = null;
+    this.dashHit.clear();
     this.hitstopT = 0;
     this.elapsed = 0;
     this.paused = false;
@@ -188,6 +194,17 @@ export class WorldScene extends Phaser.Scene {
     }
     this.effects = new Effects(this);
     this.hazards = new Hazards(this);
+    this.attacks = new PlayerAttacks(this, {
+      burst: (x, y, r, color) => {
+        const sx = isoX(x, y);
+        const sy = isoY(x, y);
+        this.effects.shockwave(sx, sy, r, color, 0.35);
+        this.effects.dustBurst(sx, sy, 8);
+        this.effects.sparkBurst(sx, sy - 10, 10);
+        sfx.heavyHit();
+      },
+      spark: (x, y) => this.effects.sparkBurst(isoX(x, y), isoY(x, y) - 20, 3),
+    });
     this.lighting = new Lighting(this);
     this.flow = new FlowField(this.map, 32);
     this.aimGfx = this.add.graphics().setDepth(LAYER.decal + 20);
@@ -195,7 +212,7 @@ export class WorldScene extends Phaser.Scene {
 
     const start = this.entryPosition();
     this.stats = deriveStats(c);
-    this.player = new Player(this, start, start);
+    this.player = new Player(this, start, start, c.className);
     this.player.maxHp = this.stats.maxHp;
     this.player.maxMana = this.stats.maxMana;
     // 지역을 옮겨도 체력·마나 유지 (죽었으면 가득)
@@ -397,7 +414,16 @@ export class WorldScene extends Phaser.Scene {
       const lv = skillLevelOf(this.character, base, id);
       if (lv <= 0) continue;
       const v = skillValues(id, lv, base.skillMods).p;
-      ab.values = id === 'battleCry' ? { dmgPct: v.dmgPct } : { atkSpdPct: v.atkSpd, moveSpdPct: v.moveSpd, crushingPct: v.crushing };
+      ab.values =
+        id === 'battleCry'
+          ? { dmgPct: v.dmgPct }
+          : id === 'frenzy'
+            ? { atkSpdPct: v.atkSpd, moveSpdPct: v.moveSpd, crushingPct: v.crushing }
+            : id === 'holyShield'
+              ? { defPct: v.defPct, blockPct: v.blockPct }
+              : id === 'frostArmor'
+                ? { defPct: v.defPct }
+                : { atkSpdPct: v.atkSpd, crushingPct: v.crushing };
       ab.manaCostPct = v.manaCostPct;
     }
     for (const ab of this.buffs.values()) {
@@ -405,6 +431,8 @@ export class WorldScene extends Phaser.Scene {
       b.atkSpdPct += ab.values.atkSpdPct ?? 0;
       b.moveSpdPct += ab.values.moveSpdPct ?? 0;
       b.crushingPct += ab.values.crushingPct ?? 0;
+      if (ab.values.defPct) b.defPct = (b.defPct ?? 0) + ab.values.defPct;
+      if (ab.values.blockPct) b.blockPct = (b.blockPct ?? 0) + ab.values.blockPct;
     }
     return b;
   }
@@ -424,16 +452,18 @@ export class WorldScene extends Phaser.Scene {
       this.equipKey = key;
       // 손에 든 무기·방패 그림
       let wKey: string | null = null;
-      if (eq.weapon) {
-        wKey = `wpn_${eq.weapon.baseId}`;
-        if (!this.textures.exists(wKey)) this.textures.addCanvas(wKey, weaponCanvas(eq.weapon.baseId));
+      {
+        const baseId = eq.weapon?.baseId ?? CLASSES[this.character.className].defaultWeapon;
+        wKey = `wpn_${baseId}`;
+        if (!this.textures.exists(wKey)) this.textures.addCanvas(wKey, weaponCanvas(baseId));
       }
       let sKey: string | null = null;
       if (eq.offhand) {
         sKey = `shd_${eq.offhand.baseId}_${eq.offhand.grade}`;
         if (!this.textures.exists(sKey)) this.textures.addCanvas(sKey, itemIcon(eq.offhand));
       }
-      this.player.setGear(wKey, !!eq.weapon?.twoHanded, sKey);
+      const twoH = eq.weapon ? !!eq.weapon.twoHanded : this.character.className === 'mage' || this.character.className === 'archer';
+      this.player.setGear(wKey, twoH, sKey);
       // 부위별 강화 빛 (허리띠는 갑옷 부위로 함께 표시)
       this.player.setEnhanceVisuals(
         eq.weapon?.enhance ?? 0,
@@ -494,6 +524,15 @@ export class WorldScene extends Phaser.Scene {
       get attacksPerSec() {
         return self.stats.attacksPerSec;
       },
+      get baseAttacksPerSec() {
+        return CLASSES[self.character.className].attacksPerSec;
+      },
+      get basicKind() {
+        return CLASSES[self.character.className].basic;
+      },
+      onShoot: (id, dir, focus) => this.onShoot(id, dir, focus),
+      onAimCast: (id, dest, from) => this.onAimCast(id, dest, from),
+      onDashStep: (id, x, y) => this.onDashStep(id, x, y),
       skill: (id) => (this.isTown ? null : this.skill(id)),
       spendMana: (a) => this.spendMana(a),
       onMeleeStrike: (spec, i, facing, focus) => this.onMeleeStrike(spec, i, facing, focus),
@@ -696,6 +735,12 @@ export class WorldScene extends Phaser.Scene {
   private applyHit(m: Monster, skillMul: number, kind: FeelKind, kbDir: Vec2, stun = 0): void {
     if (!m.alive) return;
     const res = computeDamage(this.playerAttack(skillMul), { defense: m.defense }, this.rng);
+    this.dealDamage(m, res.amount, res.crushing, kind, kbDir, stun);
+  }
+
+  /** 피해를 주고 손맛(넉백·경직·숫자·피·소리)을 낸다 */
+  private dealDamage(m: Monster, amount: number, crushing: boolean, kind: FeelKind, kbDir: Vec2, stun = 0, element?: Element): void {
+    const res = { amount, crushing };
     const killed = m.takeHit(res.amount, kbDir, FEEL.knockback[kind], Math.max(stun, kind === 'heavy' ? 0.2 : 0));
     this.hitstopT = Math.max(this.hitstopT, FEEL.hitstop[kind], killed ? FEEL.hitstop.kill : 0);
     const p = this.player;
@@ -704,8 +749,9 @@ export class WorldScene extends Phaser.Scene {
     const { sx, sy } = m.screenPos();
     const top = sy - m.bodyHeight() * 0.7;
     this.effects.damageNumber(sx, top - 10, res.amount, res.crushing ? 'crushing' : kind === 'heavy' ? 'heavy' : 'normal');
-    this.effects.bloodBurst(sx, top + 10, kind === 'heavy' ? 24 : 11);
-    if (Math.random() < 0.35) this.effects.decal(TEX.bloodDecal(Math.floor(Math.random() * 4)), sx + (Math.random() - 0.5) * 30, sy + (Math.random() - 0.5) * 12, FEEL.bloodLife, 0.45, 0.8);
+    if (element && element !== 'physical') this.effects.sparkBurst(sx, top + 10, 6);
+    else this.effects.bloodBurst(sx, top + 10, kind === 'heavy' ? 24 : 11);
+    if (!element && Math.random() < 0.35) this.effects.decal(TEX.bloodDecal(Math.floor(Math.random() * 4)), sx + (Math.random() - 0.5) * 30, sy + (Math.random() - 0.5) * 12, FEEL.bloodLife, 0.45, 0.8);
     this.effects.sparkBurst(sx, top + 10, kind === 'heavy' ? 10 : 4);
     if (kind === 'heavy') sfx.heavyHit();
     else sfx.hit();
@@ -767,12 +813,15 @@ export class WorldScene extends Phaser.Scene {
       return;
     }
 
-    const ds = spec.id === 'doubleStrike' ? this.skill('doubleStrike')!.p : null;
+    const ds = spec.id === 'basicAttack' ? null : (this.skill(spec.id)?.p ?? null);
     const mul = ds ? ds.damage : BASIC_ATTACK.damageMul;
-    this.effects.slash(sx, sy - 28, angle + (hitIndex % 2 ? 0.25 : 0), spec.reach, spec.id === 'doubleStrike' ? 0xffe0b0 : 0xffffff, 0.14);
+    const color = spec.id === 'doubleStrike' ? 0xffe0b0 : spec.id === 'justiceStrike' ? 0xfff0a0 : spec.id === 'shieldBash' ? 0xa0c0ff : 0xffffff;
+    this.effects.slash(sx, sy - 28, angle + (hitIndex % 2 ? 0.25 : 0), spec.reach, color, 0.14);
+    if (spec.id === 'justiceStrike') this.effects.shockwave(isoX(p.x + facing.x * 1.2, p.y + facing.y * 1.2), isoY(p.x + facing.x * 1.2, p.y + facing.y * 1.2), 1.2, 0xfff0a0, 0.3);
+    const kind: FeelKind = spec.id === 'shieldBash' || spec.id === 'justiceStrike' ? 'heavy' : 'basic';
     for (const i of targetsInArc(p, facing, this.monsters, spec.reach, spec.arcDeg)) {
       const m = this.monsters[i];
-      this.applyHit(m, mul * (ds && this.isStrong(m) ? ds.bossMul : 1), 'basic', normalize(m.x - p.x, m.y - p.y));
+      this.applyHit(m, mul * (ds?.bossMul && this.isStrong(m) ? ds.bossMul : 1), kind, normalize(m.x - p.x, m.y - p.y), ds?.stun ?? 0);
     }
   }
 
@@ -802,8 +851,32 @@ export class WorldScene extends Phaser.Scene {
     if (!v) return;
     const p = this.player;
     const { sx, sy } = p.screenPos();
-    sfx.shout();
+    if (SKILLS[id].cls === 'mage' || SKILLS[id].cls === 'archer') sfx.cast(SKILLS[id].element ?? 'light');
+    else sfx.shout();
     switch (id) {
+      case 'thornsAura':
+      case 'holyFireAura':
+      case 'blessingAura':
+        if (this.aura === id) {
+          this.setAura(null);
+          this.toast(`${SKILLS[id].name} 꺼짐`, '#a09080');
+        } else {
+          this.setAura(id);
+          this.effects.shockwave(sx, sy, 2.5, 0xfff0a0, 0.5);
+          this.toast(`${SKILLS[id].name} 켜짐 (초당 마나 ${v.mana.toFixed(1)})`, '#ffe080');
+        }
+        break;
+      case 'divineWrath':
+      case 'thunderStorm':
+        this.castStorm(id, v);
+        break;
+      case 'judgmentHammer':
+        this.effects.shockwave(sx, sy, 2, 0xffe080, 0.4);
+        this.attacks.spawnHammers(p.x, p.y, Math.round(v.p.count), v.p.duration, v.p.radius, { magMin: v.p.magMin, magMax: v.p.magMax, element: 'light', knock: 'basic' });
+        break;
+      case 'holyShield':
+      case 'frostArmor':
+      case 'focus':
       case 'battleCry':
       case 'frenzy': {
         // 켜기/끄기
@@ -812,7 +885,8 @@ export class WorldScene extends Phaser.Scene {
           this.toast(`${SKILLS[id].name} 꺼짐`, '#a09080');
         } else {
           this.buffs.set(id, { t: Infinity, values: {}, manaCostPct: v.p.manaCostPct });
-          this.effects.shockwave(sx, sy, 2.5, id === 'frenzy' ? 0xff2020 : 0xff4030, 0.5);
+          const col = id === 'frenzy' ? 0xff2020 : id === 'holyShield' ? 0xfff0a0 : id === 'frostArmor' ? 0x80c8ff : id === 'focus' ? 0x80ff90 : 0xff4030;
+          this.effects.shockwave(sx, sy, 2.5, col, 0.5);
           if (id === 'frenzy') this.effects.sparkBurst(sx, sy - 40, 20);
           this.toast(`${SKILLS[id].name} 켜짐 (스킬 마나 +${Math.round(v.p.manaCostPct)}%)`, '#ff8060');
         }
@@ -832,6 +906,293 @@ export class WorldScene extends Phaser.Scene {
       }
     }
     this.refreshStats();
+  }
+
+  // ───────────── 수호기사·마법사·궁수 스킬 ─────────────
+
+  /** 켜둔 오라 (수호기사, 하나만) */
+  private aura: LearnableSkillId | null = null;
+  private auraTickT = 0;
+  private auraImg: Phaser.GameObjects.Image | null = null;
+  private dashHit = new Set<Monster>();
+  private lastDashT = -9;
+
+  /** 스킬 피해: 무기 피해(배율) + 마법 피해(스킬 자체 피해) */
+  private applySkillHit(m: Monster, spec: HitSpec, from: Vec2): void {
+    if (!m.alive) return;
+    const s = this.stats;
+    let amount = 0;
+    let crushing = false;
+    if (spec.weaponMul) {
+      const atk = this.playerAttack(spec.weaponMul);
+      if (spec.ranged) atk.statBonusPct = s.rangedStatPct;
+      const r = computeDamage(atk, { defense: m.defense }, this.rng);
+      amount += r.amount;
+      crushing = r.crushing;
+    }
+    if (spec.magMax) {
+      // 마법: 방어 무시, 강타 없음 (설계서 5장)
+      amount += (randRange(this.rng, spec.magMin ?? 0, spec.magMax) + s.magFlat) * (1 + (s.magStatPct + s.magOptionPct) / 100);
+    }
+    if (spec.bossMul && this.isStrong(m)) amount *= spec.bossMul;
+    this.dealDamage(m, Math.max(1, Math.round(amount)), crushing, spec.knock ?? 'basic', normalize(m.x - from.x, m.y - from.y), spec.stun ?? 0, spec.weaponMul ? undefined : spec.element);
+    if (spec.slowPct && m.alive) m.slow(spec.slowPct, spec.slowDur ?? 2);
+  }
+
+  private onShoot(id: LearnableSkillId | 'basicAttack', dir: Vec2, focus: Targetable | null): void {
+    if (this.isTown) return;
+    const p = this.player;
+    const c = this.character;
+    const ox = p.x + dir.x * 0.5;
+    const oy = p.y + dir.y * 0.5;
+    if (id === 'basicAttack') {
+      if (CLASSES[c.className].basic === 'magicMissile') {
+        const b = RANGED_BASIC.magicMissile;
+        this.attacks.shoot({
+          x: ox, y: oy, dir, speed: b.speed, range: b.range, radius: b.radius, pierce: 0,
+          texture: TEX.projOrb, tint: b.tint, glow: 1, scale: 0.8,
+          spec: { magMin: b.magMin + b.perLevel * c.level, magMax: b.magMax + b.perLevel * c.level, element: b.element },
+        });
+        sfx.cast('light');
+      } else {
+        const b = RANGED_BASIC.arrow;
+        this.attacks.shoot({
+          x: ox, y: oy, dir, speed: b.speed, range: b.range, radius: b.radius, pierce: 0,
+          texture: TEX.projArrow, tint: b.tint, glow: 0, scale: 1, spec: { weaponMul: b.damageMul, ranged: true },
+        });
+        sfx.swing();
+      }
+      return;
+    }
+    const def = SKILLS[id];
+    const v = this.skill(id);
+    if (!v) return;
+    const P = v.p;
+    if (def.kind === 'chain') {
+      this.castChain(id, v, dir, focus);
+      return;
+    }
+    const count = Math.max(1, Math.round(P.count ?? 1));
+    const spread = ((P.spreadDeg ?? (count > 1 ? 14 : 0)) * Math.PI) / 180;
+    const base = Math.atan2(dir.y, dir.x);
+    const isArrow = def.cls === 'archer';
+    const el = def.element;
+    const tint = el === 'fire' ? 0xff8030 : el === 'cold' ? 0x80c8ff : el === 'light' ? 0xb090ff : 0xffffff;
+    const spec: HitSpec = {
+      weaponMul: P.damage, magMin: P.magMin, magMax: P.magMax, element: el, bossMul: P.bossMul,
+      slowPct: P.slowPct, slowDur: P.slowDur, ranged: isArrow, knock: P.explodeRadius ? 'heavy' : 'basic',
+    };
+    for (let k = 0; k < count; k++) {
+      let a = count > 1 ? base - spread / 2 + (spread * k) / (count - 1) : base;
+      if (id === 'chargedBolt') a = base + (this.rng.next() - 0.5) * spread;
+      const d = { x: Math.cos(a), y: Math.sin(a) };
+      this.attacks.shoot({
+        x: ox, y: oy, dir: d, speed: P.speed ?? 14, range: P.range ?? 11, radius: isArrow ? 0.3 : 0.35,
+        pierce: Math.round(P.pierce ?? 0), explode: P.explodeRadius ?? 0,
+        texture: isArrow || id === 'iceShard' ? TEX.projArrow : TEX.projOrb, tint, glow: isArrow && !el ? 0 : 1,
+        scale: id === 'fireball' ? 1.7 : id === 'iceShard' ? 1.3 : id === 'chargedBolt' ? 0.7 : 1, spec,
+      });
+    }
+    if (isArrow) sfx.swing();
+    else sfx.cast(el ?? 'light');
+  }
+
+  /** 체인 라이트닝: 적과 적 사이를 튄다 */
+  private castChain(id: LearnableSkillId, v: SkillValues, dir: Vec2, focus: Targetable | null): void {
+    const P = v.p;
+    const p = this.player;
+    const spec: HitSpec = { magMin: P.magMin, magMax: P.magMax, element: SKILLS[id].element };
+    let target: Monster | null = focus && focus.alive ? (focus as Monster) : null;
+    if (!target) {
+      const idx = targetsInArc(p, dir, this.monsters, P.range, 70);
+      let best = Infinity;
+      for (const i of idx) {
+        const d = Math.hypot(this.monsters[i].x - p.x, this.monsters[i].y - p.y);
+        if (d < best) {
+          best = d;
+          target = this.monsters[i];
+        }
+      }
+    }
+    sfx.cast('light');
+    let fx = isoX(p.x, p.y);
+    let fy = isoY(p.x, p.y) - 40;
+    if (!target) {
+      this.effects.lightning(fx, fy, isoX(p.x + dir.x * P.range, p.y + dir.y * P.range), isoY(p.x + dir.x * P.range, p.y + dir.y * P.range), 0xb090ff);
+      return;
+    }
+    const hit = new Set<Monster>();
+    let n = Math.round(P.bounces) + 1;
+    let from: Vec2 = p;
+    while (target && n-- > 0) {
+      const { sx, sy } = target.screenPos();
+      this.effects.lightning(fx, fy, sx, sy - 30, 0xb090ff);
+      hit.add(target);
+      this.applySkillHit(target, spec, from);
+      fx = sx;
+      fy = sy - 30;
+      from = { x: target.x, y: target.y };
+      let next: Monster | null = null;
+      let best = P.jump;
+      for (const m of this.monsters) {
+        if (!m.alive || m.asleep || hit.has(m)) continue;
+        const d = Math.hypot(m.x - from.x, m.y - from.y);
+        if (d < best) {
+          best = d;
+          next = m;
+        }
+      }
+      target = next;
+    }
+  }
+
+  /** 낙뢰 (천벌·번개 폭풍): 주변 적에게 무작위로 */
+  private castStorm(id: LearnableSkillId, v: SkillValues): void {
+    const P = v.p;
+    const p = this.player;
+    const color = id === 'divineWrath' ? 0xfff0a0 : 0xa0c8ff;
+    const spec: HitSpec = { magMin: P.magMin, magMax: P.magMax, element: 'light' };
+    for (let k = 0; k < Math.round(P.count); k++) {
+      this.scheduled.push({
+        t: k * P.interval,
+        run: () => {
+          const near = this.monsters.filter((m) => m.alive && !m.asleep && Math.hypot(m.x - p.x, m.y - p.y) < P.radius);
+          let x: number;
+          let y: number;
+          if (near.length) {
+            const m = near[Math.floor(this.rng.next() * near.length)];
+            x = m.x;
+            y = m.y;
+          } else {
+            const a = this.rng.next() * Math.PI * 2;
+            const d = this.rng.next() * P.radius;
+            x = p.x + Math.cos(a) * d;
+            y = p.y + Math.sin(a) * d;
+          }
+          this.effects.strike(isoX(x, y), isoY(x, y), color);
+          this.lighting.addLight(isoX(x, y), isoY(x, y) - 40, 160, 1);
+          sfx.cast('light');
+          for (const i of targetsInRadius({ x, y }, this.monsters, 0.9)) this.applySkillHit(this.monsters[i], spec, { x, y });
+        },
+      });
+    }
+  }
+
+  /** 위치 지정 스킬 */
+  private onAimCast(id: LearnableSkillId, dest: Vec2, from: Vec2): void {
+    const v = this.skill(id);
+    if (!v) return;
+    const P = v.p;
+    const sx = isoX(dest.x, dest.y);
+    const sy = isoY(dest.x, dest.y);
+    switch (id) {
+      case 'meteor': {
+        const rock = this.add.image(sx + 120, sy - 420, TEX.projOrb).setTint(0xff5010).setScale(3.2).setBlendMode(Phaser.BlendModes.ADD).setDepth(LAYER.glowOverDark);
+        this.tweens.add({ targets: rock, x: sx, y: sy - 10, duration: P.delay * 1000, ease: 'Quad.in', onComplete: () => rock.destroy() });
+        sfx.cast('fire');
+        this.hazards.telegraph([{ x: dest.x, y: dest.y, r: P.radius }], P.delay, () => {
+          this.effects.shockwave(sx, sy, P.radius, 0xff6020, 0.5);
+          this.effects.dustBurst(sx, sy, 20);
+          this.effects.sparkBurst(sx, sy - 10, 30);
+          this.effects.decal(TEX.crack, sx, sy, 5, P.radius * 0.6, 0.9);
+          this.cameras.main.shake(180, 0.008);
+          sfx.heavyHit();
+          sfx.bossRoar();
+          const spec: HitSpec = { magMin: P.magMin, magMax: P.magMax, element: 'fire', knock: 'heavy' };
+          for (const i of targetsInRadius(dest, this.monsters, P.radius)) this.applySkillHit(this.monsters[i], spec, dest);
+          // 불타는 땅
+          this.attacks.zone({ x: dest.x, y: dest.y, r: P.radius * 0.8, t: P.burnDuration, tick: 2, kind: 'burn', color: 0xff5010, spec: { magMin: P.magMin * 0.08, magMax: P.magMax * 0.08, element: 'fire' } });
+        }, 0xff8020);
+        break;
+      }
+      case 'blizzard':
+        sfx.cast('cold');
+        this.attacks.zone({ x: dest.x, y: dest.y, r: P.radius, t: P.duration, tick: P.tickRate, kind: 'blizzard', color: 0x80c8ff, spec: { magMin: P.magMin, magMax: P.magMax, element: 'cold', slowPct: P.slowPct, slowDur: 1 } });
+        break;
+      case 'arrowRain':
+        sfx.swing();
+        this.attacks.zone({ x: dest.x, y: dest.y, r: P.radius, t: P.duration, tick: P.tickRate, kind: 'arrows', color: 0xd8c8a0, spec: { weaponMul: P.damage, ranged: true } });
+        break;
+      case 'fireWall': {
+        sfx.cast('fire');
+        const d = normalize(dest.x - from.x, dest.y - from.y);
+        const half = P.length / 2;
+        this.attacks.zone({
+          x: dest.x - d.y * half, y: dest.y + d.x * half, x2: dest.x + d.y * half, y2: dest.y - d.x * half, r: 0.7,
+          t: P.duration, tick: P.tickRate, kind: 'fire', color: 0xff7020, spec: { magMin: P.magMin, magMax: P.magMax, element: 'fire' },
+        });
+        break;
+      }
+      case 'trap':
+        sfx.pickup();
+        this.attacks.placeTrap(dest.x, dest.y, P.trigger, P.radius, { weaponMul: P.damage, ranged: true, knock: 'heavy' }, Math.round(P.max));
+        break;
+      case 'teleport':
+        sfx.portal();
+        this.effects.shockwave(isoX(from.x, from.y), isoY(from.x, from.y), 1.4, 0xa080ff, 0.35);
+        this.effects.shockwave(sx, sy, 1.4, 0xa080ff, 0.35);
+        this.effects.sparkBurst(sx, sy - 30, 14);
+        break;
+    }
+  }
+
+  /** 방패 돌진: 부딪힌 적마다 한 번씩 */
+  private onDashStep(id: LearnableSkillId, x: number, y: number): void {
+    if (this.elapsed - this.lastDashT > 0.25) this.dashHit.clear();
+    this.lastDashT = this.elapsed;
+    if (Math.random() < 0.4) this.effects.dustBurst(isoX(x, y), isoY(x, y), 2);
+    if (id !== 'shieldCharge') return;
+    const v = this.skill(id);
+    if (!v) return;
+    for (const i of targetsInRadius({ x, y }, this.monsters, v.p.radius)) {
+      const m = this.monsters[i];
+      if (this.dashHit.has(m)) continue;
+      this.dashHit.add(m);
+      this.applySkillHit(m, { weaponMul: v.p.damage, stun: v.p.stun, knock: 'heavy' }, { x, y });
+    }
+  }
+
+  /** 오라: 마나를 초당 쓰면서 효과 */
+  private tickAura(dt: number): void {
+    if (!this.aura || dt <= 0) return;
+    const v = this.skill(this.aura);
+    const p = this.player;
+    if (!v || !p.alive || this.isTown) {
+      if (!v || !p.alive) this.setAura(null);
+      return;
+    }
+    if (!this.spendMana(v.mana * dt)) {
+      this.toast('마나가 모자라 오라가 꺼졌다', '#6f8cff');
+      this.setAura(null);
+      return;
+    }
+    const { sx, sy } = p.screenPos();
+    this.auraImg?.setPosition(sx, sy).setRotation(this.elapsed * 0.6).setAlpha(0.45 + Math.sin(this.elapsed * 4) * 0.15);
+    if (this.aura === 'blessingAura') p.hp = Math.min(p.maxHp, p.hp + (p.maxHp * v.p.healPct * dt) / 100);
+    if (this.aura === 'holyFireAura') {
+      this.auraTickT -= dt;
+      if (this.auraTickT <= 0) {
+        this.auraTickT = 1;
+        this.effects.shockwave(sx, sy, v.p.radius, 0xff9030, 0.4);
+        for (const i of targetsInRadius(p, this.monsters, v.p.radius)) this.applySkillHit(this.monsters[i], { magMin: v.p.magMin, magMax: v.p.magMax, element: 'fire', knock: 'whirl' }, p);
+      }
+    }
+  }
+
+  private setAura(id: LearnableSkillId | null): void {
+    this.aura = id;
+    this.auraTickT = 0;
+    if (!id) {
+      this.auraImg?.setVisible(false);
+      return;
+    }
+    if (!this.auraImg) this.auraImg = this.add.image(0, 0, TEX.aura).setDepth(LAYER.shadow + 2).setBlendMode(Phaser.BlendModes.ADD);
+    const color = id === 'thornsAura' ? 0xd0d0d8 : id === 'holyFireAura' ? 0xff8030 : 0x60ff90;
+    this.auraImg.setVisible(true).setTint(color).setScale(id === 'holyFireAura' ? 1.6 : 1.1, id === 'holyFireAura' ? 1.6 : 1.1);
+  }
+
+  get activeAura(): LearnableSkillId | null {
+    return this.aura;
   }
 
   private onLeapLand(id: LearnableSkillId, x: number, y: number): void {
@@ -1015,6 +1376,13 @@ export class WorldScene extends Phaser.Scene {
     if (!p.alive || p.isAirborne) return;
     let dmg: number;
     if (element === 'physical') {
+      if (showNumber && this.stats.block > 0 && this.rng.next() < this.stats.block) {
+        const { sx, sy } = p.screenPos();
+        this.effects.shockwave(sx, sy - 10, 0.8, 0xa0c0ff, 0.2);
+        this.effects.sparkBurst(sx + 14, sy - 40, 6);
+        sfx.hit();
+        return;
+      }
       dmg = computeSimpleDamage(raw, raw, attackerLevel, this.stats.defense, this.rng);
     } else {
       const r = this.stats.resist;
@@ -1045,7 +1413,14 @@ export class WorldScene extends Phaser.Scene {
 
   private onMonsterAttack(m: Monster): void {
     if (this.player.isAirborne) return;
-    this.damagePlayer(randRange(this.rng, m.damageMin, m.damageMax), m.element === 'physical' ? 'physical' : m.element, m.level);
+    const raw = randRange(this.rng, m.damageMin, m.damageMax);
+    this.damagePlayer(raw, m.element === 'physical' ? 'physical' : m.element, m.level);
+    if (this.aura === 'thornsAura' && m.alive) {
+      const v = this.skill('thornsAura');
+      if (v) this.dealDamage(m, Math.max(1, Math.round((raw * v.p.reflectPct) / 100)), false, 'basic', normalize(m.x - this.player.x, m.y - this.player.y));
+    }
+    const fa = this.buffs.has('frostArmor') ? this.skill('frostArmor') : null;
+    if (fa && m.alive) m.slow(fa.p.chillPct, 2);
     // 정예 접두어: 흡혈, 저주
     if (m.elite) {
       for (const a of m.elite.affixes) {
@@ -1536,6 +1911,8 @@ export class WorldScene extends Phaser.Scene {
 
     if (!this.isTown) this.updateMonsters(dt, simDt);
 
+    this.attacks.update(simDt, this.monsters, this.map, (m, spec, from) => this.applySkillHit(m, spec, from), this.lighting);
+    this.tickAura(simDt);
     this.hazards.update(simDt, this.map, { x: this.player.x, y: this.player.y, radius: this.player.radius, alive: this.player.alive, invulnerable: this.player.isAirborne }, (dmg, el) => this.onHazardHit(dmg, el), this.lighting);
     this.groundItems.update(dt, this.player.x, this.player.y, this.player.alive, this.lighting, this.pickupHandlers, this.elapsed);
     this.effects.update(dt);
