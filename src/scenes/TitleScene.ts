@@ -75,8 +75,10 @@ export class TitleScene extends Phaser.Scene {
               </div>
             </div>
             ${c.hardUnlocked ? `<div class="diff"><button class="${c.difficulty === 'normal' ? 'on' : ''}" data-a="diff" data-v="${i}" data-d="normal">일반</button><button class="${c.difficulty === 'hard' ? 'on' : ''}" data-a="diff" data-v="${i}" data-d="hard">어려움</button></div>` : ''}
-            <button class="main big" data-a="start" data-v="${i}">시작</button>
-            <button data-a="delete" data-v="${i}" class="${del ? 'bad' : ''}">${del ? '정말 삭제? (한 번 더)' : '삭제'}</button>
+            <div class="acts">
+              <button class="main" data-a="start" data-v="${i}">시작</button>
+              <button data-a="delete" data-v="${i}" class="del ${del ? 'bad' : ''}">${del ? '정말?' : '삭제'}</button>
+            </div>
           </div>`;
         })
         .join('')}</div>

@@ -198,11 +198,11 @@ export const MENU_CSS = `
 #title .logo { font-size: 46px; color: #d8c090; text-shadow: 0 0 14px #a01810, 0 2px 0 #000; letter-spacing: 6px; margin-bottom: 4px; }
 #title .sub { color: #8a7458; margin-bottom: 18px; }
 #title .slots { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
-#title .slot { width: 200px; min-height: 160px; padding: 12px; border: 1px solid #4a3424; border-radius: 10px; background: #15100d; display: flex; flex-direction: column; gap: 6px; }
+#title .slot { width: 236px; min-height: 160px; padding: 10px; border: 1px solid #4a3424; border-radius: 10px; background: #15100d; display: flex; flex-direction: column; gap: 6px; }
 #title .slot.empty { align-items: center; justify-content: center; color: #8a7458; }
 #title .slot .nm { font-size: 19px; color: #f6e2b8; }
 #title .slot .who { display: flex; gap: 8px; align-items: center; }
-#title .slot .who .pt { width: 66px; height: 88px; flex: none; object-fit: contain; background: radial-gradient(circle at 50% 60%, #2a1a12, #0c0806 70%); border: 1px solid #3a2a1c; border-radius: 8px; }
+#title .slot .who .pt { width: 120px; height: 160px; flex: none; object-fit: contain; background: radial-gradient(circle at 50% 60%, #2a1a12, #0c0806 70%); border: 1px solid #3a2a1c; border-radius: 8px; }
 #title .slot .who .info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 #title .slot .who .info > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #title .slot .who .info > div:nth-child(2), #title .slot .who .info > div:nth-child(3) { font-size: 15px; }
@@ -213,6 +213,10 @@ export const MENU_CSS = `
 #title .cls.on { border-color: #ffd070; color: #fff0d0; }
 #title .cls small { display: block; color: #9a8a70; font-size: 12px; }
 #title .diff { display: flex; gap: 4px; }
-#title .diff button { flex: 1; }
+#title .diff button { flex: 1; padding: 4px 6px; font-size: 13px; min-height: 0; }
+#title .acts { display: flex; gap: 6px; }
+#title .acts button { padding: 7px 8px; font-size: 15px; min-height: 0; }
+#title .acts button.main { flex: 2; }
+#title .acts button.del { flex: 1; font-size: 13px; color: #a09080; }
 #title .diff button.on { border-color: #ff8060; color: #ffc0a0; background: #3a1410; }
 `;
