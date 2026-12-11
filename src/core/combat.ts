@@ -50,6 +50,12 @@ export function computeDamage(atk: AttackInput, def: DefenderInput, rng: Rng): D
   return { amount: Math.max(COMBAT.minDamage, Math.round(amount)), crushing };
 }
 
+/** 플레이어가 받는 피해의 방어 감쇠 (플레이어 방어력 효율 상수 사용) */
+export function playerDefenseMultiplier(defense: number, attackerLevel: number): number {
+  const d = Math.max(0, defense);
+  return 1 - d / (d + COMBAT.playerDefenseConstant * Math.max(1, attackerLevel));
+}
+
 /** 몬스터 → 플레이어 등 단순 공격 */
 export function computeSimpleDamage(
   min: number,
@@ -58,6 +64,6 @@ export function computeSimpleDamage(
   defense: number,
   rng: Rng,
 ): number {
-  const raw = randRange(rng, min, max) * defenseMultiplier(defense, attackerLevel);
+  const raw = randRange(rng, min, max) * playerDefenseMultiplier(defense, attackerLevel);
   return Math.max(COMBAT.minDamage, Math.round(raw));
 }

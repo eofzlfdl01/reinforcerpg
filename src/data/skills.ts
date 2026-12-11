@@ -315,7 +315,7 @@ export const SYNERGIES: Partial<Record<LearnableSkillId, { from: LearnableSkillI
 // 아래 배율은 위 수치표에 곱해진다. 숫자만 바꾸면 조정된다.
 export const SKILL_BALANCE = {
   /** 마법사 마법 스킬 기본 피해 */
-  mageSpellMul: 1.5,
+  mageSpellMul: 1.8,
   /** 직업별·스킬별 추가 피해 배율 (잘 안 쓰이던 스킬 살리기, 광전사 하향) */
   damageMul: { whirlwind: 0.9, frostBolt: 1.3, iceShard: 1.3, fireWall: 1.3, divineWrath: 1.4, thunderStorm: 1.4, trap: 2, pierceShot: 1.2, warRoar: 1.3 } as Partial<Record<LearnableSkillId, number>>,
   /** 낙뢰 간격 (천벌·번개 폭풍) 빠르게 */

@@ -8,6 +8,7 @@ import { ACT_LEVELS, ACT_MUL, DIFFICULTY } from '../data/difficulty';
 import { ELITE, ELITE_AFFIXES } from '../data/elites';
 import { THEMES } from '../data/themes';
 import { CAMERA, FOG, LIGHTING, TOWN } from '../data/display';
+import { COMBAT } from '../data/combat';
 import { DROPS } from '../data/drops';
 import { FEEL } from '../data/feel';
 import { ENHANCE_STONE, GRADES, type ItemGrade } from '../data/items';
@@ -119,6 +120,9 @@ export class WorldScene extends Phaser.Scene {
   private glowPools: { sx: number; sy: number }[] = [];
   /** 저주: 받는 피해 증가 */
   private curseT = 0;
+  /** 이번 프레임에 흡수한 양 (상한 적용 전) */
+  private leechHp = 0;
+  private leechMp = 0;
   /** 냉기에 맞으면 잠깐 느려짐 */
   chillT = 0;
   chillPct = 0;
@@ -816,9 +820,9 @@ export class WorldScene extends Phaser.Scene {
     const res = { amount, crushing };
     const killed = m.takeHit(res.amount, kbDir, FEEL.knockback[kind], Math.max(stun, kind === 'heavy' ? 0.2 : 0));
     this.hitstopT = Math.max(this.hitstopT, FEEL.hitstop[kind], killed ? FEEL.hitstop.kill : 0);
-    const p = this.player;
-    if (this.stats.lifeStealPct > 0) p.hp = Math.min(p.maxHp, p.hp + (res.amount * this.stats.lifeStealPct) / 100);
-    if (this.stats.manaStealPct > 0) p.mana = Math.min(p.maxMana, p.mana + (res.amount * this.stats.manaStealPct) / 100);
+    // 흡수는 모아뒀다가 매 프레임 상한까지만 회복 (tickLeech)
+    if (this.stats.lifeStealPct > 0) this.leechHp += (res.amount * this.stats.lifeStealPct) / 100;
+    if (this.stats.manaStealPct > 0) this.leechMp += (res.amount * this.stats.manaStealPct) / 100;
     const { sx, sy } = m.screenPos();
     const top = sy - m.bodyHeight() * 0.7;
     this.effects.damageNumber(sx, top - 10, res.amount, res.crushing ? 'crushing' : kind === 'heavy' ? 'heavy' : 'normal');
@@ -1233,6 +1237,15 @@ export class WorldScene extends Phaser.Scene {
       this.dashHit.add(m);
       this.applySkillHit(m, { weaponMul: v.p.damage, stun: v.p.stun, knock: 'heavy' }, { x, y });
     }
+  }
+
+  private tickLeech(dt: number): void {
+    const p = this.player;
+    const cap = COMBAT.leechCapPctPerSec;
+    if (this.leechHp > 0 && p.alive) p.hp = Math.min(p.maxHp, p.hp + Math.min(this.leechHp, (p.maxHp * cap.hp * dt) / 100));
+    if (this.leechMp > 0 && p.alive) p.mana = Math.min(p.maxMana, p.mana + Math.min(this.leechMp, (p.maxMana * cap.mp * dt) / 100));
+    this.leechHp = 0;
+    this.leechMp = 0;
   }
 
   /** 버프 버튼에서 켜고 끄기 (스킬 칸을 쓰지 않음) */
@@ -2214,6 +2227,7 @@ export class WorldScene extends Phaser.Scene {
     this.tickAura(simDt);
     if (this.chillT > 0) this.chillT -= simDt;
     this.tickBuffUpkeep(simDt);
+    this.tickLeech(simDt);
     this.hazards.update(simDt, this.map, { x: this.player.x, y: this.player.y, radius: this.player.radius, alive: this.player.alive, invulnerable: this.player.isAirborne }, (dmg, el) => this.onHazardHit(dmg, el), this.lighting);
     this.groundItems.update(dt, this.player.x, this.player.y, this.player.alive, this.lighting, this.pickupHandlers, this.elapsed);
     this.effects.update(dt);
