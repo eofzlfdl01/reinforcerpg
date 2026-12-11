@@ -594,7 +594,7 @@ export class TownPanel {
           break;
         }
         c.gold -= price;
-        const item = gamble(v as GambleKind, c.level, mathRng);
+        const item = gamble(v as GambleKind, c.level, mathRng, c.className);
         addToInventory(c, item);
         if (item.grade === 'unique' || item.grade === 'set') sfx.rareDrop(true);
         else if (item.grade === 'rare') sfx.rareDrop(false);

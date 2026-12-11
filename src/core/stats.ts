@@ -18,6 +18,8 @@ export interface Buffs {
   crushingPct: number;
   defPct?: number;
   blockPct?: number;
+  /** 마법 피해 증가 (마력 증폭) */
+  magPct?: number;
 }
 
 export const NO_BUFFS: Buffs = { dmgPct: 0, atkSpdPct: 0, moveSpdPct: 0, crushingPct: 0 };
@@ -106,6 +108,16 @@ export function equippedItems(c: Character): (Item | null)[] {
   return EQUIP_SLOT_KEYS.map((k) => c.equipment[k]);
 }
 
+/** 지팡이·오브 강화는 마법 피해도 올린다: 지팡이 = 강화 배율만큼, 오브 = 그 절반 (유저 결정) */
+function magEnhancePct(c: Character): number {
+  const w = c.equipment.weapon;
+  const o = c.equipment.offhand;
+  let pct = 0;
+  if (w && w.implicit?.stat === 'magFlat') pct += (enhanceMul(w.enhance) - 1) * 100;
+  if (o && o.implicit?.stat === 'magPct') pct += (enhanceMul(o.enhance) - 1) * 50;
+  return Math.round(pct);
+}
+
 export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats {
   const items = equippedItems(c);
   const { totals: t, skillBonus, skillMods } = sumAffixes(items, c.className);
@@ -152,7 +164,7 @@ export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats
     physStatPct: str * E.strPhysicalPct,
     magStatPct: int * E.intMagicPct,
     physOptionPct: g('atkPct') + g('dmgPct') + buffs.dmgPct,
-    magOptionPct: g('magPct') + g('dmgPct') + buffs.dmgPct,
+    magOptionPct: g('magPct') + g('dmgPct') + buffs.dmgPct + (buffs.magPct ?? 0) + magEnhancePct(c),
     attacksPerSec: C.attacksPerSec * (1 + atkSpdPct / 100),
     atkSpdPct,
     moveSpeed: PLAYER_BASE.moveSpeed * (1 + (g('moveSpd') + buffs.moveSpdPct) / 100),

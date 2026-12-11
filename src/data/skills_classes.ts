@@ -44,7 +44,8 @@ export const PALADIN_SKILLS: Record<string, SkillDef> = {
     desc: '켜두는 동안 방어력과 막기 확률이 크게 오른다. 대신 모든 스킬의 마나 소모가 늘어난다.',
     mana: { base: 0 },
     params: {
-      manaCostPct: { base: 20 },
+      manaCostPct: { base: 10 },
+      upkeepPct: { base: 1.0 },
       defPct: { base: 40, perLevel: 4 },
       blockPct: { base: 15, perLevel: 1, at: { 10: 5, 20: 5 } },
     },
@@ -227,7 +228,8 @@ export const MAGE_SKILLS: Record<string, SkillDef> = {
     desc: '켜두는 동안 방어력이 오르고, 나를 때린 적은 얼어붙어 느려진다. 대신 모든 스킬의 마나 소모가 늘어난다.',
     mana: { base: 0 },
     params: {
-      manaCostPct: { base: 15 },
+      manaCostPct: { base: 10 },
+      upkeepPct: { base: 0.8 },
       defPct: { base: 50, perLevel: 5 },
       chillPct: { base: 50 },
     },
@@ -264,6 +266,18 @@ export const MAGE_SKILLS: Record<string, SkillDef> = {
       castTime: { base: 0.36 },
     },
     milestones: { 10: '구슬 +2', 20: '구슬 +3' },
+  },
+  arcanePower: {
+    id: 'arcanePower', cls: 'mage', name: '마력 증폭', tree: 'mLight', tier: 1, prereq: 'chargedBolt', reqLevel: 6,
+    kind: 'buff', aim: false,
+    desc: '켜두면 모든 마법 피해가 늘어난다. 켜둔 동안 초당 마나가 닳고, 스킬 마나 소모도 조금 늘어난다.',
+    mana: { base: 0 },
+    params: {
+      manaCostPct: { base: 15 },
+      upkeepPct: { base: 1.2 },
+      magPct: { base: 15, perLevel: 2.5, at: { 10: 5, 20: 10 } },
+    },
+    milestones: { 10: '마법 피해 +5%p', 20: '마법 피해 +10%p' },
   },
   chainLightning: {
     id: 'chainLightning', cls: 'mage', name: '체인 라이트닝', tree: 'mLight', tier: 1, prereq: 'chargedBolt', reqLevel: 12,
@@ -423,8 +437,10 @@ export const ARCHER_SKILLS: Record<string, SkillDef> = {
     desc: '켜두는 동안 공격 속도와 강타 확률이 오른다. 대신 모든 스킬의 마나 소모가 늘어난다.',
     mana: { base: 0 },
     params: {
-      manaCostPct: { base: 25 },
-      atkSpd: { base: 25, perLevel: 2 },
+      manaCostPct: { base: 10 },
+      upkeepPct: { base: 1.0 },
+      atkSpd: { base: 20, perLevel: 1.6 },
+      moveSpd: { base: 10, perLevel: 0.8 },
       crushing: { base: 3, perLevel: 0.4 },
     },
   },

@@ -35,7 +35,7 @@ export const ENHANCE_GRADE_GOLD = { grades: ['unique', 'set'] as string[], base:
 export const ENHANCE_MULTIPLIER = [1, 1.06, 1.12, 1.19, 1.28, 1.38, 1.5, 1.65, 1.84, 2.1];
 
 /** 강화 골드 비용 = goldBase × (단계)^goldExp × (1 + 아이템레벨 × goldPerItemLevel) */
-export const ENHANCE_COST = { goldBase: 40, goldExp: 1.6, goldPerItemLevel: 0.05 };
+export const ENHANCE_COST = { goldBase: 60, goldExp: 1.6, goldPerItemLevel: 0.05 };
 
 /** 강화 빛 효과 (설계서 10장 강화 빛 효과) */
 export const ENHANCE_GLOW = [

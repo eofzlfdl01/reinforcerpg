@@ -6,6 +6,9 @@ export type ItemGrade = 'normal' | 'rare' | 'unique' | 'set';
  * 유니크 품질: 같은 유니크라도 옵션 수치가 min~max배로 다르다. 품질 = 무작위^curve 라서 대부분 낮고, 완벽(★)은 드물다.
  * 스킬 레벨·직업 스킬·스킬 강화(화살 +2 등) 옵션은 품질과 상관없이 그대로.
  */
+/** 아이템 디자인 종류 수: 장비는 3가지(쇠·청동·검은 강철 + 장식), 장신구는 보석 모양 5가지 */
+export const ITEM_LOOKS = { gear: 3, jewel: 5 };
+
 export const UNIQUE_QUALITY = { min: 0.7, max: 1.3, curve: 2, perfectFrom: 0.95 };
 
 export const GRADES: Record<ItemGrade, { name: string; color: string; colorNum: number }> = {

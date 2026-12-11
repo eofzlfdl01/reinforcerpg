@@ -9,7 +9,7 @@ export type MonsterRank = 'normal' | 'subboss' | 'boss';
 export type Element = 'physical' | 'fire' | 'cold' | 'light' | 'poison';
 export type ProjectileKind = 'arrow' | 'darkBolt' | 'poisonBolt' | 'fireBolt' | 'iceBolt';
 
-export type BossPatternId = 'slam' | 'charge' | 'leapAt' | 'summon' | 'pools' | 'volley' | 'ring' | 'rootLine';
+export type BossPatternId = 'slam' | 'charge' | 'leapAt' | 'summon' | 'pools' | 'volley' | 'ring' | 'rootLine' | 'pull' | 'burrow' | 'blink' | 'breath' | 'meteorRain' | 'eggs';
 
 export interface MonsterData {
   id: MonsterId;
@@ -36,7 +36,7 @@ export interface MonsterData {
   packSize: { min: number; max: number };
   exp: number;
   /** 원거리: 이 거리를 유지하며 투사체를 쏜다 */
-  ranged?: { preferDist: number; projectile: ProjectileKind; speed: number };
+  ranged?: { preferDist: number; projectile: ProjectileKind; speed: number; multi?: number };
   /** 마법형: 가끔 플레이어 발밑에 독 웅덩이 (경고 후 발동) */
   pool?: { chance: number; radius: number; warn: number; duration: number; dpsMul: number };
   /** 소환사: 주기적으로 졸개 소환 */
@@ -47,6 +47,10 @@ export interface MonsterData {
   patterns?: { id: BossPatternId; weight: number }[];
   /** 패턴 사이 쉬는 시간 (초) */
   patternInterval?: number;
+  /** 치유사: 주변 동료 체력 회복 */
+  heal?: { interval: number; pct: number; radius: number };
+  /** 알: after초 뒤 부화 (못 깨면 졸개가 나옴) */
+  hatch?: { after: number; count: number };
 }
 
 const base = {
@@ -177,6 +181,8 @@ export const BOSS_PATTERNS = {
       mummyKing: 'mummy', giantScarab: 'scarab', sandWitch: 'sandArcher', tombLord: 'mummy',
       yetiKing: 'frozenGhoul', frostWolf: 'snowWolf', frostQueen: 'iceArcher', iceHeart: 'frozenCorpse',
       gatekeeper: 'hellGhoul', fireLord: 'imp', demonWitch: 'imp', fallenKing: 'demon', riftLord: 'fleshMass',
+      // 알에서 나오는 졸개
+      plagueLord_egg: 'plagueRat', rotMother_egg: 'bogGhoul', fallenKing_egg: 'imp',
     } as Record<MonsterId, MonsterId>, count: 3 },
   /** 독 웅덩이 여러 개 */
   pools: { count: 4, spread: 3, radius: 1.5, warn: 1.0, duration: 4, dpsMul: 0.45 },
@@ -186,6 +192,20 @@ export const BOSS_PATTERNS = {
   ring: { count: 14, projectile: 'darkBolt' as ProjectileKind, speed: 6 },
   /** 땅에서 뿌리가 솟는 직선 연쇄 */
   rootLine: { count: 8, spacing: 1.4, radius: 1.1, warn: 0.75, step: 0.08, damageMul: 1.6 },
+  /** 끌어당기기 (갈고리·혀·붕대): 직선에 맞으면 보스 앞으로 끌려감 */
+  pull: { length: 8, width: 1.2, warn: 0.75, damageMul: 1.2 },
+  /** 땅속으로 사라졌다가 발밑에서 솟구침 */
+  burrow: { radius: 2.2, warn: 1.2, damageMul: 2.0 },
+  /** 순간이동 후 부채꼴 투사체 */
+  blink: { dist: 4.5, warn: 0.45 },
+  /** 부채꼴 숨결 (냉기면 느려짐) */
+  breath: { length: 6, spreadDeg: 60, warn: 0.8, damageMul: 1.5, slowPct: 40, slowDur: 2.5 },
+  /** 하늘에서 떨어지는 바위·운석 여러 개 */
+  meteorRain: { count: 6, spread: 4, radius: 1.4, warn: 0.9, step: 0.18, damageMul: 1.5 },
+  /** 알 낳기: 일정 시간 안에 못 깨면 부화 */
+  eggs: { count: 3, dist: 2.5, warn: 0.6 },
+  /** 체력 이 비율 아래로 떨어지면 격노 (2페이즈): 빨라지고 패턴 간격 짧아짐 */
+  enrage: { hpPct: 0.5, speedMul: 1.25, patternMul: 0.6 },
 };
 
 export const PROJECTILES: Record<ProjectileKind, { texture: string; radius: number; glow: number; life: number }> = {
@@ -271,3 +291,48 @@ const ADD: MonsterData[] = [
 ];
 
 for (const m of ADD) MONSTERS[m.id] = m;
+
+// ───────────────────────── 알 · 보스 차별화 (유저 결정) ─────────────────────────
+// 장마다 새로 배우는 패턴이 하나씩 쌓인다: 1장 끌어당기기·순간이동 → 2장 잠수·알 → 3장 땅속 기습·바위비 → 4장 숨결 → 5장 종합.
+// 모든 준보스·보스는 체력 50% 아래에서 격노(2페이즈).
+
+MONSTERS.egg = {
+  ...MONSTERS.bloater, id: 'egg', name: '알', archetype: 'tank', texture: MONSTERS.bloater.texture, scale: 0.6, tint: 0xd8d0a0,
+  hp: 40, defense: 4, damage: { min: 0, max: 0 }, moveSpeed: 0, wanderSpeedMul: 0, attackRange: 0, attackInterval: 99, aggroRange: 0,
+  exp: 4, packSize: { min: 1, max: 1 }, knockbackResist: 1, deathBurst: undefined, hatch: { after: 6, count: 2 },
+};
+
+const BOSS_TUNING: Record<MonsterId, Partial<MonsterData>> = {
+  // 1장 숲 — 입문
+  butcher: { hp: 360, damage: { min: 10, max: 16 }, patterns: [{ id: 'charge', weight: 3 }, { id: 'pull', weight: 3 }, { id: 'slam', weight: 2 }] },
+  wolfLord: { hp: 300, damage: { min: 8, max: 13 }, patterns: [{ id: 'leapAt', weight: 3 }, { id: 'summon', weight: 3 }, { id: 'slam', weight: 1 }] },
+  witch: { hp: 260, patterns: [{ id: 'blink', weight: 3 }, { id: 'volley', weight: 3 }, { id: 'summon', weight: 2 }, { id: 'pools', weight: 1 }] },
+  forestHorror: { hp: 900, damage: { min: 13, max: 20 }, patternInterval: 3.2, patterns: [{ id: 'rootLine', weight: 3 }, { id: 'pools', weight: 2 }, { id: 'slam', weight: 2 }, { id: 'summon', weight: 2 }] },
+  // 2장 늪 — 잠수·알
+  giantToad: { hp: 380, patterns: [{ id: 'pull', weight: 3 }, { id: 'leapAt', weight: 2 }, { id: 'pools', weight: 2 }] },
+  plagueLord: { hp: 400, patterns: [{ id: 'charge', weight: 2 }, { id: 'pools', weight: 2 }, { id: 'eggs', weight: 2 }] },
+  swampQueen: { hp: 300, patterns: [{ id: 'burrow', weight: 3 }, { id: 'volley', weight: 2 }, { id: 'pools', weight: 2 }] },
+  rotMother: { hp: 1100, damage: { min: 14, max: 22 }, patternInterval: 2.9, patterns: [{ id: 'eggs', weight: 3 }, { id: 'pools', weight: 2 }, { id: 'volley', weight: 2 }, { id: 'ring', weight: 1 }, { id: 'slam', weight: 1 }] },
+  // 3장 사막 — 기습·바위비
+  mummyKing: { hp: 420, patterns: [{ id: 'pull', weight: 3 }, { id: 'slam', weight: 2 }, { id: 'summon', weight: 2 }, { id: 'ring', weight: 1 }] },
+  giantScarab: { hp: 360, patterns: [{ id: 'burrow', weight: 3 }, { id: 'leapAt', weight: 2 }, { id: 'summon', weight: 2 }] },
+  sandWitch: { hp: 320, patterns: [{ id: 'blink', weight: 3 }, { id: 'meteorRain', weight: 2 }, { id: 'ring', weight: 2 }] },
+  tombLord: { hp: 1250, damage: { min: 15, max: 24 }, patternInterval: 2.8, patterns: [{ id: 'burrow', weight: 2 }, { id: 'ring', weight: 2 }, { id: 'rootLine', weight: 2 }, { id: 'meteorRain', weight: 2 }, { id: 'summon', weight: 1 }] },
+  // 4장 설원 — 숨결·빙결
+  yetiKing: { hp: 460, damage: { min: 12, max: 19 }, patterns: [{ id: 'meteorRain', weight: 3 }, { id: 'slam', weight: 2 }, { id: 'charge', weight: 2 }] },
+  frostWolf: { hp: 380, patterns: [{ id: 'breath', weight: 3 }, { id: 'leapAt', weight: 2 }, { id: 'summon', weight: 2 }] },
+  frostQueen: { hp: 340, patterns: [{ id: 'blink', weight: 2 }, { id: 'ring', weight: 2 }, { id: 'breath', weight: 2 }, { id: 'volley', weight: 1 }] },
+  iceHeart: { hp: 1400, damage: { min: 16, max: 25 }, patternInterval: 2.7, patterns: [{ id: 'breath', weight: 3 }, { id: 'rootLine', weight: 2 }, { id: 'ring', weight: 2 }, { id: 'meteorRain', weight: 2 }] },
+  // 5장 지옥 — 종합
+  gatekeeper: { hp: 520, damage: { min: 13, max: 20 }, patterns: [{ id: 'charge', weight: 2 }, { id: 'slam', weight: 2 }, { id: 'pull', weight: 2 }, { id: 'summon', weight: 1 }] },
+  fireLord: { hp: 420, patterns: [{ id: 'charge', weight: 3 }, { id: 'meteorRain', weight: 2 }, { id: 'leapAt', weight: 2 }] },
+  demonWitch: { hp: 380, patterns: [{ id: 'blink', weight: 3 }, { id: 'ring', weight: 2 }, { id: 'volley', weight: 2 }, { id: 'summon', weight: 2 }] },
+  fallenKing: { hp: 1600, damage: { min: 18, max: 28 }, patternInterval: 2.6, patterns: [{ id: 'meteorRain', weight: 2 }, { id: 'charge', weight: 2 }, { id: 'ring', weight: 2 }, { id: 'rootLine', weight: 1 }, { id: 'eggs', weight: 1 }, { id: 'summon', weight: 1 }, { id: 'pull', weight: 1 }] },
+};
+for (const [id, t] of Object.entries(BOSS_TUNING)) if (MONSTERS[id]) Object.assign(MONSTERS[id], t);
+
+// 장별 일반 몹 특색
+if (MONSTERS.bogWitch) MONSTERS.bogWitch.heal = { interval: 4, pct: 0.12, radius: 6 }; // 2장: 동료를 치료하는 마녀 — 먼저 잡아야 함
+if (MONSTERS.sandPriest) MONSTERS.sandPriest.heal = { interval: 5, pct: 0.1, radius: 6 };
+if (MONSTERS.sandArcher?.ranged) MONSTERS.sandArcher.ranged = { ...MONSTERS.sandArcher.ranged, multi: 3 }; // 3장: 3갈래 화살
+if (MONSTERS.demonArcher?.ranged) MONSTERS.demonArcher.ranged = { ...MONSTERS.demonArcher.ranged, multi: 3 };

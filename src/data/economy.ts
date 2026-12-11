@@ -6,8 +6,8 @@ export const PRICES = {
   townScroll: 60,
   /** (예전 고정가, 안 씀) 초기화 가격은 RESPEC 참고 */
   respec: 5000,
-  /** 아이템을 팔 때 = 가치 × sellRate */
-  sellRate: 0.25,
+  /** 아이템을 팔 때 = 가치 × sellRate (골드가 넘쳐서 0.25 → 0.12, 유저 결정) */
+  sellRate: 0.12,
 };
 
 /** 아이템 가치 = (base + 아이템레벨 × perLevel) × 등급배율 × (1 + 옵션 수 × perAffix) */
@@ -33,9 +33,9 @@ export const SHOP = {
 
 /**
  * 스탯·스킬 초기화 (마을 잡화점). 가격 = base + mul × 레벨^exp (10골드 단위)
- * 예: Lv10 ≈ 3,400 · Lv30 ≈ 16,600 · Lv50 ≈ 35,600 — 골드 소비처 (유저 요청). 각각 처음 1번은 무료.
+ * 예: Lv10 ≈ 6,700 · Lv30 ≈ 33,300 · Lv50 ≈ 71,100 — 골드 소비처 (유저 요청). 각각 처음 1번은 무료.
  */
-export const RESPEC = { base: 200, mul: 100, exp: 1.5 };
+export const RESPEC = { base: 400, mul: 200, exp: 1.5 };
 
 /**
  * 운명의 상자 (도박): 종류만 고르고 골드를 내면 무작위 장비 (아이템 레벨 = 캐릭터 레벨).

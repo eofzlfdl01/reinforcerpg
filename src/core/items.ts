@@ -1,9 +1,10 @@
 // 아이템 생성과 옵션 계산 (설계서 9장). 순수 로직.
 // [ONLINE] 아이템 생성은 서버에서 해야 한다 (복제·조작 방지). uid도 서버가 발급.
 
-import { AFFIXES, AFFIX_TIERS, type AffixDef, type StatKey } from '../data/affixes';
-import { GRADE_RULES, ITEM_BASES, UNIQUE_QUALITY, RARE_PREFIXES, UNIQUE_NAMES, type EquipSlot, type ItemBase, type ItemGrade } from '../data/items';
+import { AFFIXES, AFFIX_TIERS, CLASS_AFFIX_FAVOR, type AffixDef, type StatKey } from '../data/affixes';
+import { GRADE_RULES, ITEM_BASES, ITEM_LOOKS, UNIQUE_QUALITY, RARE_PREFIXES, UNIQUE_NAMES, type EquipSlot, type ItemBase, type ItemGrade } from '../data/items';
 import { SETS } from '../data/sets';
+import type { ClassId } from '../data/classes';
 import { LEARNABLE_SKILLS, SKILLS, type LearnableSkillId } from '../data/skills';
 import { pick, randInt, randRange, weightedPick, type Rng } from './rng';
 
@@ -43,6 +44,8 @@ export interface Item {
   locked?: boolean;
   /** 유니크 품질 0~1 (1 = 완벽) */
   quality?: number;
+  /** 디자인 번호 (같은 종류·단계라도 모양·색이 다름). 유니크는 이름마다 고정 */
+  look?: number;
 }
 
 let uidCounter = 0;
@@ -77,11 +80,14 @@ function poolsForGrade(grade: ItemGrade): Set<string> {
   return new Set(['common', 'rare', 'unique']);
 }
 
-export function rollAffix(def: AffixDef, itemLevel: number, rng: Rng, tier?: number): Affix {
+export function rollAffix(def: AffixDef, itemLevel: number, rng: Rng, tier?: number, favorCls?: ClassId): Affix {
   const t = tier ?? Number(weightedPick(rng, AFFIX_TIERS.dropWeights as Record<string, number>));
   const roll = randRange(rng, def.min, def.max) + def.perLevel * itemLevel;
   const a: Affix = { id: def.id, tier: t, roll };
-  if (def.stat === 'skillLevel') a.skill = pick(rng, LEARNABLE_SKILLS);
+  if (def.stat === 'skillLevel') {
+    const own = favorCls && rng.next() < CLASS_AFFIX_FAVOR ? LEARNABLE_SKILLS.filter((id) => (SKILLS[id].cls ?? 'berserker') === favorCls) : [];
+    a.skill = pick(rng, own.length ? own : LEARNABLE_SKILLS);
+  }
   return a;
 }
 
@@ -95,7 +101,21 @@ export function pickBase(itemLevel: number, rng: Rng, slot?: EquipSlot): ItemBas
   return pick(rng, eligible.filter((b) => b.levelReq === chosenLevel));
 }
 
-export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot?: EquipSlot): Item {
+/** 직업 전용 옵션이면 그 직업 (아니면 null) */
+function affixClass(d: AffixDef): ClassId | null {
+  if (d.stat === 'classSkills') return d.cls ?? 'berserker';
+  if (d.stat === 'skillMod' && d.skill) return (SKILLS[d.skill as LearnableSkillId].cls ?? 'berserker') as ClassId;
+  return null;
+}
+
+/** favorCls: 줍는 캐릭터 직업 (직업 전용 옵션이 그쪽으로 조금 더 붙음) */
+export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot?: EquipSlot, favorCls?: ClassId): Item {
+  const favor = (d: AffixDef, used: Set<string>, pool: AffixDef[]): AffixDef => {
+    const dc = affixClass(d);
+    if (!favorCls || !dc || dc === favorCls || rng.next() >= CLASS_AFFIX_FAVOR) return d;
+    const alt = pool.filter((x) => x.stat === d.stat && affixClass(x) === favorCls && !used.has(x.id));
+    return alt.length ? pickWeighted(alt, rng) : d;
+  };
   // 세트: 세트와 부위를 먼저 고른다 (슬롯이 정해져 있으면 그 슬롯의 세트 부위만)
   let setPiece: { setId: string; name: string; slot: EquipSlot } | null = null;
   if (grade === 'set') {
@@ -113,16 +133,16 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
   // 유니크는 전용 옵션을 최소 1개 보장
   if (grade === 'unique') {
     const uniq = candidates.filter((d) => d.pool === 'unique');
-    const d = pickWeighted(uniq, rng);
-    affixes.push(rollAffix(d, itemLevel, rng));
+    const d = favor(pickWeighted(uniq, rng), used, uniq);
+    affixes.push(rollAffix(d, itemLevel, rng, undefined, favorCls));
     used.add(d.id);
   }
   while (affixes.length < count) {
     const left = candidates.filter((d) => !used.has(d.id));
     if (!left.length) break;
-    const d = pickWeighted(left, rng);
+    const d = favor(pickWeighted(left, rng), used, left);
     used.add(d.id);
-    affixes.push(rollAffix(d, itemLevel, rng));
+    affixes.push(rollAffix(d, itemLevel, rng, undefined, favorCls));
   }
 
   // 유니크 품질: 수치 옵션 전체에 같은 배율
@@ -145,9 +165,17 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
   // 레어 이상은 아이템 레벨에 따라 요구 레벨이 조금 오른다
   const reqLevel = grade === 'normal' ? base.levelReq : Math.max(base.levelReq, Math.floor(itemLevel * 0.8));
 
+  const looks = base.slot === 'amulet' || base.slot === 'ring' ? ITEM_LOOKS.jewel : ITEM_LOOKS.gear;
+  let look = randInt(rng, 0, looks - 1);
+  if (grade === 'unique' || grade === 'set') {
+    let h = 0;
+    for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    look = h % looks;
+  }
   return {
     uid: newUid(rng),
     baseId: base.id,
+    look,
     name,
     grade,
     slot: base.slot,

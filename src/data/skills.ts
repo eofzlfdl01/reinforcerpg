@@ -21,7 +21,7 @@ export type SkillId =
   // 마법사
   | 'fireBolt' | 'fireball' | 'fireWall' | 'meteor'
   | 'frostBolt' | 'iceShard' | 'frostArmor' | 'blizzard'
-  | 'chargedBolt' | 'chainLightning' | 'teleport' | 'thunderStorm'
+  | 'chargedBolt' | 'arcanePower' | 'chainLightning' | 'teleport' | 'thunderStorm'
   // 궁수
   | 'aimedShot' | 'multishot' | 'pierceShot' | 'arrowRain'
   | 'fireArrow' | 'coldArrow' | 'explosiveArrow'
@@ -170,10 +170,11 @@ const BERSERKER_SKILLS: Record<string, SkillDef> = {
     desc: '켜두는 동안 공격 속도·이동 속도·강타 확률이 오른다. 대신 모든 스킬의 마나 소모가 늘어난다. 다시 누르면 꺼진다.',
     mana: { base: 0 },
     params: {
-      manaCostPct: { base: 30 },
-      atkSpd: { base: 20, perLevel: 2 },
+      manaCostPct: { base: 15 },
+      upkeepPct: { base: 1.2 },
+      atkSpd: { base: 10, perLevel: 0.5 },
       moveSpd: { base: 10, perLevel: 0.5 },
-      crushing: { base: 5, perLevel: 0.5, at: { 10: 5, 20: 5 } },
+      crushing: { base: 8, perLevel: 0.8, at: { 10: 5, 20: 5 } },
     },
     milestones: { 10: '강타 확률 +5%', 20: '강타 확률 +5% 추가' },
   },
@@ -184,8 +185,9 @@ const BERSERKER_SKILLS: Record<string, SkillDef> = {
     desc: '켜두는 동안 주는 피해가 늘어난다. 대신 모든 스킬의 마나 소모가 늘어난다. 다시 누르면 꺼진다.',
     mana: { base: 0 },
     params: {
-      manaCostPct: { base: 20 },
-      dmgPct: { base: 15, perLevel: 3, at: { 5: 5, 10: 10, 15: 10, 20: 15 } },
+      manaCostPct: { base: 10 },
+      upkeepPct: { base: 1.0 },
+      dmgPct: { base: 12, perLevel: 1.6, at: { 5: 3, 10: 5, 15: 5, 20: 6 } },
     },
     milestones: { 5: '피해 +5%', 10: '피해 +10%', 15: '피해 +10%', 20: '피해 +15%' },
   },
@@ -262,6 +264,53 @@ export const LEARNABLE_SKILLS = Object.keys(SKILLS) as LearnableSkillId[];
 
 export function skillClass(id: LearnableSkillId): ClassId {
   return SKILLS[id].cls ?? 'berserker';
+}
+
+/**
+ * 시너지 (유저 결정): 다른 스킬에 "직접 찍은" 레벨 1당 이 스킬 피해 +pct%. 아이템 +스킬은 안 셈.
+ * 한 스킬만 몰빵하지 않고 트리 전체에 포인트를 나누게 하려는 장치.
+ */
+export const SYNERGIES: Partial<Record<LearnableSkillId, { from: LearnableSkillId; pct: number }[]>> = {
+  // 광전사
+  smash: [{ from: 'leapSlam', pct: 4 }, { from: 'warRoar', pct: 3 }],
+  doubleStrike: [{ from: 'smash', pct: 3 }],
+  whirlwind: [{ from: 'doubleStrike', pct: 4 }, { from: 'smash', pct: 2 }],
+  leapSlam: [{ from: 'leap', pct: 5 }, { from: 'earthquake', pct: 3 }],
+  earthquake: [{ from: 'leapSlam', pct: 4 }, { from: 'smash', pct: 2 }],
+  warRoar: [{ from: 'battleCry', pct: 4 }, { from: 'terror', pct: 3 }],
+  // 수호기사
+  shieldBash: [{ from: 'shieldCharge', pct: 4 }],
+  shieldCharge: [{ from: 'shieldBash', pct: 4 }],
+  holyFireAura: [{ from: 'justiceStrike', pct: 3 }, { from: 'divineWrath', pct: 3 }],
+  justiceStrike: [{ from: 'shieldBash', pct: 3 }, { from: 'judgmentHammer', pct: 3 }],
+  judgmentHammer: [{ from: 'justiceStrike', pct: 4 }, { from: 'holyFireAura', pct: 2 }],
+  divineWrath: [{ from: 'judgmentHammer', pct: 4 }, { from: 'holyFireAura', pct: 2 }],
+  // 마법사
+  fireBolt: [{ from: 'fireball', pct: 4 }],
+  fireball: [{ from: 'fireBolt', pct: 5 }, { from: 'meteor', pct: 3 }],
+  fireWall: [{ from: 'fireball', pct: 4 }, { from: 'fireBolt', pct: 2 }],
+  meteor: [{ from: 'fireball', pct: 4 }, { from: 'fireWall', pct: 3 }],
+  frostBolt: [{ from: 'iceShard', pct: 4 }],
+  iceShard: [{ from: 'frostBolt', pct: 5 }, { from: 'blizzard', pct: 2 }],
+  blizzard: [{ from: 'frostBolt', pct: 4 }, { from: 'iceShard', pct: 4 }],
+  chargedBolt: [{ from: 'chainLightning', pct: 4 }],
+  chainLightning: [{ from: 'chargedBolt', pct: 5 }, { from: 'thunderStorm', pct: 3 }],
+  thunderStorm: [{ from: 'chainLightning', pct: 4 }, { from: 'chargedBolt', pct: 2 }],
+  // 궁수
+  aimedShot: [{ from: 'pierceShot', pct: 4 }],
+  multishot: [{ from: 'aimedShot', pct: 3 }, { from: 'arrowRain', pct: 2 }],
+  pierceShot: [{ from: 'aimedShot', pct: 4 }],
+  arrowRain: [{ from: 'multishot', pct: 4 }, { from: 'pierceShot', pct: 2 }],
+  fireArrow: [{ from: 'explosiveArrow', pct: 4 }],
+  coldArrow: [{ from: 'fireArrow', pct: 4 }],
+  explosiveArrow: [{ from: 'fireArrow', pct: 5 }, { from: 'trap', pct: 3 }],
+  trap: [{ from: 'explosiveArrow', pct: 4 }],
+};
+
+/** 켜두기 스킬(버프·오라)은 스킬 칸이 아니라 버프 버튼에 나온다 */
+export function isToggleSkill(id: LearnableSkillId): boolean {
+  const k = SKILLS[id].kind;
+  return k === 'buff' || k === 'aura';
 }
 
 export function classSkills(cls: ClassId): LearnableSkillId[] {

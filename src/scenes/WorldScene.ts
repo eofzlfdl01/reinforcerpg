@@ -4,7 +4,7 @@
 import Phaser from 'phaser';
 import { sfx } from '../audio/sfx';
 import { ACT_COUNT, AREAS, ESSENCE_IDS, WAYPOINTS, type AreaId, type FieldAreaData, type NpcData, type TownAreaData } from '../data/areas';
-import { ACT_LEVELS, DIFFICULTY } from '../data/difficulty';
+import { ACT_LEVELS, ACT_MUL, DIFFICULTY } from '../data/difficulty';
 import { ELITE, ELITE_AFFIXES } from '../data/elites';
 import { THEMES } from '../data/themes';
 import { CAMERA, FOG, LIGHTING, TOWN } from '../data/display';
@@ -25,7 +25,7 @@ import { FlowField } from '../core/flowfield';
 import { generateItem, type Item } from '../core/items';
 import { generateFieldMap, generateTownMap, type FieldMap } from '../core/mapgen';
 import { mathRng, randInt, randRange, SeededRng } from '../core/rng';
-import { skillValues, type SkillValues } from '../core/skillcalc';
+import { applySynergy, skillValues, synergyPct, type SkillValues } from '../core/skillcalc';
 import { Spawner } from '../core/spawner';
 import { pickSpawnPoints, pickSpotInClock, reachableFrom, type Avoid, type Clock } from '../core/placement';
 import { deriveStats, skillLevelOf, type Buffs, type DerivedStats } from '../core/stats';
@@ -119,6 +119,9 @@ export class WorldScene extends Phaser.Scene {
   private glowPools: { sx: number; sy: number }[] = [];
   /** 저주: 받는 피해 증가 */
   private curseT = 0;
+  /** 냉기에 맞으면 잠깐 느려짐 */
+  chillT = 0;
+  chillPct = 0;
   private cursePct = 0;
 
   private hitstopT = 0;
@@ -458,7 +461,9 @@ export class WorldScene extends Phaser.Scene {
               ? { defPct: v.defPct, blockPct: v.blockPct }
               : id === 'frostArmor'
                 ? { defPct: v.defPct }
-                : { atkSpdPct: v.atkSpd, crushingPct: v.crushing };
+                : id === 'arcanePower'
+                  ? { magPct: v.magPct }
+                  : { atkSpdPct: v.atkSpd, moveSpdPct: v.moveSpd ?? 0, crushingPct: v.crushing };
       ab.manaCostPct = v.manaCostPct;
     }
     for (const ab of this.buffs.values()) {
@@ -468,6 +473,7 @@ export class WorldScene extends Phaser.Scene {
       b.crushingPct += ab.values.crushingPct ?? 0;
       if (ab.values.defPct) b.defPct = (b.defPct ?? 0) + ab.values.defPct;
       if (ab.values.blockPct) b.blockPct = (b.blockPct ?? 0) + ab.values.blockPct;
+      if (ab.values.magPct) b.magPct = (b.magPct ?? 0) + ab.values.magPct;
     }
     return b;
   }
@@ -482,19 +488,20 @@ export class WorldScene extends Phaser.Scene {
     // 장비가 바뀌면 강화 빛 효과 갱신
     const eq = this.character.equipment;
     const armorEnh = (['armor', 'helm', 'gloves', 'boots', 'belt', 'offhand'] as const).map((k) => eq[k]?.enhance ?? 0).join(',');
-    const key = `${eq.weapon?.uid ?? ''}:${eq.weapon?.enhance ?? 0}:${armorEnh}:${eq.offhand?.uid ?? ''}`;
+    const key = `${eq.weapon?.uid ?? ''}:${eq.weapon?.enhance ?? 0}:${armorEnh}:${eq.offhand?.uid ?? ''}:${eq.offhand?.enhance ?? 0}`;
     if (key !== this.equipKey) {
       this.equipKey = key;
       // 손에 든 무기·방패 그림
       let wKey: string | null = null;
       {
         const baseId = eq.weapon?.baseId ?? CLASSES[this.character.className].defaultWeapon;
-        wKey = `wpn_${baseId}`;
-        if (!this.textures.exists(wKey)) this.textures.addCanvas(wKey, weaponCanvas(baseId));
+        const look = eq.weapon?.look ?? 0;
+        wKey = `wpn_${baseId}_${look}`;
+        if (!this.textures.exists(wKey)) this.textures.addCanvas(wKey, weaponCanvas(baseId, look));
       }
       let sKey: string | null = null;
       if (eq.offhand) {
-        sKey = `shd_${eq.offhand.baseId}_${eq.offhand.grade}`;
+        sKey = `shd_${eq.offhand.baseId}_${eq.offhand.grade}_${eq.offhand.look ?? 0}`;
         if (!this.textures.exists(sKey)) this.textures.addCanvas(sKey, itemIcon(eq.offhand));
       }
       const twoH = eq.weapon ? !!eq.weapon.twoHanded : this.character.className === 'mage' || this.character.className === 'archer';
@@ -520,7 +527,7 @@ export class WorldScene extends Phaser.Scene {
   skill(id: LearnableSkillId): SkillValues | null {
     const lv = this.skillLevel(id);
     if (lv <= 0) return null;
-    const v = skillValues(id, lv, this.stats.skillMods);
+    const v = applySynergy(skillValues(id, lv, this.stats.skillMods), synergyPct(id, this.character.skills));
     // 켜둔 버프만큼 마나 소모 증가
     let pct = 0;
     for (const ab of this.buffs.values()) pct += ab.manaCostPct ?? 0;
@@ -554,7 +561,7 @@ export class WorldScene extends Phaser.Scene {
         return self.character.slots;
       },
       get moveSpeed() {
-        return self.stats.moveSpeed;
+        return self.stats.moveSpeed * (self.chillT > 0 ? 1 - self.chillPct / 100 : 1);
       },
       get attacksPerSec() {
         return self.stats.attacksPerSec;
@@ -589,6 +596,27 @@ export class WorldScene extends Phaser.Scene {
       onRangedAttack: (m) => this.onRangedAttack(m),
       onSummon: (m) => this.summonMinions(m, m.data.summon?.id ?? 'skeleton', m.data.summon?.count ?? 2, m.data.summon?.max ?? 5),
       onPattern: (m, id) => this.onPattern(m, id),
+      onEnrage: (m) => {
+        const { sx, sy } = m.screenPos();
+        this.effects.shockwave(sx, sy, 3.5, 0xff3020, 0.6);
+        this.cameras.main.shake(250, 0.006);
+        sfx.bossRoar();
+        this.toast(`${m.data.name} 격노!`, '#ff5040');
+      },
+      onHeal: (m) => {
+        let any = false;
+        for (const o of this.monsters) {
+          if (!o.alive || o === m || o.hp >= o.maxHp || Math.hypot(o.x - m.x, o.y - m.y) > m.data.heal!.radius) continue;
+          o.hp = Math.min(o.maxHp, o.hp + o.maxHp * m.data.heal!.pct);
+          const p = o.screenPos();
+          this.effects.shockwave(p.sx, p.sy, 0.8, 0x60ff80, 0.4);
+          any = true;
+        }
+        if (any) {
+          const p = m.screenPos();
+          this.effects.shockwave(p.sx, p.sy, m.data.heal!.radius * 0.6, 0x60ff80, 0.5);
+        }
+      },
       alertPack: (m) => {
         for (const o of this.monsters) {
           if (o !== m && o.alive && o.pointIndex === m.pointIndex && Math.hypot(o.x - m.x, o.y - m.y) < 9) o.alert();
@@ -674,7 +702,8 @@ export class WorldScene extends Phaser.Scene {
   /** 난이도 배율 */
   private diffMods(): SpawnMods {
     const d = DIFFICULTY[this.character.difficulty];
-    return { hpMul: d.hpMul, damageMul: d.damageMul };
+    const a = ACT_MUL[Math.min(ACT_COUNT, this.area.act) - 1] ?? 1;
+    return { hpMul: d.hpMul * a, damageMul: d.damageMul * a };
   }
 
   private zoneLevel(pos: Vec2): number {
@@ -912,6 +941,7 @@ export class WorldScene extends Phaser.Scene {
       case 'holyShield':
       case 'frostArmor':
       case 'focus':
+      case 'arcanePower':
       case 'battleCry':
       case 'frenzy': {
         // 켜기/끄기
@@ -923,7 +953,7 @@ export class WorldScene extends Phaser.Scene {
           const col = id === 'frenzy' ? 0xff2020 : id === 'holyShield' ? 0xfff0a0 : id === 'frostArmor' ? 0x80c8ff : id === 'focus' ? 0x80ff90 : 0xff4030;
           this.effects.shockwave(sx, sy, 2.5, col, 0.5);
           if (id === 'frenzy') this.effects.sparkBurst(sx, sy - 40, 20);
-          this.toast(`${SKILLS[id].name} 켜짐 (스킬 마나 +${Math.round(v.p.manaCostPct)}%)`, '#ff8060');
+          this.toast(`${SKILLS[id].name} 켜짐 (초당 마나 ${((this.player.maxMana * (v.p.upkeepPct ?? 0)) / 100).toFixed(1)} · 스킬 마나 +${Math.round(v.p.manaCostPct)}%)`, '#ff8060');
         }
         break;
       }
@@ -1187,6 +1217,35 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  /** 버프 버튼에서 켜고 끄기 (스킬 칸을 쓰지 않음) */
+  toggleBuff(id: LearnableSkillId): void {
+    if (!this.player.alive || this.skillLevel(id) <= 0) {
+      sfx.denied();
+      return;
+    }
+    this.onInstant(id);
+  }
+
+  /** 켜둔 버프 유지비: 버프마다 초당 최대 마나의 upkeepPct% (2개 켜면 마나가 모자라게) */
+  private tickBuffUpkeep(dt: number): void {
+    if (dt <= 0 || !this.buffs.size || !this.player.alive || this.isTown) return;
+    let cost = 0;
+    let last: LearnableSkillId | null = null;
+    for (const [id, ab] of this.buffs) {
+      if (ab.manaCostPct === undefined) continue;
+      const v = this.skill(id);
+      cost += ((v?.p.upkeepPct ?? 0) * this.player.maxMana) / 100;
+      last = id;
+    }
+    const need = cost * dt;
+    if (this.player.mana >= need) this.player.mana -= need;
+    else if (last) {
+      this.buffs.delete(last);
+      this.toast(`마나가 모자라 ${SKILLS[last].name}이(가) 꺼졌다`, '#6f8cff');
+      this.refreshStats();
+    }
+  }
+
   /** 오라: 마나를 초당 쓰면서 효과 */
   private tickAura(dt: number): void {
     if (!this.aura || dt <= 0) return;
@@ -1341,6 +1400,7 @@ export class WorldScene extends Phaser.Scene {
         playerLevel: c.level,
         rank: m.rank,
         magicFindPct: this.stats.magicFindPct,
+        playerClass: c.className,
         goldFindPct: this.stats.goldFindPct,
         rareMul: DIFFICULTY[c.difficulty].rareMul,
         uniqueMul: DIFFICULTY[c.difficulty].uniqueMul,
@@ -1433,6 +1493,8 @@ export class WorldScene extends Phaser.Scene {
       dmg = Math.max(showNumber ? 1 : 0, raw * (1 - Math.min(75, eff) / 100));
     }
     if (this.curseT > 0) dmg *= 1 + this.cursePct / 100;
+    // 냉기 피해는 잠깐 느리게 (4장 특색)
+    if (element === 'cold' && dmg > 0) this.chillPlayer(25, 1.2);
     const died = p.takeDamage(dmg);
     if (showNumber) {
       const { sx, sy } = p.screenPos();
@@ -1444,6 +1506,11 @@ export class WorldScene extends Phaser.Scene {
       this.cameras.main.shake(s.duration, s.intensity);
     }
     if (died) this.onPlayerDeath();
+  }
+
+  chillPlayer(pct: number, dur: number): void {
+    if (pct >= this.chillPct || this.chillT <= 0) this.chillPct = pct;
+    this.chillT = Math.max(this.chillT, dur);
   }
 
   private onPlayerDeath(): void {
@@ -1488,7 +1555,13 @@ export class WorldScene extends Phaser.Scene {
     }
     if (!d.ranged) return;
     const dir = normalize(p.x - m.x, p.y - m.y);
-    this.hazards.shoot(m.x + dir.x * 0.5, m.y + dir.y * 0.5, dir, d.ranged.projectile, d.ranged.speed, randRange(this.rng, m.damageMin, m.damageMax), m.element);
+    const n = d.ranged.multi ?? 1;
+    const base = Math.atan2(dir.y, dir.x);
+    for (let k = 0; k < n; k++) {
+      const a = base + (n > 1 ? (k - (n - 1) / 2) * 0.22 : 0);
+      const dd = { x: Math.cos(a), y: Math.sin(a) };
+      this.hazards.shoot(m.x + dd.x * 0.5, m.y + dd.y * 0.5, dd, d.ranged.projectile, d.ranged.speed, randRange(this.rng, m.damageMin, m.damageMax) * (n > 1 ? 0.7 : 1), m.element);
+    }
     sfx.swing();
   }
 
@@ -1605,6 +1678,132 @@ export class WorldScene extends Phaser.Scene {
           sfx.shout();
         }, 0xa050ff);
         return { duration: 1 };
+      }
+      case 'pull': {
+        const c = P.pull;
+        const dir = normalize(p.x - m.x, p.y - m.y);
+        const circles = [];
+        for (let d = 1; d <= c.length; d += 1) {
+          if (!isWalkable(this.map, m.x + dir.x * d, m.y + dir.y * d)) break;
+          circles.push({ x: m.x + dir.x * d, y: m.y + dir.y * d, r: c.width / 2 + 0.15 });
+        }
+        this.hazards.telegraph(circles, c.warn, () => {
+          sfx.swing();
+          const t = Math.max(0, Math.min(c.length, (p.x - m.x) * dir.x + (p.y - m.y) * dir.y));
+          if (this.playerInside(m.x + dir.x * t, m.y + dir.y * t, c.width / 2 + 0.3) && !p.isAirborne) {
+            this.damagePlayer(this.patternDamage(m, c.damageMul), 'physical', m.level);
+            const tx = m.x + dir.x * 1.6;
+            const ty = m.y + dir.y * 1.6;
+            if (isWalkable(this.map, tx, ty)) {
+              this.effects.lightning(isoX(m.x, m.y), isoY(m.x, m.y) - 40, isoX(p.x, p.y), isoY(p.x, p.y) - 40, 0xc0a080);
+              p.x = tx;
+              p.y = ty;
+            }
+          }
+        }, 0xc0a060);
+        return { duration: c.warn + 0.4 };
+      }
+      case 'burrow': {
+        const c = P.burrow;
+        const tx = p.x;
+        const ty = p.y;
+        m.hide(c.warn);
+        this.effects.dustBurst(isoX(m.x, m.y), isoY(m.x, m.y), 16);
+        this.hazards.telegraph([{ x: tx, y: ty, r: c.radius }], c.warn, () => {
+          boom(tx, ty, c.radius, 0xc09060);
+          if (this.playerInside(tx, ty, c.radius)) this.damagePlayer(this.patternDamage(m, c.damageMul), el === 'physical' ? 'physical' : el, m.level);
+        }, 0xc09060);
+        return { duration: c.warn + 0.4, motion: { fx: m.x, fy: m.y, tx, ty, delay: c.warn - 0.15, dur: 0.15, t: 0, arc: false } };
+      }
+      case 'blink': {
+        const c = P.blink;
+        let tx = m.x;
+        let ty = m.y;
+        for (let k = 0; k < 10; k++) {
+          const a = randRange(this.rng, 0, Math.PI * 2);
+          const x = p.x + Math.cos(a) * c.dist;
+          const y = p.y + Math.sin(a) * c.dist;
+          if (isWalkable(this.map, x, y)) {
+            tx = x;
+            ty = y;
+            break;
+          }
+        }
+        this.effects.shockwave(isoX(m.x, m.y), isoY(m.x, m.y), 1.2, 0xa060ff, 0.3);
+        this.hazards.telegraph([{ x: tx, y: ty, r: 0.9 }], c.warn, () => {
+          sfx.portal();
+          this.effects.shockwave(isoX(tx, ty), isoY(tx, ty), 1.4, 0xa060ff, 0.35);
+          this.scheduled.push({
+            t: 0.25,
+            run: () => {
+              const v = P.volley;
+              const base = Math.atan2(p.y - ty, p.x - tx);
+              const spread = (v.spreadDeg * Math.PI) / 180;
+              for (let i = 0; i < v.count; i++) {
+                const a = base - spread / 2 + (spread * i) / (v.count - 1);
+                this.hazards.shoot(tx, ty, { x: Math.cos(a), y: Math.sin(a) }, el === 'cold' ? 'iceBolt' : el === 'fire' ? 'fireBolt' : 'darkBolt', v.speed, this.patternDamage(m, 0.7), el);
+              }
+            },
+          });
+        }, 0xa060ff);
+        return { duration: c.warn + 0.6, motion: { fx: m.x, fy: m.y, tx, ty, delay: c.warn - 0.05, dur: 0.05, t: 0, arc: false } };
+      }
+      case 'breath': {
+        const c = P.breath;
+        const base = Math.atan2(p.y - m.y, p.x - m.x);
+        const spread = (c.spreadDeg * Math.PI) / 180;
+        const circles: { x: number; y: number; r: number }[] = [];
+        for (let r = 0; r < 3; r++) {
+          const a = base - spread / 2 + (spread * r) / 2;
+          for (let d = 1.2; d <= c.length; d += 1.2) circles.push({ x: m.x + Math.cos(a) * d, y: m.y + Math.sin(a) * d, r: 0.55 + d * 0.12 });
+        }
+        const color = el === 'cold' ? 0x80c8ff : el === 'fire' ? 0xff7020 : 0x90e050;
+        this.hazards.telegraph(circles, c.warn, () => {
+          sfx.cast(el === 'cold' ? 'cold' : 'fire');
+          for (const ci of circles) this.effects.shockwave(isoX(ci.x, ci.y), isoY(ci.x, ci.y), ci.r, color, 0.3);
+          if (circles.some((ci) => this.playerInside(ci.x, ci.y, ci.r))) {
+            this.damagePlayer(this.patternDamage(m, c.damageMul), el === 'physical' ? 'cold' : el, m.level);
+            if (el === 'cold') this.chillPlayer(c.slowPct, c.slowDur);
+          }
+        }, color);
+        return { duration: c.warn + 0.4 };
+      }
+      case 'meteorRain': {
+        const c = P.meteorRain;
+        const color = el === 'cold' ? 0x90c8ff : el === 'fire' ? 0xff6020 : 0xc0a070;
+        for (let k = 0; k < c.count; k++) {
+          const a = randRange(this.rng, 0, Math.PI * 2);
+          const d = k === 0 ? 0 : randRange(this.rng, 0.8, c.spread);
+          const x = p.x + Math.cos(a) * d;
+          const y = p.y + Math.sin(a) * d;
+          this.hazards.telegraph([{ x, y, r: c.radius }], c.warn + k * c.step, () => {
+            boom(x, y, c.radius, color);
+            if (this.playerInside(x, y, c.radius)) this.damagePlayer(this.patternDamage(m, c.damageMul), el === 'physical' ? 'physical' : el, m.level);
+          }, color);
+        }
+        return { duration: 0.9 };
+      }
+      case 'eggs': {
+        const c = P.eggs;
+        const into = (P.summon.minions as Record<string, MonsterId>)[`${m.data.id}_egg`] ?? P.summon.minions[m.data.id] ?? 'ghoul';
+        const spots: Vec2[] = [];
+        for (let k = 0; k < c.count; k++) {
+          const a = (k / c.count) * Math.PI * 2 + randRange(this.rng, -0.4, 0.4);
+          const x = m.x + Math.cos(a) * c.dist;
+          const y = m.y + Math.sin(a) * c.dist;
+          if (isWalkable(this.map, x, y)) spots.push({ x, y });
+        }
+        this.hazards.telegraph(spots.map((s) => ({ ...s, r: 0.8 })), c.warn, () => {
+          sfx.gore();
+          for (const s of spots) {
+            const e = this.getMonster();
+            e.spawn(MONSTERS.egg, s.x, s.y, -1, m.level, this.diffMods());
+            e.summoner = m;
+            e.hatchInto = into;
+          }
+        }, 0xd8d0a0);
+        this.toast('알을 깨지 않으면 부화한다!', '#e0d0a0');
+        return { duration: c.warn + 0.3 };
       }
       case 'rootLine': {
         const c = P.rootLine;
@@ -1985,6 +2184,8 @@ export class WorldScene extends Phaser.Scene {
 
     this.attacks.update(simDt, this.monsters, this.map, (m, spec, from) => this.applySkillHit(m, spec, from), this.lighting);
     this.tickAura(simDt);
+    if (this.chillT > 0) this.chillT -= simDt;
+    this.tickBuffUpkeep(simDt);
     this.hazards.update(simDt, this.map, { x: this.player.x, y: this.player.y, radius: this.player.radius, alive: this.player.alive, invulnerable: this.player.isAirborne }, (dmg, el) => this.onHazardHit(dmg, el), this.lighting);
     this.groundItems.update(dt, this.player.x, this.player.y, this.player.alive, this.lighting, this.pickupHandlers, this.elapsed);
     this.effects.update(dt);
@@ -2039,6 +2240,24 @@ export class WorldScene extends Phaser.Scene {
       }
     }
     for (const m of this.monsters) if (!m.asleep) m.update(simDt, this.monsterWorld);
+    for (const m of this.monsters) {
+      if (!m.alive || !m.data.hatch || m.age < m.data.hatch.after) continue;
+      const into = m.hatchInto ?? 'ghoul';
+      const parent = m.summoner;
+      const n = m.data.hatch.count;
+      const hx = m.x;
+      const hy = m.y;
+      const lvl = m.level;
+      const { sx, sy } = m.screenPos();
+      this.effects.goreBurst(sx, sy - 10, 12);
+      m.release();
+      for (let k = 0; k < n; k++) {
+        const s = this.getMonster();
+        s.spawn(MONSTERS[into], hx + randRange(this.rng, -0.6, 0.6), hy + randRange(this.rng, -0.6, 0.6), -1, lvl, this.diffMods());
+        s.summoner = parent;
+        s.alert();
+      }
+    }
     if (simDt > 0) this.separateBodies();
 
     this.spawnCheckT -= dt;

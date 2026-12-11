@@ -5,7 +5,7 @@
 
 import Phaser from 'phaser';
 import { FEEL } from '../data/feel';
-import { MONSTER_SCALING, type BossPatternId, type Element, type MonsterData } from '../data/monsters';
+import { MONSTER_SCALING, BOSS_PATTERNS, type BossPatternId, type Element, type MonsterData, type MonsterId } from '../data/monsters';
 import type { EliteAffix } from '../data/elites';
 import { moveWithCollision, type Grid } from '../core/collision';
 import type { FlowField } from '../core/flowfield';
@@ -55,6 +55,10 @@ export interface MonsterWorld {
   onSummon(m: Monster): void;
   /** 준보스·보스 패턴 시작. 걸리는 시간과 (있다면) 이동을 돌려준다 */
   onPattern(m: Monster, id: BossPatternId): { duration: number; motion?: PatternMotion };
+  /** 격노 (체력 50% 아래, 준보스·보스 한 번) */
+  onEnrage(m: Monster): void;
+  /** 치유사가 동료를 치료 */
+  onHeal(m: Monster): void;
   alertPack(m: Monster): void;
 }
 
@@ -96,6 +100,14 @@ export class Monster implements Targetable {
   private wander: Vec2 | null = null;
   private attackCd = 0;
   private summonT = 0;
+  private healT = 0;
+  private hiddenT = 0;
+  private patternMul = 1;
+  enraged = false;
+  /** 생긴 뒤 지난 시간 (알 부화) */
+  age = 0;
+  /** 알: 부화하면 나올 몹 */
+  hatchInto: MonsterId | null = null;
   private patternT = 0;
   private motion: PatternMotion | null = null;
   private kbx = 0;
@@ -164,6 +176,12 @@ export class Monster implements Targetable {
     this.wander = null;
     this.attackCd = 0;
     this.summonT = data.summon ? data.summon.interval * 0.3 : 0;
+    this.healT = data.heal ? data.heal.interval * 0.5 : 0;
+    this.hiddenT = 0;
+    this.patternMul = 1;
+    this.enraged = false;
+    this.age = 0;
+    this.hatchInto = null;
     this.patternT = (data.patternInterval ?? 3) * 0.6;
     this.motion = null;
     this.kbx = this.kby = 0;
@@ -184,6 +202,11 @@ export class Monster implements Targetable {
   private applyBaseTint(): void {
     if (this.data.tint) this.body.setTint(this.data.tint);
     else this.body.clearTint();
+  }
+
+  /** 잠깐 거의 안 보이게 (땅속 잠행) */
+  hide(t: number): void {
+    this.hiddenT = t;
   }
 
   takeHit(amount: number, kbDir: Vec2, kbSpeed: number, stun: number): boolean {
@@ -258,7 +281,26 @@ export class Monster implements Targetable {
       return;
     }
 
-    if (this.body.alpha < 1) this.body.setAlpha(Math.min(1, this.body.alpha + dt * 2));
+    this.age += dt;
+    if (this.hiddenT > 0) {
+      this.hiddenT -= dt;
+      this.body.setAlpha(0.12);
+    } else if (this.body.alpha < 1) this.body.setAlpha(Math.min(1, this.body.alpha + dt * 2));
+    // 격노 (2페이즈)
+    if (!this.enraged && this.data.rank !== 'normal' && this.data.patterns && this.hp < this.maxHp * BOSS_PATTERNS.enrage.hpPct) {
+      this.enraged = true;
+      this.speedMul *= BOSS_PATTERNS.enrage.speedMul;
+      this.patternMul = BOSS_PATTERNS.enrage.patternMul;
+      this.patternT = Math.min(this.patternT, 0.8);
+      w.onEnrage(this);
+    }
+    if (this.data.heal) {
+      this.healT -= dt;
+      if (this.healT <= 0 && this.state !== 'idle') {
+        this.healT = this.data.heal.interval;
+        w.onHeal(this);
+      }
+    }
     this.flashT -= dt;
     this.attackCd -= dt;
     this.stateT -= dt;
@@ -444,7 +486,7 @@ export class Monster implements Targetable {
     this.state = 'pattern';
     this.stateT = res.duration;
     this.motion = res.motion ?? null;
-    this.patternT = this.data.patternInterval ?? 3;
+    this.patternT = (this.data.patternInterval ?? 3) * this.patternMul;
     const sd = worldDirToScreen(w.player.x - this.x, w.player.y - this.y);
     if (Math.abs(sd.x) > 0.1) this.facingLeft = sd.x < 0;
   }
@@ -522,6 +564,7 @@ export class Monster implements Targetable {
       .setScale(s, s * scaleY);
     if (this.flashT > 0) this.body.setTintFill(0xffffff);
     else if (this.slowT > 0) this.body.setTint(0x80b8ff);
+    else if (this.enraged) this.body.setTint(0xff7060);
     else this.applyBaseTint();
 
     // 일반 몹만 머리 위 체력바 (준보스·보스는 화면 위 큰 체력바)

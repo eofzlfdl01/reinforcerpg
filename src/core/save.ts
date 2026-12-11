@@ -3,6 +3,7 @@
 
 import { STASH_SIZE } from '../data/economy';
 import { AFFIXES } from '../data/affixes';
+import { SKILLS, isToggleSkill } from '../data/skills';
 import { createCharacter, type Character } from './character';
 import type { Item } from './items';
 
@@ -68,6 +69,8 @@ function normalizeCharacter(c: Character): Character {
     merged.inventory = inv;
   }
   merged.inventory = merged.inventory.map(cleanItem);
+  // 켜두기 스킬(버프·오라)은 이제 스킬 칸 대신 버프 버튼에 나온다
+  merged.slots = (merged.slots ?? [null, null, null, null]).map((id) => (id && SKILLS[id] && !isToggleSkill(id) ? id : null));
   for (const k of Object.keys(merged.equipment) as (keyof Character['equipment'])[]) merged.equipment[k] = cleanItem(merged.equipment[k]);
   return merged;
 }

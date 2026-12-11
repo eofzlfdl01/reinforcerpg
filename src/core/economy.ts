@@ -3,6 +3,7 @@
 
 import { GAMBLE, ITEM_VALUE, PRICES, RESPEC, SHOP } from '../data/economy';
 import type { ItemGrade } from '../data/items';
+import type { ClassId } from '../data/classes';
 import { generateItem, type Item } from './items';
 import { randInt, weightedPick, type Rng } from './rng';
 
@@ -36,11 +37,11 @@ export function gamblePrice(level: number): number {
 }
 
 /** 운명의 상자: 고른 종류 안에서 무작위 부위·등급 */
-export function gamble(kind: GambleKind, level: number, rng: Rng): Item {
+export function gamble(kind: GambleKind, level: number, rng: Rng, cls?: ClassId): Item {
   const slots = GAMBLE.kinds[kind].slots;
   const slot = slots[randInt(rng, 0, slots.length - 1)];
   const grade = weightedPick(rng, GAMBLE.gradeWeights as unknown as Record<ItemGrade, number>);
-  return generateItem(level, grade, rng, slot);
+  return generateItem(level, grade, rng, slot, cls);
 }
 
 /** 무기점(weapon)·방어구점(armor) 판매 목록 */

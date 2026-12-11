@@ -37,6 +37,11 @@ function url(key: string, canvas: HTMLCanvasElement): string {
 /** 아이템 단계별 금속 색 (1=녹슨 쇠 … 5=검붉은 악마 금속) */
 const METAL = ['#8a8a90', '#9a9aa4', '#b8bcc8', '#7a8aa8', '#a04848', '#5a2a3a'];
 const LEATHER = ['#6a4a2a', '#7a5432', '#5a3a22', '#4a3020', '#3a2018', '#2a1414'];
+/** 디자인 1: 청동·금장 / 디자인 2: 검은 강철 */
+const METAL_B = ['#8a6a40', '#9a7a48', '#b8945a', '#c8a060', '#d0a040', '#a07020'];
+const METAL_D = ['#5a6070', '#606878', '#707a90', '#4a5a80', '#6a3040', '#3a2030'];
+const LEATHER_B = ['#7a3a2a', '#8a4432', '#7a3428', '#6a2a20', '#5a2018', '#3a1010'];
+const LEATHER_D = ['#3a3430', '#403a34', '#34302c', '#2a2622', '#2a1a1a', '#1a1010'];
 
 function tierOf(baseId: string): number {
   const m = /(\d)$/.exec(baseId);
@@ -91,6 +96,18 @@ function shaft(g: Ctx, x: number, y1: number, y2: number, w: number, color = '#4
 }
 
 /** 등급 장식: 유니크 = 금 테두리, 세트 = 초록 보석 */
+/** 보석 모양: 0 마름모, 1 원, 2 사각, 3 물방울, 4 쌍보석 */
+function jewel(g: Ctx, x: number, y: number, r: number, color: string, look: number) {
+  switch (look % 5) {
+    case 1: circle(g, x, y, r * 0.9, color); break;
+    case 2: poly(g, [x - r * 0.8, y - r * 0.8, x + r * 0.8, y - r * 0.8, x + r * 0.8, y + r * 0.8, x - r * 0.8, y + r * 0.8], color); break;
+    case 3: poly(g, [x, y - r * 1.2, x + r * 0.8, y + r * 0.2, x, y + r, x - r * 0.8, y + r * 0.2], color); break;
+    case 4: circle(g, x - r * 0.55, y, r * 0.55, color); circle(g, x + r * 0.55, y, r * 0.55, color); break;
+    default: poly(g, [x, y - r, x + r, y, x, y + r, x - r, y], color);
+  }
+  highlight(g, x - 2, y - r * 0.5, x - r * 0.5, y);
+}
+
 function gradeTrim(g: Ctx, grade: string) {
   if (grade === 'unique') {
     g.strokeStyle = 'rgba(220,170,70,0.9)';
@@ -100,11 +117,11 @@ function gradeTrim(g: Ctx, grade: string) {
   if (grade === 'set') circle(g, 54, 10, 4, '#3fd16a');
 }
 
-function drawItem(g: Ctx, baseId: string, grade: string) {
+function drawItem(g: Ctx, baseId: string, grade: string, look = 0) {
   const t = tierOf(baseId);
-  const metal = METAL[t];
+  const metal = (look === 1 ? METAL_B : look === 2 ? METAL_D : METAL)[t];
   const dark = ['#555', '#5a5a62', '#6a6e78', '#4a5670', '#6a2a2a', '#3a1424'][t];
-  const leather = LEATHER[t];
+  const leather = (look === 1 ? LEATHER_B : look === 2 ? LEATHER_D : LEATHER)[t];
   const kind = baseId.replace(/\d$/, '');
   switch (kind) {
     case 'axe': {
@@ -434,9 +451,8 @@ function drawItem(g: Ctx, baseId: string, grade: string) {
       g.beginPath();
       g.arc(32, 22, 16, Math.PI * 0.1, Math.PI * 0.9, true);
       g.stroke();
-      poly(g, [32, 28, 44, 40, 32, 60, 20, 40], '#8a6a30');
-      poly(g, [32, 33, 40, 41, 32, 54, 24, 41], gem);
-      highlight(g, 30, 38, 27, 44);
+      poly(g, [32, 28, 44, 40, 32, 60, 20, 40], look === 2 ? '#8a8a90' : look === 4 ? '#3a2a2a' : '#8a6a30');
+      jewel(g, 32, 43, 8, gem, look);
       break;
     }
     case 'ring': {
@@ -446,27 +462,79 @@ function drawItem(g: Ctx, baseId: string, grade: string) {
       g.beginPath();
       g.arc(32, 38, 14, 0, Math.PI * 2);
       g.stroke();
-      poly(g, [32, 12, 40, 20, 32, 28, 24, 20], gem);
-      highlight(g, 30, 16, 28, 20);
+      jewel(g, 32, 20, 8, gem, look);
       break;
     }
   }
+  decorate(g, kind, look, grade);
   gradeTrim(g, grade);
 }
 
-export function itemIcon(item: Pick<Item, 'baseId'> & { grade?: string }): HTMLCanvasElement {
-  const grade = item.grade ?? 'normal';
-  return make(`item_${item.baseId}_${grade}`, (g) => drawItem(g, item.baseId, grade));
+/** 디자인별 장식: 1 = 보석·금테, 2 = 가시·징. 장신구는 보석 모양 */
+function decorate(g: Ctx, kind: string, look: number, grade: string) {
+  if (kind === 'amulet' || kind === 'ring') return;
+  if (look === 0) return;
+  const gem = look === 1 ? '#40c0ff' : '#ff3040';
+  const spike = (x: number, y: number, dx: number, dy: number) => poly(g, [x - dy * 2, y + dx * 2, x + dx * 6, y + dy * 6, x + dy * 2, y - dx * 2], '#2a2024');
+  switch (kind) {
+    case 'axe':
+    case 'greataxe':
+      if (look === 1) circle(g, kind === 'axe' ? 41 : 32, 15, 3.5, gem);
+      else { spike(32, 4, 0, -1); spike(46, 6, 1, -0.6); }
+      break;
+    case 'sword':
+      if (look === 1) { circle(g, 32, 44.5, 3.5, gem); stroke(g, '#ffe8a0', 1.2, [32, 14, 32, 38]); }
+      else { spike(27, 44, -1, 0); spike(37, 44, 1, 0); stroke(g, '#1a1418', 1.5, [30, 12, 30, 40]); }
+      break;
+    case 'mace':
+    case 'maul':
+      if (look === 1) { g.fillStyle = '#d0a040'; g.fillRect(28, 30, 8, 3); g.fillRect(28, 46, 8, 3); circle(g, 32, 14, 3, gem); }
+      else { spike(32, 4, 0, -1); spike(22, 14, -1, 0); spike(42, 14, 1, 0); }
+      break;
+    case 'bow':
+      if (look === 1) { circle(g, 22, 6, 3, '#d0a040'); circle(g, 22, 58, 3, '#d0a040'); }
+      else { spike(24, 8, -1, -0.4); spike(24, 56, -1, 0.4); }
+      break;
+    case 'staff':
+      circle(g, 32, 10, 6, look === 1 ? 'rgba(80,255,140,0.85)' : 'rgba(160,20,40,0.9)');
+      break;
+    case 'orb':
+      g.strokeStyle = look === 1 ? '#ffe080' : '#200810';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(32, 32, 12, 0.3, 4.2);
+      g.stroke();
+      break;
+    case 'quiver':
+      g.fillStyle = look === 1 ? '#d0a040' : '#1a1414';
+      g.fillRect(20, 44, 26, 4);
+      break;
+    case 'shield':
+      if (look === 1) circle(g, 32, 32, 6, gem);
+      else { g.fillStyle = '#1a1418'; g.fillRect(29, 14, 6, 36); g.fillRect(18, 26, 28, 6); }
+      break;
+    default:
+      // 투구·갑옷·장갑·허리띠·신발
+      if (look === 1) { g.fillStyle = '#d8b050'; g.fillRect(14, 30, 36, 3); }
+      else for (const [x, y] of [[20, 24], [32, 22], [44, 24]]) circle(g, x, y, 2.6, '#1a1418');
+  }
+  void grade;
 }
 
-export function itemIconUrl(item: Pick<Item, 'baseId'> & { grade?: string }): string {
+export function itemIcon(item: Pick<Item, 'baseId'> & { grade?: string; look?: number }): HTMLCanvasElement {
   const grade = item.grade ?? 'normal';
-  return url(`item_${item.baseId}_${grade}`, itemIcon(item));
+  const look = item.look ?? 0;
+  return make(`item_${item.baseId}_${grade}_${look}`, (g) => drawItem(g, item.baseId, grade, look));
+}
+
+export function itemIconUrl(item: Pick<Item, 'baseId'> & { grade?: string; look?: number }): string {
+  const grade = item.grade ?? 'normal';
+  return url(`item_${item.baseId}_${grade}_${item.look ?? 0}`, itemIcon(item));
 }
 
 /** 게임 화면에서 손에 드는 무기 그림 (아이콘과 같은 모양) */
-export function weaponCanvas(baseId: string): HTMLCanvasElement {
-  return make(`weapon_${baseId}`, (g) => drawItem(g, baseId, 'normal-noTrim'));
+export function weaponCanvas(baseId: string, look = 0): HTMLCanvasElement {
+  return make(`weapon_${baseId}_${look}`, (g) => drawItem(g, baseId, 'normal-noTrim', look));
 }
 
 // ───────── 캐릭터 초상 (장비 화면) ─────────
@@ -528,7 +596,7 @@ function armorGlow(eq: Record<string, Item | null>): GlowLayer | null {
   };
   const top = Math.max(...Object.values(parts));
   if (top < 4) return null;
-  const key = 'a' + Object.values(parts).join(',') + '|' + (eq.offhand?.baseId ?? '');
+  const key = 'a' + Object.values(parts).join(',') + '|' + (eq.offhand?.baseId ?? '') + ':' + (eq.offhand?.look ?? 0);
   if (glowCache.has(key)) return glowCache.get(key)!;
   const [c, g] = newCanvas();
   const shape = (k: keyof typeof parts, draw: () => void) => {
@@ -592,10 +660,11 @@ function weaponGlow(eq: Record<string, Item | null>, cls: ClassId): GlowLayer {
   const baseId = w?.baseId ?? CLASSES[cls].defaultWeapon;
   const twoH = w ? !!w.twoHanded : cls === 'mage' || cls === 'archer';
   const wEnh = w?.enhance ?? 0;
-  const key = `w${baseId}:${wEnh}:${twoH}`;
+  const wLook = w?.look ?? 0;
+  const key = `w${baseId}:${wLook}:${wEnh}:${twoH}`;
   if (glowCache.has(key)) return glowCache.get(key)!;
   const col = glowCss(wEnh) || '#ffffff';
-  const sil = silhouette(weaponCanvas(baseId), col);
+  const sil = silhouette(weaponCanvas(baseId, wLook), col);
   const s = wpnScale(twoH);
   const put = (g: CanvasRenderingContext2D) => {
     g.translate(WPN.x, WPN.y);
@@ -654,7 +723,7 @@ export function portraitHtml(eq: Record<string, Item | null>, cls: ClassId, extr
 
 export function portraitUrl(eq: Record<string, Item | null>, cls: ClassId = 'berserker'): string {
   const key = cls + '#' + ['weapon', 'offhand', 'helm', 'armor', 'gloves', 'belt', 'boots']
-    .map((k) => `${eq[k]?.baseId ?? '-'}:${eq[k]?.enhance ?? 0}`)
+    .map((k) => `${eq[k]?.baseId ?? '-'}:${eq[k]?.look ?? 0}:${eq[k]?.enhance ?? 0}`)
     .join('|');
   const hit = portraitCache.get(key);
   if (hit) return hit;
@@ -758,7 +827,7 @@ export function portraitUrl(eq: Record<string, Item | null>, cls: ClassId = 'ber
   {
     const wBase = eq.weapon?.baseId ?? CLASSES[cls].defaultWeapon;
     const twoH = eq.weapon ? !!eq.weapon.twoHanded : cls === 'mage' || cls === 'archer';
-    const wc = weaponCanvas(wBase);
+    const wc = weaponCanvas(wBase, eq.weapon?.look ?? 0);
     g.save();
     g.translate(WPN.x, WPN.y);
     g.rotate(twoH ? WPN.rot2 : WPN.rot1);
@@ -972,6 +1041,19 @@ function drawSkill(g: Ctx, id: LearnableSkillId) {
         g.fill();
       }
       break;
+    case 'arcanePower': {
+      const gg = g.createRadialGradient(32, 32, 2, 32, 32, 26);
+      gg.addColorStop(0, '#fff0ff');
+      gg.addColorStop(0.4, '#c070ff');
+      gg.addColorStop(1, 'rgba(80,20,140,0)');
+      g.fillStyle = gg;
+      g.fillRect(0, 0, 64, 64);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        stroke(g, '#e0b0ff', 2, [32 + Math.cos(a) * 10, 32 + Math.sin(a) * 10, 32 + Math.cos(a) * 26, 32 + Math.sin(a) * 26]);
+      }
+      break;
+    }
     case 'teleport':
       g.strokeStyle = '#a080ff';
       for (let i = 0; i < 4; i++) {

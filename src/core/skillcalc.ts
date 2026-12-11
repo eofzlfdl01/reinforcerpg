@@ -1,7 +1,7 @@
 // 스킬 레벨에 따른 수치 계산 (설계서 6장 스킬 레벨 성장). 순수 로직.
 
 import { PERCENT_SKILL_PARAMS } from '../data/affixes';
-import { SKILLS, type LearnableSkillId, type Scaled } from '../data/skills';
+import { SKILLS, SYNERGIES, type LearnableSkillId, type Scaled } from '../data/skills';
 
 export function scaled(s: Scaled, level: number): number {
   let v = s.base + (s.perLevel ?? 0) * Math.max(0, level - 1);
@@ -39,6 +39,21 @@ export function skillValues(id: LearnableSkillId, level: number, mods?: SkillMod
     }
   }
   return { level, mana: scaled(def.mana, level), p };
+}
+
+/** 시너지 보너스 % (직접 찍은 레벨 기준) */
+export function synergyPct(id: LearnableSkillId, skills: Partial<Record<string, number>>): number {
+  let pct = 0;
+  for (const s of SYNERGIES[id] ?? []) pct += (skills[s.from] ?? 0) * s.pct;
+  return pct;
+}
+
+/** 시너지를 피해 수치에 곱한다 */
+export function applySynergy(v: SkillValues, pct: number): SkillValues {
+  if (!pct) return v;
+  const m = 1 + pct / 100;
+  for (const k of ['damage', 'magMin', 'magMax']) if (v.p[k] !== undefined) v.p[k] *= m;
+  return v;
 }
 
 /** 다음 레벨에서 바뀌는 마일스톤 문구 (스킬 창 표시용) */

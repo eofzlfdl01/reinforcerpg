@@ -95,6 +95,10 @@ export const AFFIXES: AffixDef[] = [
   { ...A('boltCount', 'skillMod', 'unique', '파이어볼트 +{v}발', 1, 1.4, 0, 0, 3), skill: 'fireBolt', param: 'count' },
 ];
 
+/** 직업 전용 옵션(직업 스킬·스킬 강화·스킬 레벨)이 붙을 때, 이 확률로 줍는 캐릭터 직업 것으로 바꾼다.
+ *  나머지는 4직업 무작위라 전체로는 약 50%가 내 직업 (유저 결정: 조금만 올림, 거래 고려) */
+export const CLASS_AFFIX_FAVOR = 0.33;
+
 /** 옵션 단계 */
 export const AFFIX_TIERS = {
   max: 5,

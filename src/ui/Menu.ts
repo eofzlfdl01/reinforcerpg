@@ -4,13 +4,13 @@
 import { sfx } from '../audio/sfx';
 import { AREAS } from '../data/areas';
 import { GRADES, type EquipSlotKey, type ItemGrade } from '../data/items';
-import { SKILL_MAX_LEVEL, SKILL_TREES, SKILLS, LEARNABLE_SKILLS, type LearnableSkillId } from '../data/skills';
+import { SKILL_MAX_LEVEL, SKILL_TREES, SKILLS, SYNERGIES, isToggleSkill, LEARNABLE_SKILLS, type LearnableSkillId } from '../data/skills';
 import {
   allocateStat, canEquip, canLearn, discardFromInventory, equipFromInventory, expToNext,
   learnSkill, setSlot, slotKeyFor, unequip, type BaseStat,
 } from '../core/character';
 import { averageHit, summaryLines, upgradeMark } from '../core/compare';
-import { nextMilestone, skillValues } from '../core/skillcalc';
+import { nextMilestone, skillValues, synergyPct } from '../core/skillcalc';
 import { skillLevelOf, deriveStats } from '../core/stats';
 import { Game } from '../game/state';
 import { bulkIndexes, sortInventory, takeItems } from '../core/inventory';
@@ -56,6 +56,8 @@ const PARAM_LABELS: Record<string, (v: number) => string> = {
   crushing: (v) => `강타 확률 +${v.toFixed(1)}%`,
   dmgPct: (v) => `피해 +${Math.round(v)}%`,
   manaCostPct: (v) => `켜두는 동안 모든 스킬 마나 소모 +${Math.round(v)}%`,
+  upkeepPct: (v) => `켜두는 동안 초당 최대 마나의 ${v.toFixed(1)}% 소모`,
+  magPct: (v) => `마법 피해 +${Math.round(v)}%`,
   range: (v) => `거리 ${v.toFixed(1)}칸`,
   count: (v) => `폭발 ${Math.round(v)}회`,
   explodeRadius: (v) => (v > 0 ? `폭발 범위 ${v.toFixed(1)}칸` : ''),
@@ -336,7 +338,14 @@ export class Menu {
     const ms = nextMilestone(id, eff);
     const can = canLearn(c, id);
     const prereq = def.prereq ? `${SKILLS[def.prereq].name} 1레벨 이상` : '없음';
-    const slotBtns = learned
+    const syn = SYNERGIES[id] ?? [];
+    const synPct = synergyPct(id, c.skills);
+    const synHtml = syn.length
+      ? `<div class="h2">시너지 <span class="dim small">(직접 찍은 레벨만)</span></div>${syn.map((x) => `<div>${SKILLS[x.from].name} 1레벨당 피해 +${x.pct}% <span class="dim">(지금 ${c.skills[x.from] ?? 0}레벨)</span></div>`).join('')}<div class="up">현재 시너지 피해 +${synPct}%</div>`
+      : '';
+    const slotBtns = isToggleSkill(id)
+      ? (learned ? '<div class="dim small" style="margin-top:8px">켜두기 스킬은 체력·마나 구슬 사이의 <b>버프 버튼</b>에 자동으로 나와요.</div>' : '')
+      : learned
       ? `<div class="h2">버튼 칸에 등록</div><div class="btns">${[0, 1, 2, 3]
           .map((i) => {
             const cur = c.slots[i];
@@ -372,6 +381,7 @@ export class Menu {
       ${ms ? `<div class="milestone">★ ${ms.at}레벨: ${ms.text}</div>` : ''}
       ${learned >= SKILL_MAX_LEVEL ? '<div class="dim">최대 레벨 (장비로 더 올릴 수 있음)</div>' : ''}
     </div>
+    ${synHtml}
     ${slotBtns}`;
   }
 

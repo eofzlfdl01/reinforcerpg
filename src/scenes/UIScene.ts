@@ -6,7 +6,7 @@ import { sfx } from '../audio/sfx';
 import { music } from '../audio/music';
 import { DISPLAY } from '../data/display';
 import { Settings, onSettingsChange } from '../game/settings';
-import { SKILLS, LEARNABLE_SKILLS } from '../data/skills';
+import { SKILLS, classSkills, isToggleSkill, type LearnableSkillId, LEARNABLE_SKILLS } from '../data/skills';
 import { expToNext } from '../core/character';
 import { Game } from '../game/state';
 import { applyKeyboard } from '../input/inputState';
@@ -64,6 +64,7 @@ export class UIScene extends Phaser.Scene {
   private vignette!: Phaser.GameObjects.Image;
   private buttons: Button[] = [];
   private belt: BeltSlot[] = [];
+  private buffBtns: { x: number; y: number; id: LearnableSkillId | null; icon: Phaser.GameObjects.Image }[] = [];
   private joyPointer: number | null = null;
   private joyBase = { x: 0, y: 0 };
   private joyKnob = { x: 0, y: 0 };
@@ -142,6 +143,7 @@ export class UIScene extends Phaser.Scene {
       const icon = this.add.image(0, 0, 'skillicon_smash').setDepth(1).setVisible(false);
       this.buttons.push({ x: 0, y: 0, r: 44, slot: i, pointerId: null, label: txt(22, '#5a4a3a'), sub: txt(13, '#9fb8ff'), icon });
     }
+    for (let i = 0; i < 4; i++) this.buffBtns.push({ x: 0, y: 0, id: null, icon: this.add.image(0, 0, 'skillicon_smash').setDepth(1).setVisible(false) });
     const kinds: BeltSlot['kind'][] = ['hp', 'mp', 'town', null];
     for (const k of kinds) {
       const icon = k ? this.add.image(0, 0, `misc_${k}`).setDepth(1).setDisplaySize(50, 50) : null;
@@ -239,6 +241,14 @@ export class UIScene extends Phaser.Scene {
       b.count.setPosition(b.x + 18, b.y + 20);
       b.icon?.setPosition(b.x, b.y);
     }
+    // 버프 버튼: 벨트 위 가운데
+    const bmid = (beltL + beltR) / 2;
+    for (let i = 0; i < this.buffBtns.length; i++) {
+      const bb = this.buffBtns[i];
+      bb.x = bmid + (i - 1.5) * 58;
+      bb.y = H - 152;
+      bb.icon.setPosition(bb.x, bb.y).setDisplaySize(40, 40);
+    }
     this.hpText.setPosition(this.hpOrb.x, this.hpOrb.y);
     this.mpText.setPosition(this.mpOrb.x, this.mpOrb.y);
     this.levelText.setPosition(W / 2, 30);
@@ -287,6 +297,12 @@ export class UIScene extends Phaser.Scene {
     }
     if ((p.x - this.menuBtn.x) ** 2 + (p.y - this.menuBtn.y) ** 2 <= (this.menuBtn.r + 8) ** 2) {
       this.openMenu();
+      return;
+    }
+    const bb = this.buffBtns.find((x) => x.id && (p.x - x.x) ** 2 + (p.y - x.y) ** 2 <= 30 * 30);
+    if (bb?.id) {
+      w.toggleBuff(bb.id);
+      this.lastDrawKey = '';
       return;
     }
     const belt = this.beltAt(p.x, p.y);
@@ -590,6 +606,21 @@ export class UIScene extends Phaser.Scene {
     this.menuText.setText('메뉴');
     if (c.statPoints > 0 || c.skillPoints > 0) g.fillStyle(0xe03030, 1).fillCircle(mb.x + mb.r * 0.7, mb.y - mb.r * 0.7, 8);
 
+    // 버프·오라 버튼 (배운 켜두기 스킬이 자동으로 나옴)
+    const toggles = this.toggleList(w);
+    for (let i = 0; i < this.buffBtns.length; i++) {
+      const bb = this.buffBtns[i];
+      const id = toggles[i] ?? null;
+      bb.id = id;
+      if (!id || w.isTown) {
+        bb.icon.setVisible(false);
+        continue;
+      }
+      const on = w.buffs.has(id) || w.activeAura === id;
+      g.fillStyle(0x120c09, 0.8).fillCircle(bb.x, bb.y, 25);
+      g.lineStyle(on ? 4 : 2, on ? 0xffd060 : 0x5a4430, 1).strokeCircle(bb.x, bb.y, 25);
+      bb.icon.setTexture(`skillicon_${id}`).setDisplaySize(40, 40).setVisible(true).setAlpha(on ? 1 : 0.45);
+    }
     for (const b of this.buttons) {
       const pressed = b.pointerId !== null;
       const id = b.slot >= 0 ? c.slots[b.slot] : null;
@@ -646,6 +677,14 @@ export class UIScene extends Phaser.Scene {
     this.hud.draw(g);
   }
 
+  /** 이 캐릭터가 배운 켜두기 스킬 (최대 4개) */
+  private toggleList(_w: WorldScene): LearnableSkillId[] {
+    const c = Game.char;
+    return classSkills(c.className)
+      .filter((id) => isToggleSkill(id) && (c.skills[id] ?? 0) > 0)
+      .slice(0, 4);
+  }
+
   private drawKey(w: WorldScene, bossHp: number): string {
     const p = w.player;
     const c = Game.char;
@@ -655,6 +694,7 @@ export class UIScene extends Phaser.Scene {
       w.potionEffects.has('hp'), w.potionEffects.has('mp'), c.belt.hp, c.belt.mp, c.belt.town, c.level, Math.round((c.exp / expToNext(c.level)) * 400),
       c.gold, c.stones, c.statPoints > 0 || c.skillPoints > 0, c.slots.join(), w.isTown, bossHp, c.name,
       [...w.buffs.entries()].map(([id, b]) => id + (Number.isFinite(b.t) ? Math.ceil(b.t) : 0)).join(),
+      this.toggleList(w).join(), w.activeAura ?? '',
       this.joyPointer === null ? '-' : `${Math.round(this.joyKnob.x)},${Math.round(this.joyKnob.y)},${Math.round(this.joyBase.x)},${Math.round(this.joyBase.y)}`,
     ];
     for (const b of this.buttons) {
