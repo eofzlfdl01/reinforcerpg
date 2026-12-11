@@ -10,7 +10,12 @@ const SLOT_ORDER: EquipSlot[] = ['weapon', 'offhand', 'helm', 'armor', 'gloves',
 
 /** 정렬: 등급 높은 순 → 부위 순 → 아이템 레벨 높은 순. 빈칸은 뒤로 */
 export function sortInventory(c: Character): void {
-  const items = c.inventory.filter((it): it is Item => !!it);
+  sortItems(c.inventory);
+}
+
+/** 아무 아이템 칸 배열이나 정렬 (창고 등) */
+export function sortItems(slots: (Item | null)[]): void {
+  const items = slots.filter((it): it is Item => !!it);
   items.sort(
     (a, b) =>
       GRADE_RANK[b.grade] - GRADE_RANK[a.grade] ||
@@ -19,7 +24,7 @@ export function sortInventory(c: Character): void {
       b.enhance - a.enhance ||
       a.name.localeCompare(b.name),
   );
-  for (let i = 0; i < c.inventory.length; i++) c.inventory[i] = items[i] ?? null;
+  for (let i = 0; i < slots.length; i++) slots[i] = items[i] ?? null;
 }
 
 /** 일괄 처리에서 빠지는 아이템: 잠금, 강화했거나 재련한 것 */

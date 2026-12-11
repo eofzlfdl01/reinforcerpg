@@ -513,6 +513,25 @@ export class UIScene extends Phaser.Scene {
       }
     }
     if (!this.minimapBig) g.lineStyle(2, 0x5a4430, 0.9).strokeRect(this.minimapRect.x, this.minimapRect.y, this.minimapRect.width, this.minimapRect.height);
+    // 준보스 기척: 그쪽 화면 가장자리에 붉은 기운이 맥동
+    const hint = this.minimapBig ? null : w.subbossHint();
+    if (hint) {
+      const SW = this.scale.width;
+      const SH = this.scale.height;
+      const t = Math.min((SW / 2 - 40) / Math.abs(hint.dx || 1e-6), (SH / 2 - 40) / Math.abs(hint.dy || 1e-6));
+      const x = SW / 2 + hint.dx * t;
+      const y = SH / 2 + hint.dy * t;
+      const pulse = 0.7 + Math.sin(this.time.now / 260) * 0.3;
+      const a = (0.25 + hint.k * 0.55) * pulse;
+      for (let r = 90; r > 10; r -= 16) g.fillStyle(0xc01808, (a * (1 - r / 100)) / 2.2).fillCircle(x, y, r);
+      const ang = Math.atan2(hint.dy, hint.dx);
+      const tip = { x: x + Math.cos(ang) * 22, y: y + Math.sin(ang) * 22 };
+      g.fillStyle(0xff5030, Math.min(1, a * 1.6)).fillTriangle(
+        tip.x, tip.y,
+        x + Math.cos(ang + 2.5) * 14, y + Math.sin(ang + 2.5) * 14,
+        x + Math.cos(ang - 2.5) * 14, y + Math.sin(ang - 2.5) * 14,
+      );
+    }
   }
 
   private draw(w: WorldScene): void {

@@ -35,3 +35,29 @@ describe('가방 정리', () => {
     expect(bulkIndexes(c, ['rare']).length).toBe(1);
   });
 });
+
+describe('장비 세트', () => {
+  it('저장한 세트로 바꿔 끼고, 없는 아이템은 건너뛴다', async () => {
+    const { saveLoadout, applyLoadout } = await import('../src/core/loadout');
+    const c = createCharacter('t', 't');
+    c.level = 50;
+    const rng = new SeededRng(11);
+    const helmA = generateItem(5, 'normal', rng, 'helm');
+    const helmB = generateItem(5, 'rare', rng, 'helm');
+    c.equipment.helm = helmA;
+    addToInventory(c, helmB);
+    saveLoadout(c, 0); // 세트1 = A
+    c.equipment.helm = helmB;
+    c.inventory[c.inventory.indexOf(helmB)] = helmA;
+    saveLoadout(c, 1); // 세트2 = B
+    const r = applyLoadout(c, 0, () => 999)!;
+    expect(c.equipment.helm?.uid).toBe(helmA.uid);
+    expect(c.inventory.some((it) => it?.uid === helmB.uid)).toBe(true);
+    expect(r.changed).toBe(1);
+    // B를 팔면 세트2는 그 칸을 건너뜀
+    c.inventory[c.inventory.findIndex((it) => it?.uid === helmB.uid)] = null;
+    const r2 = applyLoadout(c, 1, () => 999)!;
+    expect(r2.missing).toBe(1);
+    expect(c.equipment.helm?.uid).toBe(helmA.uid);
+  });
+});

@@ -12,11 +12,13 @@ export interface GameSettings {
   /** 그래픽: high = 기본, low = 가벼움 (어둠 해상도↓, 파티클·안개↓) */
   quality: 'high' | 'low';
   showFps: boolean;
+  /** 드랍 필터: 이 등급 이하 아이템은 바닥에 떨어지지 않는다 ('none' = 모두 보임) */
+  lootHide: 'none' | 'normal' | 'rare';
 }
 
 const KEY = 'darkreinforce_settings';
 
-const DEFAULTS: GameSettings = { sfx: 1, music: 0.8, vibration: true, shake: true, quality: 'high', showFps: true };
+const DEFAULTS: GameSettings = { sfx: 1, music: 0.8, vibration: true, shake: true, quality: 'high', showFps: true, lootHide: 'none' };
 
 function load(): GameSettings {
   try {

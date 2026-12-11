@@ -20,4 +20,6 @@ export const SPAWN = {
   sleepDistance: 28,
   /** 준보스 무작위 배치 (3·6·9시 구역에 하나씩). 맵 크기 대비 중심에서 떨어진 정도와 피할 거리 (칸) */
   subboss: { minCenterFrac: 0.22, fromGate: 32, fromWaypoint: 20, fromAltar: 28, fromEntry: 28, apart: 30 },
+  /** 준보스 기척: 이 거리(칸) 안에 들어오면 으르렁 소리 + 화면 가장자리에 붉은 기운. showFrom보다 가까우면(화면 안) 표시 안 함 */
+  subbossHint: { range: 28, showFrom: 9 },
 };

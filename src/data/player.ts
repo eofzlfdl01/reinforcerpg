@@ -58,4 +58,6 @@ export const INVENTORY = {
   /** 벨트 물약 최대 개수 */
   beltMax: 20,
   startingPotions: { hp: 5, mp: 5 },
+  /** 장비 세트 저장 칸 수 */
+  loadouts: 2,
 };

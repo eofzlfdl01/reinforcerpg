@@ -172,6 +172,7 @@ export class WorldScene extends Phaser.Scene {
     this.scheduled = [];
     this.aura = null;
     this.auraImg = null;
+    this.noticed = new Set();
     this.dashHit.clear();
     this.hitstopT = 0;
     this.elapsed = 0;
@@ -1806,6 +1807,35 @@ export class WorldScene extends Phaser.Scene {
   }
 
   // ───────────── 미니맵·UI용 정보 ─────────────
+
+  private noticed = new Set<SubbossSlot>();
+
+  /**
+   * 준보스 기척: 가까이(range) 오면 처음 한 번 으르렁 + 알림, 화면 밖에 있으면 그쪽 가장자리에 붉은 기운.
+   * 돌려주는 방향은 화면 기준 (UI가 그린다)
+   */
+  subbossHint(): { dx: number; dy: number; k: number } | null {
+    if (this.area.kind !== 'field' || this.area.rift || !this.player.alive) return null;
+    const H = SPAWN.subbossHint;
+    const p = this.player;
+    let best: { s: SubbossSlot; d: number } | null = null;
+    for (const s of this.subbosses) {
+      if (!s.monster?.alive) continue;
+      const d = Math.hypot(s.pos.x - p.x, s.pos.y - p.y);
+      if (d < H.range && (!best || d < best.d)) best = { s, d };
+    }
+    if (!best) return null;
+    if (!this.noticed.has(best.s)) {
+      this.noticed.add(best.s);
+      sfx.bossRoar();
+      this.toast('어디선가 강한 기운이 느껴진다…', '#ff7050');
+    }
+    if (best.d < H.showFrom) return null;
+    const sx = isoX(best.s.pos.x, best.s.pos.y) - isoX(p.x, p.y);
+    const sy = isoY(best.s.pos.x, best.s.pos.y) - isoY(p.x, p.y);
+    const len = Math.hypot(sx, sy) || 1;
+    return { dx: sx / len, dy: sy / len, k: 1 - (best.d - H.showFrom) / (H.range - H.showFrom) };
+  }
 
   markers(): MapMarker[] {
     const out: MapMarker[] = [];

@@ -57,6 +57,8 @@ export interface Character {
   fieldPortal: { area: string; x: number; y: number } | null;
   /** 마지막으로 있던 지역 */
   lastArea: string;
+  /** 장비 세트 (아이템 uid). 없으면 저장 안 함 */
+  loadouts?: (Partial<Record<EquipSlotKey, string>> | null)[];
 }
 
 export function createCharacter(name = '방랑자', id = `c${Date.now().toString(36)}`, cls: ClassId = 'berserker'): Character {

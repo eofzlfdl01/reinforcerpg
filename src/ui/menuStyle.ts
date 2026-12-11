@@ -66,6 +66,10 @@ export const MENU_CSS = `
 .overlay .cell .icon { width: 88%; height: 88%; pointer-events: none; }
 .overlay .cell .lock { position: absolute; left: 2px; bottom: 0; font-size: 12px; }
 .overlay .bagtools { float: right; display: inline-flex; gap: 4px; }
+.overlay .loadouts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.overlay .loadouts .lo { display: inline-flex; gap: 4px; align-items: center; margin-right: 8px; }
+.overlay .stabs { display: flex; gap: 4px; margin-bottom: 6px; }
+.overlay .stabs button { padding: 4px 10px; min-height: 0; margin: 0; font-size: 14px; }
 .overlay button.mini { padding: 3px 8px; font-size: 13px; min-height: 0; margin: 0; }
 .overlay .bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; padding: 6px; border: 1px solid #4a3424; border-radius: 8px; background: #120c09; }
 .overlay .bulk .chips { display: flex; gap: 4px; flex-wrap: wrap; }

@@ -17,7 +17,8 @@ import { affixText, type Item } from '../core/items';
 import { mathRng } from '../core/rng';
 import { Game } from '../game/state';
 import type { ItemGrade } from '../data/items';
-import { bulkIndexes, sortInventory, takeItems } from '../core/inventory';
+import { bulkIndexes, sortInventory, sortItems, takeItems } from '../core/inventory';
+import { STASH_TAB_SIZE } from '../data/economy';
 import { itemIconUrl, miscIconUrl, type MiscIcon } from '../render/icons';
 import type { WorldScene } from '../scenes/WorldScene';
 import { compareHtml, enhanceClass, esc, itemCell, makeOverlay, popup, tooltip, bagTools, bulkBar, newBulkState } from './common';
@@ -52,6 +53,7 @@ export class TownPanel {
   private kind: PanelKind = 'general';
   private sel: Sel = null;
   private bulk = newBulkState();
+  private stashTab = 0;
   /** 대장간에서 작업 중인 아이템 (팝업이 아니라 오른쪽 작업대에 놓인다) */
   private work: Sel = null;
   private smithMode: 'enhance' | 'refine' = 'enhance';
@@ -210,8 +212,17 @@ export class TownPanel {
 
   private renderStash(): string {
     const stash = Game.save.stash;
-    const grid = stash.map((it, i) => itemCell(it, 'stash', String(i), this.sel?.where === 'stash' && this.sel.index === i)).join('');
-    return `<div class="col"><div class="h">창고 ${stash.filter(Boolean).length}/${stash.length} <span class="dim small">눌러서 꺼내기</span></div><div class="stashgrid">${grid}</div></div>`;
+    const tabs = Math.ceil(stash.length / STASH_TAB_SIZE);
+    const from = this.stashTab * STASH_TAB_SIZE;
+    const tabBtns = Array.from({ length: tabs }, (_, t) => {
+      const n = stash.slice(t * STASH_TAB_SIZE, (t + 1) * STASH_TAB_SIZE).filter(Boolean).length;
+      return `<button class="${t === this.stashTab ? 'main' : ''}" data-a="stashTab" data-v="${t}">${t + 1} <span class="dim small">${n}</span></button>`;
+    }).join('');
+    const grid = stash
+      .slice(from, from + STASH_TAB_SIZE)
+      .map((it, k) => itemCell(it, 'stash', String(from + k), this.sel?.where === 'stash' && this.sel.index === from + k))
+      .join('');
+    return `<div class="col"><div class="h">창고 ${stash.filter(Boolean).length}/${stash.length} <span class="dim small">눌러서 꺼내기</span><span class="bagtools"><button class="mini" data-a="sortStash">전체 정렬</button></span></div><div class="stabs">${tabBtns}</div><div class="stashgrid">${grid}</div></div>`;
   }
 
   // ───────── 대장간 ─────────
@@ -439,6 +450,16 @@ export class TownPanel {
     if (a !== 'protect') this.lastResult = '';
     if (a !== 'bulkDo') this.bulk.confirm = false;
     switch (a) {
+      case 'stashTab':
+        this.stashTab = Number(v);
+        this.sel = null;
+        break;
+      case 'sortStash':
+        sortItems(Game.save.stash);
+        this.sel = null;
+        sfx.pickup();
+        void Game.persist();
+        break;
       case 'sortInv':
         sortInventory(c);
         this.sel = null;
@@ -562,7 +583,10 @@ export class TownPanel {
       case 'putStash': {
         if (this.sel?.where !== 'inv') break;
         const item = c.inventory[this.sel.index];
-        const slot = Game.save.stash.indexOf(null);
+        // 보고 있는 탭에 먼저, 꽉 찼으면 다른 탭에
+        const st = Game.save.stash;
+        let slot = st.findIndex((x, i) => !x && i >= this.stashTab * STASH_TAB_SIZE && i < (this.stashTab + 1) * STASH_TAB_SIZE);
+        if (slot < 0) slot = st.indexOf(null);
         if (item && slot >= 0) {
           Game.save.stash[slot] = item;
           c.inventory[this.sel.index] = null;

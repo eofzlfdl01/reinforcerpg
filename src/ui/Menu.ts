@@ -11,9 +11,10 @@ import {
 } from '../core/character';
 import { averageHit, summaryLines } from '../core/compare';
 import { nextMilestone, skillValues } from '../core/skillcalc';
-import { skillLevelOf } from '../core/stats';
+import { skillLevelOf, deriveStats } from '../core/stats';
 import { Game } from '../game/state';
 import { bulkIndexes, sortInventory, takeItems } from '../core/inventory';
+import { applyLoadout, saveLoadout } from '../core/loadout';
 import { CLASSES } from '../data/classes';
 import { Settings, saveSettings } from '../game/settings';
 import { miscIconUrl, portraitHtml, skillIconUrl } from '../render/icons';
@@ -99,6 +100,7 @@ export class Menu {
   private tab: Tab = 'bag';
   private sel: Selection = null;
   private bulk = newBulkState();
+  private loOpen = false;
   private skillSel: LearnableSkillId | null = null;
   private openFlag = false;
 
@@ -188,7 +190,8 @@ export class Menu {
           </div>
         </div>
         <div class="col">
-          <div class="h">가방 ${used}/${c.inventory.length}${bagTools(this.bulk, '파괴')}</div>
+          <div class="h">가방 ${used}/${c.inventory.length}<span class="bagtools" style="margin-left:4px"><button class="mini ${this.loOpen ? 'main' : ''}" data-a="loToggle">장비 세트</button></span>${bagTools(this.bulk, '파괴')}</div>
+          ${this.loOpen ? `<div class="bulk loadouts">${[0, 1].map((n) => `<span class="lo"><b>세트 ${n + 1}</b> <button class="mini ${c.loadouts?.[n] ? 'main' : ''}" data-a="loUse" data-v="${n}" ${c.loadouts?.[n] ? '' : 'disabled'}>착용</button><button class="mini" data-a="loSave" data-v="${n}">지금 장비 저장</button></span>`).join('')}<div class="dim small">사냥용·보스용 장비를 저장해 두고 한 번에 바꿔 껴요. 바꿀 장비는 가방에 있어야 해요.</div></div>` : ''}
           ${bulkBar(c, this.bulk, '파괴')}
           <div class="invgrid">${inv}</div>
           <div class="mats">
@@ -396,6 +399,13 @@ export class Menu {
         <button class="${Settings.quality === 'low' ? 'main' : ''}" data-a="quality" data-v="low">그래픽 낮음 (버벅일 때)</button>
       </div>
       <div class="dim small">그래픽 설정은 다음 지역 이동부터 적용돼요. 낮음 = 어둠 해상도↓, 안개 끔, 피 파티클 절반.</div>
+      <div class="h2">드랍 필터</div>
+      <div class="btns">
+        <button class="${Settings.lootHide === 'none' ? 'main' : ''}" data-a="lootHide" data-v="none">모두 보기</button>
+        <button class="${Settings.lootHide === 'normal' ? 'main' : ''}" data-a="lootHide" data-v="normal">노말 숨김</button>
+        <button class="${Settings.lootHide === 'rare' ? 'main' : ''}" data-a="lootHide" data-v="rare">노말·레어 숨김</button>
+      </div>
+      <div class="dim small">숨긴 등급의 장비는 바닥에 떨어지지 않아요. 골드·강화석·물약·유니크·세트는 항상 떨어져요.</div>
       <div class="h2">테스트 버튼</div>
       <div class="dim small">확인용 기능이에요. 스토어에 올리기 직전에 뺄 거예요.</div>
       <div class="btns">
@@ -430,6 +440,11 @@ export class Menu {
         break;
       case 'bulkToggle':
         this.bulk.open = !this.bulk.open;
+        if (this.bulk.open) this.loOpen = false;
+        break;
+      case 'loToggle':
+        this.loOpen = !this.loOpen;
+        if (this.loOpen) this.bulk.open = false;
         break;
       case 'bulkGrade': {
         const g = v as ItemGrade;
@@ -524,6 +539,26 @@ export class Menu {
         const k = v as 'vibration' | 'shake' | 'showFps';
         Settings[k] = !Settings[k];
         saveSettings();
+        break;
+      }
+      case 'lootHide':
+        Settings.lootHide = v as typeof Settings.lootHide;
+        saveSettings();
+        break;
+      case 'loSave':
+        saveLoadout(c, Number(v));
+        w.toast(`장비 세트 ${Number(v) + 1} 저장`, '#ffd890');
+        void Game.persist();
+        break;
+      case 'loUse': {
+        const r = applyLoadout(c, Number(v), () => deriveStats(c).str);
+        if (!r) break;
+        w.refreshStats();
+        const extra = [r.missing ? `${r.missing}개는 가방에 없음` : '', ...new Set(r.blocked)].filter(Boolean).join(' · ');
+        w.toast(`장비 세트 ${Number(v) + 1} 착용${extra ? ` (${extra})` : ''}`, r.missing || r.blocked.length ? '#ffb060' : '#ffd890');
+        if (r.changed) sfx.pickup();
+        this.sel = null;
+        void Game.persist();
         break;
       }
       case 'quality':

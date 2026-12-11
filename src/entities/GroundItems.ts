@@ -3,6 +3,7 @@
 // [ONLINE] 파티 플레이 시 바닥 아이템 목록과 "누가 주웠는지"는 서버가 확정해야 한다.
 
 import Phaser from 'phaser';
+import { Settings } from '../game/settings';
 import { LIGHTING } from '../data/display';
 import { DROPS } from '../data/drops';
 import { ENHANCE_STONE, GRADES } from '../data/items';
@@ -75,6 +76,9 @@ export class GroundItems {
   constructor(private scene: Phaser.Scene, private rng: Rng) {}
 
   spawnDrops(drops: DropResult[], x: number, y: number): void {
+    // 드랍 필터 (설정): 숨긴 등급 아이템은 아예 안 떨어진 것처럼
+    const hide = Settings.lootHide;
+    drops = drops.filter((d) => d.kind !== 'item' || hide === 'none' || !(d.item.grade === 'normal' || (hide === 'rare' && d.item.grade === 'rare')));
     for (const d of drops) {
       const ox = x + randRange(this.rng, -0.7, 0.7);
       const oy = y + randRange(this.rng, -0.7, 0.7);

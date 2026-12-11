@@ -32,3 +32,5 @@ export const SHOP = {
 };
 
 export const STASH_SIZE = 100;
+/** 창고 탭 하나의 칸 수 (100칸 = 탭 4개) */
+export const STASH_TAB_SIZE = 25;
