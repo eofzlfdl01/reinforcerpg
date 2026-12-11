@@ -27,6 +27,7 @@ import { generateFieldMap, generateTownMap, type FieldMap } from '../core/mapgen
 import { mathRng, randInt, randRange, SeededRng } from '../core/rng';
 import { skillValues, type SkillValues } from '../core/skillcalc';
 import { Spawner } from '../core/spawner';
+import { pickSpawnPoints, pickSpotInClock, reachableFrom, type Avoid, type Clock } from '../core/placement';
 import { deriveStats, skillLevelOf, type Buffs, type DerivedStats } from '../core/stats';
 import { targetsInArc, targetsInRadius, type Targetable } from '../core/targeting';
 import { normalize, type Vec2 } from '../core/vec';
@@ -224,12 +225,45 @@ export class WorldScene extends Phaser.Scene {
 
     if (this.area.kind === 'field') {
       const area = this.area;
+      // 입장할 때마다 새 배치: 준보스는 3·6·9시 구역에 하나씩, 몹 무리 지점도 새로 (지형은 그대로)
+      const lm = this.map.landmarks;
+      const reach = reachableFrom(this.map, lm.gate);
+      const S = SPAWN.subboss;
+      const avoid: Avoid[] = [
+        { pos: lm.gate, dist: S.fromGate },
+        { pos: start, dist: S.fromEntry },
+        ...(lm.waypoint ? [{ pos: lm.waypoint, dist: S.fromWaypoint }] : []),
+        ...(lm.altar ? [{ pos: lm.altar, dist: S.fromAltar }] : []),
+        ...(lm.exit ? [{ pos: lm.exit, dist: S.fromAltar }] : []),
+      ];
+      const clocks: Clock[] = [3, 6, 9];
+      for (let i = clocks.length - 1; i > 0; i--) {
+        const j = Math.floor(this.rng.next() * (i + 1));
+        [clocks[i], clocks[j]] = [clocks[j], clocks[i]];
+      }
+      const sbPos: Vec2[] = [];
+      area.subbosses.forEach((sb, i) => {
+        let pos = sb.landmark ? lm[sb.landmark] : null;
+        if (!pos) {
+          pos = pickSpotInClock(this.map, clocks[i % 3], this.rng, reach, [...avoid, ...sbPos.map((p) => ({ pos: p, dist: S.apart }))], S.minCenterFrac);
+          pos ??= lm[['lairA', 'lairB', 'lairC'][i % 3]] ?? lm.waypoint;
+        }
+        sbPos.push(pos);
+      });
+      if (!area.rift) {
+        this.map.monsterSpawnPoints = pickSpawnPoints(this.map, area.spawn.pointCount, this.rng, reach, start, SPAWN.minDistanceFromPlayer, [
+          { pos: lm.gate, dist: SPAWN.landmarkClearance },
+          ...(lm.waypoint ? [{ pos: lm.waypoint, dist: SPAWN.landmarkClearance }] : []),
+          ...(lm.altar ? [{ pos: lm.altar, dist: SPAWN.landmarkClearance }] : []),
+          ...(lm.exit ? [{ pos: lm.exit, dist: SPAWN.landmarkClearance }] : []),
+        ]);
+      }
       this.spawner = new Spawner(this.map.monsterSpawnPoints, this.map, this.rng, area.spawn.packWeights, area.spawn.packMul ?? 1, area.spawn.respawnMul ?? 1);
       const gate = this.map.landmarks.gate;
       this.maxSpawnDist = Math.max(1, ...this.map.monsterSpawnPoints.map((p) => Math.hypot(p.x - gate.x, p.y - gate.y)));
       this.spawnCheckT = 0; // 첫 프레임에 근처 무리 생성
-      for (const sb of area.subbosses) {
-        const slot: SubbossSlot = { id: sb.id, pos: this.map.landmarks[sb.landmark], level: this.levelRange().max + 1, monster: null, respawnAt: null };
+      for (const [i, sb] of area.subbosses.entries()) {
+        const slot: SubbossSlot = { id: sb.id, pos: sbPos[i], level: this.levelRange().max + 1, monster: null, respawnAt: null };
         this.subbosses.push(slot);
         this.spawnSubboss(slot);
       }
@@ -1779,7 +1813,8 @@ export class WorldScene extends Phaser.Scene {
       const kind = it.kind === 'altar' ? (this.altarReady() ? 'altarActive' : 'altar') : it.kind === 'exit' ? 'exit' : it.kind === 'waypoint' ? 'waypoint' : it.kind === 'gate' ? 'gate' : it.kind === 'portal' ? 'portal' : 'npc';
       out.push({ x: it.x, y: it.y, kind });
     }
-    for (const s of this.subbosses) out.push({ x: s.pos.x, y: s.pos.y, kind: s.monster?.alive ? 'subboss' : 'subbossDead' });
+    // 살아있는 준보스는 미니맵에 안 보인다 (찾는 재미, 유저 결정). 잡은 자리만 표시
+    for (const s of this.subbosses) if (!s.monster?.alive) out.push({ x: s.pos.x, y: s.pos.y, kind: 'subbossDead' });
     if (this.boss?.alive) out.push({ x: this.boss.x, y: this.boss.y, kind: 'boss' });
     out.push({ x: this.player.x, y: this.player.y, kind: 'player' });
     return out;
@@ -1974,20 +2009,22 @@ export class WorldScene extends Phaser.Scene {
       this.spawnCheckT = 0.5;
       const counts = new Array(this.spawner.pointCount).fill(0);
       const near = new Array(this.spawner.pointCount).fill(false);
+      const kind: (MonsterId | null)[] = new Array(this.spawner.pointCount).fill(null);
       const nr2 = SPAWN.activateRange ** 2;
       for (const m of this.monsters) {
         if (!m.alive || m.pointIndex < 0) continue;
         counts[m.pointIndex]++;
+        kind[m.pointIndex] ??= m.data.id;
         if ((m.x - this.player.x) ** 2 + (m.y - this.player.y) ** 2 < nr2) near[m.pointIndex] = true;
       }
-      const res = this.spawner.update(this.elapsed, this.player, (i) => counts[i], (i) => near[i]);
-      // 멀어진 무리는 치운다 (다시 가까이 오면 새로 생김)
+      const res = this.spawner.update(this.elapsed, this.player, (i) => counts[i], (i) => near[i], (i) => kind[i]);
+      // 멀어진 무리는 치운다 (다시 가까이 오면 남은 수만큼 다시 생김)
       if (res.despawn.length) {
         const gone = new Set(res.despawn);
         for (const m of this.monsters) if (m.alive && gone.has(m.pointIndex)) m.release();
       }
       for (const req of res.spawn) this.spawnPack(req.pointIndex, req.monsterId, req.positions);
-      // 준보스 리젠 (3~5분)
+      // 준보스 리젠 (필드는 없음: subbossRespawn이 사실상 무한)
       for (const s of this.subbosses) {
         if (s.monster || s.respawnAt === null || this.elapsed < s.respawnAt) continue;
         if (Math.hypot(s.pos.x - this.player.x, s.pos.y - this.player.y) < SPAWN.minDistanceFromPlayer) continue;

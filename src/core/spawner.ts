@@ -1,7 +1,7 @@
 // 몬스터 무리 생성·리젠 (설계서 7장 리젠). 순수 로직.
 // 성능을 위해 플레이어 근처의 무리만 실제로 만든다 (디아블로 방식):
-//  - 가까워지면(activateRange) 무리가 생기고, 멀어지면(deactivateRange) 잠시 치운다 (다시 오면 다시 생김)
-//  - 무리를 전멸시키면 그 지점은 20~40초 뒤에 다시 채워진다 (플레이어 시야 밖에서만)
+//  - 가까워지면(activateRange) 무리가 생기고, 멀어지면(deactivateRange) 잠시 치운다 (다시 오면 남은 수만큼 다시 생김)
+//  - 무리를 전멸시키면 그 지점은 respawnInterval × respawnMul 뒤에 다시 채워진다 (필드·균열은 사실상 안 채워짐)
 // [ONLINE] 온라인에서는 서버가 몹 생성을 결정하고 모든 플레이어에게 알려야 한다.
 
 import { SPAWN } from '../data/spawn';
@@ -22,6 +22,8 @@ interface PointState {
   active: boolean;
   /** 전멸 후 다시 채워질 시각 (초). null이면 채워져 있음 */
   respawnAt: number | null;
+  /** 멀어져서 치운 무리: 다시 만들 때 같은 몹, 남은 수만큼 */
+  kept: { id: MonsterId; n: number } | null;
 }
 
 export interface SpawnUpdate {
@@ -43,7 +45,7 @@ export class Spawner {
     /** 리젠 간격 배율 (균열은 매우 커서 다시 안 생김) */
     private respawnMul = 1,
   ) {
-    this.points = points.map((p) => ({ pos: p, active: false, respawnAt: null }));
+    this.points = points.map((p) => ({ pos: p, active: false, respawnAt: null, kept: null }));
   }
 
   get pointCount(): number {
@@ -59,7 +61,7 @@ export class Spawner {
    * @param aliveAt i번 지점 출신으로 살아있는 몹 수
    * @param nearAt i번 지점 무리 중 플레이어를 쫓아와 가까이 있는 몹이 있는지 (있으면 치우지 않음)
    */
-  update(now: number, player: Vec2, aliveAt: (i: number) => number, nearAt: (i: number) => boolean = () => false): SpawnUpdate {
+  update(now: number, player: Vec2, aliveAt: (i: number) => number, nearAt: (i: number) => boolean = () => false, kindAt: (i: number) => MonsterId | null = () => null): SpawnUpdate {
     const out: SpawnUpdate = { spawn: [], despawn: [] };
     const on2 = SPAWN.activateRange ** 2;
     const off2 = SPAWN.deactivateRange ** 2;
@@ -75,6 +77,8 @@ export class Spawner {
         } else if (d2 > off2 && !nearAt(i)) {
           // 멀어짐: 치웠다가 다시 오면 새로 만든다
           pt.active = false;
+          const id = kindAt(i);
+          pt.kept = id ? { id, n: aliveAt(i) } : null;
           out.despawn.push(i);
         }
         continue;
@@ -93,9 +97,11 @@ export class Spawner {
   }
 
   private makePack(i: number): SpawnRequest {
-    const monsterId = weightedPick(this.rng, this.packWeights as Record<MonsterId, number>);
+    const kept = this.points[i].kept;
+    this.points[i].kept = null;
+    const monsterId = kept ? kept.id : weightedPick(this.rng, this.packWeights as Record<MonsterId, number>);
     const data = MONSTERS[monsterId];
-    const n = Math.max(1, Math.round(randInt(this.rng, data.packSize.min, data.packSize.max) * this.packMul));
+    const n = kept ? kept.n : Math.max(1, Math.round(randInt(this.rng, data.packSize.min, data.packSize.max) * this.packMul));
     const center = this.points[i].pos;
     const positions: Vec2[] = [];
     for (let k = 0; k < n; k++) {

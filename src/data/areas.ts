@@ -50,7 +50,8 @@ export interface FieldAreaData {
     /** 리젠 간격 배율 */
     respawnMul?: number;
   };
-  subbosses: { id: MonsterId; landmark: string }[];
+  /** landmark가 null이면 입장할 때마다 3·6·9시 구역 중 한 곳에 무작위 */
+  subbosses: { id: MonsterId; landmark: string | null }[];
   boss: { id: MonsterId; landmark: string } | null;
   subbossRespawn: { min: number; max: number };
   essence: { id: string; name: string } | null;
@@ -278,10 +279,11 @@ for (const a of ACTS) {
     id: fieldId, kind: 'field', act: a.act, name: a.fieldName, subtitle: `제${a.act}장`, theme: a.theme,
     town: townId, next: a.act < 5 ? `act${a.act + 1}Town` : null,
     map: fieldMap(a.seed, a.mirror),
-    spawn: { pointCount: 170, maxMonsters: 0, packWeights: a.packWeights, packMul: 1.9 },
-    subbosses: a.subbosses.map((id, i) => ({ id, landmark: ['lairA', 'lairB', 'lairC'][i] })),
+    // 필드는 리젠 없음: 한 번 들어와서 잡은 몹은 다시 안 생긴다. 다시 들어오면 몹·준보스 위치가 새로 정해진다.
+    spawn: { pointCount: 170, maxMonsters: 0, packWeights: a.packWeights, packMul: 1.9, respawnMul: 1e9 },
+    subbosses: a.subbosses.map((id) => ({ id, landmark: null })),
     boss: { id: a.boss, landmark: 'altar' },
-    subbossRespawn: { min: 180, max: 300 },
+    subbossRespawn: { min: 1e9, max: 1e9 },
     essence: { id: `essence${a.act}`, name: a.essence },
   };
 }
