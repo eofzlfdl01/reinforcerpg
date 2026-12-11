@@ -36,7 +36,7 @@ export const ELITE = {
 
 export const ELITE_AFFIXES: EliteAffix[] = [
   { id: 'fast', name: '빠른', speedMul: 1.5 },
-  { id: 'fireEnchanted', name: '화염 강화', element: 'fire', deathBurst: { radius: 2.2, delay: 0.6, damageMul: 2 } },
+  { id: 'fireEnchanted', name: '화염 강화', element: 'fire', deathBurst: { radius: 1.8, delay: 0.75, damageMul: 1 } },
   { id: 'vampiric', name: '흡혈하는', lifeOnHit: 0.08 },
   { id: 'cursed', name: '저주받은', curse: { pct: 25, duration: 4 } },
   { id: 'stoneSkin', name: '돌피부', hpMul: 1.6, knockbackResist: 0.8 },

@@ -1,21 +1,21 @@
-// 메뉴 화면 (가방·능력치·스킬·설정). 아이템과 스킬은 아이콘으로만 보여주고, 누르면 설명이 나온다.
+// 메뉴 화면 (가방·능력치·스킬·설정). 아이템과 스킬은 아이콘으로만 보여주고, 누르면 설명이 팝업으로 뜬다.
 // 계산은 src/core/ 함수를 호출하고, 여기서는 보여주기와 버튼 처리만 한다.
 
 import { sfx } from '../audio/sfx';
+import { AREAS } from '../data/areas';
 import { GRADES, type EquipSlotKey, type ItemGrade } from '../data/items';
 import { SKILL_MAX_LEVEL, SKILL_TREES, SKILLS, LEARNABLE_SKILLS, type LearnableSkillId } from '../data/skills';
-import { AREAS } from '../data/areas';
 import {
   allocateStat, canEquip, canLearn, discardFromInventory, equipFromInventory, expToNext,
   learnSkill, setSlot, slotKeyFor, unequip, type BaseStat,
 } from '../core/character';
-import { summaryLines } from '../core/compare';
+import { averageHit, summaryLines } from '../core/compare';
 import { nextMilestone, skillValues } from '../core/skillcalc';
 import { skillLevelOf } from '../core/stats';
 import { Game } from '../game/state';
-import { miscIconUrl, skillIconUrl } from '../render/icons';
+import { miscIconUrl, portraitUrl, skillIconUrl } from '../render/icons';
 import type { WorldScene } from '../scenes/WorldScene';
-import { compareHtml, esc, fmt, itemCell, makeOverlay, tooltip } from './common';
+import { compareHtml, esc, fmt, itemCell, makeOverlay, popup, tooltip } from './common';
 
 type Tab = 'bag' | 'stats' | 'skills' | 'settings';
 type Selection = { where: 'inv'; index: number } | { where: 'eq'; key: EquipSlotKey } | null;
@@ -32,33 +32,26 @@ const EQ_SHORT: Record<EquipSlotKey, string> = {
   belt: '허리띠', boots: '신발', amulet: '목걸이', ring1: '반지', ring2: '반지',
 };
 
-/** 장비 칸 배치 (사람 모양) */
-const EQ_LAYOUT: { key: EquipSlotKey; col: number; row: number }[] = [
-  { key: 'helm', col: 2, row: 1 },
-  { key: 'amulet', col: 3, row: 1 },
-  { key: 'weapon', col: 1, row: 2 },
-  { key: 'armor', col: 2, row: 2 },
-  { key: 'offhand', col: 3, row: 2 },
-  { key: 'gloves', col: 1, row: 3 },
-  { key: 'belt', col: 2, row: 3 },
-  { key: 'ring1', col: 3, row: 3 },
-  { key: 'ring2', col: 1, row: 4 },
-  { key: 'boots', col: 2, row: 4 },
-];
+/** 캐릭터 그림 양옆의 장비 칸 */
+const DOLL_LEFT: EquipSlotKey[] = ['helm', 'weapon', 'armor', 'belt', 'ring1'];
+const DOLL_RIGHT: EquipSlotKey[] = ['amulet', 'offhand', 'gloves', 'boots', 'ring2'];
 
 const PARAM_LABELS: Record<string, (v: number) => string> = {
   damage: (v) => (v > 0 ? `피해 ${Math.round(v * 100)}%` : ''),
+  bossMul: (v) => (v >= 1 ? `보스·정예에게 ${v}배 피해` : `보스·정예에게 ${Math.round(v * 100)}% 피해`),
   splashRadius: (v) => (v > 0 ? `충격파 범위 ${v.toFixed(1)}칸` : ''),
   stun: (v) => `기절 ${v.toFixed(1)}초`,
   hits: (v) => `${Math.round(v)}연타`,
   passiveCrushing: (v) => `(패시브) 강타 확률 +${Math.round(v)}%`,
   radius: (v) => `범위 ${v.toFixed(1)}칸`,
   tickRate: (v) => `초당 ${v.toFixed(1)}회 타격`,
+  manaRamp: (v) => `1초마다 마나 소모 +${Math.round(v * 100)}%`,
   duration: (v) => `지속 ${v.toFixed(1)}초`,
   atkSpd: (v) => `공격 속도 +${Math.round(v)}%`,
   moveSpd: (v) => `이동 속도 +${Math.round(v)}%`,
   crushing: (v) => `강타 확률 +${v.toFixed(1)}%`,
   dmgPct: (v) => `피해 +${Math.round(v)}%`,
+  reservePct: (v) => `켜두는 동안 최대 마나 ${Math.round(v)}% 묶임`,
   range: (v) => `거리 ${v.toFixed(1)}칸`,
   count: (v) => `폭발 ${Math.round(v)}회`,
 };
@@ -70,7 +63,6 @@ const STAT_INFO: { id: BaseStat; name: string; desc: string }[] = [
   { id: 'vit', name: '활력', desc: '체력 +3, 체력 회복 소폭' },
 ];
 
-/** 테크트리 줄: 요구 레벨 */
 const TREE_ROWS = [1, 6, 12, 18, 24, 30];
 
 export class Menu {
@@ -129,56 +121,64 @@ export class Menu {
     else body = this.renderSettings();
     this.root.innerHTML = `
       <div class="top">${tabs}<span class="gold"><img src="${miscIconUrl('gold')}"> ${c.gold}</span><button class="close" data-a="close">닫기 ✕</button></div>
-      <div class="body">${body}</div>`;
+      <div class="body">${body}${this.tab === 'bag' ? this.renderPopup() : ''}</div>`;
   }
 
   // ───────── 가방 ─────────
 
   private renderBag(): string {
     const c = this.c;
-    const eq = EQ_LAYOUT.map(
-      (l) => `<div style="grid-column:${l.col};grid-row:${l.row}">${itemCell(c.equipment[l.key], 'eq', l.key, this.sel?.where === 'eq' && this.sel.key === l.key, EQ_SHORT[l.key])}</div>`,
-    ).join('');
+    const s = this.w.stats;
+    const slot = (k: EquipSlotKey, col: number, row: number) =>
+      `<div style="grid-column:${col};grid-row:${row}">${itemCell(c.equipment[k], 'eq', k, this.sel?.where === 'eq' && this.sel.key === k, EQ_SHORT[k])}</div>`;
+    const doll = [
+      ...DOLL_LEFT.map((k, i) => slot(k, 1, i + 1)),
+      ...DOLL_RIGHT.map((k, i) => slot(k, 3, i + 1)),
+      `<img class="portrait" src="${portraitUrl(c.equipment)}" alt="">`,
+    ].join('');
     const inv = c.inventory.map((it, i) => itemCell(it, 'inv', String(i), this.sel?.where === 'inv' && this.sel.index === i)).join('');
     const used = c.inventory.filter(Boolean).length;
-    const essences = Object.entries(c.essences).filter(([, n]) => n > 0);
-    const mats = `
-      <div class="mats">
-        <span title="강화석"><img src="${miscIconUrl('stone')}">${c.stones}</span>
-        <span title="보호 주문서"><img src="${miscIconUrl('protect')}">${c.protectScrolls}</span>
-        <span title="마을 귀환 주문서"><img src="${miscIconUrl('town')}">${c.belt.town}</span>
-        ${essences.map(([, n]) => `<span title="보스의 정수"><img src="${miscIconUrl('essence')}">${n}</span>`).join('')}
-      </div>`;
+    const essences = Object.entries(c.essences).filter(([, n]) => n > 0).length;
     return `
       <div class="bag">
-        <div class="col"><div class="h">장비</div><div class="eqgrid">${eq}</div>${mats}</div>
-        <div class="col"><div class="h">가방 ${used}/${c.inventory.length}</div><div class="invgrid">${inv}</div></div>
-        <div class="col detail">${this.renderDetail()}</div>
+        <div class="col">
+          <div class="doll">${doll}</div>
+          <div class="quick">
+            <span>체력 <b>${s.maxHp}</b></span><span>마나 <b>${s.maxMana}</b></span>
+            <span>평균 피해 <b>${fmt(averageHit(s), 0)}</b></span><span>방어력 <b>${s.defense}</b></span>
+          </div>
+        </div>
+        <div class="col">
+          <div class="h">가방 ${used}/${c.inventory.length}</div>
+          <div class="invgrid">${inv}</div>
+          <div class="mats">
+            <span><img src="${miscIconUrl('stone')}">강화석 ${c.stones}</span>
+            <span><img src="${miscIconUrl('protect')}">보호 ${c.protectScrolls}</span>
+            <span><img src="${miscIconUrl('town')}">귀환 ${c.belt.town}</span>
+            <span><img src="${miscIconUrl('essence')}">정수 ${essences}/5</span>
+          </div>
+        </div>
       </div>`;
   }
 
-  private renderDetail(): string {
+  private renderPopup(): string {
     const c = this.c;
     const s = this.w.stats;
     const sel = this.sel;
-    if (!sel) return '<div class="hint">아이콘을 누르면 설명이 나와요.</div>';
+    if (!sel) return '';
     if (sel.where === 'eq') {
       const item = c.equipment[sel.key];
-      if (!item) return `<div class="hint">${EQ_SHORT[sel.key]} 칸이 비어 있어요.</div>`;
-      return `${tooltip(item, c, s, '착용 중')}<div class="btns"><button data-a="unequip">해제</button></div>`;
+      if (!item) return '';
+      return popup(tooltip(item, c, s, '착용 중'), '<button data-a="unequip">해제</button>');
     }
     const item = c.inventory[sel.index];
-    if (!item) return '<div class="hint">빈 칸이에요.</div>';
+    if (!item) return '';
     const cur = c.equipment[slotKeyFor(c, item)];
     const check = canEquip(c, item, s.str);
-    const ringSwap = item.slot === 'ring' && c.equipment.ring1 && c.equipment.ring2 ? `<button data-a="equip" data-v="ring2">반지2에 착용</button>` : '';
-    return `${tooltip(item, c, s)}
-      <div class="btns">
-        ${check.ok ? `<button class="main" data-a="equip">착용</button>${ringSwap}` : `<button disabled>${check.reason}</button>`}
-        <button data-a="discard">버리기</button>
-      </div>
-      <div class="h2">착용하면</div>${compareHtml(c, item)}
-      ${cur ? tooltip(cur, c, s, '착용 중') : ''}`;
+    const ringSwap = item.slot === 'ring' && c.equipment.ring1 && c.equipment.ring2 ? '<button data-a="equip" data-v="ring2">반지2에 착용</button>' : '';
+    const buttons = `${check.ok ? `<button class="main" data-a="equip">착용</button>${ringSwap}` : `<button disabled>${check.reason}</button>`}<button data-a="discard">버리기</button>`;
+    const content = `${tooltip(item, c, s)}<div class="h2">착용하면</div>${compareHtml(c, item)}${cur ? tooltip(cur, c, s, '지금 착용 중') : ''}`;
+    return popup(content, buttons);
   }
 
   // ───────── 능력치 ─────────
@@ -219,7 +219,6 @@ export class Menu {
   private renderSkills(): string {
     const c = this.c;
     const s = this.w.stats;
-    const NODE = 'var(--node)';
     const cols = SKILL_TREES.map((tree) => {
       const ids = LEARNABLE_SKILLS.filter((id) => SKILLS[id].tree === tree.id);
       const nodes = ids
@@ -240,14 +239,13 @@ export class Menu {
           </button>`;
         })
         .join('');
-      // 선행 스킬 연결선 (같은 열 안에서 위→아래)
       const links = ids
         .filter((id) => SKILLS[id].prereq)
         .map((id) => {
           const from = TREE_ROWS.indexOf(SKILLS[SKILLS[id].prereq!].reqLevel);
           const to = TREE_ROWS.indexOf(SKILLS[id].reqLevel);
           const on = (c.skills[SKILLS[id].prereq!] ?? 0) > 0;
-          return `<div class="link ${on ? 'on' : ''}" style="top:calc(${from} * var(--rowh) + ${NODE});height:calc(${to - from} * var(--rowh) - ${NODE})"></div>`;
+          return `<div class="link ${on ? 'on' : ''}" style="top:calc(${from} * var(--rowh) + var(--node));height:calc(${to - from} * var(--rowh) - var(--node))"></div>`;
         })
         .join('');
       return `<div class="tree"><div class="h">${tree.name}</div><div class="treegrid">${links}${nodes}</div></div>`;
@@ -255,16 +253,16 @@ export class Menu {
     const rowLabels = TREE_ROWS.map((lv, i) => `<div class="rowlabel ${c.level >= lv ? 'reached' : ''}" style="grid-row:${i + 1}">Lv ${lv}</div>`).join('');
     return `<div class="skills">
       <div class="techtree">
-        <div class="h2 full">남은 스킬 포인트: <b class="${c.skillPoints ? 'up' : ''}">${c.skillPoints}</b></div>
+        <div class="h2" style="margin-top:0">남은 스킬 포인트: <b class="${c.skillPoints ? 'up' : ''}">${c.skillPoints}</b></div>
         <div class="trees"><div class="rowlabels"><div class="h">&nbsp;</div><div class="treegrid">${rowLabels}</div></div>${cols}</div>
       </div>
-      <div class="col detail">${this.renderSkillDetail()}</div>
+      <div class="col">${this.renderSkillDetail()}</div>
     </div>`;
   }
 
   private renderSkillDetail(): string {
     const id = this.skillSel;
-    if (!id) return '<div class="hint">스킬 아이콘을 누르면 설명이 나와요.<br><br>선이 이어진 위쪽 스킬을 1레벨 이상 배워야 아래 스킬을 배울 수 있어요. 왼쪽 숫자는 필요한 캐릭터 레벨이에요.</div>';
+    if (!id) return '<div class="hint">스킬 아이콘을 누르면 설명이 나와요.<br><br>선으로 이어진 위쪽 스킬을 1레벨 이상 배워야 아래 스킬이 열려요. 왼쪽 숫자는 필요한 캐릭터 레벨이에요.</div>';
     const c = this.c;
     const s = this.w.stats;
     const def = SKILLS[id];
@@ -273,8 +271,8 @@ export class Menu {
     const values = (lv: number) => {
       const v = skillValues(id, lv, s.skillMods);
       const parts = Object.entries(v.p).map(([k, val]) => (PARAM_LABELS[k] ? PARAM_LABELS[k](val) : '')).filter(Boolean);
-      const mana = def.kind === 'channel' ? `마나 초당 ${v.mana.toFixed(1)}` : `마나 ${v.mana.toFixed(1)}`;
-      return [mana, ...parts].map((t) => `<div>${t}</div>`).join('');
+      const mana = def.kind === 'channel' ? `마나 초당 ${v.mana.toFixed(1)}부터` : def.kind === 'buff' ? '' : `마나 ${v.mana.toFixed(1)}`;
+      return [mana, ...parts].filter(Boolean).map((t) => `<div>${t}</div>`).join('');
     };
     const ms = nextMilestone(id, eff);
     const can = canLearn(c, id);
@@ -287,10 +285,11 @@ export class Menu {
           })
           .join('')}${c.slots.includes(id) ? '<button data-a="unslot">빼기</button>' : ''}</div>`
       : '';
+    const kindText = def.aim ? '버튼을 길게 누르고 끌어서 조준' : def.kind === 'channel' ? '누르고 있는 동안 지속' : def.kind === 'buff' ? '눌러서 켜기/끄기' : def.kind === 'shout' ? '주변 범위' : '근접';
     return `<div class="tt">
-      <div class="tt-head"><img class="tt-icon" src="${skillIconUrl(id)}"><div>
+      <div class="tt-head"><span class="tt-iconwrap"><img class="tt-icon" src="${skillIconUrl(id)}"></span><div>
         <div class="tt-name">${def.name} ${eff ? `Lv ${eff}` : ''}${eff > learned ? ` <span class="up small">(+${eff - learned} 장비)</span>` : ''}</div>
-        <div class="tt-sub">${def.aim ? '버튼을 길게 누르고 끌어서 조준' : def.kind === 'channel' ? '누르고 있는 동안 지속' : def.kind === 'buff' ? '자기 강화' : def.kind === 'shout' ? '주변 범위' : '근접'}</div>
+        <div class="tt-sub">${kindText}</div>
       </div></div>
       <div>${def.desc}</div>
       <div class="dim small">요구: 캐릭터 Lv ${def.reqLevel} · 선행 스킬 ${prereq}</div>
@@ -306,28 +305,26 @@ export class Menu {
   // ───────── 설정 ─────────
 
   private renderSettings(): string {
-    const grades: ItemGrade[] = ['normal', 'rare', 'unique'];
-    const c = Game.char;
-    const progLines = [1, 2, 3, 4, 5].map((a) => {
-      const p = c.progress[`${c.difficulty}:${a}`];
-      return `${a}장 ${p?.bossKilled ? '✔' : '·'}`;
-    }).join('  ');
-    return `<div class="settings">
+    const grades: ItemGrade[] = ['normal', 'rare', 'unique', 'set'];
+    const c = this.c;
+    const progLines = [1, 2, 3, 4, 5].map((a) => `${a}장 ${c.progress[`${c.difficulty}:${a}`]?.bossKilled ? '✔' : '·'}`).join('  ');
+    return `<div class="col" style="height:100%">
       <div class="h">캐릭터</div>
       <div class="btns"><button data-a="toTitle">캐릭터 선택 화면으로 (저장됨)</button></div>
-      <div class="dim small">현재 위치: ${AREAS[this.w.areaId].name} · 난이도 ${c.difficulty === 'hard' ? '어려움' : '일반'}${c.hardUnlocked ? '' : ' (일반 5장 보스를 잡으면 어려움 해금)'}</div>
-      <div class="dim small">보스 처치: ${progLines}</div>
-      <div class="h">테스트 버튼</div>
+      <div class="dim">현재 위치: ${AREAS[this.w.areaId].name} · 난이도 ${c.difficulty === 'hard' ? '어려움' : '일반'}${c.hardUnlocked ? '' : ' (일반 5장 보스를 잡으면 어려움 해금)'}</div>
+      <div class="dim">보스 처치: ${progLines}</div>
+      <div class="h2">소리</div>
+      <div class="btns"><button data-a="music">${Game.musicOn ? '배경음악 끄기' : '배경음악 켜기'}</button></div>
+      <div class="h2">테스트 버튼</div>
       <div class="dim small">확인용 기능이에요. 출시 전(Phase 7)에 빠집니다.</div>
       <div class="btns">
         <button data-a="dbgLevel" data-v="1">레벨 +1</button>
         <button data-a="dbgLevel" data-v="5">레벨 +5</button>
         <button data-a="dbgLevel" data-v="10">레벨 +10</button>
       </div>
-      <div class="btns">${grades.map((g) => `<button data-a="dbgItem" data-v="${g}" style="color:${GRADES[g].color}">${GRADES[g].name} 아이템 5개</button>`).join('')}</div>
-      <div class="btns"><button data-a="dbgFill">물약·주문서 가득 + 강화석 20 + 보호 주문서 3 + 골드 20000</button></div>
+      <div class="btns">${grades.map((g) => `<button data-a="dbgItem" data-v="${g}" style="color:${GRADES[g].color}">${GRADES[g].name} 5개</button>`).join('')}</div>
+      <div class="btns"><button data-a="dbgFill">물약·주문서 가득 + 강화석 20 + 보호 3 + 골드 20000</button></div>
       <div class="btns"><button data-a="dbgAltar">보스 제단 바로 활성화 (필드에서)</button><button data-a="dbgActs">모든 액트 보스 처치 + 정수 5종</button></div>
-      <div class="btns"><button data-a="dbgItem" data-v="set" style="color:#3fd16a">세트 아이템 5개</button></div>
       <div class="h2">PC 조작</div>
       <div class="dim small">WASD 이동 · J/스페이스 공격 · K L U I 스킬 1~4번 · M 메뉴 · 1 2 물약 · 3 귀환 주문서</div>
     </div>`;
@@ -344,28 +341,32 @@ export class Menu {
     const c = this.c;
     const w = this.w;
     switch (a) {
+      case 'noop':
+        return;
       case 'close':
         this.close();
         return;
+      case 'closePopup':
+        this.sel = null;
+        break;
       case 'tab':
         this.tab = v as Tab;
         this.sel = null;
         break;
       case 'inv':
-        this.sel = { where: 'inv', index: Number(v) };
+        this.sel = c.inventory[Number(v)] ? { where: 'inv', index: Number(v) } : null;
         break;
       case 'eq':
-        this.sel = { where: 'eq', key: v as EquipSlotKey };
+        this.sel = c.equipment[v as EquipSlotKey] ? { where: 'eq', key: v as EquipSlotKey } : null;
         break;
       case 'equip':
         if (this.sel?.where === 'inv') {
           const item = c.inventory[this.sel.index];
-          if (item && canEquip(c, item, w.stats.str).ok) {
-            equipFromInventory(c, this.sel.index, (v || undefined) as EquipSlotKey | undefined);
+          if (item && canEquip(c, item, w.stats.str).ok && equipFromInventory(c, this.sel.index, (v || undefined) as EquipSlotKey | undefined)) {
             sfx.pickup();
-            if (!c.inventory[this.sel.index]) this.sel = null;
+            this.sel = null;
             void Game.persist();
-          }
+          } else sfx.denied();
         }
         break;
       case 'unequip':
@@ -403,6 +404,9 @@ export class Menu {
           const i = c.slots.indexOf(this.skillSel);
           if (i >= 0) c.slots[i] = null;
         }
+        break;
+      case 'music':
+        Game.setMusic(!Game.musicOn);
         break;
       case 'toTitle':
         this.close();

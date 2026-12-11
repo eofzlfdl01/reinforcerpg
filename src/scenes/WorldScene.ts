@@ -43,6 +43,7 @@ import { Lighting } from '../render/lighting';
 import type { MapMarker } from '../render/minimap';
 import { PropRenderer } from '../render/props';
 import { TEX, tilesKey } from '../render/textures';
+import { itemIcon, weaponCanvas } from '../render/icons';
 
 type FeelKind = 'basic' | 'heavy' | 'whirl';
 export type Entry = 'start' | 'gate' | 'waypoint' | 'portal' | 'death';
@@ -50,6 +51,8 @@ export type Entry = 'start' | 'gate' | 'waypoint' | 'portal' | 'death';
 interface ActiveBuff {
   t: number;
   values: Partial<Buffs>;
+  /** 켜두기 버프: 최대 마나 묶음 (%) */
+  reservePct?: number;
 }
 
 interface Scheduled {
@@ -258,7 +261,7 @@ export class WorldScene extends Phaser.Scene {
 
   private buildTown(area: TownAreaData): void {
     const blocked = area.npcs.filter((n) => n.id !== 'gate' && n.id !== 'waypoint').map((n) => ({ x: n.x, y: n.y }));
-    this.map = generateTownMap(area.width, area.height, area.spawn, blocked, new SeededRng(area.act * 101));
+    this.map = generateTownMap(area.width, area.height, area.spawn, blocked, area.decos, new SeededRng(area.act * 101));
   }
 
   private buildField(area: FieldAreaData): void {
@@ -344,7 +347,8 @@ export class WorldScene extends Phaser.Scene {
         else if (n.id === 'waypoint') this.addInteractable('waypoint', n.id, n.name, x, y, TEX.waypoint, { flat: true, originY: 0.5 });
         else if (n.id === 'gate') this.addInteractable('gate', n.id, n.name, x, y, TEX.gateArch);
         else {
-          this.addInteractable(n.id, n.id, n.name, x, y, TEX.npc, { tint: NPC_TINT[n.id] });
+          const it = this.addInteractable(n.id, n.id, n.name, x, y, TEX.npc, { tint: n.tint ?? NPC_TINT[n.id] });
+          if (n.scale) it.sprite.setScale(n.scale);
           if (n.id === 'smith') this.add.image(isoX(x + 0.9, y), isoY(x + 0.9, y), TEX.anvil).setOrigin(0.5, 0.8).setDepth(isoY(x + 0.9, y));
         }
       }
@@ -387,6 +391,16 @@ export class WorldScene extends Phaser.Scene {
 
   private currentBuffs(): Buffs {
     const b: Buffs = { dmgPct: 0, atkSpdPct: 0, moveSpdPct: 0, crushingPct: 0 };
+    // 켜두기 버프는 스킬 레벨이 바뀌면 값도 바로 바뀐다
+    for (const [id, ab] of this.buffs) {
+      if (ab.reservePct === undefined) continue;
+      const base = this.stats ?? deriveStats(this.character);
+      const lv = skillLevelOf(this.character, base, id);
+      if (lv <= 0) continue;
+      const v = skillValues(id, lv, base.skillMods).p;
+      ab.values = id === 'battleCry' ? { dmgPct: v.dmgPct } : { atkSpdPct: v.atkSpd, moveSpdPct: v.moveSpd, crushingPct: v.crushing };
+      ab.reservePct = v.reservePct;
+    }
     for (const ab of this.buffs.values()) {
       b.dmgPct += ab.values.dmgPct ?? 0;
       b.atkSpdPct += ab.values.atkSpdPct ?? 0;
@@ -400,15 +414,30 @@ export class WorldScene extends Phaser.Scene {
     this.stats = deriveStats(this.character, this.currentBuffs());
     const p = this.player;
     p.maxHp = this.stats.maxHp;
+    let reserve = 0;
+    for (const ab of this.buffs.values()) reserve += ab.reservePct ?? 0;
+    if (reserve > 0) this.stats.maxMana = Math.max(1, Math.round(this.stats.maxMana * (1 - Math.min(90, reserve) / 100)));
     p.maxMana = this.stats.maxMana;
     p.hp = Math.min(p.hp, p.maxHp);
     p.mana = Math.min(p.mana, p.maxMana);
     // 장비가 바뀌면 강화 빛 효과 갱신
     const eq = this.character.equipment;
     const armorEnh = Math.max(0, ...(['armor', 'helm', 'gloves', 'boots', 'belt', 'offhand'] as const).map((k) => eq[k]?.enhance ?? 0));
-    const key = `${eq.weapon?.uid ?? ''}:${eq.weapon?.enhance ?? 0}:${armorEnh}`;
+    const key = `${eq.weapon?.uid ?? ''}:${eq.weapon?.enhance ?? 0}:${armorEnh}:${eq.offhand?.uid ?? ''}`;
     if (key !== this.equipKey) {
       this.equipKey = key;
+      // 손에 든 무기·방패 그림
+      let wKey: string | null = null;
+      if (eq.weapon) {
+        wKey = `wpn_${eq.weapon.baseId}`;
+        if (!this.textures.exists(wKey)) this.textures.addCanvas(wKey, weaponCanvas(eq.weapon.baseId));
+      }
+      let sKey: string | null = null;
+      if (eq.offhand) {
+        sKey = `shd_${eq.offhand.baseId}_${eq.offhand.grade}`;
+        if (!this.textures.exists(sKey)) this.textures.addCanvas(sKey, itemIcon(eq.offhand));
+      }
+      this.player.setGear(wKey, !!eq.weapon?.twoHanded, sKey);
       this.player.setEnhanceVisuals(eq.weapon?.enhance ?? 0, armorEnh);
     }
   }
@@ -522,10 +551,16 @@ export class WorldScene extends Phaser.Scene {
         void Game.persist();
       },
       onEssence: (id, name) => {
-        c.essences[id] = (c.essences[id] ?? 0) + 1;
+        if ((c.essences[id] ?? 0) >= 1) {
+          sfx.denied();
+          this.toast(`${name}은(는) 하나만 가질 수 있다`, '#a09080');
+          return false;
+        }
+        c.essences[id] = 1;
         sfx.stone();
         this.toast(`${name} 획득`, '#40ff80');
         void Game.persist();
+        return true;
       },
     };
   }
@@ -658,7 +693,8 @@ export class WorldScene extends Phaser.Scene {
     const { sx, sy } = m.screenPos();
     const top = sy - m.bodyHeight() * 0.7;
     this.effects.damageNumber(sx, top - 10, res.amount, res.crushing ? 'crushing' : kind === 'heavy' ? 'heavy' : 'normal');
-    this.effects.bloodBurst(sx, top + 10, kind === 'heavy' ? 14 : 6);
+    this.effects.bloodBurst(sx, top + 10, kind === 'heavy' ? 24 : 11);
+    if (Math.random() < 0.35) this.effects.decal(TEX.bloodDecal(Math.floor(Math.random() * 4)), sx + (Math.random() - 0.5) * 30, sy + (Math.random() - 0.5) * 12, FEEL.bloodLife, 0.45, 0.8);
     this.effects.sparkBurst(sx, top + 10, kind === 'heavy' ? 10 : 4);
     if (kind === 'heavy') sfx.heavyHit();
     else sfx.hit();
@@ -707,7 +743,7 @@ export class WorldScene extends Phaser.Scene {
       this.effects.dustBurst(isoX(tx, ty), isoY(tx, ty), 10);
       const s = FEEL.shake.heavy;
       this.cameras.main.shake(s.duration, s.intensity);
-      if (tgt) this.applyHit(tgt, v.p.damage, 'heavy', normalize(tgt.x - p.x, tgt.y - p.y), v.p.stun);
+      if (tgt) this.applyHit(tgt, v.p.damage * (this.isStrong(tgt) ? v.p.bossMul : 1), 'heavy', normalize(tgt.x - p.x, tgt.y - p.y), v.p.stun);
       else sfx.heavyHit();
       if (v.p.splashRadius > 0) {
         for (const i of targetsInRadius({ x: tx, y: ty }, this.monsters, v.p.splashRadius)) {
@@ -719,11 +755,12 @@ export class WorldScene extends Phaser.Scene {
       return;
     }
 
-    const mul = spec.id === 'doubleStrike' ? this.skill('doubleStrike')!.p.damage : BASIC_ATTACK.damageMul;
+    const ds = spec.id === 'doubleStrike' ? this.skill('doubleStrike')!.p : null;
+    const mul = ds ? ds.damage : BASIC_ATTACK.damageMul;
     this.effects.slash(sx, sy - 28, angle + (hitIndex % 2 ? 0.25 : 0), spec.reach, spec.id === 'doubleStrike' ? 0xffe0b0 : 0xffffff, 0.14);
     for (const i of targetsInArc(p, facing, this.monsters, spec.reach, spec.arcDeg)) {
       const m = this.monsters[i];
-      this.applyHit(m, mul, 'basic', normalize(m.x - p.x, m.y - p.y));
+      this.applyHit(m, mul * (ds && this.isStrong(m) ? ds.bossMul : 1), 'basic', normalize(m.x - p.x, m.y - p.y));
     }
   }
 
@@ -737,7 +774,15 @@ export class WorldScene extends Phaser.Scene {
     const tint = v.level >= 20 ? 0xff6050 : 0xd8e0ff;
     this.effects.slash(sx, sy - 20, this.whirlAngle, v.p.radius, tint, 0.2);
     this.effects.slash(sx, sy - 20, this.whirlAngle + Math.PI, v.p.radius, tint, 0.2);
-    this.hitArea(p.x, p.y, v.p.radius, v.p.damage, 'whirl');
+    for (const i of targetsInRadius(p, this.monsters, v.p.radius)) {
+      const m = this.monsters[i];
+      this.applyHit(m, v.p.damage * (this.isStrong(m) ? v.p.bossMul : 1), 'whirl', normalize(m.x - p.x, m.y - p.y));
+    }
+  }
+
+  /** 준보스·보스·정예 대장 */
+  private isStrong(m: Monster): boolean {
+    return m.isBossLike || !!m.elite?.leader;
   }
 
   private onInstant(id: LearnableSkillId): void {
@@ -748,16 +793,19 @@ export class WorldScene extends Phaser.Scene {
     sfx.shout();
     switch (id) {
       case 'battleCry':
-        this.buffs.set(id, { t: v.p.duration, values: { dmgPct: v.p.dmgPct } });
-        this.effects.shockwave(sx, sy, 2.5, 0xff4030, 0.5);
-        this.toast(`전투 함성: 피해 +${Math.round(v.p.dmgPct)}%`, '#ff8060');
+      case 'frenzy': {
+        // 켜기/끄기
+        if (this.buffs.has(id)) {
+          this.buffs.delete(id);
+          this.toast(`${SKILLS[id].name} 꺼짐`, '#a09080');
+        } else {
+          this.buffs.set(id, { t: Infinity, values: {}, reservePct: v.p.reservePct });
+          this.effects.shockwave(sx, sy, 2.5, id === 'frenzy' ? 0xff2020 : 0xff4030, 0.5);
+          if (id === 'frenzy') this.effects.sparkBurst(sx, sy - 40, 20);
+          this.toast(`${SKILLS[id].name} 켜짐 (최대 마나 ${Math.round(v.p.reservePct)}% 묶임)`, '#ff8060');
+        }
         break;
-      case 'frenzy':
-        this.buffs.set(id, { t: v.p.duration, values: { atkSpdPct: v.p.atkSpd, moveSpdPct: v.p.moveSpd, crushingPct: v.p.crushing } });
-        this.effects.shockwave(sx, sy, 2, 0xff2020, 0.45);
-        this.effects.sparkBurst(sx, sy - 40, 20);
-        this.toast('광폭화!', '#ff5040');
-        break;
+      }
       case 'terror':
         this.effects.shockwave(sx, sy, v.p.radius, 0x8040ff, 0.6);
         for (const i of targetsInRadius(p, this.monsters, v.p.radius)) this.monsters[i].fear(v.p.duration);
@@ -831,7 +879,9 @@ export class WorldScene extends Phaser.Scene {
     c.kills++;
     const { sx, sy } = m.screenPos();
     this.effects.decal(TEX.bloodDecal(Math.floor(Math.random() * 4)), sx, sy, FEEL.bloodLife, 1.2 * m.data.scale);
-    this.effects.bloodBurst(sx, sy - 20, 16);
+    this.effects.bloodBurst(sx, sy - 20, 30);
+    this.effects.goreBurst(sx, sy - 25, 8 + Math.round(m.data.scale * 4));
+    sfx.gore();
 
     // 뮤턴트: 잠시 후 폭발
     const burst = m.elite?.affixes.find((a) => a.deathBurst)?.deathBurst ?? m.data.deathBurst;
@@ -854,7 +904,7 @@ export class WorldScene extends Phaser.Scene {
     if (levels > 0) this.onLevelUp(levels);
 
     // 준보스·보스 진행
-    if (m.tag && this.area.kind === 'field') {
+    if (m.tag && this.area.kind === 'field' && !this.area.rift) {
       const prog = actProgress(c, this.area.act);
       const slot = this.subbosses.find((s) => s.monster === m);
       if (slot) {
@@ -886,11 +936,28 @@ export class WorldScene extends Phaser.Scene {
       },
       this.rng,
     );
-    if (m.rank === 'boss' && this.area.kind === 'field' && this.area.essence) drops.push({ kind: 'essence', id: this.area.essence.id, name: this.area.essence.name });
+    // 보스의 정수: 종류별 최대 1개 (이미 있으면 떨어뜨리지 않음)
+    if (m.rank === 'boss' && this.area.kind === 'field' && this.area.essence && !(c.essences[this.area.essence.id] > 0)) {
+      drops.push({ kind: 'essence', id: this.area.essence.id, name: this.area.essence.name });
+    }
+    // 균열의 군주: 최고 보상
+    if (m.data.id === 'riftLord') {
+      for (let i = 0; i < 2; i++) drops.push({ kind: 'item', item: generateItem(m.level, 'unique', this.rng) });
+      drops.push({ kind: 'item', item: generateItem(m.level, 'set', this.rng) });
+      for (let i = 0; i < 3; i++) drops.push({ kind: 'protect', count: 1 });
+      for (let i = 0; i < 10; i++) drops.push({ kind: 'stone', count: 1 });
+      this.toast('균열의 군주를 쓰러뜨렸다!', '#e0a0ff');
+    }
     if (!drops.length) return;
     this.groundItems.spawnDrops(drops, m.x, m.y);
     if (drops.some((d) => d.kind === 'stone' || d.kind === 'essence')) sfx.stone();
     if (drops.some((d) => d.kind === 'item' || d.kind === 'potion')) sfx.itemDrop();
+    // 좋은 아이템: 빛기둥 + 종소리
+    const best = drops.reduce((b, d) => (d.kind === 'item' ? Math.max(b, { normal: 0, rare: 1, set: 2, unique: 3 }[d.item.grade]) : b), 0);
+    if (best >= 2) {
+      this.effects.beam(sx, sy, best === 3 ? 0xffb040 : 0x40ff70);
+      sfx.rareDrop(true);
+    } else if (best === 1) sfx.rareDrop(false);
   }
 
   private onBossKilled(m: Monster): void {
@@ -1226,7 +1293,7 @@ export class WorldScene extends Phaser.Scene {
         this.game.events.emit('open-panel', 'rift');
         return;
       default:
-        this.game.events.emit('open-panel', it.kind);
+        this.game.events.emit('open-panel', it.kind, it.label.text);
     }
   }
 

@@ -27,7 +27,7 @@ export const LIGHTING = {
   /** 어둠의 짙기 (0=밝음, 1=완전 암흑) */
   darkness: 0.94,
   /** 캐릭터 횃불 반경 (화면 픽셀) */
-  torchRadius: 300,
+  torchRadius: 370,
   /** 횃불 깜빡임 정도 (0~1) */
   torchFlicker: 0.04,
   /** 바닥 아이템·강화석의 자체 발광 반경 */
@@ -40,7 +40,7 @@ export const LIGHTING = {
 /** 마을: 안전 구역 */
 export const TOWN = {
   /** 마을의 어둠 (필드보다 밝음) */
-  darkness: 0.6,
+  darkness: 0.72,
   /** 체력·마나 회복 배율 */
   regenMul: 6,
   /** 시설과 상호작용하는 거리 (칸) */

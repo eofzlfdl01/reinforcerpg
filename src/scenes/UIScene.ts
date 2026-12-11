@@ -3,6 +3,7 @@
 
 import Phaser from 'phaser';
 import { sfx } from '../audio/sfx';
+import { music } from '../audio/music';
 import { DISPLAY } from '../data/display';
 import { SKILLS, LEARNABLE_SKILLS } from '../data/skills';
 import { expToNext } from '../core/character';
@@ -59,6 +60,7 @@ export class UIScene extends Phaser.Scene {
   private g!: Phaser.GameObjects.Graphics;
   private hud!: Phaser.GameObjects.RenderTexture;
   private markerGfx!: Phaser.GameObjects.Graphics;
+  private vignette!: Phaser.GameObjects.Image;
   private buttons: Button[] = [];
   private belt: BeltSlot[] = [];
   private joyPointer: number | null = null;
@@ -101,6 +103,18 @@ export class UIScene extends Phaser.Scene {
     this.g = this.make.graphics({}, false);
     this.hud = this.add.renderTexture(0, 0, this.scale.width, this.scale.height).setOrigin(0, 0).setDepth(-1);
     this.markerGfx = this.add.graphics().setDepth(6);
+    // 체력이 낮으면 화면 가장자리가 붉게 맥동
+    if (!this.textures.exists('vignette')) {
+      const t = this.textures.createCanvas('vignette', 256, 256)!;
+      const ctx = t.getContext();
+      const grad = ctx.createRadialGradient(128, 128, 70, 128, 128, 182);
+      grad.addColorStop(0, 'rgba(120,0,0,0)');
+      grad.addColorStop(1, 'rgba(160,0,0,1)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 256, 256);
+      t.refresh();
+    }
+    this.vignette = this.add.image(0, 0, 'vignette').setOrigin(0, 0).setDepth(-2).setAlpha(0);
     this.input.addPointer(3);
 
     // 아이콘을 게임 텍스처로 등록 (메뉴와 같은 그림)
@@ -152,9 +166,9 @@ export class UIScene extends Phaser.Scene {
 
     this.game.events.on('toast', (msg: string, color: string) => this.toast(msg, color));
     this.game.events.on('changed', () => this.menu.render());
-    this.game.events.on('open-panel', (kind: PanelKind) => {
+    this.game.events.on('open-panel', (kind: PanelKind, name?: string) => {
       this.releaseAll();
-      this.panel.open(kind);
+      this.panel.open(kind, name);
     });
     this.game.events.on('area-ready', (w: WorldScene) => this.onAreaReady(w));
     this.onAreaReady(this.world);
@@ -170,6 +184,13 @@ export class UIScene extends Phaser.Scene {
     this.layoutMinimap();
     this.lastDrawKey = '';
     this.showRegionTitle(w.area.subtitle, w.area.name);
+    this.startMusic();
+  }
+
+  private startMusic(): void {
+    const w = this.world;
+    music.setEnabled(Game.musicOn);
+    if (w?.area) music.play(w.area.theme, w.isTown);
   }
 
   private layoutMinimap(): void {
@@ -247,6 +268,7 @@ export class UIScene extends Phaser.Scene {
 
   private onDown(p: Phaser.Input.Pointer): void {
     sfx.unlock();
+    this.startMusic();
     if (this.blocked || !Game.save.characters[Game.slot]) return;
     const w = this.world;
     const st = w.input2;
@@ -448,6 +470,9 @@ export class UIScene extends Phaser.Scene {
       }
     }
 
+    const hpRatio = w.player.hp / w.player.maxHp;
+    this.vignette.setDisplaySize(this.scale.width, this.scale.height);
+    this.vignette.setAlpha(hpRatio < 0.35 && w.player.alive ? (0.35 - hpRatio) * 2.2 * (0.75 + Math.sin(this.time.now / 180) * 0.25) : 0);
     this.revealT -= dt;
     if (this.revealT <= 0 && this.minimap) {
       this.revealT = 0.3;
@@ -534,7 +559,7 @@ export class UIScene extends Phaser.Scene {
     } else this.bossText.setVisible(false);
 
     this.infoText.setText(`골드 ${c.gold}   강화석 ${c.stones}`);
-    this.buffText.setText([...w.buffs.entries()].map(([id, b]) => `${SKILLS[id].name} ${Math.ceil(b.t)}초`).join('   '));
+    this.buffText.setText([...w.buffs.entries()].map(([id, b]) => (Number.isFinite(b.t) ? `${SKILLS[id].name} ${Math.ceil(b.t)}초` : `${SKILLS[id].name} 켜짐`)).join('   '));
 
     const mb = this.menuBtn;
     g.fillStyle(0x1a1210, 0.85).fillCircle(mb.x, mb.y, mb.r);
@@ -592,7 +617,7 @@ export class UIScene extends Phaser.Scene {
       this.scale.width, Math.round((p.hp / p.maxHp) * 120), Math.round((p.mana / p.maxMana) * 120), Math.ceil(p.hp), Math.floor(p.mana), p.maxHp, p.maxMana,
       w.potionEffects.has('hp'), w.potionEffects.has('mp'), c.belt.hp, c.belt.mp, c.belt.town, c.level, Math.round((c.exp / expToNext(c.level)) * 400),
       c.gold, c.stones, c.statPoints > 0 || c.skillPoints > 0, c.slots.join(), w.isTown, bossHp, c.name,
-      [...w.buffs.values()].map((b) => Math.ceil(b.t)).join(),
+      [...w.buffs.entries()].map(([id, b]) => id + (Number.isFinite(b.t) ? Math.ceil(b.t) : 0)).join(),
       this.joyPointer === null ? '-' : `${Math.round(this.joyKnob.x)},${Math.round(this.joyKnob.y)},${Math.round(this.joyBase.x)},${Math.round(this.joyBase.y)}`,
     ];
     for (const b of this.buttons) {

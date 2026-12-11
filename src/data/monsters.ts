@@ -52,8 +52,8 @@ export interface MonsterData {
 const base = {
   element: 'physical' as Element,
   wanderSpeedMul: 0.4,
-  aggroRange: 9,
-  leashRange: 26,
+  aggroRange: 12,
+  leashRange: 30,
   knockbackResist: 0,
   rank: 'normal' as MonsterRank,
   scale: 1,
@@ -99,7 +99,7 @@ export const MONSTERS: Record<string, MonsterData> = {
     hp: 34, defense: 2, damage: { min: 3, max: 5 }, moveSpeed: 1.6,
     attackRange: 0.9, attackInterval: 1.6, attackWindup: 0.45, radius: 0.4, knockbackResist: 0.3,
     packSize: { min: 2, max: 4 }, exp: 12,
-    deathBurst: { radius: 1.9, delay: 0.55, damageMul: 2.2 },
+    deathBurst: { radius: 1.6, delay: 0.7, damageMul: 1.1 },
   },
   troll: {
     ...base, id: 'troll', name: '무덤 트롤', archetype: 'tank', texture: 'mon_troll', scale: 1.15,
@@ -176,7 +176,7 @@ export const BOSS_PATTERNS = {
       giantToad: 'swarm', plagueLord: 'plagueCorpse', swampQueen: 'bogGhoul', rotMother: 'plagueCorpse',
       mummyKing: 'mummy', giantScarab: 'scarab', sandWitch: 'sandArcher', tombLord: 'mummy',
       yetiKing: 'frozenGhoul', frostWolf: 'snowWolf', frostQueen: 'iceArcher', iceHeart: 'frozenCorpse',
-      gatekeeper: 'hellGhoul', fireLord: 'imp', demonWitch: 'imp', fallenKing: 'demon',
+      gatekeeper: 'hellGhoul', fireLord: 'imp', demonWitch: 'imp', fallenKing: 'demon', riftLord: 'fleshMass',
     } as Record<MonsterId, MonsterId>, count: 3 },
   /** 독 웅덩이 여러 개 */
   pools: { count: 4, spread: 3, radius: 1.5, warn: 1.0, duration: 4, dpsMul: 0.45 },
@@ -258,7 +258,15 @@ const ADD: MonsterData[] = [
   variant('forestHorror', 'fallenKing', '타락의 왕', { texture: 'mon_demon', scale: 2.6, tint: 0xff9070, element: 'fire', patterns: [{ id: 'slam', weight: 2 }, { id: 'charge', weight: 2 }, { id: 'ring', weight: 3 }, { id: 'rootLine', weight: 2 }, { id: 'summon', weight: 1 }] }),
 
   // 균열 전용 (괴상하고 기괴한 것들)
-  variant('bloater', 'fleshMass', '뒤틀린 살덩이', { texture: 'mon_bloater', scale: 1.4, tint: 0xd060c0, element: 'poison', hp: 50, deathBurst: { radius: 2.4, delay: 0.5, damageMul: 2.5 } }),
+  variant('bloater', 'fleshMass', '뒤틀린 살덩이', { texture: 'mon_bloater', scale: 1.4, tint: 0xd060c0, element: 'poison', hp: 50, deathBurst: { radius: 2, delay: 0.7, damageMul: 1.3 } }),
+
+  // 균열의 군주 (선택 최종 보스): 장비를 공들여 맞춰야 잡을 수 있다
+  variant('forestHorror', 'riftLord', '균열의 군주', {
+    texture: 'mon_eye', scale: 3.2, tint: 0xd080ff, element: 'light', rank: 'boss',
+    hp: 4000, defense: 60, damage: { min: 30, max: 46 }, moveSpeed: 1.6, aggroRange: 11, leashRange: 30, radius: 1.3,
+    patterns: [{ id: 'ring', weight: 3 }, { id: 'rootLine', weight: 3 }, { id: 'pools', weight: 2 }, { id: 'slam', weight: 2 }, { id: 'volley', weight: 2 }, { id: 'summon', weight: 1 }],
+    patternInterval: 1.6,
+  }),
   variant('shaman', 'eyeStalk', '눈알 기둥', { texture: 'mon_eye', scale: 1.1, tint: undefined, element: 'light', moveSpeed: 0.6, ranged: { preferDist: 8, projectile: 'darkBolt', speed: 8 }, summon: { id: 'fleshMass', count: 1, interval: 9, max: 3 } }),
 ];
 

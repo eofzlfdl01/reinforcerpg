@@ -82,6 +82,8 @@ export class Player {
   private body: Phaser.GameObjects.Image;
   private weapon: Phaser.GameObjects.Image;
   private shadow: Phaser.GameObjects.Image;
+  private shield: Phaser.GameObjects.Image;
+  private weaponScale = 1;
   private glowFx: Phaser.FX.Glow | null = null;
   private shineFx: Phaser.FX.Shine | null = null;
   private glowPulse = false;
@@ -93,6 +95,16 @@ export class Player {
     this.shadow = scene.add.image(0, 0, TEX.shadow).setDepth(LAYER.shadow);
     this.body = scene.add.image(0, 0, TEX.player).setOrigin(0.5, 0.95);
     this.weapon = scene.add.image(0, 0, TEX.axe).setOrigin(0.5, 0.92);
+    this.shield = scene.add.image(0, 0, TEX.axe).setVisible(false);
+  }
+
+  /** 장비에 따라 손에 든 무기·방패 그림을 바꾼다 (텍스처 키는 장면이 만들어 둔다) */
+  setGear(weaponKey: string | null, twoHanded: boolean, shieldKey: string | null): void {
+    if (weaponKey) this.weapon.setTexture(weaponKey).setOrigin(0.5, 0.95);
+    else this.weapon.setTexture(TEX.axe).setOrigin(0.5, 0.92);
+    this.weaponScale = weaponKey ? (twoHanded ? 1.35 : 1.05) : 1;
+    if (shieldKey) this.shield.setTexture(shieldKey).setVisible(this.alive).setScale(0.55);
+    else this.shield.setVisible(false);
   }
 
   /**
@@ -164,6 +176,7 @@ export class Player {
       this.respawnT = PLAYER_BASE.respawnDelay;
       this.body.setTint(0x502020).setRotation(1.4).setOrigin(0.5, 0.6);
       this.weapon.setVisible(false);
+      this.shield.setVisible(false);
       return true;
     }
     return false;
@@ -240,12 +253,20 @@ export class Player {
     const channelHeld = channelSlot >= 0 && input.skillHeld[channelSlot];
     if (channelHeld && this.state !== 'attack') {
       if (this.state !== 'channel') {
-        this.channelId = w.slots[channelSlot];
-        this.channelTickT = 0;
+        // 첫 타격 마나가 있어야 시작
+        const id = w.slots[channelSlot]!;
+        const v0 = w.skill(id)!;
+        if (this.mana >= v0.mana / v0.p.tickRate) {
+          this.channelId = id;
+          this.channelTickT = 0;
+          this.channelT = 0;
+          this.state = 'channel';
+        }
       }
-      this.state = 'channel';
-      this.approach = null;
-      this.walkTo = null;
+      if (this.state === 'channel') {
+        this.approach = null;
+        this.walkTo = null;
+      }
     } else if (this.state === 'channel' && !channelHeld) {
       this.state = 'normal';
     }
@@ -253,16 +274,22 @@ export class Player {
     this.moving = false;
     if (this.state === 'channel' && this.channelId) {
       const v = w.skill(this.channelId)!;
-      // 초당 마나 소모: 모자라면 멈춤
-      if (!w.spendMana(v.mana * dt)) {
-        this.state = 'normal';
-      } else {
+      // 타격할 때마다 마나 소모. 오래 돌수록 비싸진다 (manaRamp). 모자라면 멈춤
+      let stop = false;
+      if (dt > 0) {
         this.channelT += dt;
         this.channelTickT -= dt;
         if (this.channelTickT <= 0) {
-          this.channelTickT += 1 / v.p.tickRate;
-          w.onChannelTick(this.channelId);
+          const ramp = Math.min(v.p.manaRampMax ?? 1, 1 + (v.p.manaRamp ?? 0) * this.channelT);
+          if (w.spendMana((v.mana / v.p.tickRate) * ramp)) {
+            this.channelTickT += 1 / v.p.tickRate;
+            w.onChannelTick(this.channelId);
+          } else stop = true;
         }
+      }
+      if (stop) {
+        this.state = 'normal';
+      } else {
         if (hasMove) {
           this.move(w.grid, mv, w.moveSpeed * v.p.moveSpeedMul, dt);
           this.facing = normalize(mv.x, mv.y);
@@ -451,6 +478,7 @@ export class Player {
     this.state = 'normal';
     this.body.clearTint().setRotation(0).setOrigin(0.5, 0.95);
     this.weapon.setVisible(true);
+    if (this.shield.texture.key !== TEX.axe) this.shield.setVisible(true);
   }
 
   screenPos(): { sx: number; sy: number } {
@@ -486,7 +514,9 @@ export class Player {
       this.weapon
         .setPosition(sx + Math.cos(ang) * 22, sy - 30 + Math.sin(ang) * 6)
         .setRotation(ang + Math.PI / 2)
+        .setScale(this.weaponScale)
         .setDepth(depth + (Math.sin(ang) > 0 ? 1 : -1));
+      this.shield.setPosition(sx - Math.cos(ang) * 14, sy - 30).setDepth(depth + (Math.sin(ang) > 0 ? -1 : 1));
       this.body.setPosition(sx, sy).setDepth(depth).setScale(Math.max(0.25, Math.abs(c)), 1).setRotation(0);
       this.applyHurtTint();
       return;
@@ -542,8 +572,11 @@ export class Player {
     this.weapon
       .setPosition(sx + handX, sy + handY - lift)
       .setRotation(weaponRot)
+      .setScale(this.weaponScale)
       .setFlipX(left)
       .setDepth(backFacing ? depth - 1 : depth + 1);
+    // 방패: 무기 반대쪽 팔
+    this.shield.setPosition(sx - side * 16, sy - 30 - lift).setFlipX(left).setDepth(backFacing ? depth + 1 : depth - 0.5);
     this.applyHurtTint();
   }
 

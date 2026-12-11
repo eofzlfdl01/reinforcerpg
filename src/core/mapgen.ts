@@ -208,7 +208,7 @@ export function generateFieldMap(p: MapGenParams, rng: Rng): FieldMap {
     const pt = { x: (c % W) + 0.5, y: Math.floor(c / W) + 0.5 };
     if ((pt.x - playerStart.x) ** 2 + (pt.y - playerStart.y) ** 2 < p.minSpawnDistanceFromStart ** 2) continue;
     if (Object.values(landmarks).some((l) => (l.x - pt.x) ** 2 + (l.y - pt.y) ** 2 < p.landmarkClearance ** 2)) continue;
-    if (spawnPoints.some((s) => (s.x - pt.x) ** 2 + (s.y - pt.y) ** 2 < 81)) continue;
+    if (spawnPoints.some((s) => (s.x - pt.x) ** 2 + (s.y - pt.y) ** 2 < 49)) continue;
     spawnPoints.push(pt);
   }
 
@@ -265,7 +265,14 @@ function addDecor(tiles: Uint8Array, W: number, H: number, density: number, rng:
 }
 
 /** 마을: 울타리로 둘러싼 야영지. NPC 자리와 장식을 배치한다 */
-export function generateTownMap(width: number, height: number, spawn: Vec2, blocked: Vec2[], rng: Rng): FieldMap {
+export function generateTownMap(
+  width: number,
+  height: number,
+  spawn: Vec2,
+  blocked: Vec2[],
+  decos: { kind: PropKind; x: number; y: number; block?: boolean }[],
+  rng: Rng,
+): FieldMap {
   const W = width + 8;
   const H = height + 8;
   const ox = 4;
@@ -293,14 +300,13 @@ export function generateTownMap(width: number, height: number, spawn: Vec2, bloc
   // 장식: 천막, 상자, 횃불, 모닥불
   props.push({ kind: 'campfire', x: ox + spawn.x, y: oy + spawn.y - 1.5, scale: 1, variant: 0 });
   tiles[Math.floor(oy + spawn.y - 1.5) * W + Math.floor(ox + spawn.x)] = TILE_FOREST;
-  for (const [tx, ty] of [[1.5, 1.5], [12, 1.5], [1.5, 12], [8, 12.5]]) {
-    props.push({ kind: 'tent', x: ox + tx, y: oy + ty, scale: 1, variant: randInt(rng, 0, 1) });
-    tiles[Math.floor(oy + ty) * W + Math.floor(ox + tx)] = TILE_FOREST;
+  for (const d of decos) {
+    props.push({ kind: d.kind, x: ox + d.x, y: oy + d.y, scale: d.kind === 'tent' ? 1 : randRange(rng, 0.85, 1.1), variant: randInt(rng, 0, 1) });
+    if (d.block) {
+      tiles[Math.floor(oy + d.y) * W + Math.floor(ox + d.x)] = TILE_FOREST;
+      scattered[Math.floor(oy + d.y) * W + Math.floor(ox + d.x)] = 1;
+    }
   }
-  for (const [tx, ty] of [[0.6, 6], [13.4, 6], [6, 0.6], [6, 13.4], [0.6, 0.6], [13.4, 13.4]]) {
-    props.push({ kind: 'torch', x: ox + tx, y: oy + ty, scale: 1, variant: 0 });
-  }
-  for (let i = 0; i < 5; i++) props.push({ kind: 'crate', x: ox + randRange(rng, 1, width - 1), y: oy + randRange(rng, 1, height - 1), scale: randRange(rng, 0.8, 1), variant: 0 });
   addForestEdge(tiles, W, H, scattered, props, rng);
   const { decor, groundVariant } = addDecor(tiles, W, H, 0.04, rng);
   return {

@@ -15,7 +15,7 @@ export type SkillTree = 'combat' | 'shout' | 'earth';
 export type SkillKind =
   | 'melee' // 근접 타격 (누르고 있으면 반복)
   | 'channel' // 누르고 있는 동안 지속
-  | 'buff' // 자기 강화
+  | 'buff' // 자기 강화 (켜두는 동안 최대 마나 일부를 묶어둠)
   | 'shout' // 주변 범위 즉시 효과
   | 'leap' // 위치 지정 도약
   | 'line'; // 방향 지정 직선 연쇄
@@ -68,10 +68,12 @@ export const SKILLS: Record<Exclude<SkillId, 'basicAttack'>, SkillDef> = {
   smash: {
     id: 'smash', name: '내려찍기', tree: 'combat', tier: 0, prereq: null, reqLevel: 1,
     kind: 'melee', aim: false,
-    desc: '도끼를 힘껏 내려찍어 한 적에게 큰 피해를 주고 기절시킨다.',
+    desc: '도끼를 힘껏 내려찍어 한 적에게 큰 피해를 주고 기절시킨다. 준보스·보스·정예에게 2배 피해.',
     mana: { base: 4, perLevel: 0.25 },
     params: {
       damage: { base: 2.4, perLevel: 0.18 },
+      /** 준보스·보스·정예에게 주는 피해 배율 */
+      bossMul: { base: 2 },
       reach: { base: 1.75 },
       windup: { base: 0.16 },
       swingTime: { base: 0.42 },
@@ -85,10 +87,11 @@ export const SKILLS: Record<Exclude<SkillId, 'basicAttack'>, SkillDef> = {
   doubleStrike: {
     id: 'doubleStrike', name: '이중타격', tree: 'combat', tier: 1, prereq: 'smash', reqLevel: 6,
     kind: 'melee', aim: false,
-    desc: '빠르게 연속으로 벤다. 배운 레벨만큼 강타 확률이 영구히 오른다.',
+    desc: '빠르게 연속으로 벤다. 준보스·보스·정예에게 2배 피해. 배운 레벨만큼 강타 확률이 영구히 오른다.',
     mana: { base: 3, perLevel: 0.2 },
     params: {
       damage: { base: 0.85, perLevel: 0.07 },
+      bossMul: { base: 2 },
       hits: { base: 2, at: { 10: 1, 20: 1 } },
       reach: { base: 1.6 },
       arcDeg: { base: 70 },
@@ -101,10 +104,14 @@ export const SKILLS: Record<Exclude<SkillId, 'basicAttack'>, SkillDef> = {
   whirlwind: {
     id: 'whirlwind', name: '회전베기', tree: 'combat', tier: 2, prereq: 'doubleStrike', reqLevel: 12,
     kind: 'channel', aim: false,
-    desc: '누르고 있는 동안 회전하며 주변을 벤다. 이동하면서 쓸 수 있다.',
+    desc: '누르고 있는 동안 회전하며 주변 잡몹을 쓸어버린다. 오래 돌수록 마나를 더 먹고, 준보스·보스·정예에게는 절반 피해.',
     mana: { base: 8, perLevel: 0.4 },
     params: {
-      damage: { base: 0.65, perLevel: 0.06 },
+      damage: { base: 0.48, perLevel: 0.045 },
+      bossMul: { base: 0.5 },
+      /** 1초 돌 때마다 마나 소모 +25% (최대 2.5배) */
+      manaRamp: { base: 0.25 },
+      manaRampMax: { base: 2.5 },
       radius: { base: 1.8, perLevel: 0.02, at: { 5: 0.3, 15: 0.4 } },
       /** 초당 타격 횟수 */
       tickRate: { base: 4.2, perLevel: 0.05, at: { 10: 0.8 } },
@@ -116,10 +123,10 @@ export const SKILLS: Record<Exclude<SkillId, 'basicAttack'>, SkillDef> = {
   frenzy: {
     id: 'frenzy', name: '광폭화', tree: 'combat', tier: 3, prereq: 'whirlwind', reqLevel: 24,
     kind: 'buff', aim: false,
-    desc: '광기에 휩싸여 공격 속도·이동 속도·강타 확률이 오른다.',
-    mana: { base: 12, perLevel: 0.5 },
+    desc: '켜두는 동안 공격 속도·이동 속도·강타 확률이 오른다. 대신 최대 마나 일부가 묶인다. 다시 누르면 꺼진다.',
+    mana: { base: 0 },
     params: {
-      duration: { base: 8, perLevel: 0.4 },
+      reservePct: { base: 25 },
       atkSpd: { base: 20, perLevel: 2 },
       moveSpd: { base: 10, perLevel: 0.5 },
       crushing: { base: 5, perLevel: 0.5, at: { 10: 5, 20: 5 } },
@@ -130,10 +137,10 @@ export const SKILLS: Record<Exclude<SkillId, 'basicAttack'>, SkillDef> = {
   battleCry: {
     id: 'battleCry', name: '전투 함성', tree: 'shout', tier: 0, prereq: null, reqLevel: 1,
     kind: 'buff', aim: false,
-    desc: '함성을 질러 일정 시간 주는 피해가 늘어난다.',
-    mana: { base: 10, perLevel: 0.5 },
+    desc: '켜두는 동안 주는 피해가 늘어난다. 대신 최대 마나 일부가 묶인다. 다시 누르면 꺼진다.',
+    mana: { base: 0 },
     params: {
-      duration: { base: 10, perLevel: 0.5 },
+      reservePct: { base: 15 },
       dmgPct: { base: 15, perLevel: 3, at: { 5: 5, 10: 10, 15: 10, 20: 15 } },
     },
     milestones: { 5: '피해 +5%', 10: '피해 +10%', 15: '피해 +10%', 20: '피해 +15%' },

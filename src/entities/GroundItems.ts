@@ -36,7 +36,8 @@ export interface PickupHandlers {
   /** 벨트가 가득 찼으면 false */
   onPotion(kind: PotionKind): boolean;
   onProtect(count: number): void;
-  onEssence(id: string, name: string): void;
+  /** 이미 가지고 있으면 false (종류별 최대 1개) */
+  onEssence(id: string, name: string): boolean;
 }
 
 function itemTexture(item: Item): string {
@@ -151,7 +152,9 @@ export class GroundItems {
     else if (d.kind === 'potion') {
       if (!h.onPotion(d.potion)) return;
     } else if (d.kind === 'protect') h.onProtect(d.count);
-    else if (d.kind === 'essence') h.onEssence(d.id, d.name);
+    else if (d.kind === 'essence') {
+      if (!h.onEssence(d.id, d.name)) return;
+    }
     else if (!h.onItem(d.item)) return;
     this.remove(i);
   }

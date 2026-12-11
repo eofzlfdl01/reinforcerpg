@@ -2,13 +2,13 @@
 
 export const SPAWN = {
   /** 무리 리젠 간격 (초) — 이 범위 안에서 무작위 */
-  respawnInterval: { min: 30, max: 60 },
+  respawnInterval: { min: 20, max: 40 },
   /** 플레이어 시야 밖에서만 리젠: 플레이어와의 최소 거리 (칸) */
   minDistanceFromPlayer: 16,
   /** 무리 구성원이 흩어지는 반경 (칸) */
   packSpread: 2.2,
   /** 랜드마크(준보스 굴, 제단, 입구) 주변에는 일반 무리를 두지 않음 (칸) */
-  landmarkClearance: 10,
+  landmarkClearance: 9,
   /** 이보다 멀리 있는 몹은 잠시 쉼 (성능) */
   sleepDistance: 34,
 };

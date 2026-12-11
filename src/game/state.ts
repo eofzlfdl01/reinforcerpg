@@ -9,6 +9,7 @@ import { mathRng } from '../core/rng';
 import { createEmptySave, type SaveData, type SaveStore } from '../core/save';
 import { SHOP } from '../data/economy';
 import { LocalSaveStore } from '../save/localStore';
+import { music } from '../audio/music';
 
 class GameState {
   store: SaveStore = new LocalSaveStore();
@@ -16,6 +17,24 @@ class GameState {
   slot = 0;
   shop: { weapon: Item[]; armor: Item[]; refreshedAt: number; act: number } | null = null;
   private saving: Promise<void> = Promise.resolve();
+  /** 배경음악 켜짐 (기기에 기억) */
+  musicOn = (() => {
+    try {
+      return localStorage.getItem('darkreinforce_music') !== 'off';
+    } catch {
+      return true;
+    }
+  })();
+
+  setMusic(on: boolean): void {
+    this.musicOn = on;
+    music.setEnabled(on);
+    try {
+      localStorage.setItem('darkreinforce_music', on ? 'on' : 'off');
+    } catch {
+      /* 저장 안 됨 */
+    }
+  }
   private dirty = false;
 
   get char(): Character {

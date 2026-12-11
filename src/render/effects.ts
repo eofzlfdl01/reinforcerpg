@@ -32,6 +32,7 @@ export class Effects {
   private blood: Phaser.GameObjects.Particles.ParticleEmitter;
   private sparks: Phaser.GameObjects.Particles.ParticleEmitter;
   private dust: Phaser.GameObjects.Particles.ParticleEmitter;
+  private gore: Phaser.GameObjects.Particles.ParticleEmitter;
   private decals: { img: Phaser.GameObjects.Image; life: number; maxLife: number }[] = [];
   private decalPool: Phaser.GameObjects.Image[] = [];
 
@@ -64,6 +65,17 @@ export class Effects {
       alpha: { start: 0.6, end: 0 },
     });
     this.dust.setDepth(LAYER.fog - 20);
+    this.gore = scene.add.particles(0, 0, TEX.bloodDrop, {
+      emitting: false,
+      lifespan: { min: 500, max: 900 },
+      speed: { min: 90, max: 260 },
+      angle: { min: 200, max: 340 },
+      gravityY: 900,
+      scale: { min: 1.2, max: 2.6 },
+      tint: [0x5a0808, 0x7a1010, 0x3a0404],
+      rotate: { min: 0, max: 360 },
+    });
+    this.gore.setDepth(LAYER.fog - 9);
   }
 
   damageNumber(sx: number, sy: number, amount: number, kind: DamageTextKind): void {
@@ -139,6 +151,11 @@ export class Effects {
     this.sparks.explode(30, sx, sy - 40);
   }
 
+  /** 처치 시 살점이 튐 */
+  goreBurst(sx: number, sy: number, count: number): void {
+    this.gore.explode(count, sx, sy);
+  }
+
   bloodBurst(sx: number, sy: number, count: number): void {
     this.blood.explode(count, sx, sy);
   }
@@ -158,7 +175,7 @@ export class Effects {
     img.setTexture(key).setPosition(sx, sy).setScale(scale).setAlpha(alpha).setDepth(LAYER.decal).setVisible(true).setFlipX(Math.random() < 0.5);
     this.decals.push({ img, life, maxLife: life });
     // 너무 많으면 오래된 것부터 정리
-    if (this.decals.length > 60) {
+    if (this.decals.length > 140) {
       const old = this.decals.shift()!;
       old.img.setVisible(false);
       this.decalPool.push(old.img);

@@ -55,10 +55,12 @@ export class PropRenderer {
         case 'fence':
           key = TEX.fence(p.variant);
           originY = 0.9;
+          tint = th.tentTint;
           break;
         case 'tent':
           key = TEX.tent(p.variant);
           originY = 0.85;
+          tint = th.tentTint;
           break;
         case 'crate':
           key = TEX.crate;

@@ -29,5 +29,5 @@ export const FEEL = {
   /** 시체가 남아있는 시간 (초) */
   corpseLife: 5,
   /** 핏자국이 남아있는 시간 (초) */
-  bloodLife: 10,
+  bloodLife: 16,
 };

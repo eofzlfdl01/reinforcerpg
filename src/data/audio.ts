@@ -2,6 +2,8 @@
 
 export const AUDIO = {
   master: 0.55,
+  /** 배경음악 */
+  music: 0.22,
   hit: 0.5,
   heavyHit: 0.8,
   whirl: 0.25,

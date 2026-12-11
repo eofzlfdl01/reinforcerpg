@@ -11,6 +11,11 @@ class Sfx {
   private noise: AudioBuffer | null = null;
   private lastPlayed = new Map<string, number>();
 
+  /** 배경음악이 같은 오디오 장치를 쓴다 */
+  get context(): AudioContext | null {
+    return this.ctx;
+  }
+
   unlock(): void {
     if (!this.ctx) {
       const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -209,6 +214,29 @@ class Sfx {
     if (theme === 'desert' || theme === 'snow') this.noiseBurst('bandpass', 500, 0.7, v * 1.2, 1.2, 2.5, 900);
     else if (theme === 'swamp') for (let i = 0; i < 4; i++) this.tone('sine', 180 + Math.random() * 120, 400, v * 0.8, 0.01, 0.12, i * 0.25);
     else this.tone('sawtooth', 50, 35, v * 1.5, 0.6, 2.2);
+  }
+
+  /** 유니크·세트 드랍: 깊게 울리는 종 */
+  rareDrop(big: boolean): void {
+    if (!this.gate('rareDrop', 200)) return;
+    const v = this.vol('stone');
+    if (big) {
+      this.tone('sine', 196, 194, v, 0.01, 2.2);
+      this.tone('sine', 294, 292, v * 0.6, 0.01, 2.0, 0.05);
+      this.tone('sine', 392, 390, v * 0.5, 0.01, 1.8, 0.1);
+      this.noiseBurst('bandpass', 3000, 6, v * 0.2, 0.3, 1.2);
+    } else {
+      this.tone('sine', 880, 878, v * 0.5, 0.005, 0.6);
+      this.tone('sine', 1320, 1318, v * 0.3, 0.005, 0.5, 0.06);
+    }
+  }
+
+  /** 살점이 터지는 소리 */
+  gore(): void {
+    if (!this.gate('gore', 80)) return;
+    const v = this.vol('monsterDeath');
+    this.noiseBurst('lowpass', 900, 2, v * 0.7, 0.005, 0.18, 200);
+    this.tone('sine', 90, 40, v * 0.5, 0.005, 0.2);
   }
 
   /** 강화: 망치질 */

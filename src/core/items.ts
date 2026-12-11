@@ -28,6 +28,8 @@ export interface Item {
   reqStr: number;
   damage?: { min: number; max: number };
   defense?: number;
+  /** 양손 무기 */
+  twoHanded?: boolean;
   /** 강화 단계 (Phase 3) */
   enhance: number;
   refineLeft: number;
@@ -136,6 +138,7 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
     reqStr: base.strReq,
     damage: base.damage ? { ...base.damage } : undefined,
     defense: base.defense,
+    twoHanded: base.twoHanded,
     enhance: 0,
     refineLeft: rules.refines,
     refineMax: rules.refines,

@@ -53,10 +53,15 @@ export interface ItemBase {
   damage?: { min: number; max: number };
   /** 방어구 기본 방어력 */
   defense?: number;
+  /** 양손 무기: 보조(방패)를 낄 수 없다 */
+  twoHanded?: boolean;
 }
 
 const w = (id: string, name: string, levelReq: number, min: number, max: number, strReq: number): ItemBase => ({
   id, name, slot: 'weapon', levelReq, strReq, damage: { min, max },
+});
+const w2 = (id: string, name: string, levelReq: number, min: number, max: number, strReq: number): ItemBase => ({
+  id, name, slot: 'weapon', levelReq, strReq, damage: { min, max }, twoHanded: true,
 });
 const a = (id: string, name: string, slot: EquipSlot, levelReq: number, defense: number, strReq: number): ItemBase => ({
   id, name, slot, levelReq, strReq, defense,
@@ -82,6 +87,18 @@ export const ITEM_BASES: ItemBase[] = [
   w('mace3', '모닝스타', 18, 19, 26, 50),
   w('mace4', '전쟁 망치', 30, 31, 40, 78),
   w('mace5', '파멸의 망치', 42, 45, 58, 105),
+  // 양손 도끼 (피해가 크지만 방패를 못 낀다)
+  w2('greataxe1', '벌목 도끼', 1, 9, 15, 22),
+  w2('greataxe2', '거대 도끼', 8, 18, 30, 40),
+  w2('greataxe3', '학살자의 도끼', 18, 30, 52, 65),
+  w2('greataxe4', '거인 살해자', 30, 48, 80, 95),
+  w2('greataxe5', '종말의 도끼', 42, 70, 115, 125),
+  // 양손 망치
+  w2('maul1', '나무 망치', 1, 10, 14, 25),
+  w2('maul2', '대형 망치', 8, 20, 28, 45),
+  w2('maul3', '전쟁 마울', 18, 34, 46, 70),
+  w2('maul4', '지진 망치', 30, 54, 72, 100),
+  w2('maul5', '신의 철퇴', 42, 80, 104, 130),
   // 방패
   a('shield1', '버클러', 'offhand', 1, 5, 10),
   a('shield2', '원형 방패', 'offhand', 8, 12, 25),

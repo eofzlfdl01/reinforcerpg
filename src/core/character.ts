@@ -215,6 +215,8 @@ export type EquipCheck = { ok: true } | { ok: false; reason: string };
 
 /** 착용 요구치 확인. totalStr = 장비 보너스를 포함한 현재 힘 */
 export function canEquip(c: Character, item: Item, totalStr: number): EquipCheck {
+  if (item.slot === 'offhand' && c.equipment.weapon?.twoHanded) return { ok: false, reason: '양손 무기를 들고 있어요' };
+  if (item.twoHanded && c.equipment.offhand && !c.inventory.includes(null)) return { ok: false, reason: '방패를 뺄 가방 칸이 없어요' };
   if (c.level < item.reqLevel) return { ok: false, reason: `레벨 ${item.reqLevel} 필요` };
   if (totalStr < item.reqStr) return { ok: false, reason: `힘 ${item.reqStr} 필요` };
   return { ok: true };
@@ -225,9 +227,16 @@ export function equipFromInventory(c: Character, invIndex: number, slotKey?: Equ
   const item = c.inventory[invIndex];
   if (!item) return false;
   const key = slotKey ?? slotKeyFor(c, item);
+  if (item.slot === 'offhand' && c.equipment.weapon?.twoHanded) return false;
   const prev = c.equipment[key];
   c.equipment[key] = item;
   c.inventory[invIndex] = prev;
+  // 양손 무기를 들면 방패는 가방으로
+  if (item.twoHanded && c.equipment.offhand) {
+    const shield = c.equipment.offhand;
+    c.equipment.offhand = null;
+    if (!addToInventory(c, shield)) c.equipment.offhand = shield;
+  }
   return true;
 }
 
