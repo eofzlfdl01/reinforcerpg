@@ -252,6 +252,7 @@ export class Menu {
           <div class="kv"><span>저항 (화/냉/번/독)</span><span>${r.fire}/${r.cold}/${r.light}/${r.poison}%</span></div>
           <div class="kv"><span>골드 획득량</span><span>+${s.goldFindPct}%</span></div>
           <div class="kv"><span>상위 등급 확률</span><span>+${s.magicFindPct}%</span></div>
+          <div class="kv"><span>아이템 드랍 확률</span><span>+${s.itemFindPct}%</span></div>
           <div class="kv"><span>처치 수</span><span>${c.kills}</span></div>
         </div>
       </div>`;

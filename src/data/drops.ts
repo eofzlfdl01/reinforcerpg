@@ -5,10 +5,10 @@ import type { ItemGrade } from './items';
 export const DROPS = {
   /** 골드 드랍 확률과 양 (기본 + 몹 레벨 × perLevel) × 무작위 배율 */
   gold: { chance: 0.9, base: 3, perLevel: 2, randomMul: { min: 0.6, max: 1.5 } },
-  /** 일반 몹 아이템 드랍 확률 */
+  /** 일반 몹 아이템 드랍 확률 (아이템 드랍 확률 옵션 %만큼 늘어남) */
   itemChance: 0.12,
-  /** 아이템 등급 확률 (비율) */
-  gradeWeights: { normal: 75, rare: 20.5, unique: 3, set: 1.5 } as Record<ItemGrade, number>,
+  /** 아이템 등급 확률 (비율). 유니크·세트는 귀하게 (유저 결정: 유니크 3→0.6, 세트 1.5→0.5) */
+  gradeWeights: { normal: 77, rare: 21.9, unique: 0.6, set: 0.5 } as Record<ItemGrade, number>,
   /** 아이템 발견 확률(%)이 레어 이상 비중을 얼마나 키우는지 (100%면 ×2) */
   magicFindScale: 1,
   /** 강화석 드랍 확률 */
@@ -25,7 +25,8 @@ export const DROPS = {
   /** 준보스·보스 드랍 (설계서: 높은 확률로 높은 등급, 여러 개, 강화석 다수, 보호 주문서 희귀) */
   rank: {
     subboss: { items: { min: 2, max: 4 }, rareMul: 3, uniqueMul: 5, stones: { min: 1, max: 3 }, protectChance: 0.05, goldMul: 8 },
-    boss: { items: { min: 5, max: 7 }, rareMul: 4, uniqueMul: 8, stones: { min: 3, max: 6 }, protectChance: 0.25, goldMul: 20 },
+    // 보스는 믿을 만한 유니크 공급원 (배율 8→15)
+    boss: { items: { min: 5, max: 7 }, rareMul: 4, uniqueMul: 15, stones: { min: 3, max: 6 }, protectChance: 0.25, goldMul: 20 },
   },
   /** 바닥 아이템이 사라지기까지 (초) */
   groundItemLife: 180,

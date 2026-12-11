@@ -1,7 +1,7 @@
 // 메뉴·상점 화면 공통 조각: 아이템 아이콘 칸, 툴팁, 비교, 팝업.
 
 import { AFFIX_TIERS } from '../data/affixes';
-import { GRADES, SLOT_NAMES } from '../data/items';
+import { GRADES, SLOT_NAMES, UNIQUE_QUALITY } from '../data/items';
 import { setById } from '../data/sets';
 import type { StatKey } from '../data/affixes';
 import { affixDef } from '../core/items';
@@ -77,7 +77,7 @@ export function tooltip(item: Item, c: Character, s: DerivedStats, title = ''): 
   if (title) lines.push(`<div class="tt-title">${title}</div>`);
   lines.push(`<div class="tt-head"><span class="tt-iconwrap"><img class="tt-icon ${enhanceClass(item)}" src="${itemIconUrl(item)}" alt=""></span><div>
     <div class="tt-name" style="color:${g.color}">${esc(item.name)}${item.enhance ? ` <span class="enhtxt">+${item.enhance}</span>` : ''}</div>
-    <div class="tt-sub">${g.name} ${item.twoHanded ? '양손 ' : ''}${SLOT_NAMES[item.slot]} · 아이템 레벨 ${item.itemLevel}</div></div></div>`);
+    <div class="tt-sub">${g.name} ${item.twoHanded ? '양손 ' : ''}${SLOT_NAMES[item.slot]} · 아이템 레벨 ${item.itemLevel}${item.quality !== undefined ? ` · <span class="${item.quality >= UNIQUE_QUALITY.perfectFrom ? 'q-perfect' : ''}">${item.quality >= UNIQUE_QUALITY.perfectFrom ? '★' : ''}품질 ${Math.round(item.quality * 100)}%</span>` : ''}</div></div></div>`);
   const mul = enhanceMul(item.enhance);
   if (item.damage) {
     lines.push(`<div class="big">피해 ${Math.round(item.damage.min * mul)} ~ ${Math.round(item.damage.max * mul)}${item.enhance ? ` <span class="dim">(기본 ${item.damage.min}~${item.damage.max})</span>` : ''}</div>`);

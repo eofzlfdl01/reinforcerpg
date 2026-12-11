@@ -39,6 +39,8 @@ export interface DropContext {
   playerLevel: number;
   rank?: MonsterRank;
   magicFindPct?: number;
+  /** 아이템 드랍 확률 증가 (%) — 일반 몹 */
+  itemFindPct?: number;
   goldFindPct?: number;
   /** 드랍률 배율 (균열 2배 등) */
   itemRateMul?: number;
@@ -64,7 +66,7 @@ export function rollMonsterDrops(ctx: DropContext, rng: Rng): DropResult[] {
   const out: DropResult[] = [];
   const penalty = levelPenaltyMul(ctx.playerLevel, ctx.monsterLevel);
   if (chance(rng, DROPS.gold.chance)) out.push({ kind: 'gold', amount: goldAmount(ctx, rng) });
-  if (chance(rng, DROPS.itemChance * penalty * (ctx.itemRateMul ?? 1))) {
+  if (chance(rng, DROPS.itemChance * penalty * (ctx.itemRateMul ?? 1) * (1 + (ctx.itemFindPct ?? 0) / 100))) {
     out.push({ kind: 'item', item: generateItem(ctx.monsterLevel, rollGrade(rng, ctx.magicFindPct, ctx.rareMul, ctx.uniqueMul), rng) });
   }
   if (ctx.guaranteedRare) {

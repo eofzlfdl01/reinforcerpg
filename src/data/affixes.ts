@@ -14,7 +14,7 @@ export type StatKey =
   | 'hpRegen' | 'mpRegen' | 'moveSpd' | 'atkSpd'
   | 'resFire' | 'resCold' | 'resLight' | 'resPoison'
   | 'str' | 'dex' | 'int' | 'vit' | 'goldFind'
-  | 'lifeSteal' | 'manaSteal' | 'crushing' | 'dmgPct' | 'magicFind'
+  | 'lifeSteal' | 'manaSteal' | 'crushing' | 'dmgPct' | 'magicFind' | 'itemFind'
   | 'classSkills' | 'skillLevel' | 'skillMod';
 
 export interface AffixDef {
@@ -73,6 +73,7 @@ export const AFFIXES: AffixDef[] = [
   A('crushing', 'crushing', 'rare', '강타 확률 +{v}%', 3, 6, 0.05, 0, 7),
   A('dmgPct', 'dmgPct', 'rare', '피해 +{v}%', 5, 12, 0.2, 0, 8),
   A('magicFind', 'magicFind', 'rare', '상위 등급 확률 +{v}%', 5, 15, 0.2, 0, 5),
+  A('itemFind', 'itemFind', 'rare', '아이템 드랍 확률 +{v}%', 5, 12, 0.15, 0, 5),
   // ── 유니크 이상 전용 ──
   { ...A('classSkills', 'classSkills', 'unique', '+{v} 광전사 스킬', 1, 1.4, 0, 0, 3), cls: 'berserker' },
   { ...A('classSkillsPaladin', 'classSkills', 'unique', '+{v} 수호기사 스킬', 1, 1.4, 0, 0, 3), cls: 'paladin' },

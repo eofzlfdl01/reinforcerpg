@@ -1341,6 +1341,7 @@ export class WorldScene extends Phaser.Scene {
         playerLevel: c.level,
         rank: m.rank,
         magicFindPct: this.stats.magicFindPct,
+        itemFindPct: this.stats.itemFindPct,
         goldFindPct: this.stats.goldFindPct,
         rareMul: DIFFICULTY[c.difficulty].rareMul,
         uniqueMul: DIFFICULTY[c.difficulty].uniqueMul,

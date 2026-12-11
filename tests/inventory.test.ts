@@ -95,3 +95,23 @@ describe('골드 소비처', () => {
     expect(upgradeMark(c, helm)).toBeNull();
   });
 });
+
+describe('유니크 귀하게 + 품질', () => {
+  it('유니크는 일반 몹 드랍의 1% 미만, 품질은 0~1이고 완벽은 드물다', async () => {
+    const { rollGrade } = await import('../src/core/drops');
+    const rng = new SeededRng(21);
+    let u = 0;
+    const N = 100000;
+    for (let i = 0; i < N; i++) if (rollGrade(rng) === 'unique') u++;
+    expect(u / N).toBeLessThan(0.01);
+    let perfect = 0;
+    for (let i = 0; i < 2000; i++) {
+      const it = generateItem(30, 'unique', rng);
+      expect(it.quality).toBeGreaterThanOrEqual(0);
+      expect(it.quality).toBeLessThanOrEqual(1);
+      if (it.quality! >= 0.95) perfect++;
+    }
+    expect(perfect / 2000).toBeLessThan(0.06);
+    expect(generateItem(30, 'rare', rng).quality).toBeUndefined();
+  });
+});

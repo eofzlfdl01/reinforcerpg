@@ -2,6 +2,12 @@
 
 export type ItemGrade = 'normal' | 'rare' | 'unique' | 'set';
 
+/**
+ * 유니크 품질: 같은 유니크라도 옵션 수치가 min~max배로 다르다. 품질 = 무작위^curve 라서 대부분 낮고, 완벽(★)은 드물다.
+ * 스킬 레벨·직업 스킬·스킬 강화(화살 +2 등) 옵션은 품질과 상관없이 그대로.
+ */
+export const UNIQUE_QUALITY = { min: 0.7, max: 1.3, curve: 2, perfectFrom: 0.95 };
+
 export const GRADES: Record<ItemGrade, { name: string; color: string; colorNum: number }> = {
   normal: { name: '노말', color: '#e8e4da', colorNum: 0xe8e4da },
   rare: { name: '레어', color: '#f2d24b', colorNum: 0xf2d24b },

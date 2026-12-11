@@ -2,7 +2,7 @@
 // [ONLINE] 아이템 생성은 서버에서 해야 한다 (복제·조작 방지). uid도 서버가 발급.
 
 import { AFFIXES, AFFIX_TIERS, type AffixDef, type StatKey } from '../data/affixes';
-import { GRADE_RULES, ITEM_BASES, RARE_PREFIXES, UNIQUE_NAMES, type EquipSlot, type ItemBase, type ItemGrade } from '../data/items';
+import { GRADE_RULES, ITEM_BASES, UNIQUE_QUALITY, RARE_PREFIXES, UNIQUE_NAMES, type EquipSlot, type ItemBase, type ItemGrade } from '../data/items';
 import { SETS } from '../data/sets';
 import { LEARNABLE_SKILLS, SKILLS, type LearnableSkillId } from '../data/skills';
 import { pick, randInt, randRange, weightedPick, type Rng } from './rng';
@@ -41,6 +41,8 @@ export interface Item {
   setId?: string;
   /** 잠금: 일괄 판매·파괴에서 빠진다 */
   locked?: boolean;
+  /** 유니크 품질 0~1 (1 = 완벽) */
+  quality?: number;
 }
 
 let uidCounter = 0;
@@ -123,6 +125,18 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
     affixes.push(rollAffix(d, itemLevel, rng));
   }
 
+  // 유니크 품질: 수치 옵션 전체에 같은 배율
+  let quality: number | undefined;
+  if (grade === 'unique') {
+    const Q = UNIQUE_QUALITY;
+    quality = Math.pow(rng.next(), Q.curve);
+    const mul = Q.min + (Q.max - Q.min) * quality;
+    for (const a of affixes) {
+      const st = affixDef(a.id).stat;
+      if (st !== 'skillLevel' && st !== 'classSkills' && st !== 'skillMod') a.roll *= mul;
+    }
+  }
+
   let name = base.name;
   if (grade === 'rare') name = `${pick(rng, RARE_PREFIXES)} ${base.name}`;
   else if (grade === 'unique') name = pick(rng, UNIQUE_NAMES[base.slot]);
@@ -149,6 +163,7 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
     refineMax: rules.refines,
     affixes,
     setId: setPiece?.setId,
+    quality,
   };
 }
 
