@@ -5,6 +5,7 @@ import { sfx } from '../audio/sfx';
 import { AREAS } from '../data/areas';
 import { createCharacter } from '../core/character';
 import { CLASSES, type ClassId } from '../data/classes';
+import { portraitUrl } from '../render/icons';
 import { CHARACTER_SLOTS } from '../core/save';
 import { Game } from '../game/state';
 import type { Difficulty } from '../data/difficulty';
@@ -64,9 +65,15 @@ export class TitleScene extends Phaser.Scene {
           if (!c) return `<div class="slot empty"><div>빈 슬롯</div><button class="main" data-a="create" data-v="${i}">새 캐릭터</button></div>`;
           const del = this.confirmDelete === i;
           return `<div class="slot">
-            <div class="nm">${esc(c.name)}</div>
-            <div>${CLASSES[c.className ?? 'berserker'].name} · Lv ${c.level}${c.difficulty === 'hard' ? ' · <span class="bad">어려움</span>' : ''}</div>
-            <div class="dim small">${AREAS[c.lastArea as keyof typeof AREAS]?.name ?? ''}</div>
+            <div class="who">
+              <img class="pt" src="${portraitUrl(c.equipment, c.className ?? 'berserker')}" alt="">
+              <div class="info">
+                <div class="nm">${esc(c.name)}</div>
+                <div>${CLASSES[c.className ?? 'berserker'].name}</div>
+                <div>Lv ${c.level}${c.difficulty === 'hard' ? ' · <span class="bad">어려움</span>' : ''}</div>
+                <div class="dim small">${AREAS[c.lastArea as keyof typeof AREAS]?.name ?? ''}</div>
+              </div>
+            </div>
             ${c.hardUnlocked ? `<div class="diff"><button class="${c.difficulty === 'normal' ? 'on' : ''}" data-a="diff" data-v="${i}" data-d="normal">일반</button><button class="${c.difficulty === 'hard' ? 'on' : ''}" data-a="diff" data-v="${i}" data-d="hard">어려움</button></div>` : ''}
             <button class="main big" data-a="start" data-v="${i}">시작</button>
             <button data-a="delete" data-v="${i}" class="${del ? 'bad' : ''}">${del ? '정말 삭제? (한 번 더)' : '삭제'}</button>
