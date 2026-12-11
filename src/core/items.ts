@@ -39,6 +39,8 @@ export interface Item {
   affixes: Affix[];
   /** 세트 아이템이면 세트 id */
   setId?: string;
+  /** 잠금: 일괄 판매·파괴에서 빠진다 */
+  locked?: boolean;
 }
 
 let uidCounter = 0;

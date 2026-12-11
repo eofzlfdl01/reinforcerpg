@@ -64,6 +64,14 @@ export const MENU_CSS = `
 .overlay .cell.g-set { background: #0f2a14; }
 .overlay .cell.sel { outline: 3px solid #fff0c0; outline-offset: -1px; }
 .overlay .cell .icon { width: 88%; height: 88%; pointer-events: none; }
+.overlay .cell .lock { position: absolute; left: 2px; bottom: 0; font-size: 12px; }
+.overlay .bagtools { float: right; display: inline-flex; gap: 4px; }
+.overlay button.mini { padding: 3px 8px; font-size: 13px; min-height: 0; margin: 0; }
+.overlay .bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; padding: 6px; border: 1px solid #4a3424; border-radius: 8px; background: #120c09; }
+.overlay .bulk .chips { display: flex; gap: 4px; flex-wrap: wrap; }
+.overlay .bulk .chip { padding: 4px 8px; font-size: 13px; min-height: 0; margin: 0; border-color: #3a2c22; color: #8a7a68; }
+.overlay .bulk .chip.on { border-color: var(--gc); color: var(--gc); background: #221810; box-shadow: inset 0 0 0 1px var(--gc); }
+.overlay .bulk > button { padding: 6px 12px; min-height: 0; margin: 0; }
 .overlay .cell .enh { position: absolute; right: 3px; top: 1px; font-size: 12px; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; }
 .overlay .slotname { font-size: 11px; color: #6a5a48; line-height: 1.1; }
 .overlay .invgrid { display: grid; grid-template-columns: repeat(8, var(--cell)); gap: 4px; }
@@ -231,6 +239,7 @@ export const MENU_CSS = `
 #title .slot .who .info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 #title .slot .who .info > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #title .slot .who .info > div:nth-child(2), #title .slot .who .info > div:nth-child(3) { font-size: 15px; }
+#title .slot .who .info > div:nth-child(3) { white-space: normal; }
 @media (max-height: 440px) { #title .logo { font-size: 32px; } #title .sub { margin-bottom: 8px; } }
 @media (max-width: 600px) { #title .slot .who { flex-direction: column; align-items: stretch; } #title .slot .who .pt { width: 100%; } #title .slot { padding: 6px; } }
 #title input { font-family: serif; font-size: 17px; padding: 10px; background: #0e0a08; color: #f6e2b8; border: 1px solid #6a5034; border-radius: 6px; width: 240px; }

@@ -1,0 +1,55 @@
+// 가방 정리: 정렬, 잠금, 등급별 일괄 처리. 순수 로직.
+// [ONLINE] 온라인에서는 일괄 판매·파괴를 서버가 확인하고 처리해야 한다.
+
+import type { EquipSlot, ItemGrade } from '../data/items';
+import type { Character } from './character';
+import type { Item } from './items';
+
+const GRADE_RANK: Record<ItemGrade, number> = { set: 4, unique: 3, rare: 2, normal: 1 };
+const SLOT_ORDER: EquipSlot[] = ['weapon', 'offhand', 'helm', 'armor', 'gloves', 'belt', 'boots', 'amulet', 'ring'];
+
+/** 정렬: 등급 높은 순 → 부위 순 → 아이템 레벨 높은 순. 빈칸은 뒤로 */
+export function sortInventory(c: Character): void {
+  const items = c.inventory.filter((it): it is Item => !!it);
+  items.sort(
+    (a, b) =>
+      GRADE_RANK[b.grade] - GRADE_RANK[a.grade] ||
+      SLOT_ORDER.indexOf(a.slot) - SLOT_ORDER.indexOf(b.slot) ||
+      b.itemLevel - a.itemLevel ||
+      b.enhance - a.enhance ||
+      a.name.localeCompare(b.name),
+  );
+  for (let i = 0; i < c.inventory.length; i++) c.inventory[i] = items[i] ?? null;
+}
+
+/** 일괄 처리에서 빠지는 아이템: 잠금, 강화했거나 재련한 것 */
+export function isBulkProtected(it: Item): boolean {
+  return !!it.locked || it.enhance > 0 || it.refineLeft < it.refineMax;
+}
+
+/** 고른 등급 중 일괄 처리 대상 칸 번호 */
+export function bulkIndexes(c: Character, grades: readonly ItemGrade[]): number[] {
+  const out: number[] = [];
+  c.inventory.forEach((it, i) => {
+    if (it && grades.includes(it.grade) && !isBulkProtected(it)) out.push(i);
+  });
+  return out;
+}
+
+/** 등급별 대상 수 (잠금·강화·재련 제외) */
+export function bulkCounts(c: Character): Record<ItemGrade, number> {
+  const out: Record<ItemGrade, number> = { normal: 0, rare: 0, unique: 0, set: 0 };
+  for (const it of c.inventory) if (it && !isBulkProtected(it)) out[it.grade]++;
+  return out;
+}
+
+/** 대상들을 가방에서 빼서 돌려준다 */
+export function takeItems(c: Character, indexes: number[]): Item[] {
+  const out: Item[] = [];
+  for (const i of indexes) {
+    const it = c.inventory[i];
+    if (it) out.push(it);
+    c.inventory[i] = null;
+  }
+  return out;
+}

@@ -11,6 +11,8 @@ import { enhanceMul } from '../core/enhance';
 import { affixText, type Item } from '../core/items';
 import type { DerivedStats } from '../core/stats';
 import { itemIconUrl } from '../render/icons';
+import { bulkCounts, bulkIndexes } from '../core/inventory';
+import type { ItemGrade } from '../data/items';
 
 export function esc(s: string): string {
   return s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -36,7 +38,37 @@ export function itemCell(item: Item | null, action: string, value: string, selec
   const g = GRADES[item.grade];
   return `<button class="cell ${selected ? 'sel' : ''} g-${item.grade}" data-a="${action}" data-v="${value}" style="border-color:${g.color}">
     <img class="icon ${enhanceClass(item)}" src="${itemIconUrl(item)}" alt="">
-    ${item.enhance ? `<span class="enh">+${item.enhance}</span>` : ''}</button>`;
+    ${item.enhance ? `<span class="enh">+${item.enhance}</span>` : ''}${item.locked ? '<span class="lock">🔒</span>' : ''}</button>`;
+}
+
+/** 가방 일괄 처리 상태 (메뉴·상점이 각자 가진다) */
+export interface BulkState {
+  open: boolean;
+  grades: ItemGrade[];
+  confirm: boolean;
+}
+
+export function newBulkState(): BulkState {
+  return { open: false, grades: ['normal'], confirm: false };
+}
+
+/** 가방 제목 줄의 정렬·일괄 버튼 */
+export function bagTools(st: BulkState, verb: string): string {
+  return `<span class="bagtools"><button class="mini" data-a="sortInv">정렬</button><button class="mini ${st.open ? 'main' : ''}" data-a="bulkToggle">일괄 ${verb}</button></span>`;
+}
+
+/** 일괄 처리 줄: 등급 고르기 + 실행 (두 번 눌러야 실행). value: 대상 칸들 → 덧붙일 글 (예: 골드) */
+export function bulkBar(c: Character, st: BulkState, verb: string, value: (idx: number[]) => string = () => ''): string {
+  if (!st.open) return '';
+  const counts = bulkCounts(c);
+  const chips = (['normal', 'rare', 'unique', 'set'] as ItemGrade[])
+    .map((g) => `<button class="chip ${st.grades.includes(g) ? 'on' : ''}" style="--gc:${GRADES[g].color}" data-a="bulkGrade" data-v="${g}">${GRADES[g].name} ${counts[g]}</button>`)
+    .join('');
+  const idx = bulkIndexes(c, st.grades);
+  const btn = idx.length
+    ? `<button class="${st.confirm ? 'bad' : 'main'}" data-a="bulkDo">${st.confirm ? `정말 ${idx.length}개 ${verb}?` : `${idx.length}개 ${verb}`}${value(idx)}</button>`
+    : `<button disabled>대상 없음</button>`;
+  return `<div class="bulk"><div class="chips">${chips}</div>${btn}<div class="dim small">🔒잠금·강화·재련한 아이템은 빠져요</div></div>`;
 }
 
 export function tooltip(item: Item, c: Character, s: DerivedStats, title = ''): string {

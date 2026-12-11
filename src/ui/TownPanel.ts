@@ -16,9 +16,11 @@ import { canDestroy, canRefineAffix, enhanceCost, refineCost, tryEnhance, tryRef
 import { affixText, type Item } from '../core/items';
 import { mathRng } from '../core/rng';
 import { Game } from '../game/state';
+import type { ItemGrade } from '../data/items';
+import { bulkIndexes, sortInventory, takeItems } from '../core/inventory';
 import { itemIconUrl, miscIconUrl, type MiscIcon } from '../render/icons';
 import type { WorldScene } from '../scenes/WorldScene';
-import { compareHtml, enhanceClass, esc, itemCell, makeOverlay, popup, tooltip } from './common';
+import { compareHtml, enhanceClass, esc, itemCell, makeOverlay, popup, tooltip, bagTools, bulkBar, newBulkState } from './common';
 
 export type PanelKind = 'general' | 'weapon' | 'armor' | 'stash' | 'smith' | 'waypoint' | 'rift';
 
@@ -49,6 +51,7 @@ export class TownPanel {
   private root: HTMLDivElement;
   private kind: PanelKind = 'general';
   private sel: Sel = null;
+  private bulk = newBulkState();
   /** 대장간에서 작업 중인 아이템 (팝업이 아니라 오른쪽 작업대에 놓인다) */
   private work: Sel = null;
   private smithMode: 'enhance' | 'refine' = 'enhance';
@@ -139,7 +142,10 @@ export class TownPanel {
   private invCol(title: string): string {
     const c = this.c;
     const used = c.inventory.filter(Boolean).length;
-    return `<div class="col"><div class="h">가방 ${used}/${c.inventory.length} <span class="dim small">${title}</span></div>
+    const selling = this.kind === 'general' || this.kind === 'weapon' || this.kind === 'armor';
+    const tools = selling ? bagTools(this.bulk, '판매') : '<span class="bagtools"><button class="mini" data-a="sortInv">정렬</button></span>';
+    const bar = selling ? bulkBar(c, this.bulk, '판매', (idx) => ` (${idx.reduce((s, i) => s + sellPrice(c.inventory[i]!), 0)} 골드)`) : '';
+    return `<div class="col"><div class="h">가방 ${used}/${c.inventory.length} <span class="dim small">${title}</span>${tools}</div>${bar}
       <div class="invgrid g5">${c.inventory.map((it, i) => itemCell(it, 'inv', String(i), this.sel?.where === 'inv' && this.sel.index === i)).join('')}</div>
       ${this.lastResult}</div>`;
   }
@@ -172,7 +178,7 @@ export class TownPanel {
     }
     if (where === 'stash') return popup(tooltip(item, c, s), '<button class="main" data-a="takeStash">가방으로</button>');
     if (this.kind === 'stash') return popup(tooltip(item, c, s), '<button class="main" data-a="putStash">창고에 넣기</button>');
-    return popup(tooltip(item, c, s), `<button class="main" data-a="sell">팔기 (${sellPrice(item)} 골드)</button>`);
+    return popup(tooltip(item, c, s), `<button class="main" data-a="sell">팔기 (${sellPrice(item)} 골드)</button><button data-a="lock">${item.locked ? '잠금 풀기' : '🔒 잠금'}</button>`);
   }
 
   // ───────── 잡화점 ─────────
@@ -431,7 +437,43 @@ export class TownPanel {
     const c = this.c;
     if (a === 'noop') return;
     if (a !== 'protect') this.lastResult = '';
+    if (a !== 'bulkDo') this.bulk.confirm = false;
     switch (a) {
+      case 'sortInv':
+        sortInventory(c);
+        this.sel = null;
+        sfx.pickup();
+        break;
+      case 'bulkToggle':
+        this.bulk.open = !this.bulk.open;
+        break;
+      case 'bulkGrade': {
+        const g = v as ItemGrade;
+        this.bulk.grades = this.bulk.grades.includes(g) ? this.bulk.grades.filter((x) => x !== g) : [...this.bulk.grades, g];
+        break;
+      }
+      case 'bulkDo': {
+        const idx = bulkIndexes(c, this.bulk.grades);
+        if (!idx.length) break;
+        if (!this.bulk.confirm) {
+          this.bulk.confirm = true;
+          break;
+        }
+        this.bulk.confirm = false;
+        const items = takeItems(c, idx);
+        const gold = items.reduce((s, it) => s + sellPrice(it), 0);
+        c.gold += gold;
+        this.sel = null;
+        sfx.gold();
+        this.lastResult = `<div class="result up">${items.length}개 판매 · +${gold} 골드</div>`;
+        void Game.persist();
+        break;
+      }
+      case 'lock': {
+        const it = this.sel?.where === 'inv' ? c.inventory[this.sel.index] : null;
+        if (it) it.locked = !it.locked;
+        break;
+      }
       case 'close':
         this.close();
         return;

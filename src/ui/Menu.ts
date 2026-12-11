@@ -13,11 +13,12 @@ import { averageHit, summaryLines } from '../core/compare';
 import { nextMilestone, skillValues } from '../core/skillcalc';
 import { skillLevelOf } from '../core/stats';
 import { Game } from '../game/state';
+import { bulkIndexes, sortInventory, takeItems } from '../core/inventory';
 import { CLASSES } from '../data/classes';
 import { Settings, saveSettings } from '../game/settings';
 import { miscIconUrl, portraitHtml, skillIconUrl } from '../render/icons';
 import type { WorldScene } from '../scenes/WorldScene';
-import { compareHtml, esc, fmt, itemCell, makeOverlay, popup, tooltip } from './common';
+import { compareHtml, esc, fmt, itemCell, makeOverlay, popup, tooltip, bagTools, bulkBar, newBulkState } from './common';
 
 type Tab = 'bag' | 'stats' | 'skills' | 'settings';
 type Selection = { where: 'inv'; index: number } | { where: 'eq'; key: EquipSlotKey } | null;
@@ -97,6 +98,7 @@ export class Menu {
   private root: HTMLDivElement;
   private tab: Tab = 'bag';
   private sel: Selection = null;
+  private bulk = newBulkState();
   private skillSel: LearnableSkillId | null = null;
   private openFlag = false;
 
@@ -186,7 +188,8 @@ export class Menu {
           </div>
         </div>
         <div class="col">
-          <div class="h">가방 ${used}/${c.inventory.length}</div>
+          <div class="h">가방 ${used}/${c.inventory.length}${bagTools(this.bulk, '파괴')}</div>
+          ${bulkBar(c, this.bulk, '파괴')}
           <div class="invgrid">${inv}</div>
           <div class="mats">
             <span><img src="${miscIconUrl('stone')}">강화석 ${c.stones}</span>
@@ -213,7 +216,7 @@ export class Menu {
     const cur = c.equipment[slotKeyFor(c, item)];
     const check = canEquip(c, item, s.str);
     const ringSwap = item.slot === 'ring' && c.equipment.ring1 && c.equipment.ring2 ? '<button data-a="equip" data-v="ring2">반지2에 착용</button>' : '';
-    const buttons = `${check.ok ? `<button class="main" data-a="equip">착용</button>${ringSwap}` : `<button disabled>${check.reason}</button>`}<button data-a="discard">버리기</button>`;
+    const buttons = `${check.ok ? `<button class="main" data-a="equip">착용</button>${ringSwap}` : `<button disabled>${check.reason}</button>`}<button data-a="discard">버리기</button><button data-a="lock">${item.locked ? '잠금 풀기' : '🔒 잠금'}</button>`;
     const content = `${tooltip(item, c, s)}<div class="h2">착용하면</div>${compareHtml(c, item)}${cur ? tooltip(cur, c, s, '지금 착용 중') : ''}`;
     return popup(content, buttons);
   }
@@ -418,7 +421,41 @@ export class Menu {
     const v = el.dataset.v ?? '';
     const c = this.c;
     const w = this.w;
+    if (a !== 'bulkDo' && a !== 'noop') this.bulk.confirm = false;
     switch (a) {
+      case 'sortInv':
+        sortInventory(c);
+        this.sel = null;
+        sfx.pickup();
+        break;
+      case 'bulkToggle':
+        this.bulk.open = !this.bulk.open;
+        break;
+      case 'bulkGrade': {
+        const g = v as ItemGrade;
+        this.bulk.grades = this.bulk.grades.includes(g) ? this.bulk.grades.filter((x) => x !== g) : [...this.bulk.grades, g];
+        break;
+      }
+      case 'bulkDo': {
+        const idx = bulkIndexes(c, this.bulk.grades);
+        if (!idx.length) break;
+        if (!this.bulk.confirm) {
+          this.bulk.confirm = true;
+          break;
+        }
+        this.bulk.confirm = false;
+        const n = takeItems(c, idx).length;
+        this.sel = null;
+        sfx.hammer();
+        w.toast(`아이템 ${n}개를 파괴했다`, '#c0a080');
+        void Game.persist();
+        break;
+      }
+      case 'lock': {
+        const it = this.sel?.where === 'inv' ? c.inventory[this.sel.index] : null;
+        if (it) it.locked = !it.locked;
+        break;
+      }
       case 'noop':
         return;
       case 'close':
