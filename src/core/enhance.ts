@@ -1,7 +1,7 @@
 // 강화·재련 판정 (설계서 10·11장). 순수 로직.
 // [ONLINE] 강화·재련 확률 판정과 결과 저장은 반드시 서버에서 한다 (결과 되돌리기·조작 방지).
 
-import { ENHANCE_COST, ENHANCE_MAX, ENHANCE_MULTIPLIER, ENHANCE_TABLE } from '../data/enhance';
+import { ENHANCE_COST, ENHANCE_MAX, ENHANCE_MULTIPLIER, ENHANCE_TABLE, ENHANCE_GRADE_GOLD } from '../data/enhance';
 import { REFINE } from '../data/refine';
 import type { Item } from './items';
 import { chance, type Rng } from './rng';
@@ -19,7 +19,9 @@ export function enhanceCost(item: Item): EnhanceCost | null {
   if (item.enhance >= ENHANCE_MAX) return null;
   const step = ENHANCE_TABLE[item.enhance];
   const next = item.enhance + 1;
-  const gold = Math.round(ENHANCE_COST.goldBase * Math.pow(next, ENHANCE_COST.goldExp) * (1 + item.itemLevel * ENHANCE_COST.goldPerItemLevel));
+  const G = ENHANCE_GRADE_GOLD;
+  const gradeMul = G.grades.includes(item.grade) ? G.base + G.perStep * next : 1;
+  const gold = Math.round(ENHANCE_COST.goldBase * Math.pow(next, ENHANCE_COST.goldExp) * (1 + item.itemLevel * ENHANCE_COST.goldPerItemLevel) * gradeMul);
   return { stones: step.stones, gold };
 }
 

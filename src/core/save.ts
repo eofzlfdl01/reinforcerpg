@@ -2,6 +2,7 @@
 // [ONLINE] SaveStore 인터페이스 구현을 서버 API로 바꾸면 온라인 저장이 된다.
 
 import { STASH_SIZE } from '../data/economy';
+import { AFFIXES } from '../data/affixes';
 import { createCharacter, type Character } from './character';
 import type { Item } from './items';
 
@@ -37,10 +38,17 @@ export function normalizeSave(raw: unknown): SaveData {
   const r = raw as Partial<SaveData>;
   const chars = Array.isArray(r.characters) ? r.characters : [];
   base.characters = base.characters.map((_, i) => (chars[i] ? normalizeCharacter(chars[i] as Character) : null));
-  if (Array.isArray(r.stash)) base.stash = base.stash.map((_, i) => r.stash![i] ?? null);
+  if (Array.isArray(r.stash)) base.stash = base.stash.map((_, i) => cleanItem(r.stash![i] ?? null));
   base.lastSlot = typeof r.lastSlot === 'number' ? r.lastSlot : 0;
   return base;
 }
+
+/** 없어진 옵션(예: 잠깐 있었던 '아이템 드랍 확률')은 지운다 */
+function cleanItem(it: Item | null): Item | null {
+  if (it && Array.isArray(it.affixes)) it.affixes = it.affixes.filter((a) => AFFIX_IDS.has(a.id));
+  return it;
+}
+const AFFIX_IDS = new Set(AFFIXES.map((a) => a.id));
 
 function normalizeCharacter(c: Character): Character {
   const fresh = createCharacter(c.name, c.id, c.className ?? 'berserker');
@@ -59,5 +67,7 @@ function normalizeCharacter(c: Character): Character {
     });
     merged.inventory = inv;
   }
+  merged.inventory = merged.inventory.map(cleanItem);
+  for (const k of Object.keys(merged.equipment) as (keyof Character['equipment'])[]) merged.equipment[k] = cleanItem(merged.equipment[k]);
   return merged;
 }

@@ -54,8 +54,6 @@ export interface DerivedStats {
   resist: { fire: number; cold: number; light: number; poison: number };
   goldFindPct: number;
   magicFindPct: number;
-  /** 일반 몹 아이템 드랍 확률 증가 (%) */
-  itemFindPct: number;
   classSkills: number;
   skillBonus: Partial<Record<LearnableSkillId, number>>;
   skillMods: SkillMods;
@@ -166,7 +164,6 @@ export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats
     resist: { fire: g('resFire'), cold: g('resCold'), light: g('resLight'), poison: g('resPoison') },
     goldFindPct: g('goldFind'),
     magicFindPct: g('magicFind'),
-    itemFindPct: g('itemFind'),
     classSkills: g('classSkills'),
     skillBonus,
     skillMods,

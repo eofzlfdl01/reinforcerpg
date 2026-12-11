@@ -25,6 +25,12 @@ export const ENHANCE_TABLE: EnhanceStep[] = [
 
 export const ENHANCE_MAX = 9;
 
+/**
+ * 유니크·세트 강화 골드 추가 배율 = base + perStep × 목표 단계 (유저 결정: 좋은 아이템일수록 고강 효율이 크니 더 비싸게)
+ * 예: +1 1.3배 · +5 1.7배 · +9 2.1배. 노말·레어는 1배. 강화석 수는 같음.
+ */
+export const ENHANCE_GRADE_GOLD = { grades: ['unique', 'set'] as string[], base: 1.2, perStep: 0.1 };
+
 /** 강화 단계별 기본 수치 배율 (무기 피해 / 방어구 방어력). 높을수록 증가폭 큼 */
 export const ENHANCE_MULTIPLIER = [1, 1.06, 1.12, 1.19, 1.28, 1.38, 1.5, 1.65, 1.84, 2.1];
 

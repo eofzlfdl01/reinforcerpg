@@ -115,3 +115,29 @@ describe('유니크 귀하게 + 품질', () => {
     expect(generateItem(30, 'rare', rng).quality).toBeUndefined();
   });
 });
+
+describe('강화 골드', () => {
+  it('유니크·세트는 고강일수록 더 비싸다 (레어와 같은 아이템 레벨 기준)', async () => {
+    const { enhanceCost } = await import('../src/core/enhance');
+    const rng = new SeededRng(31);
+    const rare = generateItem(30, 'rare', rng, 'weapon');
+    const uniq = generateItem(30, 'unique', rng, 'weapon');
+    rare.enhance = uniq.enhance = 0;
+    const r1 = enhanceCost(rare)!.gold / enhanceCost(uniq)!.gold;
+    rare.enhance = uniq.enhance = 8;
+    const r9 = enhanceCost(rare)!.gold / enhanceCost(uniq)!.gold;
+    expect(r1).toBeCloseTo(1 / 1.3, 2);
+    expect(r9).toBeCloseTo(1 / 2.1, 2);
+    expect(enhanceCost(rare)!.stones).toBe(enhanceCost(uniq)!.stones);
+  });
+
+  it('없어진 옵션은 불러올 때 지운다', async () => {
+    const { normalizeSave } = await import('../src/core/save');
+    const c = createCharacter('t', 't');
+    const it = generateItem(10, 'rare', new SeededRng(2));
+    it.affixes.push({ id: 'itemFind', tier: 1, roll: 5 });
+    c.inventory[0] = it;
+    const s = normalizeSave({ characters: [c], stash: [], lastSlot: 0 });
+    expect(s.characters[0]!.inventory[0]!.affixes.some((a) => a.id === 'itemFind')).toBe(false);
+  });
+});
