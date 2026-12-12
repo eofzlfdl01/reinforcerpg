@@ -442,7 +442,13 @@ class Sfx {
   /** 내가 쓰러짐 */
   playerDeath(): void {
     if (!this.gate('pDeath', 1000)) return;
-    if (!this.file('playerDeath', this.vol('playerHurt') * 1.4)) this.playerHurt();
+    // 신음은 남기되 녹음의 지지직(고음 잡음)은 깎는다 + 갑옷이 쓰러지는 쇳소리 + 낮은 울림
+    if (!this.file('playerDeath', this.vol('playerHurt') * 1.2, 0.95, 1300)) this.playerHurt();
+    window.setTimeout(() => {
+      this.file('enhanceFail', this.vol('playerHurt') * 0.9, 0.7, 1600);
+      this.file('heavyHit', this.vol('playerHurt') * 0.7, 0.5, 900);
+    }, 380);
+    this.tone('sawtooth', 90, 40, this.vol('playerHurt') * 0.3, 0.2, 1.8, 0.3);
   }
 
   /** 웨이포인트 활성화 */
@@ -453,10 +459,20 @@ class Sfx {
   }
 
   /** 보스 처치: 낮고 긴 단말마 */
+  /** 보스 처치: 단말마 + 땅이 울리는 충격 + 웅장한 낮은 화음과 징 (유저 요청: "와 잡았다" 느낌) */
   bossDeath(): void {
     if (!this.gate('bossDeath', 1500)) return;
-    this.file('bossDeath', this.vol('bossRoar'), 0.55);
-    this.rareDrop(true);
+    const v = this.vol('bossRoar');
+    this.file('bossDeath', v, 0.55);
+    this.file('heavyHit', v * 0.9, 0.4, 700);
+    this.noiseBurst('lowpass', 300, 1, v * 0.6, 0.02, 1.6, 60);
+    window.setTimeout(() => {
+      // 길게 부풀어 오르는 단조 화음 (한꺼번에) + 징
+      for (const [f, k] of [[110, 0.5], [131, 0.4], [165, 0.35], [220, 0.25]] as const) this.tone('sawtooth', f, f, v * k * 0.35, 0.6, 3.2);
+      this.tone('sine', 55, 54, v * 0.6, 0.3, 3.5);
+      this.file('rareBig', v * 0.9, 0.6);
+      this.file('enhanceSuccess', v * 0.6, 0.5, 1800);
+    }, 500);
   }
 
   /** 순간이동: 낮은 휙 + 어두운 마법 */

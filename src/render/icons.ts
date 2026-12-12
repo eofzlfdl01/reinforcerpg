@@ -1,6 +1,7 @@
 // 아이템·스킬 아이콘: 코드로 그린 그림 (64×64). 메뉴(HTML)와 게임 화면 버튼에서 같이 쓴다.
 // 나중에 아이콘 이미지 에셋으로 바꿀 때는 이 파일의 함수가 이미지 주소를 돌려주게 하면 된다.
 
+import { drawWeaponArt } from './weaponArt';
 import { SKILLS, type LearnableSkillId } from '../data/skills';
 import { armorLookOf, isLookPart, type LookPart } from '../data/armorLooks';
 import { armorIconCanvas } from './armorArt';
@@ -200,6 +201,11 @@ function drawItemBody(g: Ctx, baseId: string, grade: string, look = 0) {
   const dark = ['#555', '#5a5a62', '#6a6e78', '#4a5670', '#6a2a2a', '#3a1424'][t];
   const leather = (look === 1 ? LEATHER_B : look === 2 ? LEATHER_D : LEATHER)[t];
   const kind = baseId.replace(/\d$/, '');
+  // 무기는 새 그림 (단계마다 모양, look = 금속 색)
+  if (drawWeaponArt(g, kind, t, look)) {
+    gradeTrim(g, grade);
+    return;
+  }
   switch (kind) {
     case 'axe': {
       shaft(g, 30, 10, 60, 5);

@@ -3,6 +3,7 @@
 // 키와 크기는 예전 그대로 (쓰는 코드는 안 바뀜). 게임 시작 때 한 번만 그린다.
 
 import Phaser from 'phaser';
+import { makeTownArt } from './townArt';
 import { canvasTex, ellipseP, fillShaded, limb, path, poly, type Ctx } from './bossArt';
 
 function rnd(seed: number) {
@@ -287,6 +288,7 @@ export function makePropArt(scene: Phaser.Scene): void {
   stump(scene);
   tomb(scene);
   spike(scene);
-  for (const k of ['tent_0', 'tent_1', 'fence_0', 'fence_1', 'crate', 'campfire', 'chest', 'anvil', 'altar', 'gate_arch', 'torch', 'npc']) postShade(scene, k);
+  makeTownArt(scene);
+  for (const k of ['altar', 'npc', 'waypoint']) postShade(scene, k);
   for (const k of scene.textures.getTextureKeys()) if (k.startsWith('tiles')) roughTiles(scene, k);
 }

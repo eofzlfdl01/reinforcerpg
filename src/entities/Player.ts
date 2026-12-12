@@ -167,9 +167,9 @@ export class Player {
       const tier = ENHANCE_GLOW.find((t) => weaponEnh >= t.from && weaponEnh <= t.to);
       if (tier) {
         const color = weaponEnh >= 9 ? ENHANCE_GLOW_MAX_COLOR : tier.weapon.color;
-        // 외곽선 빛은 진하게, 늘 은은히 맥동 (+8부터 크게)
-        this.glowBase = tier.weapon.strength * 1.6;
-        this.glowFx = wfx.addGlow(color, this.glowBase, 1, false, 0.1, 16);
+        // 외곽선 빛: 얇게 (유저 피드백: 너무 두껍다), 늘 은은히 맥동
+        this.glowBase = 1 + tier.weapon.strength * 0.35;
+        this.glowFx = wfx.addGlow(color, this.glowBase, 0, false, 0.1, 5);
         this.glowPulse = true;
         // 칼날 위로 빛줄기가 스쳐 지나간다 (높은 강화일수록 빠르게)
         this.shineFx = wfx.addShine(0.4 + (weaponEnh - 4) * 0.12, 0.35, 4);

@@ -118,7 +118,7 @@ const BERSERKER_SKILLS: Record<string, SkillDef> = {
   smash: {
     id: 'smash', name: '내려찍기', tree: 'combat', tier: 0, prereq: null, reqLevel: 1,
     kind: 'melee', aim: false,
-    desc: '도끼를 힘껏 내려찍어 한 적에게 큰 피해를 주고 기절시킨다.',
+    desc: '도끼를 힘껏 내려찍어 큰 피해를 주고 기절시킨다. 맞은 자리 주변에도 충격이 퍼진다.',
     mana: { base: 4, perLevel: 0.25 },
     params: {
       damage: { base: 2.4, perLevel: 0.18 },
@@ -126,8 +126,8 @@ const BERSERKER_SKILLS: Record<string, SkillDef> = {
       windup: { base: 0.16 },
       swingTime: { base: 0.42 },
       stun: { base: 0.3, perLevel: 0.02, at: { 5: 0.2, 15: 0.3 } },
-      /** 대상 주변 충격 범위 (10레벨부터) */
-      splashRadius: { base: 0, at: { 10: 1.3, 20: 0.7 } },
+      /** 대상 주변 충격 범위: 처음부터 작게, 오를수록 넓게 (유저 결정: 1레벨 스킬도 여럿을 맞추게) */
+      splashRadius: { base: 0.9, at: { 10: 0.6, 20: 0.5 } },
       splashDamage: { base: 0.5 },
     },
     milestones: { 5: '기절 시간 증가', 10: '대상 주변에 충격파 피해', 15: '기절 시간 크게 증가', 20: '충격파 범위 확대 + 붉은 균열' },

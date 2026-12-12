@@ -18,7 +18,7 @@ export const PALADIN_SKILLS: Record<string, SkillDef> = {
       damage: { base: 1.3, perLevel: 0.1 },
       stun: { base: 0.8, perLevel: 0.03, at: { 10: 0.4, 20: 0.4 } },
       reach: { base: 1.5 },
-      arcDeg: { base: 80 },
+      arcDeg: { base: 110 },
       windup: { base: 0.12 },
       swingTime: { base: 0.38 },
     },
@@ -135,7 +135,7 @@ export const MAGE_SKILLS: Record<string, SkillDef> = {
   fireBolt: {
     id: 'fireBolt', cls: 'mage', name: '파이어볼트', tree: 'mFire', tier: 0, prereq: null, reqLevel: 1,
     kind: 'projectile', aim: false, element: 'fire',
-    desc: '불꽃 화살을 날린다. 누르고 있으면 계속 쏜다.',
+    desc: '불꽃 화살을 날린다. 맞으면 작게 폭발한다. 누르고 있으면 계속 쏜다.',
     mana: { base: 2.5, perLevel: 0.15 },
     params: {
       magMin: { base: 5, perLevel: 2.2 },
@@ -144,6 +144,8 @@ export const MAGE_SKILLS: Record<string, SkillDef> = {
       count: { base: 1, at: { 10: 1, 20: 1 } },
       spreadDeg: { base: 12 },
       castTime: { base: 0.34 },
+      /** 맞으면 작은 불 폭발 (유저 결정: 1레벨 스킬도 여럿을 맞추게) */
+      explodeRadius: { base: 0.8 },
     },
     milestones: { 10: '불꽃 화살 2발', 20: '불꽃 화살 3발' },
   },
@@ -326,12 +328,14 @@ export const ARCHER_SKILLS: Record<string, SkillDef> = {
   aimedShot: {
     id: 'aimedShot', cls: 'archer', name: '정조준', tree: 'aShoot', tier: 0, prereq: null, reqLevel: 1,
     kind: 'projectile', aim: false,
-    desc: '한 발에 힘을 실어 쏜다.',
+    desc: '한 발에 힘을 실어 쏜다. 한 마리를 꿰뚫고 지나간다.',
     mana: { base: 3, perLevel: 0.2 },
     params: {
       damage: { base: 2.2, perLevel: 0.17 },
       speed: { base: 22 },
       castTime: { base: 0.45 },
+      /** 한 마리 관통 (유저 결정: 1레벨 스킬도 여럿을 맞추게) */
+      pierce: { base: 1 },
     },
   },
   multishot: {
@@ -378,7 +382,7 @@ export const ARCHER_SKILLS: Record<string, SkillDef> = {
   fireArrow: {
     id: 'fireArrow', cls: 'archer', name: '불화살', tree: 'aElem', tier: 0, prereq: null, reqLevel: 1,
     kind: 'projectile', aim: false, element: 'fire',
-    desc: '화살에 불을 붙여 무기 피해에 화염 피해를 더한다.',
+    desc: '화살에 불을 붙여 무기 피해에 화염 피해를 더한다. 맞으면 작게 폭발한다.',
     mana: { base: 3, perLevel: 0.2 },
     params: {
       damage: { base: 1.1, perLevel: 0.05 },
@@ -386,6 +390,8 @@ export const ARCHER_SKILLS: Record<string, SkillDef> = {
       magMax: { base: 8, perLevel: 3 },
       speed: { base: 18 },
       castTime: { base: 0.4 },
+      /** 맞으면 작은 불 폭발 */
+      explodeRadius: { base: 0.7 },
     },
   },
   coldArrow: {
