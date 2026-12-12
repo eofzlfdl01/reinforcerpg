@@ -2,6 +2,7 @@
 // 월드 장면(마을↔필드)이 바뀌어도 이 장면은 계속 살아 있다.
 
 import Phaser from 'phaser';
+import { showTutorial, tutorialSeen } from '../ui/Tutorial';
 import { sfx } from '../audio/sfx';
 import { music } from '../audio/music';
 import { DISPLAY } from '../data/display';
@@ -192,6 +193,7 @@ export class UIScene extends Phaser.Scene {
     this.lastDrawKey = '';
     this.showRegionTitle(w.area.subtitle, w.area.name);
     this.startMusic();
+    if (!tutorialSeen()) showTutorial(w);
   }
 
   private startMusic(): void {

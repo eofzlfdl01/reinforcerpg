@@ -2,6 +2,8 @@
 // 계산은 src/core/ 함수를 호출하고, 여기서는 보여주기와 버튼 처리만 한다.
 
 import { sfx } from '../audio/sfx';
+import { AUTO_POTION } from '../data/potions';
+import { showTutorial } from './Tutorial';
 import { AREAS } from '../data/areas';
 import { GRADES, type EquipSlotKey, type ItemGrade } from '../data/items';
 import { SKILL_MAX_LEVEL, SKILL_TREES, SKILLS, SYNERGIES, isToggleSkill, LEARNABLE_SKILLS, type LearnableSkillId } from '../data/skills';
@@ -411,7 +413,10 @@ export class Menu {
         <button class="${Settings.vibration ? 'main' : ''}" data-a="toggle" data-v="vibration">진동 ${Settings.vibration ? '켜짐' : '꺼짐'}</button>
         <button class="${Settings.shake ? 'main' : ''}" data-a="toggle" data-v="shake">화면 흔들림 ${Settings.shake ? '켜짐' : '꺼짐'}</button>
         <button class="${Settings.showFps ? 'main' : ''}" data-a="toggle" data-v="showFps">fps 표시 ${Settings.showFps ? '켜짐' : '꺼짐'}</button>
+        <button class="${Settings.autoPotion ? 'main' : ''}" data-a="toggle" data-v="autoPotion">자동 물약 ${Settings.autoPotion ? '켜짐' : '꺼짐'}</button>
+        <button data-a="tutorial">처음 안내 다시 보기</button>
       </div>
+      <div class="dim small">자동 물약: 체력 ${Math.round(AUTO_POTION.hpPct * 100)}% · 마나 ${Math.round(AUTO_POTION.mpPct * 100)}% 아래가 되면 알아서 마셔요 (필드에서만).</div>
       <div class="btns">
         <button class="${Settings.quality === 'high' ? 'main' : ''}" data-a="quality" data-v="high">그래픽 높음</button>
         <button class="${Settings.quality === 'low' ? 'main' : ''}" data-a="quality" data-v="low">그래픽 낮음 (버벅일 때)</button>
@@ -554,11 +559,15 @@ export class Menu {
         }
         break;
       case 'toggle': {
-        const k = v as 'vibration' | 'shake' | 'showFps';
+        const k = v as 'vibration' | 'shake' | 'showFps' | 'autoPotion';
         Settings[k] = !Settings[k];
         saveSettings();
         break;
       }
+      case 'tutorial':
+        this.close();
+        showTutorial(this.w);
+        break;
       case 'lootHide':
         Settings.lootHide = v as typeof Settings.lootHide;
         saveSettings();

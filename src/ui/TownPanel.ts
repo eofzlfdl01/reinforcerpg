@@ -19,7 +19,7 @@ import { mathRng } from '../core/rng';
 import { Game } from '../game/state';
 import type { ItemGrade } from '../data/items';
 import { bulkIndexes, sortInventory, sortItems, takeItems } from '../core/inventory';
-import { STASH_TAB_SIZE } from '../data/economy';
+import { STASH_GOLD_STEPS, STASH_TAB_SIZE } from '../data/economy';
 import { itemIconUrl, miscIconUrl, type MiscIcon } from '../render/icons';
 import type { WorldScene } from '../scenes/WorldScene';
 import { compareHtml, enhanceClass, esc, itemCell, makeOverlay, popup, tooltip, bagTools, bulkBar, newBulkState } from './common';
@@ -238,7 +238,18 @@ export class TownPanel {
       .slice(from, from + STASH_TAB_SIZE)
       .map((it, k) => itemCell(it, 'stash', String(from + k), this.sel?.where === 'stash' && this.sel.index === from + k))
       .join('');
-    return `<div class="col"><div class="h">창고 ${stash.filter(Boolean).length}/${stash.length} <span class="dim small">눌러서 꺼내기</span><span class="bagtools"><button class="mini" data-a="sortStash">전체 정렬</button></span></div><div class="stabs">${tabBtns}</div><div class="stashgrid">${grid}</div></div>`;
+    return `<div class="col"><div class="h">창고 ${stash.filter(Boolean).length}/${stash.length} <span class="dim small">눌러서 꺼내기</span><span class="bagtools"><button class="mini" data-a="sortStash">전체 정렬</button></span></div>${this.stashGoldHtml()}<div class="stabs">${tabBtns}</div><div class="stashgrid">${grid}</div></div>`;
+  }
+
+  /** 창고 골드: 모든 캐릭터가 같이 쓴다 */
+  private stashGoldHtml(): string {
+    const c = this.c;
+    const sg = Game.save.stashGold;
+    const steps = STASH_GOLD_STEPS.map((n) => `<button class="mini" data-a="goldIn" data-v="${n}" ${c.gold < n ? 'disabled' : ''}>${n}</button>`).join('');
+    const outs = STASH_GOLD_STEPS.map((n) => `<button class="mini" data-a="goldOut" data-v="${n}" ${sg < n ? 'disabled' : ''}>${n}</button>`).join('');
+    return `<div class="small" style="margin:2px 0"><img class="inl" src="${miscIconUrl('gold')}"> 창고 골드 <b>${sg}</b> <span class="dim">(모든 캐릭터 공유)</span></div>
+      <div class="small" style="display:flex;flex-wrap:wrap;align-items:center"><span class="dim">넣기</span>${steps}<button class="mini" data-a="goldIn" data-v="all" ${c.gold <= 0 ? 'disabled' : ''}>전부</button>
+      <span class="dim" style="margin-left:8px">꺼내기</span>${outs}<button class="mini" data-a="goldOut" data-v="all" ${sg <= 0 ? 'disabled' : ''}>전부</button></div>`;
   }
 
   // ───────── 대장간 ─────────
@@ -478,6 +489,26 @@ export class TownPanel {
         this.stashTab = Number(v);
         this.sel = null;
         break;
+      case 'goldIn': {
+        // [ONLINE] 서버에서 처리 (골드 복사 방지)
+        const n = v === 'all' ? c.gold : Math.min(c.gold, Number(v));
+        if (n <= 0) break;
+        c.gold -= n;
+        Game.save.stashGold += n;
+        sfx.gold();
+        void Game.persist();
+        break;
+      }
+      case 'goldOut': {
+        // [ONLINE] 서버에서 처리
+        const n = v === 'all' ? Game.save.stashGold : Math.min(Game.save.stashGold, Number(v));
+        if (n <= 0) break;
+        Game.save.stashGold -= n;
+        c.gold += n;
+        sfx.gold();
+        void Game.persist();
+        break;
+      }
       case 'sortStash':
         sortItems(Game.save.stash);
         this.sel = null;

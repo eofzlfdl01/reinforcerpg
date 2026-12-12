@@ -14,11 +14,13 @@ export interface GameSettings {
   showFps: boolean;
   /** 드랍 필터: 이 등급 이하 아이템은 바닥에 떨어지지 않는다 ('none' = 모두 보임) */
   lootHide: 'none' | 'normal' | 'rare';
+  /** 자동 물약: 체력·마나가 일정 비율 아래로 떨어지면 알아서 마신다 (기준은 data/potions.ts) */
+  autoPotion: boolean;
 }
 
 const KEY = 'darkreinforce_settings';
 
-const DEFAULTS: GameSettings = { sfx: 1, music: 0.8, vibration: true, shake: true, quality: 'high', showFps: true, lootHide: 'none' };
+const DEFAULTS: GameSettings = { sfx: 1, music: 0.8, vibration: true, shake: true, quality: 'high', showFps: true, lootHide: 'none', autoPotion: true };
 
 function load(): GameSettings {
   try {

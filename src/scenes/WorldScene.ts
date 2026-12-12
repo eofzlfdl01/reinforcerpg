@@ -14,7 +14,7 @@ import { FEEL } from '../data/feel';
 import { ENHANCE_STONE, GRADES, type ItemGrade } from '../data/items';
 import { BOSS_PATTERNS, MONSTERS, type BossPatternId, type Element, type MonsterId } from '../data/monsters';
 import { INVENTORY, PLAYER_BASE } from '../data/player';
-import { POTIONS, type PotionKind } from '../data/potions';
+import { AUTO_POTION, POTIONS, type PotionKind } from '../data/potions';
 import { BASIC_ATTACK, SKILLS, type LearnableSkillId } from '../data/skills';
 import { CLASSES, RANGED_BASIC } from '../data/classes';
 import { SPAWN } from '../data/spawn';
@@ -1932,6 +1932,15 @@ export class WorldScene extends Phaser.Scene {
     sfx.potion();
   }
 
+  /** 자동 물약 (설정): 기준 아래로 떨어지고 같은 물약이 안 도는 중이면 하나 마신다 */
+  private autoPotion(): void {
+    const p = this.player;
+    const c = this.character;
+    if (!p.alive) return;
+    if (p.hp / p.maxHp < AUTO_POTION.hpPct && c.belt.hp > 0 && !this.potionEffects.has('hp')) this.usePotion('hp');
+    if (p.mana / p.maxMana < AUTO_POTION.mpPct && c.belt.mp > 0 && !this.potionEffects.has('mp')) this.usePotion('mp');
+  }
+
   /** 마을 귀환 주문서: 그 자리에 포탈을 열고 마을로 */
   useTownScroll(): void {
     const c = this.character;
@@ -2438,6 +2447,7 @@ export class WorldScene extends Phaser.Scene {
     const mul = this.isTown ? TOWN.regenMul : 1;
     p.hp = Math.min(p.maxHp, p.hp + this.stats.hpRegen * mul * dt);
     p.mana = Math.min(p.maxMana, p.mana + this.stats.manaRegen * mul * dt);
+    if (Settings.autoPotion && !this.isTown) this.autoPotion();
     for (const [kind, e] of this.potionEffects) {
       const step = Math.min(dt, e.t);
       e.t -= dt;

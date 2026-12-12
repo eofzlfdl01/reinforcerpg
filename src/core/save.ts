@@ -15,6 +15,8 @@ export interface SaveData {
   characters: (Character | null)[];
   /** 3캐릭터 공유 창고 */
   stash: (Item | null)[];
+  /** 창고 골드 (모든 캐릭터 공유: 본캐가 번 골드로 부캐 지원) */
+  stashGold: number;
   lastSlot: number;
 }
 
@@ -28,6 +30,7 @@ export function createEmptySave(): SaveData {
     version: SAVE_VERSION,
     characters: new Array(CHARACTER_SLOTS).fill(null),
     stash: new Array(STASH_SIZE).fill(null),
+    stashGold: 0,
     lastSlot: 0,
   };
 }
@@ -40,6 +43,7 @@ export function normalizeSave(raw: unknown): SaveData {
   const chars = Array.isArray(r.characters) ? r.characters : [];
   base.characters = base.characters.map((_, i) => (chars[i] ? normalizeCharacter(chars[i] as Character) : null));
   if (Array.isArray(r.stash)) base.stash = base.stash.map((_, i) => cleanItem(r.stash![i] ?? null));
+  base.stashGold = typeof r.stashGold === 'number' && r.stashGold > 0 ? Math.floor(r.stashGold) : 0;
   base.lastSlot = typeof r.lastSlot === 'number' ? r.lastSlot : 0;
   return base;
 }
