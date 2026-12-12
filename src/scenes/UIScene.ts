@@ -641,7 +641,12 @@ export class UIScene extends Phaser.Scene {
       g.strokeCircle(b.x, b.y, b.r);
       if (b.slot < 0) {
         // 기본 공격 그림: 직업별 (도끼·마법 구슬·활)
-        if (c.className === 'mage') {
+        if (c.className === 'necromancer') {
+          g.fillStyle(0x30ff90, pressed ? 0.45 : 0.25).fillCircle(b.x, b.y - 6, 22);
+          g.fillStyle(0xd0ccb8, pressed ? 1 : 0.9).fillCircle(b.x, b.y - 6, 12);
+          g.fillStyle(0x0a0806, 1).fillCircle(b.x - 4, b.y - 8, 3).fillCircle(b.x + 4, b.y - 8, 3);
+          g.fillStyle(0x70ffb0, 1).fillCircle(b.x - 4, b.y - 8, 1.2).fillCircle(b.x + 4, b.y - 8, 1.2);
+        } else if (c.className === 'mage') {
           g.fillStyle(0x8060ff, pressed ? 0.5 : 0.3).fillCircle(b.x, b.y - 6, 22);
           g.fillStyle(0xc0b0ff, pressed ? 1 : 0.85).fillCircle(b.x, b.y - 6, 12);
           g.fillStyle(0xffffff, 0.9).fillCircle(b.x - 3, b.y - 9, 4);

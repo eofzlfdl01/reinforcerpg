@@ -6,7 +6,7 @@ import { SKILLS, type LearnableSkillId } from '../data/skills';
 import { armorLookOf, isLookPart, type LookPart } from '../data/armorLooks';
 import { armorIconCanvas } from './armorArt';
 import { bodyCanvas, partCanvas } from './playerParts';
-import { CLASSES, type ClassId } from '../data/classes';
+import { CASTER_CLASSES, CLASSES, type ClassId } from '../data/classes';
 import { ENHANCE_GLOW, ENHANCE_GLOW_MAX_COLOR } from '../data/enhance';
 import type { Item } from '../core/items';
 
@@ -762,7 +762,7 @@ function armorGlow(eq: Record<string, Item | null>, cls: ClassId): GlowLayer | n
 function weaponGlow(eq: Record<string, Item | null>, cls: ClassId): GlowLayer {
   const w = eq.weapon;
   const baseId = w?.baseId ?? CLASSES[cls].defaultWeapon;
-  const twoH = w ? !!w.twoHanded : cls === 'mage' || cls === 'archer';
+  const twoH = w ? !!w.twoHanded : CASTER_CLASSES.includes(cls);
   const wEnh = w?.enhance ?? 0;
   const wLook = w?.look ?? 0;
   const key = `w${baseId}:${wLook}:${wEnh}:${twoH}`;
@@ -865,7 +865,7 @@ export function portraitUrl(eq: Record<string, Item | null>, cls: ClassId = 'ber
   // 무기 (오른손)
   {
     const wBase = eq.weapon?.baseId ?? CLASSES[cls].defaultWeapon;
-    const twoH = eq.weapon ? !!eq.weapon.twoHanded : cls === 'mage' || cls === 'archer';
+    const twoH = eq.weapon ? !!eq.weapon.twoHanded : CASTER_CLASSES.includes(cls);
     const wc = weaponCanvas(wBase, eq.weapon?.look ?? 0);
     g.save();
     g.translate(WPN.x, WPN.y);
@@ -903,6 +903,9 @@ const TREE_COLOR: Record<string, [string, string]> = {
   aShoot: ['#3a3020', '#0e0a06'],
   aElem: ['#5a2818', '#140806'],
   aSkill: ['#2a4020', '#081006'],
+  nSummon: ['#1e3a2a', '#040c08'],
+  nBone: ['#3a3630', '#0c0a08'],
+  nCurse: ['#3a1a40', '#0c040e'],
 };
 
 function skillBg(g: Ctx, tree: string) {
@@ -1197,6 +1200,79 @@ function drawSkill(g: Ctx, id: LearnableSkillId) {
       g.beginPath();
       g.arc(32, 32, 3, 0, Math.PI * 2);
       g.fill();
+      break;
+    case 'raiseSkeleton':
+    case 'skeletonMage': {
+      // 해골 머리 + 초록 영혼 (마법사는 두건과 푸른 구슬)
+      const mage = id === 'skeletonMage';
+      if (mage) poly(g, [14, 40, 32, 4, 50, 40], '#1e2a22');
+      circle(g, 32, 30, 13, '#d8dcc8');
+      g.fillStyle = '#0a0806';
+      g.beginPath();
+      g.ellipse(27, 29, 3.5, 4, 0, 0, Math.PI * 2);
+      g.ellipse(37, 29, 3.5, 4, 0, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#70ffb0';
+      g.fillRect(26, 28, 2, 2);
+      g.fillRect(36, 28, 2, 2);
+      poly(g, [24, 40, 40, 40, 38, 48, 26, 48], '#c8ccb8');
+      for (let i = 0; i < 4; i++) {
+        g.fillStyle = '#0a0806';
+        g.fillRect(27 + i * 3, 42, 1, 5);
+      }
+      if (mage) circle(g, 50, 46, 6, '#80d8ff');
+      else stroke(g, '#c0c4b0', 3, [46, 14, 52, 56]);
+      break;
+    }
+    case 'boneGolem':
+      poly(g, [16, 58, 20, 24, 44, 24, 48, 58], '#b8b4a0');
+      for (let i = 0; i < 4; i++) stroke(g, '#3a3428', 2, [20, 30 + i * 7, 44, 30 + i * 7]);
+      circle(g, 32, 18, 9, '#d8d4c0');
+      g.fillStyle = '#60ffa0';
+      g.fillRect(27, 16, 3, 3);
+      g.fillRect(34, 16, 3, 3);
+      poly(g, [10, 30, 18, 26, 18, 46, 8, 48], '#a8a490');
+      poly(g, [54, 30, 46, 26, 46, 46, 56, 48], '#a8a490');
+      break;
+    case 'boneSpear':
+      poly(g, [8, 56, 50, 14, 56, 8, 50, 20], '#e8e0c8');
+      poly(g, [50, 14, 60, 4, 54, 18], '#f8f0e0');
+      for (let i = 0; i < 4; i++) stroke(g, 'rgba(120,110,90,0.8)', 1.5, [16 + i * 9, 48 - i * 9, 20 + i * 9, 50 - i * 9]);
+      break;
+    case 'boneArmor':
+      circle(g, 32, 32, 22, 'rgba(200,196,170,0.25)');
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        stroke(g, '#e0dcc8', 4, [32 + Math.cos(a) * 10, 32 + Math.sin(a) * 10, 32 + Math.cos(a + 0.6) * 22, 32 + Math.sin(a + 0.6) * 22]);
+      }
+      circle(g, 32, 32, 7, '#d8d4c0');
+      break;
+    case 'boneStorm':
+      for (const [x, h] of [[14, 30], [26, 44], [38, 36], [50, 26]] as const) poly(g, [x - 5, 58, x, 58 - h, x + 5, 58], '#e0dac4');
+      break;
+    case 'weaken':
+    case 'lifeSiphon': {
+      const col = id === 'weaken' ? '#b070ff' : '#60ff90';
+      g.strokeStyle = col;
+      g.lineWidth = 3;
+      g.beginPath();
+      g.ellipse(32, 46, 22, 8, 0, 0, Math.PI * 2);
+      g.stroke();
+      circle(g, 32, 26, 11, '#c8c4b0');
+      g.fillStyle = col;
+      g.fillRect(26, 24, 3, 3);
+      g.fillRect(35, 24, 3, 3);
+      if (id === 'lifeSiphon') stroke(g, '#ff4040', 3, [32, 40, 32, 58]);
+      else stroke(g, col, 2, [20, 12, 44, 40]);
+      break;
+    }
+    case 'corpseExplosion':
+      circle(g, 32, 36, 18, '#ff7020');
+      circle(g, 32, 36, 10, '#ffd060');
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        poly(g, [32 + Math.cos(a) * 14, 36 + Math.sin(a) * 14, 32 + Math.cos(a + 0.2) * 28, 36 + Math.sin(a + 0.2) * 28, 32 + Math.cos(a + 0.4) * 14, 36 + Math.sin(a + 0.4) * 14], '#8a1a10');
+      }
       break;
     case 'trap':
       g.fillStyle = '#5a5a60';

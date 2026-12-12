@@ -63,7 +63,16 @@ const PARAM_LABELS: Record<string, (v: number) => string> = {
   burnMul: (v) => `불타는 땅 피해: 운석의 ${Math.round(v * 100)}%/0.5초`,
   bounceGrow: (v) => (v > 0 ? `튕길 때마다 피해 +${Math.round(v)}%` : ''),
   guardPct: (v) => (v > 0 ? `도는 동안 받는 피해 -${Math.round(v)}%` : ''),
-  dmgTakenPct: (v) => `공포에 걸린 적이 받는 피해 +${Math.round(v)}%`,
+  dmgTakenPct: (v) => `걸린 적이 받는 피해 +${Math.round(v)}%`,
+  weakPct: (v) => `걸린 적이 주는 피해 -${Math.round(v)}%`,
+  siphonPct: (v) => `걸린 적을 때리면 피해의 ${v.toFixed(1)}% 체력 회복`,
+  hp: (v) => `소환수 체력 ${Math.round(v)} (+캐릭터 레벨)`,
+  dmgMax: () => '',
+  taunt: (v) => `${v.toFixed(1)}칸 안의 몹을 끌어당김`,
+  corpseRadius: (v) => `시체를 찾는 범위 ${v.toFixed(1)}칸`,
+  blastRadius: (v) => `폭발 범위 ${v.toFixed(1)}칸`,
+  hpPct: (v) => `시체 최대 체력의 ${Math.round(v)}% 화염 피해`,
+  maxCorpses: (v) => `한 번에 시체 ${Math.round(v)}구까지`,
   damageReducePct: (v) => `받는 모든 피해 -${v.toFixed(1)}%`,
   range: (v) => `거리 ${v.toFixed(1)}칸`,
   count: (v) => `폭발 ${Math.round(v)}회`,
@@ -92,6 +101,10 @@ function countLabel(id: LearnableSkillId, v: number): string {
   if (k === 'storm') return `낙뢰 ${n}번`;
   if (id === 'meteor') return `운석 ${n}개`;
   if (id === 'chargedBolt') return `구슬 ${n}개`;
+  if (id === 'raiseSkeleton') return `해골 최대 ${n}마리`;
+  if (id === 'skeletonMage') return `해골 마법사 최대 ${n}마리`;
+  if (id === 'boneGolem') return `골렘 ${n}마리`;
+  if (id === 'boneStorm') return `뼈 가시 ${n}번`;
   if (k === 'projectile') return SKILLS[id].cls === 'archer' ? `화살 ${n}발` : `투사체 ${n}개`;
   return `폭발 ${n}회`;
 }
@@ -332,6 +345,7 @@ export class Menu {
       const parts = Object.entries(v.p)
         .map(([k, val]) => {
           if (k === 'magMax') return '';
+          if (k === 'dmgMin') return `소환수 피해 ${Math.round(val)}~${Math.round(v.p.dmgMax ?? val)} (+캐릭터 레벨)`;
           if (k === 'magMin') {
             // 마법 피해: 지능·마법 옵션 보너스까지 넣은 실제 수치
             const mul = 1 + (s.magStatPct + s.magOptionPct) / 100;

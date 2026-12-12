@@ -369,7 +369,7 @@ const BOSS_ART: Partial<Record<MonsterId, number>> = {
   riftLord: 1.05,
 };
 // 일반 몹 그림 (render/monsterArt.ts): [기본 몹 그림, 지역 피부]. 같은 몹도 지역마다 다르게 (설원=하얗게·서리, 지옥=붉게·용암 균열·뿔 등)
-export type SkinId = 'forest' | 'swamp' | 'desert' | 'snow' | 'hell' | 'rift';
+export type SkinId = 'forest' | 'swamp' | 'desert' | 'snow' | 'hell' | 'rift' | 'necro';
 /** 그림 해상도 배수: 두 배로 그려서 또렷하게 (그래서 몹 크기 배수는 이걸로 나눈다) */
 export const MONSTER_ART_RES = 2;
 export const MONSTER_ART: Partial<Record<MonsterId, [string, SkinId]>> = {

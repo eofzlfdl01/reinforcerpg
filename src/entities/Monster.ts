@@ -119,6 +119,10 @@ export class Monster implements Targetable {
   private stunT = 0;
   private animT = Math.random() * 10;
   private corpseT = 0;
+  /** 강령술사 소환수를 노릴 때 (없으면 플레이어) */
+  target: (Vec2 & { radius: number; alive: boolean }) | null = null;
+  /** 저주: 받는 피해 +% / 주는 피해 -% / 나를 때리면 플레이어 회복 % (남은 시간) */
+  curse = { dmgTakenPct: 0, weakPct: 0, siphonPct: 0, t: 0 };
   private facingLeft = false;
   private lift = 0;
 
@@ -315,6 +319,10 @@ export class Monster implements Targetable {
     this.retreatLeft -= dt;
     this.stateT -= dt;
     this.summonT -= dt;
+    if (this.curse.t > 0) {
+      this.curse.t -= dt;
+      if (this.curse.t <= 0) this.curse = { dmgTakenPct: 0, weakPct: 0, siphonPct: 0, t: 0 };
+    }
     this.patternT -= dt;
 
     if (Math.abs(this.kbx) + Math.abs(this.kby) > 0.01) {
@@ -331,7 +339,7 @@ export class Monster implements Targetable {
       if (this.slowT <= 0) this.slowPct = 0;
     }
     let speed = this.data.moveSpeed * this.speedMul * (1 - this.slowPct);
-    const p = w.player;
+    const p = this.target && this.target.alive ? this.target : w.player;
     const dPlayer = dist(this, p);
     const reach = this.data.attackRange + p.radius + this.radius;
     const d = this.data;
@@ -479,6 +487,7 @@ export class Monster implements Targetable {
   private pendingSummon = false;
 
   private chaseDir(w: MonsterWorld): Vec2 {
+    if (this.target && this.target.alive) return normalize(this.target.x - this.x, this.target.y - this.y);
     const step = w.flow.distanceAt(this.x, this.y) > 1 ? w.flow.nextStep(this.x, this.y) : null;
     const tgt = step ?? w.player;
     return normalize(tgt.x - this.x, tgt.y - this.y);
@@ -616,7 +625,30 @@ export class Monster implements Targetable {
     }
   }
 
+  /** 시체가 남아 있나 (시체 폭발용) */
+  get hasCorpse(): boolean {
+    return this.inUse && !this.alive && this.corpseT > 0.5;
+  }
+
+  /** 시체를 써버린다 (터뜨림) */
+  consumeCorpse(): void {
+    this.corpseT = 0;
+    this.release();
+  }
+
+  /** 저주 걸기 (더 센 값으로 덮어씀) */
+  applyCurse(c: { dmgTakenPct?: number; weakPct?: number; siphonPct?: number }, t: number): void {
+    this.curse = {
+      dmgTakenPct: Math.max(this.curse.dmgTakenPct, c.dmgTakenPct ?? 0),
+      weakPct: Math.max(this.curse.weakPct, c.weakPct ?? 0),
+      siphonPct: Math.max(this.curse.siphonPct, c.siphonPct ?? 0),
+      t: Math.max(this.curse.t, t),
+    };
+  }
+
   release(): void {
+    this.target = null;
+    this.curse = { dmgTakenPct: 0, weakPct: 0, siphonPct: 0, t: 0 };
     this.inUse = false;
     this.alive = false;
     this.asleep = false;

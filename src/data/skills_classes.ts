@@ -466,3 +466,133 @@ export const ARCHER_SKILLS: Record<string, SkillDef> = {
     milestones: { 10: '폭발 범위 확대', 20: '폭발 범위 크게 확대' },
   },
 };
+
+// ───────────────────────── 강령술사 (유저 요청: 새 직업) ─────────────────────────
+// 소환수(해골·해골 마법사·뼈 골렘)가 싸우고 몸으로 막아준다. 뼈 마법, 저주와 시체 폭발.
+// 소환수 기본 능력치는 data/minions.ts, 스킬 레벨에 따른 수치는 여기.
+export const NECRO_SKILLS: Record<string, SkillDef> = {
+  // ───────── 소환 ─────────
+  raiseSkeleton: {
+    id: 'raiseSkeleton', cls: 'necromancer', name: '해골 소환', tree: 'nSummon', tier: 0, prereq: null, reqLevel: 1,
+    kind: 'shout', aim: false,
+    desc: '해골 전사를 불러낸다. 나를 따라다니며 싸우고, 몹의 공격을 대신 맞아준다. 한 번에 2마리씩, 최대 수까지.',
+    mana: { base: 8, perLevel: 0.3 },
+    params: {
+      count: { base: 2, at: { 5: 1, 10: 1, 15: 1, 20: 1 } },
+      hp: { base: 40, perLevel: 10 },
+      dmgMin: { base: 4, perLevel: 1.6 },
+      dmgMax: { base: 8, perLevel: 2.6 },
+    },
+    milestones: { 5: '해골 +1', 10: '해골 +1', 15: '해골 +1', 20: '해골 +1' },
+  },
+  skeletonMage: {
+    id: 'skeletonMage', cls: 'necromancer', name: '해골 마법사', tree: 'nSummon', tier: 1, prereq: 'raiseSkeleton', reqLevel: 12,
+    kind: 'shout', aim: false, element: 'cold',
+    desc: '멀리서 냉기 화살을 쏘는 해골 마법사를 불러낸다. 맞은 적은 느려진다.',
+    mana: { base: 12, perLevel: 0.4 },
+    params: {
+      count: { base: 1, at: { 5: 1, 10: 1, 15: 1, 20: 1 } },
+      hp: { base: 30, perLevel: 7 },
+      dmgMin: { base: 5, perLevel: 2 },
+      dmgMax: { base: 10, perLevel: 3.2 },
+      slowPct: { base: 25 },
+    },
+    milestones: { 5: '마법사 +1', 10: '마법사 +1', 15: '마법사 +1', 20: '마법사 +1' },
+  },
+  boneGolem: {
+    id: 'boneGolem', cls: 'necromancer', name: '뼈 골렘', tree: 'nSummon', tier: 2, prereq: 'skeletonMage', reqLevel: 24,
+    kind: 'shout', aim: false,
+    desc: '거대한 뼈 골렘을 하나 불러낸다. 주변 몹을 끌어당겨 대신 맞고, 묵직하게 내려친다.',
+    mana: { base: 30, perLevel: 0.8 },
+    params: {
+      count: { base: 1 },
+      hp: { base: 260, perLevel: 60 },
+      dmgMin: { base: 12, perLevel: 4 },
+      dmgMax: { base: 22, perLevel: 6 },
+      taunt: { base: 5, at: { 10: 1, 20: 1 } },
+    },
+    milestones: { 10: '끌어당기는 범위 증가', 20: '끌어당기는 범위 크게 증가' },
+  },
+  // ───────── 뼈 ─────────
+  boneSpear: {
+    id: 'boneSpear', cls: 'necromancer', name: '뼈 창', tree: 'nBone', tier: 0, prereq: null, reqLevel: 1,
+    kind: 'projectile', aim: false,
+    desc: '뼈 창을 날려 앞의 적들을 꿰뚫는다. 누르고 있으면 계속 쏜다.',
+    mana: { base: 3, perLevel: 0.18 },
+    params: {
+      magMin: { base: 5, perLevel: 2.1 },
+      magMax: { base: 9, perLevel: 3.1 },
+      speed: { base: 16 },
+      pierce: { base: 2, at: { 10: 1, 20: 2 } },
+      castTime: { base: 0.38 },
+    },
+    milestones: { 10: '관통 +1', 20: '관통 +2' },
+  },
+  boneArmor: {
+    id: 'boneArmor', cls: 'necromancer', name: '뼈 갑옷', tree: 'nBone', tier: 1, prereq: 'boneSpear', reqLevel: 6,
+    kind: 'buff', aim: false,
+    desc: '뼈로 몸을 감싸 방어력이 크게 오른다. 켜두는 동안 마나가 조금씩 든다.',
+    mana: { base: 0 },
+    params: {
+      manaCostPct: { base: 10 },
+      upkeepPct: { base: 0.8 },
+      defPct: { base: 60, perLevel: 6 },
+    },
+  },
+  boneStorm: {
+    id: 'boneStorm', cls: 'necromancer', name: '뼈 폭풍', tree: 'nBone', tier: 2, prereq: 'boneArmor', reqLevel: 18,
+    kind: 'storm', aim: false,
+    desc: '주변 적들 발밑에서 뼈 가시가 연달아 솟구친다.',
+    mana: { base: 18, perLevel: 0.8 },
+    params: {
+      magMin: { base: 8, perLevel: 4.5 },
+      magMax: { base: 40, perLevel: 9 },
+      count: { base: 8, perLevel: 0.3, at: { 10: 3, 20: 5 } },
+      radius: { base: 7 },
+      interval: { base: 0.12 },
+    },
+    milestones: { 10: '가시 +3', 20: '가시 +5' },
+  },
+  // ───────── 저주·시체 ─────────
+  weaken: {
+    id: 'weaken', cls: 'necromancer', name: '쇠약 저주', tree: 'nCurse', tier: 0, prereq: null, reqLevel: 1,
+    kind: 'area', aim: true,
+    desc: '지정한 곳의 적들을 저주한다. 저주받은 적은 피해를 더 받고, 주는 피해는 줄어든다. (끌어서 위치 지정)',
+    mana: { base: 6, perLevel: 0.25 },
+    params: {
+      radius: { base: 2.6, at: { 10: 0.6, 20: 0.8 } },
+      duration: { base: 8, perLevel: 0.3 },
+      dmgTakenPct: { base: 20, perLevel: 1.5 },
+      weakPct: { base: 15, perLevel: 0.8 },
+      range: { base: 9 },
+    },
+    milestones: { 10: '범위 확대', 20: '범위 크게 확대' },
+  },
+  corpseExplosion: {
+    id: 'corpseExplosion', cls: 'necromancer', name: '시체 폭발', tree: 'nCurse', tier: 1, prereq: 'weaken', reqLevel: 6,
+    kind: 'area', aim: true, element: 'fire',
+    desc: '지정한 곳 근처의 시체들을 터뜨린다. 시체의 최대 체력에 비례해 주변 적에게 큰 피해. (끌어서 위치 지정)',
+    mana: { base: 10, perLevel: 0.4 },
+    params: {
+      corpseRadius: { base: 2.5 },
+      blastRadius: { base: 2.2, at: { 10: 0.4, 20: 0.6 } },
+      hpPct: { base: 35, perLevel: 3 },
+      maxCorpses: { base: 3, at: { 10: 1, 20: 2 } },
+      range: { base: 9 },
+    },
+    milestones: { 10: '폭발 범위 증가·시체 +1', 20: '폭발 범위 크게 증가·시체 +2' },
+  },
+  lifeSiphon: {
+    id: 'lifeSiphon', cls: 'necromancer', name: '생명 흡수 저주', tree: 'nCurse', tier: 2, prereq: 'corpseExplosion', reqLevel: 18,
+    kind: 'area', aim: true,
+    desc: '지정한 곳의 적들을 저주한다. 저주받은 적을 때리면 준 피해의 일부만큼 내 체력이 찬다. (끌어서 위치 지정)',
+    mana: { base: 12, perLevel: 0.5 },
+    params: {
+      radius: { base: 2.8, at: { 10: 0.6, 20: 0.8 } },
+      duration: { base: 8, perLevel: 0.3 },
+      siphonPct: { base: 6, perLevel: 0.5 },
+      range: { base: 9 },
+    },
+    milestones: { 10: '범위 확대', 20: '범위 크게 확대' },
+  },
+};

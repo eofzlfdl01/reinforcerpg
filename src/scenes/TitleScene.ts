@@ -18,6 +18,7 @@ const CLASS_LIST: { id: ClassId; desc: string }[] = [
   { id: 'paladin', desc: '방패·오라 · 생존 최강' },
   { id: 'mage', desc: '원거리 마법 · 광역 최강' },
   { id: 'archer', desc: '원거리 화살 · 단일 딜 최강' },
+  { id: 'necromancer', desc: '해골 군단 소환 · 저주 · 시체 폭발' },
 ];
 
 let styleAdded = false;

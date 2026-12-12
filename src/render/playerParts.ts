@@ -70,7 +70,7 @@ function drawPart(g: Ctx, part: BodyPart, cls: ClassId): void {
       break;
     }
     case 'boots': {
-      const c = cls === 'paladin' ? 0x7a7e88 : cls === 'mage' ? 0x1e1424 : cls === 'archer' ? 0x3a2c1c : 0x2a1f18;
+      const c = cls === 'paladin' ? 0x7a7e88 : cls === 'mage' || cls === 'necromancer' ? 0x1e1424 : cls === 'archer' ? 0x3a2c1c : 0x2a1f18;
       const top = cls === 'paladin' ? 0xa8acb8 : 0x3e3028;
       sh(g, rrP(13, 64, 10, 11, 2), c, [13, 64, 10, 11]);
       sh(g, rrP(25, 64, 10, 11, 2), c, [25, 64, 10, 11]);
@@ -88,6 +88,28 @@ function drawPart(g: Ctx, part: BodyPart, cls: ClassId): void {
         sh(g, ellipseP(11, 28, 8, 6), 0xb0b4c0, [3, 22, 16, 12], 1); // 어깨 갑주
         sh(g, ellipseP(37, 28, 8, 6), 0xb0b4c0, [29, 22, 16, 12], 1);
         sh(g, rrP(10, 46, 28, 4, 1), 0xc8a040, [10, 46, 28, 4], 0.8);
+      } else if (cls === 'necromancer') {
+        sh(g, poly([13, 26, 35, 26, 41, 72, 7, 72]), 0x1a1e1a, [7, 26, 34, 46], 1.3); // 검은 로브
+        g.strokeStyle = 'rgba(0,0,0,0.5)';
+        g.lineWidth = 1;
+        for (const x of [16, 32]) {
+          g.beginPath();
+          g.moveTo(x, 34);
+          g.lineTo(x + (x < 24 ? -3 : 3), 70);
+          g.stroke();
+        }
+        // 뼈 목걸이·갈비 장식
+        g.strokeStyle = '#d0ccb8';
+        g.lineWidth = 1.4;
+        for (let i = 0; i < 3; i++) {
+          g.beginPath();
+          g.moveTo(17, 32 + i * 4);
+          g.quadraticCurveTo(24, 35 + i * 4, 31, 32 + i * 4);
+          g.stroke();
+        }
+        sh(g, rrP(12, 46, 24, 3, 1), 0x3a4a3a, [12, 46, 24, 3], 0.6);
+        sh(g, ellipseP(13, 28, 6, 4.5), 0xd0ccb8, [7, 24, 12, 9], 1); // 해골 어깨
+        sh(g, ellipseP(35, 28, 6, 4.5), 0xd0ccb8, [29, 24, 12, 9], 1);
       } else if (cls === 'mage') {
         sh(g, poly([13, 26, 35, 26, 40, 72, 8, 72]), 0x33204a, [8, 26, 32, 46], 1.3); // 긴 로브
         g.strokeStyle = 'rgba(10,4,16,0.5)';
@@ -137,7 +159,7 @@ function drawPart(g: Ctx, part: BodyPart, cls: ClassId): void {
       }
       break;
     case 'gloves': {
-      const c = cls === 'paladin' ? 0x8a90a0 : cls === 'mage' ? 0x2a1a36 : cls === 'archer' ? 0x5a4024 : 0x3a2c22;
+      const c = cls === 'paladin' ? 0x8a90a0 : cls === 'mage' ? 0x2a1a36 : cls === 'necromancer' ? 0x1e221e : cls === 'archer' ? 0x5a4024 : 0x3a2c22;
       const cuff = cls === 'paladin' ? 0xb0b4c0 : 0x5a4434;
       sh(g, rrP(2, 42, 10, 10, 3), c, [2, 42, 10, 10]);
       sh(g, rrP(36, 42, 10, 10, 3), c, [36, 42, 10, 10]);
@@ -155,6 +177,17 @@ function drawPart(g: Ctx, part: BodyPart, cls: ClassId): void {
         g.fillStyle = '#d0b050';
         g.fillRect(23, 17, 2, 7);
         sh(g, poly([22, 7, 28, 7, 18, -2]), 0x9a1818, [18, -2, 10, 9], 0.8); // 붉은 깃털
+      } else if (cls === 'necromancer') {
+        // 두건 + 해골 가면, 초록 눈빛
+        sh(g, path((p) => { p.moveTo(13, 27); p.quadraticCurveTo(11, 4, 24, 3); p.quadraticCurveTo(37, 4, 35, 27); p.closePath(); }), 0x161a16, [11, 3, 26, 24], 1.2);
+        sh(g, path((p) => { p.moveTo(17, 20); p.quadraticCurveTo(17, 10, 24, 10); p.quadraticCurveTo(31, 10, 31, 20); p.quadraticCurveTo(28, 25, 24, 25); p.quadraticCurveTo(20, 25, 17, 20); }), 0xd0ccb8, [17, 10, 14, 15], 0.9);
+        g.fillStyle = '#0a0806';
+        g.beginPath();
+        g.ellipse(21.5, 16.5, 1.8, 2.2, 0, 0, Math.PI * 2);
+        g.ellipse(26.5, 16.5, 1.8, 2.2, 0, 0, Math.PI * 2);
+        g.fill();
+        glowDot(g, 21.5, 16.5, '#70ffb0');
+        glowDot(g, 26.5, 16.5, '#70ffb0');
       } else if (cls === 'mage') {
         sh(g, poly([24, -2, 34, 18, 34, 26, 14, 26, 14, 18]), 0x261238, [14, -2, 20, 28], 1.2); // 뾰족 두건
         g.fillStyle = '#0a0410';

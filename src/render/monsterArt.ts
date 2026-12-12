@@ -28,6 +28,8 @@ const SKINS: Record<SkinId, Skin> = {
   snow: { flesh: 0x6a7a90, cloth: 0x2a3a5a, bone: 0xb8c8d8, fur: 0xb0bccc, metal: 0x9ab0c8, eye: '#70e0ff', magic: '#90e8ff' },
   hell: { flesh: 0x6a2018, cloth: 0x2a0a0a, bone: 0x6a5048, fur: 0x3a1610, metal: 0x3a2a2a, eye: '#ffb020', magic: '#ff6010' },
   rift: { flesh: 0x6a3a6a, cloth: 0x2a1430, bone: 0xb8a0c0, fur: 0x4a2a50, metal: 0x5a4a6a, eye: '#e060ff', magic: '#d050ff' },
+  // 강령술사 소환수: 창백한 뼈, 초록빛 영혼의 눈
+  necro: { flesh: 0x8a9a80, cloth: 0x1e2a22, bone: 0xd8dcc8, fur: 0x6a7060, metal: 0x4a5a50, eye: '#70ffb0', magic: '#60ffa0' },
 };
 
 /** 그림마다 머리 위치 (지역 장식을 붙일 자리) */
@@ -690,6 +692,13 @@ function overlay(c: Ctx, w: number, h: number, skin: SkinId, head: Head, seed: n
       c.arc(x, y, 1, 0, Math.PI * 2);
       c.fill();
     }
+  } else if (skin === 'necro') {
+    // 소환수: 아래쪽에 초록빛 영혼 기운
+    const g = c.createLinearGradient(0, h, 0, h * 0.5);
+    g.addColorStop(0, 'rgba(80,255,150,0.35)');
+    g.addColorStop(1, 'rgba(80,255,150,0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, w, h);
   } else {
     // 숲: 아래쪽 흙·때
     const g = c.createLinearGradient(0, h, 0, h * 0.6);

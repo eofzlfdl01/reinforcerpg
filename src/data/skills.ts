@@ -6,7 +6,7 @@
 
 import type { ClassId } from './classes';
 import type { Element } from './monsters';
-import { ARCHER_SKILLS, MAGE_SKILLS, PALADIN_SKILLS } from './skills_classes';
+import { ARCHER_SKILLS, MAGE_SKILLS, NECRO_SKILLS, PALADIN_SKILLS } from './skills_classes';
 
 export type SkillId =
   | 'basicAttack'
@@ -25,7 +25,11 @@ export type SkillId =
   // 궁수
   | 'aimedShot' | 'multishot' | 'pierceShot' | 'arrowRain'
   | 'fireArrow' | 'coldArrow' | 'explosiveArrow'
-  | 'roll' | 'focus' | 'trap';
+  | 'roll' | 'focus' | 'trap'
+  // 강령술사
+  | 'raiseSkeleton' | 'skeletonMage' | 'boneGolem'
+  | 'boneSpear' | 'boneArmor' | 'boneStorm'
+  | 'weaken' | 'corpseExplosion' | 'lifeSiphon';
 
 export type SkillTree = string;
 
@@ -101,6 +105,11 @@ export const SKILL_TREES: Record<ClassId, { id: SkillTree; name: string }[]> = {
     { id: 'aShoot', name: '사격술' },
     { id: 'aElem', name: '원소 화살' },
     { id: 'aSkill', name: '기교' },
+  ],
+  necromancer: [
+    { id: 'nSummon', name: '소환' },
+    { id: 'nBone', name: '뼈 마법' },
+    { id: 'nCurse', name: '저주·시체' },
   ],
 };
 
@@ -263,7 +272,7 @@ const BERSERKER_SKILLS: Record<string, SkillDef> = {
 
 export type LearnableSkillId = Exclude<SkillId, 'basicAttack'>;
 
-export const SKILLS = { ...BERSERKER_SKILLS, ...PALADIN_SKILLS, ...MAGE_SKILLS, ...ARCHER_SKILLS } as Record<LearnableSkillId, SkillDef>;
+export const SKILLS = { ...BERSERKER_SKILLS, ...PALADIN_SKILLS, ...MAGE_SKILLS, ...ARCHER_SKILLS, ...NECRO_SKILLS } as Record<LearnableSkillId, SkillDef>;
 export const LEARNABLE_SKILLS = Object.keys(SKILLS) as LearnableSkillId[];
 
 export function skillClass(id: LearnableSkillId): ClassId {
@@ -320,7 +329,7 @@ export const SKILL_BALANCE = {
   damageMul: { whirlwind: 0.9, frostBolt: 1.3, iceShard: 1.3, fireWall: 1.3, divineWrath: 1.4, thunderStorm: 1.4, trap: 2, pierceShot: 1.2, warRoar: 1.3, arrowRain: 0.75, justiceStrike: 1.25 } as Partial<Record<LearnableSkillId, number>>,
   /** 광역기가 준보스·보스·정예 대장에게 주는 피해 배율 (유저 결정: 일반 몹은 그대로, 보스 잡는 시간만 줄이게) */
   aoeBossMul: 1.4,
-  aoeSkills: ['whirlwind', 'warRoar', 'leapSlam', 'earthquake', 'shieldCharge', 'holyFireAura', 'judgmentHammer', 'divineWrath', 'fireball', 'fireWall', 'meteor', 'blizzard', 'chainLightning', 'thunderStorm', 'multishot', 'pierceShot', 'arrowRain', 'explosiveArrow', 'trap'] as LearnableSkillId[],
+  aoeSkills: ['whirlwind', 'warRoar', 'leapSlam', 'earthquake', 'shieldCharge', 'holyFireAura', 'judgmentHammer', 'divineWrath', 'fireball', 'fireWall', 'meteor', 'blizzard', 'chainLightning', 'thunderStorm', 'multishot', 'pierceShot', 'arrowRain', 'explosiveArrow', 'trap', 'boneStorm', 'corpseExplosion'] as LearnableSkillId[],
   /** 낙뢰 간격 (천벌·번개 폭풍) 빠르게 */
   stormInterval: 0.07,
   /**
@@ -343,7 +352,7 @@ function mulScaled(s: Scaled | undefined, m: number): void {
 
 for (const id of Object.keys(SKILLS) as LearnableSkillId[]) {
   const d = SKILLS[id];
-  if (d.cls === 'mage') {
+  if (d.cls === 'mage' || d.cls === 'necromancer') {
     mulScaled(d.params.magMin, SKILL_BALANCE.mageSpellMul);
     mulScaled(d.params.magMax, SKILL_BALANCE.mageSpellMul);
   }

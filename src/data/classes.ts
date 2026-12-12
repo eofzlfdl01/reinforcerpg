@@ -1,6 +1,6 @@
 // 직업 (설계서 6장): 기본 스탯·체력·마나·공격 방식
 
-export type ClassId = 'berserker' | 'paladin' | 'mage' | 'archer';
+export type ClassId = 'berserker' | 'paladin' | 'mage' | 'archer' | 'necromancer';
 
 export interface ClassData {
   id: ClassId;
@@ -48,9 +48,17 @@ export const CLASSES: Record<ClassId, ClassData> = {
     baseHp: 50, hpPerLevel: 2, baseMana: 34, manaPerLevel: 1.2, manaRegenPerSec: 1.4,
     basic: 'arrow', attacksPerSec: 1.9, shieldBlockPct: 5, defaultWeapon: 'bow1',
   },
+  necromancer: {
+    id: 'necromancer', name: '강령술사', desc: '소환수 · 저주 · 시체 폭발',
+    stats: { str: 12, dex: 15, int: 30, vit: 20 },
+    baseHp: 48, hpPerLevel: 1.8, baseMana: 44, manaPerLevel: 1.8, manaRegenPerSec: 1.8,
+    basic: 'magicMissile', attacksPerSec: 1.5, shieldBlockPct: 5, defaultWeapon: 'staff1',
+  },
 };
 
-export const CLASS_IDS: ClassId[] = ['berserker', 'paladin', 'mage', 'archer'];
+export const CLASS_IDS: ClassId[] = ['berserker', 'paladin', 'mage', 'archer', 'necromancer'];
+/** 지팡이를 두 손으로 드는 마법 직업 (기본 무기 두 손·이동하며 시전) */
+export const CASTER_CLASSES: ClassId[] = ['mage', 'archer', 'necromancer'];
 
 /** 원거리 기본 공격 */
 export const RANGED_BASIC = {

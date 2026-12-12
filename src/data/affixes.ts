@@ -152,6 +152,7 @@ export const AFFIXES: AffixDef[] = [
   { ...A('classSkillsPaladin', 'classSkills', 'unique', '+{v} 수호기사 스킬', 1, 1.4, 0, 0, 3), cls: 'paladin' },
   { ...A('classSkillsMage', 'classSkills', 'unique', '+{v} 마법사 스킬', 1, 1.4, 0, 0, 3), cls: 'mage' },
   { ...A('classSkillsArcher', 'classSkills', 'unique', '+{v} 궁수 스킬', 1, 1.4, 0, 0, 3), cls: 'archer' },
+  { ...A('classSkillsNecro', 'classSkills', 'unique', '+{v} 강령술사 스킬', 1, 1.4, 0, 0, 3), cls: 'necromancer' },
   A('skillLevel', 'skillLevel', 'unique', '+{v} {s}', 1, 2.4, 0, 0, 8),
   { ...A('wwRadius', 'skillMod', 'unique', '회전베기 범위 +{v}%', 10, 20, 0, 0, 3), skill: 'whirlwind', param: 'radius' },
   { ...A('wwSpeed', 'skillMod', 'unique', '회전베기 타격 속도 +{v}%', 10, 20, 0, 0, 3), skill: 'whirlwind', param: 'tickRate' },

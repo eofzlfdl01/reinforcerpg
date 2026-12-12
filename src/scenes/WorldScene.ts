@@ -2,6 +2,8 @@
 // 계산(피해, 드랍, 경험치, 스탯, 스킬 수치, 강화)은 src/core/ 에, 수치는 src/data/ 에 있다.
 
 import Phaser from 'phaser';
+import { MinionManager, type Minion } from '../entities/Minions';
+import { MINIONS, type MinionKind } from '../data/minions';
 import { armorLookOf } from '../data/armorLooks';
 import { FOOTSTEP_BY_THEME, FOOTSTEP_INTERVAL } from '../data/audio';
 import { music } from '../audio/music';
@@ -19,7 +21,7 @@ import { BOSS_PATTERNS, MONSTERS, type BossPatternId, type Element, type Monster
 import { INVENTORY, PLAYER_BASE } from '../data/player';
 import { AUTO_POTION, POTIONS, POTION_COOLDOWN, type PotionKind } from '../data/potions';
 import { BASIC_ATTACK, SKILLS, SKILL_BALANCE, isToggleSkill, type LearnableSkillId } from '../data/skills';
-import { CLASSES, RANGED_BASIC } from '../data/classes';
+import { CASTER_CLASSES, CLASSES, RANGED_BASIC } from '../data/classes';
 import { SPAWN } from '../data/spawn';
 import { actProgress, addExp, addToInventory, expPenaltyMul, levelUp, wpKey, type Character } from '../core/character';
 import { isWalkable } from '../core/collision';
@@ -121,6 +123,8 @@ export class WorldScene extends Phaser.Scene {
   private attacks!: PlayerAttacks;
   player!: Player;
   private monsters: Monster[] = [];
+  /** 강령술사 소환수 */
+  private minions!: MinionManager;
   private spawner: Spawner | null = null;
   private groundItems!: GroundItems;
   private fog: { img: Phaser.GameObjects.Image; x: number; y: number; vx: number; vy: number }[] = [];
@@ -243,6 +247,8 @@ export class WorldScene extends Phaser.Scene {
     const start = this.entryPosition();
     this.stats = deriveStats(c);
     this.player = new Player(this, start, start, c.className);
+    this.minions = new MinionManager(this);
+    this.time.delayedCall(400, () => this.restoreMinions());
     this.player.maxHp = this.stats.maxHp;
     this.player.maxMana = this.stats.maxMana;
     // 지역을 옮겨도 체력·마나 유지 (죽었으면 가득)
@@ -494,7 +500,7 @@ export class WorldScene extends Phaser.Scene {
             ? { atkSpdPct: v.atkSpd, moveSpdPct: v.moveSpd, crushingPct: v.crushing }
             : id === 'holyShield'
               ? { defPct: v.defPct, blockPct: v.blockPct }
-              : id === 'frostArmor'
+              : id === 'frostArmor' || id === 'boneArmor'
                 ? { defPct: v.defPct }
                 : id === 'arcanePower'
                   ? { magPct: v.magPct }
@@ -540,7 +546,7 @@ export class WorldScene extends Phaser.Scene {
         sKey = `shd_${eq.offhand.baseId}_${eq.offhand.grade}_${eq.offhand.look ?? 0}`;
         if (!this.textures.exists(sKey)) this.textures.addCanvas(sKey, itemIcon(eq.offhand));
       }
-      const twoH = eq.weapon ? !!eq.weapon.twoHanded : this.character.className === 'mage' || this.character.className === 'archer';
+      const twoH = eq.weapon ? !!eq.weapon.twoHanded : CASTER_CLASSES.includes(this.character.className);
       this.player.setGear(wKey, twoH, sKey);
       // 입은 방어구 단계 → 몸 그림
       // 입은 방어구 디자인 → 몸 그림 (무작위 디자인, 세트는 세트 디자인)
@@ -848,6 +854,10 @@ export class WorldScene extends Phaser.Scene {
       const t = this.skill('terror');
       if (t) amount = Math.round(amount * (1 + t.p.dmgTakenPct / 100));
     }
+    if (m.curse.t > 0) {
+      if (m.curse.dmgTakenPct) amount = Math.round(amount * (1 + m.curse.dmgTakenPct / 100));
+      if (m.curse.siphonPct) this.leechHp += (amount * m.curse.siphonPct) / 100;
+    }
     const res = { amount, crushing };
     const killed = m.takeHit(res.amount, kbDir, FEEL.knockback[kind], Math.max(stun, kind === 'heavy' ? 0.2 : 0));
     // 스킬 투사체·바닥 피해는 화면 멈춤 연출을 하지 않는다 (여러 발이면 버벅임)
@@ -968,7 +978,7 @@ export class WorldScene extends Phaser.Scene {
     if (isToggleSkill(id)) {
       if (this.buffs.has(id) || this.aura === id) sfx.buffOff();
       else sfx.buffOn();
-    } else if (SKILLS[id].cls === 'mage' || SKILLS[id].cls === 'archer') sfx.cast(SKILLS[id].element ?? 'light');
+    } else if (SKILLS[id].cls === 'mage' || SKILLS[id].cls === 'archer' || SKILLS[id].cls === 'necromancer') sfx.cast(SKILLS[id].element ?? 'dark');
     else sfx.shout();
     switch (id) {
       case 'thornsAura':
@@ -983,8 +993,18 @@ export class WorldScene extends Phaser.Scene {
           this.toast(`${SKILLS[id].name} 켜짐 (초당 마나 ${this.auraManaPerSec(v.mana).toFixed(1)})`, '#ffe080');
         }
         break;
+      case 'raiseSkeleton':
+        this.summon('skeleton', v);
+        break;
+      case 'skeletonMage':
+        this.summon('skeletonMage', v);
+        break;
+      case 'boneGolem':
+        this.summon('boneGolem', v);
+        break;
       case 'divineWrath':
       case 'thunderStorm':
+      case 'boneStorm':
         this.castStorm(id, v);
         break;
       case 'judgmentHammer':
@@ -992,6 +1012,7 @@ export class WorldScene extends Phaser.Scene {
         this.attacks.spawnHammers(p.x, p.y, Math.round(v.p.count), v.p.duration, v.p.radius, { magMin: v.p.magMin, magMax: v.p.magMax, element: 'light', knock: 'basic', bossMul: v.p.bossMul });
         break;
       case 'holyShield':
+      case 'boneArmor':
       case 'frostArmor':
       case 'focus':
       case 'arcanePower':
@@ -1096,7 +1117,7 @@ export class WorldScene extends Phaser.Scene {
     const base = Math.atan2(dir.y, dir.x);
     const isArrow = def.cls === 'archer';
     const el = def.element;
-    const tint = el === 'fire' ? 0xff8030 : el === 'cold' ? 0x80c8ff : el === 'light' ? 0xb090ff : 0xffffff;
+    const tint = id === 'boneSpear' ? 0xe8e0c8 : el === 'fire' ? 0xff8030 : el === 'cold' ? 0x80c8ff : el === 'light' ? 0xb090ff : 0xffffff;
     const spec: HitSpec = {
       weaponMul: P.damage, magMin: P.magMin, magMax: P.magMax, element: el, bossMul: P.bossMul,
       slowPct: P.slowPct, slowDur: P.slowDur, ranged: isArrow, knock: P.explodeRadius ? 'heavy' : 'basic',
@@ -1108,8 +1129,8 @@ export class WorldScene extends Phaser.Scene {
       this.attacks.shoot({
         x: ox, y: oy, dir: d, speed: P.speed ?? 14, range: P.range ?? 11, radius: isArrow ? 0.3 : 0.35,
         pierce: Math.round(P.pierce ?? 0), explode: P.explodeRadius ?? 0,
-        texture: isArrow || id === 'iceShard' ? TEX.projArrow : TEX.projOrb, tint, glow: isArrow && !el ? 0 : 1,
-        scale: id === 'fireball' ? 1.7 : id === 'iceShard' ? 1.3 : id === 'chargedBolt' ? 0.7 : 1, spec,
+        texture: isArrow || id === 'iceShard' || id === 'boneSpear' ? TEX.projArrow : TEX.projOrb, tint, glow: (isArrow && !el) || id === 'boneSpear' ? 0 : 1,
+        scale: id === 'fireball' ? 1.7 : id === 'iceShard' || id === 'boneSpear' ? 1.4 : id === 'chargedBolt' ? 0.7 : 1, spec,
       });
     }
     if (isArrow) {
@@ -1169,6 +1190,100 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  // ───────────── 강령술사 소환수 ─────────────
+
+  private minionStats(kind: MinionKind, v: SkillValues) {
+    const d = MINIONS[kind];
+    const L = this.character.level;
+    return {
+      hp: Math.round(v.p.hp + d.hpPerCharLevel * L),
+      dmgMin: v.p.dmgMin + d.dmgPerCharLevel * L,
+      dmgMax: v.p.dmgMax + d.dmgPerCharLevel * L * 1.4,
+      slowPct: v.p.slowPct,
+      aggro: v.p.taunt,
+    };
+  }
+
+  /** 소환: 한 번에 해골 2·마법사 2·골렘 1. 최대 수를 넘으면 오래된 것부터 바꾼다 */
+  private summon(kind: MinionKind, v: SkillValues): void {
+    const max = Math.max(1, Math.round(v.p.count ?? 1));
+    const n = kind === 'boneGolem' ? 1 : 2;
+    const p = this.player;
+    for (let k = 0; k < n; k++) {
+      if (this.minions.count(kind) >= max) this.minions.removeOldest(kind);
+      const a = this.rng.next() * Math.PI * 2;
+      const x = p.x + Math.cos(a) * 1.3;
+      const y = p.y + Math.sin(a) * 1.3;
+      const mi = this.minions.spawn(kind, x, y, this.minionStats(kind, v));
+      const sx = isoX(mi.x, mi.y);
+      const sy = isoY(mi.x, mi.y);
+      this.effects.shockwave(sx, sy, kind === 'boneGolem' ? 1.6 : 0.9, 0x60ffa0, 0.4);
+      this.effects.dustBurst(sx, sy, 8);
+      this.effects.elementBurst(sx, sy - 20, 'poison', 6);
+    }
+  }
+
+  /** 지역을 옮기면 데리고 있던 소환수를 다시 불러온다 */
+  private restoreMinions(): void {
+    const keep = (this.registry.get('minionCounts') ?? {}) as Partial<Record<MinionKind, number>>;
+    const skillOf: Record<MinionKind, LearnableSkillId> = { skeleton: 'raiseSkeleton', skeletonMage: 'skeletonMage', boneGolem: 'boneGolem' };
+    for (const k of Object.keys(keep) as MinionKind[]) {
+      const v = this.skill(skillOf[k]);
+      if (!v) continue;
+      for (let i = 0; i < (keep[k] ?? 0); i++) {
+        const a = this.rng.next() * Math.PI * 2;
+        this.minions.spawn(k, this.player.x + Math.cos(a) * 1.4, this.player.y + Math.sin(a) * 1.4, this.minionStats(k, v));
+      }
+    }
+    this.registry.set('minionCounts', {});
+  }
+
+  private updateMinions(dt: number): void {
+    if (!this.minions) return;
+    this.minions.update(dt, this.map, this.player, this.monsters, {
+      hit: (m, spec, from) => this.applySkillHit(m, spec, from),
+      bolt: (fx, fy, tx, ty, spec) => {
+        const dir = normalize(tx - fx, ty - fy);
+        this.attacks.shoot({ x: fx, y: fy, dir, speed: 12, range: 8, radius: 0.3, pierce: 0, explode: 0, texture: TEX.projOrb, tint: 0x80d8ff, glow: 1, scale: 0.8, spec });
+      },
+      died: (mi) => {
+        const sx = isoX(mi.x, mi.y);
+        const sy = isoY(mi.x, mi.y);
+        this.effects.dustBurst(sx, sy, 10);
+        this.effects.sparkBurst(sx, sy - 20, 8);
+        sfx.block();
+      },
+    }, () => this.rng.next());
+    // 근접 몹은 가까운 소환수를 대신 노린다 (원거리 몹·준보스·보스는 계속 나를 노림)
+    const list = this.minions.list;
+    const p = this.player;
+    for (const m of this.monsters) {
+      if (!m.alive) continue;
+      if (!list.length || m.data.ranged || m.isBossLike) {
+        m.target = null;
+        continue;
+      }
+      const dp = Math.hypot(m.x - p.x, m.y - p.y);
+      let best: Minion | null = null;
+      let bd = Infinity;
+      for (const mi of list) {
+        if (!mi.alive) continue;
+        const dd = Math.hypot(m.x - mi.x, m.y - mi.y);
+        if (dd < mi.aggro && dd < dp && dd < bd) {
+          bd = dd;
+          best = mi;
+        }
+      }
+      m.target = best;
+      // 저주받은 몹 표시 (가끔 기운이 피어오름)
+      if (m.curse.t > 0 && Math.random() < dt * 3) {
+        const { sx, sy } = m.screenPos();
+        if (m.curse.siphonPct) this.effects.elementBurst(sx, sy - 30, 'poison', 1);
+        else this.effects.sparkBurst(sx, sy - 30, 2);
+      }
+    }
+  }
+
   /** 낙뢰 (천벌·번개 폭풍): 주변 적에게 무작위로 */
   private castStorm(id: LearnableSkillId, v: SkillValues): void {
     const P = v.p;
@@ -1191,7 +1306,7 @@ export class WorldScene extends Phaser.Scene {
       return;
     }
     const color = 0xa0c8ff;
-    const spec: HitSpec = { magMin: P.magMin, magMax: P.magMax, element: 'light', bossMul: P.bossMul };
+    const spec: HitSpec = { magMin: P.magMin, magMax: P.magMax, element: id === 'boneStorm' ? 'physical' : 'light', bossMul: P.bossMul };
     for (let k = 0; k < Math.round(P.count); k++) {
       this.scheduled.push({
         t: k * P.interval,
@@ -1209,9 +1324,16 @@ export class WorldScene extends Phaser.Scene {
             x = p.x + Math.cos(a) * d;
             y = p.y + Math.sin(a) * d;
           }
-          this.effects.strike(isoX(x, y), isoY(x, y), color);
-          this.lighting.addLight(isoX(x, y), isoY(x, y) - 40, 160, 1);
-          sfx.cast('light');
+          if (id === 'boneStorm') {
+            this.effects.shockwave(isoX(x, y), isoY(x, y), 0.9, 0xe8e0c8, 0.3);
+            this.effects.dustBurst(isoX(x, y), isoY(x, y), 5);
+            this.effects.decal(TEX.crack, isoX(x, y), isoY(x, y), 2, 0.5, 0.8);
+            sfx.hit();
+          } else {
+            this.effects.strike(isoX(x, y), isoY(x, y), color);
+            this.lighting.addLight(isoX(x, y), isoY(x, y) - 40, 160, 1);
+            sfx.cast('light');
+          }
           for (const i of targetsInRadius({ x, y }, this.monsters, 0.9)) this.applySkillHit(this.monsters[i], spec, { x, y });
         },
       });
@@ -1278,6 +1400,52 @@ export class WorldScene extends Phaser.Scene {
         sfx.pickup();
         this.attacks.placeTrap(dest.x, dest.y, P.trigger, P.radius, { weaponMul: P.damage, ranged: true, knock: 'heavy' }, Math.round(P.max));
         break;
+      case 'weaken':
+      case 'lifeSiphon': {
+        const col = id === 'weaken' ? 0x9a50ff : 0x50ff90;
+        this.effects.shockwave(sx, sy, P.radius, col, 0.55);
+        this.effects.shockwave(sx, sy, P.radius * 0.6, col, 0.4);
+        sfx.cast('dark');
+        for (const i of targetsInRadius(dest, this.monsters, P.radius)) {
+          this.monsters[i].applyCurse(id === 'weaken' ? { dmgTakenPct: P.dmgTakenPct, weakPct: P.weakPct } : { siphonPct: P.siphonPct }, P.duration);
+          this.monsters[i].alert();
+        }
+        break;
+      }
+      case 'corpseExplosion': {
+        const corpses = this.monsters
+          .filter((m) => m.hasCorpse && Math.hypot(m.x - dest.x, m.y - dest.y) < P.corpseRadius)
+          .sort((a, b) => Math.hypot(a.x - dest.x, a.y - dest.y) - Math.hypot(b.x - dest.x, b.y - dest.y))
+          .slice(0, Math.round(P.maxCorpses));
+        if (!corpses.length) {
+          this.toast('근처에 시체가 없다', '#a09080');
+          this.player.mana = Math.min(this.player.maxMana, this.player.mana + v.mana);
+          break;
+        }
+        corpses.forEach((cp, k) => {
+          const at = { x: cp.x, y: cp.y };
+          const dmg = (cp.maxHp * P.hpPct) / 100;
+          cp.consumeCorpse();
+          this.scheduled.push({
+            t: k * 0.12,
+            run: () => {
+              const ex = isoX(at.x, at.y);
+              const ey = isoY(at.x, at.y);
+              this.effects.shockwave(ex, ey, P.blastRadius, 0xff6030, 0.45);
+              this.effects.goreBurst(ex, ey - 10, 18);
+              this.effects.elementBurst(ex, ey - 10, 'fire', 10);
+              this.effects.decal(TEX.bloodDecal(Math.floor(Math.random() * 4)), ex, ey, 6, 0.8, 0.85);
+              this.lighting.addLight(ex, ey - 20, 180, 1);
+              this.cameras.main.shake(120, 0.006);
+              sfx.heavyHit();
+              sfx.gore();
+              const spec: HitSpec = { magMin: dmg * 0.85, magMax: dmg * 1.15, element: 'fire', knock: 'heavy', bossMul: P.bossMul };
+              for (const i of targetsInRadius(at, this.monsters, P.blastRadius)) this.applySkillHit(this.monsters[i], spec, at);
+            },
+          });
+        });
+        break;
+      }
       case 'teleport':
         sfx.teleport();
         this.effects.shockwave(isoX(from.x, from.y), isoY(from.x, from.y), 1.4, 0xa080ff, 0.35);
@@ -1642,9 +1810,16 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private onMonsterAttack(m: Monster): void {
+    const weak = 1 - m.curse.weakPct / 100;
+    const mt = m.target as Minion | null;
+    if (mt && mt.alive) {
+      sfx.monsterAttack(m.isBossLike);
+      this.minions.damage(mt, randRange(this.rng, m.damageMin, m.damageMax) * weak);
+      return;
+    }
     if (this.player.isAirborne) return;
     sfx.monsterAttack(m.isBossLike);
-    const raw = randRange(this.rng, m.damageMin, m.damageMax);
+    const raw = randRange(this.rng, m.damageMin, m.damageMax) * weak;
     this.damagePlayer(raw, m.element === 'physical' ? 'physical' : m.element, m.level);
     if (this.aura === 'thornsAura' && m.alive) {
       const v = this.skill('thornsAura');
@@ -2163,6 +2338,9 @@ export class WorldScene extends Phaser.Scene {
 
   goTo(area: AreaId, entry: Entry): void {
     if (this.transitioning) return;
+    const keep: Partial<Record<MinionKind, number>> = {};
+    if (entry !== 'death' && this.minions) for (const k of Object.keys(MINIONS) as MinionKind[]) keep[k] = this.minions.count(k);
+    this.registry.set('minionCounts', keep);
     this.transitioning = true;
     this.paused = true;
     this.cameras.main.fadeOut(400, 0, 0, 0);
@@ -2350,6 +2528,7 @@ export class WorldScene extends Phaser.Scene {
     if (!this.isTown) this.updateMonsters(dt, simDt);
 
     this.attacks.update(simDt, this.monsters, this.map, (m, spec, from) => this.applySkillHit(m, spec, from), this.lighting);
+    this.updateMinions(simDt);
     this.tickAura(simDt);
     if (this.chillT > 0) this.chillT -= simDt;
     this.tickBuffUpkeep(simDt);

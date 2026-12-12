@@ -3,6 +3,7 @@
 // [ONLINE] 다른 플레이어는 이 클래스를 재사용하되 입력 대신 서버에서 받은 위치·행동으로 움직이게 한다.
 
 import Phaser from 'phaser';
+import { CASTER_CLASSES } from '../data/classes';
 import { PLAYER_BASE } from '../data/player';
 import { BASIC_ATTACK, SKILLS, type LearnableSkillId } from '../data/skills';
 import { ENHANCE_GLOW, ENHANCE_GLOW_MAX_COLOR } from '../data/enhance';
@@ -296,7 +297,7 @@ export class Player {
     if (this.state === 'cast') {
       this.castT -= dt;
       // 원거리 직업은 쏘는 동안에도 걸을 수 있다 (느리게)
-      if ((this.cls === 'mage' || this.cls === 'archer') && hasMove) this.move(w.grid, normalize(mv.x, mv.y), w.moveSpeed * RANGED_CAST_MOVE, dt);
+      if (CASTER_CLASSES.includes(this.cls) && hasMove) this.move(w.grid, normalize(mv.x, mv.y), w.moveSpeed * RANGED_CAST_MOVE, dt);
       if (this.castT <= 0) this.state = 'normal';
       else {
         this.render();
