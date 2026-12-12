@@ -68,10 +68,11 @@ export function refineChance(tier: number): number {
 
 export function refineCost(item: Item, affixIndex = -1): EnhanceCost | null {
   if (item.refineLeft <= 0) return null;
-  void affixIndex;
+  const tier = affixIndex >= 0 ? (item.affixes[affixIndex]?.tier ?? 1) : 1;
+  const mul = REFINE.tierGoldMul[tier] ?? 1;
   return {
     stones: 0,
-    gold: Math.round(REFINE.goldBase + item.itemLevel * REFINE.goldPerItemLevel),
+    gold: Math.round((REFINE.goldBase + item.itemLevel * REFINE.goldPerItemLevel) * mul),
   };
 }
 

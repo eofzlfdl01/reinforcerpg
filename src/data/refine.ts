@@ -4,7 +4,9 @@ export const REFINE = {
   /** 성공 확률 (유저 결정: 단계 관계없이 50%). 성공하면 +1단계 */
   success: 0.5,
   maxTier: 5,
-  /** 비용: 골드만 (유저 결정: 강화석은 강화에만). 한 번 시도할 때마다 같은 값 */
-  goldBase: 300,
-  goldPerItemLevel: 30,
+  /** 비용: 골드만 (유저 결정: 강화석은 강화에만). (goldBase + 아이템 레벨 × goldPerItemLevel) × 지금 단계 배수 */
+  goldBase: 500,
+  goldPerItemLevel: 50,
+  /** 옵션의 지금 단계별 비용 배수 (높은 단계를 올릴수록 비쌈: 엔드 골드 소비처) */
+  tierGoldMul: { 1: 1, 2: 2, 3: 4, 4: 8 } as Record<number, number>,
 };
