@@ -50,12 +50,12 @@ export const SFX_FILES: Record<string, string[]> = {
   pickup: ['handleSmallLeather.ogg', 'handleSmallLeather2.ogg'],
   playerHurt: ['impactPlate_light_000.ogg', 'impactPlate_light_001.ogg', 'impactPlate_light_002.ogg'],
   gore: ['impactSoft_heavy_000.ogg', 'impactSoft_heavy_001.ogg', 'impactSoft_heavy_002.ogg'],
-  denied: ['error_004.ogg'],
-  portal: ['magic4.ogg'],
-  shout: ['magic1.ogg'],
+  denied: ['impactSoft_heavy_000.ogg'],
+  portal: ['spell_02.ogg'],
+  shout: ['roar_04.ogg'],
   hammer: ['impactMetal_heavy_000.ogg', 'impactMetal_heavy_001.ogg', 'impactMetal_heavy_002.ogg'],
-  enhanceSuccess: ['magic7.ogg'],
-  enhanceFail: ['glass_002.ogg'],
+  enhanceSuccess: ['impactBell_heavy_002.ogg', 'impactBell_heavy_003.ogg'],
+  enhanceFail: ['impactGlass_heavy_000.ogg'],
   enhanceDestroy: ['impactGlass_heavy_000.ogg'],
   swing: ['knifeSlice.ogg', 'knifeSlice2.ogg'],
   footGrass: ['footstep_grass_000.ogg', 'footstep_grass_001.ogg', 'footstep_grass_002.ogg', 'footstep_grass_003.ogg'],
@@ -66,9 +66,9 @@ export const SFX_FILES: Record<string, string[]> = {
   menuOpen: ['bookOpen.ogg'],
   menuClose: ['bookClose.ogg'],
   scroll: ['bookFlip1.ogg', 'bookFlip2.ogg'],
-  click: ['click_002.ogg', 'select_002.ogg'],
-  levelUp: ['confirmation_001.ogg'],
-  learn: ['maximize_006.ogg'],
+  click: ['impactWood_light_000.ogg'],
+  levelUp: ['impactBell_heavy_003.ogg'],
+  learn: ['impactBell_heavy_002.ogg'],
   potion: ['drink1.flac', 'drink2.flac', 'drink3.flac'],
   bow: ['bow.wav'],
   whirl: ['swish1.wav', 'swish2.wav', 'swish3.wav', 'swish4.wav'],
@@ -83,13 +83,17 @@ export const SFX_FILES: Record<string, string[]> = {
   monsterAttack: ['attack_01.ogg', 'attack_02.ogg', 'attack_03.ogg', 'attack_04.ogg', 'attack_05.ogg'],
   growl: ['monster_08.ogg', 'monster_10.ogg', 'monster_12.ogg', 'monster_14.ogg', 'monster_16.ogg', 'monster_18.ogg'],
   playerDeath: ['human_01.ogg', 'human_03.ogg', 'human_05.ogg'],
-  waypoint: ['spell_01.ogg'],
+  waypoint: ['spell_02.ogg'],
+  /** 순간이동 (몹·플레이어): 낮은 휙 소리 */
+  teleport: ['swish1.wav', 'swish2.wav', 'swish3.wav', 'swish4.wav'],
+  /** 준보스·보스 패턴 시작: 낮은 포효 */
+  monsterCast: ['roar_04.ogg', 'roar_06.ogg', 'monster_16.ogg', 'monster_18.ogg'],
   castDark: ['spell_02.ogg'],
   castPoison: ['creature_slime_01.ogg', 'creature_slime_02.ogg'],
   hellAmb: ['troll_idle.ogg#0.95-3.5', 'troll_idle.ogg#4-5.8', 'troll_idle.ogg#6.9-8.45', 'troll_idle.ogg#8.75-12.2', 'troll_idle.ogg#14.1-16.4', 'troll_idle.ogg#16.9-18.75', 'roar_06.ogg'],
   bossDeath: ['roar_05.ogg', 'troll_roar.ogg#7-8.8'],
   /** 버프·오라 켜기 (어둡고 낮게) */
-  buff: ['spell_02.ogg', 'magic1.ogg'],
+  buff: ['spell_02.ogg'],
 };
 
 /**
@@ -101,10 +105,11 @@ export const SFX_FILES: Record<string, string[]> = {
 export const SFX_TONE = { filePitch: 0.85, synthPitch: 0.6, lowpassHz: 3200 };
 /** 소리별 재생 속도 (특히 밝게 들리는 것들은 더 낮게). 없으면 filePitch */
 export const SFX_PITCH: Record<string, number> = {
-  click: 0.65, menuOpen: 0.8, menuClose: 0.8, scroll: 0.8, equip: 0.8,
-  levelUp: 0.55, learn: 0.55, denied: 0.7,
-  enhanceSuccess: 0.55, enhanceFail: 0.6, enhanceDestroy: 0.7,
-  stone: 0.55, rareBig: 0.5, waypoint: 0.65, portal: 0.65, shout: 0.6, buff: 0.6,
+  menuOpen: 0.8, menuClose: 0.8, scroll: 0.8, equip: 0.8,
+  levelUp: 0.4, learn: 0.45, denied: 0.7,
+  enhanceSuccess: 0.45, enhanceFail: 0.8, enhanceDestroy: 0.6,
+  stone: 0.55, rareBig: 0.5, waypoint: 0.5, portal: 0.55, shout: 0.75, buff: 0.6,
+  teleport: 0.5, monsterCast: 0.7, click: 0.9,
   gold: 0.8, pickup: 0.8, castLight: 0.8, castCold: 0.85,
   footGrass: 0.95, footSnow: 0.95, footStone: 0.95, footSand: 0.95,
 };

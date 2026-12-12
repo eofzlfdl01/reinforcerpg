@@ -229,8 +229,8 @@ class Sfx {
     if (!this.gate('levelUp', 300)) return;
     const v = this.vol('levelUp');
     this.file('levelUp', v);
-    // 단조 화음 (어둡게)
-    [440, 523, 659, 880].forEach((f, i) => this.tone('triangle', f, f, v * 0.8, 0.01, 0.6, i * 0.1));
+    // 낮은 징 + 한 번에 울리는 단조 화음 (차례로 울리면 띠리링처럼 밝게 들림)
+    [220, 262, 330].forEach((f) => this.tone('triangle', f, f, v * 0.45, 0.02, 1.2));
   }
 
   shout(): void {
@@ -258,10 +258,9 @@ class Sfx {
   portal(): void {
     if (!this.gate('portal', 300)) return;
     const v = this.vol('portal');
-    if (this.file('portal', v)) return;
-    this.tone('sine', 300, 900, v, 0.05, 0.6);
-    this.tone('sine', 450, 1350, v * 0.5, 0.05, 0.6, 0.05);
-    this.noiseBurst('bandpass', 2000, 4, v * 0.3, 0.1, 0.5, 600);
+    this.file('portal', v);
+    this.tone('sawtooth', 70, 140, v * 0.3, 0.2, 0.8);
+    this.noiseBurst('lowpass', 400, 1, v * 0.4, 0.2, 0.8, 150);
   }
 
   bossRoar(): void {
@@ -348,9 +347,10 @@ class Sfx {
   enhanceSuccess(): void {
     const v = this.vol('enhance');
     this.file('enhanceSuccess', v * 0.6);
-    // 낮게 울리는 단조 종소리
-    [262, 311, 392, 523].forEach((f, i) => this.tone('sine', f, f, v * 0.9, 0.005, 1.4, i * 0.06));
-    this.tone('triangle', 131, 130, v * 0.5, 0.01, 1.6);
+    // 모루 + 낮은 징 + 한 번에 울리는 단조 화음
+    this.file('hammer', v * 0.8);
+    [196, 233, 294].forEach((f) => this.tone('sine', f, f, v * 0.6, 0.005, 1.6));
+    this.tone('triangle', 98, 97, v * 0.5, 0.01, 1.8);
   }
 
   /** 강화 실패: 금 가는 소리 */
@@ -413,7 +413,8 @@ class Sfx {
   /** 웨이포인트 활성화 */
   waypoint(): void {
     if (!this.gate('waypoint', 500)) return;
-    if (!this.file('waypoint', this.vol('portal') * 1.2)) this.portal();
+    this.file('waypoint', this.vol('portal') * 1.2);
+    this.tone('sawtooth', 60, 120, this.vol('portal') * 0.35, 0.3, 1.0);
   }
 
   /** 보스 처치: 낮고 긴 단말마 */
@@ -421,6 +422,20 @@ class Sfx {
     if (!this.gate('bossDeath', 1500)) return;
     this.file('bossDeath', this.vol('bossRoar'), 0.55);
     this.rareDrop(true);
+  }
+
+  /** 순간이동: 낮은 휙 + 어두운 마법 */
+  teleport(): void {
+    if (!this.gate('teleport', 150)) return;
+    const v = this.vol('portal');
+    this.file('teleport', v * 1.4);
+    this.file('portal', v * 0.6);
+  }
+
+  /** 준보스·보스 패턴 시작 */
+  monsterCast(): void {
+    if (!this.gate('mCast', 300)) return;
+    if (!this.file('monsterCast', this.vol('monsterVoice') * 1.8)) this.bossRoar();
   }
 
   /** 버프·오라 켜기: 낮게 부풀어 오르는 소리 */

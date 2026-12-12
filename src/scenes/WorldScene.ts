@@ -1265,7 +1265,7 @@ export class WorldScene extends Phaser.Scene {
         this.attacks.placeTrap(dest.x, dest.y, P.trigger, P.radius, { weaponMul: P.damage, ranged: true, knock: 'heavy' }, Math.round(P.max));
         break;
       case 'teleport':
-        sfx.portal();
+        sfx.teleport();
         this.effects.shockwave(isoX(from.x, from.y), isoY(from.x, from.y), 1.4, 0xa080ff, 0.35);
         this.effects.shockwave(sx, sy, 1.4, 0xa080ff, 0.35);
         this.effects.sparkBurst(sx, sy - 30, 14);
@@ -1718,7 +1718,7 @@ export class WorldScene extends Phaser.Scene {
         const fy = m.y;
         const dur = Math.max(0.1, len / c.speed);
         this.hazards.telegraph(circles, c.warn, () => {
-          sfx.shout();
+          sfx.monsterCast();
           // 돌진 경로 위에 있으면 피해 (돌진이 끝날 때 판정)
           this.scheduled.push({
             t: dur * 0.6,
@@ -1746,7 +1746,7 @@ export class WorldScene extends Phaser.Scene {
         const c = P.summon;
         const minion = c.minions[m.data.id] ?? 'skeleton';
         this.hazards.telegraph([{ x: m.x, y: m.y, r: 2 }], c.warn, () => {
-          sfx.shout();
+          sfx.monsterCast();
           this.summonMinions(m, minion, c.count, 8);
         }, 0x8040ff);
         return { duration: c.warn + 0.2 };
@@ -1788,7 +1788,7 @@ export class WorldScene extends Phaser.Scene {
             const a = (i / c.count) * Math.PI * 2;
             this.hazards.shoot(m.x, m.y, { x: Math.cos(a), y: Math.sin(a) }, c.projectile, c.speed, this.patternDamage(m, 0.8), el);
           }
-          sfx.shout();
+          sfx.monsterCast();
         }, 0xa050ff);
         return { duration: 1 };
       }
@@ -1844,7 +1844,7 @@ export class WorldScene extends Phaser.Scene {
         }
         this.effects.shockwave(isoX(m.x, m.y), isoY(m.x, m.y), 1.2, 0xa060ff, 0.3);
         this.hazards.telegraph([{ x: tx, y: ty, r: 0.9 }], c.warn, () => {
-          sfx.portal();
+          sfx.teleport();
           this.effects.shockwave(isoX(tx, ty), isoY(tx, ty), 1.4, 0xa060ff, 0.35);
           this.scheduled.push({
             t: 0.25,
@@ -2104,7 +2104,7 @@ export class WorldScene extends Phaser.Scene {
     const lm = this.map.landmarks.altar;
     const bossData = this.area.boss;
     if (!bossData) return;
-    sfx.shout();
+    sfx.monsterCast();
     this.toast(`${MONSTERS[bossData.id].name}이(가) 깨어난다…`, '#ff4030');
     this.cameras.main.shake(1200, 0.004);
     this.hazards.telegraph([{ x: lm.x, y: lm.y + 1, r: 3 }], 1.6, () => {
