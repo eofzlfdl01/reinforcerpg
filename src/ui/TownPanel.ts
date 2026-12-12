@@ -372,12 +372,15 @@ export class TownPanel {
     c.stones -= cost.stones;
     c.gold -= cost.gold;
     const before = item.enhance;
+    // 실패해도 단계가 안 내려가는 구간은 연출 없이 바로 (유저 결정: 쪼는 맛은 하락 구간부터)
+    const quick = !ENHANCE_TABLE[before].dropOnFail && ENHANCE_TABLE[before].destroyOnFail === 0;
     const outcome: EnhanceOutcome = tryEnhance(item, mathRng, protect);
     if (protect && outcome === 'protected') c.protectScrolls--;
     if (outcome === 'destroy') this.removeAt(this.work);
     await Game.persist();
 
-    await this.animateForge(ENHANCE_FX.hammerHits);
+    if (!quick) await this.animateForge(ENHANCE_FX.hammerHits);
+    else sfx.hammer();
     const forge = this.root.querySelector('#forge');
     let msg = '';
     switch (outcome) {
@@ -408,7 +411,7 @@ export class TownPanel {
         this.work = null;
         break;
     }
-    await wait(900);
+    await wait(quick ? 250 : 900);
     this.busy = false;
     this.lastResult = msg;
     this.render();

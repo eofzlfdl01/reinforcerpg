@@ -61,7 +61,7 @@ export const SETS: SetData[] = [
       { slot: 'ring', name: '역병 의사의 인장', affixes: ['mpPct', 'jMpRegen', 'jManaOnKill'] },
       { slot: 'belt', name: '역병 의사의 약초 허리띠', affixes: ['mpFlat', 'hpRegen', 'int'] },
     ],
-    bonuses: { 2: [B('mpRegen', 3, '마나 회복 +3/초'), B('magPct', 20, '마법 피해 +20%')], 4: [B('classSkills', 1, '모든 스킬 +1'), B('magPct', 30, '마법 피해 +30%'), B('mpPct', 25, '최대 마나 +25%')] },
+    bonuses: { 2: [B('mpRegen', 3, '마나 회복 +3/초'), B('allRes', 15, '모든 저항 +15%')], 4: [B('classSkills', 1, '모든 스킬 +1'), B('magPct', 30, '마법 피해 +30%'), B('mpPct', 25, '최대 마나 +25%')] },
   },
   {
     id: 'storm', name: '폭풍의 사도 (원소 저항)',

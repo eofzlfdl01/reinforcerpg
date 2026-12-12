@@ -315,16 +315,16 @@ export const SYNERGIES: Partial<Record<LearnableSkillId, { from: LearnableSkillI
 // 아래 배율은 위 수치표에 곱해진다. 숫자만 바꾸면 조정된다.
 export const SKILL_BALANCE = {
   /** 마법사 마법 스킬 기본 피해 */
-  mageSpellMul: 1.8,
+  mageSpellMul: 2.2,
   /** 직업별·스킬별 추가 피해 배율 (잘 안 쓰이던 스킬 살리기, 광전사 하향) */
-  damageMul: { whirlwind: 0.9, frostBolt: 1.3, iceShard: 1.3, fireWall: 1.3, divineWrath: 1.4, thunderStorm: 1.4, trap: 2, pierceShot: 1.2, warRoar: 1.3 } as Partial<Record<LearnableSkillId, number>>,
+  damageMul: { whirlwind: 0.9, frostBolt: 1.3, iceShard: 1.3, fireWall: 1.3, divineWrath: 1.4, thunderStorm: 1.4, trap: 2, pierceShot: 1.2, warRoar: 1.3, arrowRain: 0.75, justiceStrike: 1.25 } as Partial<Record<LearnableSkillId, number>>,
   /** 낙뢰 간격 (천벌·번개 폭풍) 빠르게 */
   stormInterval: 0.07,
   /**
    * 스킬 마나: 기본 ×base, 레벨당 증가 ×perLevel (레벨이 오를수록 더 빨리 늘어 후반엔 마나 장비가 필요).
    * 버프·순간이동은 제외, 오라(초당)는 aura 배율.
    */
-  mana: { base: 1.0, perLevel: 1.5, aura: 1.1 },
+  mana: { base: 0.85, perLevel: 1.5, aura: 1.1 },
   /** 배우는 레벨 당기기 (유저 결정: 1/6/12/18/24/30 → 1/5/10/15/20/25) */
   reqLevelMap: { 6: 5, 12: 10, 18: 15, 24: 20, 30: 25 } as Record<number, number>,
 };

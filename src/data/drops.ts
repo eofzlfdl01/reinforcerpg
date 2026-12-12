@@ -4,11 +4,11 @@ import type { ItemGrade } from './items';
 
 export const DROPS = {
   /** 골드 드랍 확률과 양 (기본 + 몹 레벨 × perLevel) × 무작위 배율 */
-  gold: { chance: 0.9, base: 2, perLevel: 1.2, randomMul: { min: 0.6, max: 1.5 } },
+  gold: { chance: 0.9, base: 1.5, perLevel: 0.9, randomMul: { min: 0.6, max: 1.5 } },
   /** 일반 몹 아이템 드랍 확률 */
   itemChance: 0.12,
   /** 아이템 등급 확률 (비율). 유니크·세트는 귀하게 (유저 결정: 유니크 3→0.6, 세트 1.5→0.5) */
-  gradeWeights: { normal: 77, rare: 21.5, unique: 0.6, set: 0.9 } as Record<ItemGrade, number>,
+  gradeWeights: { normal: 77, rare: 21.3, unique: 0.8, set: 0.9 } as Record<ItemGrade, number>,
   /** 아이템 발견 확률(%)이 레어 이상 비중을 얼마나 키우는지 (100%면 ×2) */
   magicFindScale: 1,
   /** 강화석 드랍 확률 */
