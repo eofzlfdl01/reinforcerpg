@@ -3,6 +3,7 @@
 
 import Phaser from 'phaser';
 import { makeBossArt } from './bossArt';
+import { makePropArt } from './propArt';
 import { makeFxArt } from './fxArt';
 import { makeMonsterArt } from './monsterArt';
 import { MONSTER_ART, type SkinId } from '../data/monsters';
@@ -865,6 +866,7 @@ export function generateAllTextures(scene: Phaser.Scene): void {
   makeAct1(scene);
   makeActs(scene);
   makeBossArt(scene);
+  makePropArt(scene);
   makeFxArt(scene, { slash: TEX.slash, ring: TEX.ring, spark: TEX.spark, projOrb: TEX.projOrb });
   makeMonsterArt(scene, [...new Set(Object.values(MONSTER_ART).map((v) => v!.join('|')))].map((k) => k.split('|') as [string, SkinId]));
 }
