@@ -7,8 +7,8 @@ import type { StatKey } from '../data/affixes';
 import { affixDef } from '../core/items';
 import type { Character } from '../core/character';
 import { compareEquip } from '../core/compare';
-import { enhanceMul } from '../core/enhance';
-import { affixText, type Item } from '../core/items';
+import { armorEnhanceMul, enhanceMul } from '../core/enhance';
+import { affixText, itemRequirement, reqStatName, softDefenseMul, type Item } from '../core/items';
 import type { DerivedStats } from '../core/stats';
 import { itemIconUrl } from '../render/icons';
 import { bulkCounts, bulkIndexes } from '../core/inventory';
@@ -82,9 +82,16 @@ export function tooltip(item: Item, c: Character, s: DerivedStats, title = ''): 
   if (item.damage) {
     lines.push(`<div class="big">피해 ${Math.round(item.damage.min * mul)} ~ ${Math.round(item.damage.max * mul)}${item.enhance ? ` <span class="dim">(기본 ${item.damage.min}~${item.damage.max})</span>` : ''}</div>`);
   }
-  if (item.defense) lines.push(`<div class="big">방어력 ${Math.round(item.defense * mul)}${item.enhance ? ` <span class="dim">(기본 ${item.defense})</span>` : ''}</div>`);
+  if (item.defense) {
+    const soft = softDefenseMul(item, s.vit);
+    lines.push(`<div class="big">방어력 ${Math.round(item.defense * armorEnhanceMul(item.enhance) * soft)}${item.enhance ? ` <span class="dim">(기본 ${item.defense})</span>` : ''}${soft < 1 ? ` <span class="bad">(활력 부족 -${Math.round((1 - soft) * 100)}%)</span>` : ''}</div>`);
+  }
   const req: string[] = [`<span class="${c.level < item.reqLevel ? 'bad' : 'dim'}">요구 레벨 ${item.reqLevel}</span>`];
-  if (item.reqStr) req.push(`<span class="${s.str < item.reqStr ? 'bad' : 'dim'}">요구 힘 ${item.reqStr}</span>`);
+  const rq = itemRequirement(item);
+  if (rq) {
+    const short = s[rq.stat] < rq.value;
+    req.push(`<span class="${short ? 'bad' : 'dim'}">요구 ${reqStatName(rq.stat)} ${rq.value}${rq.soft ? ' (부족하면 방어력 감소)' : ''}</span>`);
+  }
   lines.push(`<div>${req.join(' · ')}</div>`);
   if (item.affixes.length) lines.push('<div class="sep"></div>');
   for (const a of item.affixes) lines.push(`<div class="aff ${affixClass(affixDef(a.id).stat)}">${esc(affixText(a))} <span class="tier">${AFFIX_TIERS.names[a.tier]}</span></div>`);

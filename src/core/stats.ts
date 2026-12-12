@@ -8,7 +8,8 @@ import { SETS } from '../data/sets';
 import { CLASSES, type ClassId } from '../data/classes';
 import type { Character } from './character';
 import { armorEnhanceMul, enhanceMul } from './enhance';
-import { affixDef, affixValue, type Item } from './items';
+import { affixDef, affixValue, itemRequirement, softDefenseMul, type Item } from './items';
+import { REQUIREMENTS } from '../data/items';
 import { skillValues, type SkillMods } from './skillcalc';
 
 export interface Buffs {
@@ -139,7 +140,11 @@ export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats
   );
 
   let armorDef = 0;
-  for (const it of items) if (it?.defense) armorDef += it.defense * armorEnhanceMul(it.enhance);
+  for (const it of items) if (it?.defense) armorDef += it.defense * armorEnhanceMul(it.enhance) * softDefenseMul(it, vit);
+  // 무거운 갑옷: 활력이 모자라면 이동속도도 조금 감소
+  const body = c.equipment.armor;
+  const bodyReq = body ? itemRequirement(body) : null;
+  const heavyMovePct = bodyReq && bodyReq.soft && vit < bodyReq.value ? Math.min(REQUIREMENTS.softMoveMax, (bodyReq.value - vit) * REQUIREMENTS.softMovePerPoint) : 0;
   const defense = Math.round((PLAYER_BASE.defense + dex * E.dexDefense + armorDef + g('defFlat')) * (1 + (g('defPct') + (buffs.defPct ?? 0)) / 100));
 
   const weapon = c.equipment.weapon;
@@ -168,7 +173,7 @@ export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats
     magOptionPct: g('magPct') + g('dmgPct') + buffs.dmgPct + (buffs.magPct ?? 0) + magEnhancePct(c),
     attacksPerSec: C.attacksPerSec * (1 + atkSpdPct / 100),
     atkSpdPct,
-    moveSpeed: PLAYER_BASE.moveSpeed * (1 + (g('moveSpd') + buffs.moveSpdPct) / 100),
+    moveSpeed: PLAYER_BASE.moveSpeed * (1 + (g('moveSpd') + buffs.moveSpdPct - heavyMovePct) / 100),
     hpRegen: PLAYER_BASE.hpRegenPerSec + vit * E.vitHpRegen + g('hpRegen'),
     manaRegen: C.manaRegenPerSec + int * E.intManaRegen + g('mpRegen'),
     crushing: Math.min(0.75, crushingPct / 100),

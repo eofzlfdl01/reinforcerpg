@@ -50,13 +50,13 @@ describe('장비 세트', () => {
     c.equipment.helm = helmB;
     c.inventory[c.inventory.indexOf(helmB)] = helmA;
     saveLoadout(c, 1); // 세트2 = B
-    const r = applyLoadout(c, 0, () => 999)!;
+    const r = applyLoadout(c, 0, () => ({ str: 999, dex: 999, int: 999, vit: 999 }))!;
     expect(c.equipment.helm?.uid).toBe(helmA.uid);
     expect(c.inventory.some((it) => it?.uid === helmB.uid)).toBe(true);
     expect(r.changed).toBe(1);
     // B를 팔면 세트2는 그 칸을 건너뜀
     c.inventory[c.inventory.findIndex((it) => it?.uid === helmB.uid)] = null;
-    const r2 = applyLoadout(c, 1, () => 999)!;
+    const r2 = applyLoadout(c, 1, () => ({ str: 999, dex: 999, int: 999, vit: 999 }))!;
     expect(r2.missing).toBe(1);
     expect(c.equipment.helm?.uid).toBe(helmA.uid);
   });
@@ -140,5 +140,28 @@ describe('강화 골드', () => {
     c.inventory[0] = it;
     const s = normalizeSave({ characters: [c], stash: [], lastSlot: 0 });
     expect(s.characters[0]!.inventory[0]!.affixes.some((a) => a.id === 'itemFind')).toBe(false);
+  });
+});
+
+describe('착용 요구치', () => {
+  it('무기는 스탯이 모자라면 못 끼고, 방어구는 끼지만 방어력이 준다', async () => {
+    const { canEquip } = await import('../src/core/character');
+    const { itemRequirement, makeBaseItem, softDefenseMul } = await import('../src/core/items');
+    const c = createCharacter('m', 'm', 'mage');
+    c.level = 50;
+    const rng = new SeededRng(1);
+    const bow = makeBaseItem('bow5', rng);
+    expect(itemRequirement(bow)?.stat).toBe('dex');
+    expect(canEquip(c, bow, { str: 10, dex: 10, int: 99, vit: 10 }).ok).toBe(false);
+    const armor = makeBaseItem('armor5', rng);
+    const r = itemRequirement(armor)!;
+    expect(r.stat).toBe('vit');
+    expect(r.soft).toBe(true);
+    expect(canEquip(c, armor, { str: 1, dex: 1, int: 1, vit: 1 }).ok).toBe(true);
+    expect(softDefenseMul(armor, r.value)).toBe(1);
+    expect(softDefenseMul(armor, r.value - 10)).toBeCloseTo(0.8);
+    expect(softDefenseMul(armor, 0)).toBeCloseTo(0.4);
+    const staff = makeBaseItem('staff3', rng);
+    expect(itemRequirement(staff)?.stat).toBe('int');
   });
 });

@@ -6,6 +6,26 @@ export type ItemGrade = 'normal' | 'rare' | 'unique' | 'set';
  * 유니크 품질: 같은 유니크라도 옵션 수치가 min~max배로 다르다. 품질 = 무작위^curve 라서 대부분 낮고, 완벽(★)은 드물다.
  * 스킬 레벨·직업 스킬·스킬 강화(화살 +2 등) 옵션은 품질과 상관없이 그대로.
  */
+/**
+ * 착용 요구 스탯 (유저 결정)
+ * - 무기는 종류별 스탯이 "꼭" 있어야 낀다: 도끼·검·철퇴·대도끼·대형 망치 = 힘, 활·화살통 = 민첩, 지팡이·오브 = 지능
+ * - 방어구(투구·갑옷·장갑·신발·허리띠·방패)는 활력. 모자라도 낄 수 있지만 모자란 만큼 방어력이 줄고, 갑옷은 이동속도도 조금 준다
+ * - 레벨 요구치는 언제나 필수
+ */
+export const REQUIREMENTS = {
+  /** 방어구 단계별 요구 활력 (부위 배율을 곱함) */
+  armorVitByTier: [0, 10, 25, 45, 70, 95],
+  armorSlotMul: { armor: 1, helm: 0.8, gloves: 0.7, boots: 0.7, belt: 0.6, offhand: 0.9 } as Partial<Record<EquipSlot, number>>,
+  /** 지팡이·오브(지능), 화살통(민첩) 단계별 요구치 */
+  casterByTier: [0, 8, 20, 34, 50, 66],
+  /** 활력 1 모자랄 때마다 그 장비 방어력 -2%, 최대 -60% */
+  softDefensePerPoint: 2,
+  softDefenseMax: 60,
+  /** 갑옷(몸통) 활력 1 모자랄 때마다 이동속도 -0.3%, 최대 -10% */
+  softMovePerPoint: 0.3,
+  softMoveMax: 10,
+};
+
 /** 아이템 디자인 종류 수: 장비는 3가지(쇠·청동·검은 강철 + 장식), 장신구는 보석 모양 5가지 */
 export const ITEM_LOOKS = { gear: 3, jewel: 5 };
 

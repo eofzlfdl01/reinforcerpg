@@ -1,7 +1,7 @@
 // 아이템 비교: 착용했을 때 능력치가 어떻게 바뀌는지 계산. 순수 로직.
 
 import type { EquipSlotKey } from '../data/items';
-import { slotKeyFor, type Character } from './character';
+import { canEquip, slotKeyFor, type Character } from './character';
 import type { Item } from './items';
 import { deriveStats, type DerivedStats } from './stats';
 
@@ -48,6 +48,7 @@ export interface StatDiff {
  * 모든 비교 수치는 클수록 좋다. 반지는 두 칸 중 나은 쪽 기준.
  */
 export function upgradeMark(c: Character, item: Item): 'up' | 'mixed' | null {
+  if (!canEquip(c, item, deriveStats(c)).ok) return null;
   if (item.slot === 'offhand' && c.equipment.weapon?.twoHanded) return null;
   const keys: EquipSlotKey[] = item.slot === 'ring' ? ['ring1', 'ring2'] : [slotKeyFor(c, item)];
   let best: 'up' | 'mixed' | null = null;

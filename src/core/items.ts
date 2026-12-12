@@ -2,7 +2,7 @@
 // [ONLINE] 아이템 생성은 서버에서 해야 한다 (복제·조작 방지). uid도 서버가 발급.
 
 import { AFFIXES, AFFIX_TIERS, CLASS_AFFIX_FAVOR, type AffixDef, type StatKey } from '../data/affixes';
-import { GRADE_BASE_MUL, GRADE_RULES, ITEM_BASES, ITEM_LOOKS, UNIQUE_QUALITY, RARE_PREFIXES, UNIQUE_NAMES, type EquipSlot, type ItemBase, type ItemGrade } from '../data/items';
+import { GRADE_BASE_MUL, REQUIREMENTS, GRADE_RULES, ITEM_BASES, ITEM_LOOKS, UNIQUE_QUALITY, RARE_PREFIXES, UNIQUE_NAMES, type EquipSlot, type ItemBase, type ItemGrade } from '../data/items';
 import { SETS, setById } from '../data/sets';
 import type { ClassId } from '../data/classes';
 import { LEARNABLE_SKILLS, SKILLS, type LearnableSkillId } from '../data/skills';
@@ -52,6 +52,40 @@ let uidCounter = 0;
 function newUid(rng: Rng): string {
   uidCounter++;
   return `${Date.now().toString(36)}-${uidCounter.toString(36)}-${Math.floor(rng.next() * 1e6).toString(36)}`;
+}
+
+export type ReqStat = 'str' | 'dex' | 'int' | 'vit';
+export interface ItemRequirement {
+  stat: ReqStat;
+  value: number;
+  /** true = 모자라도 낄 수 있음 (방어구: 방어력 감소) */
+  soft: boolean;
+}
+
+const STAT_NAMES: Record<ReqStat, string> = { str: '힘', dex: '민첩', int: '지능', vit: '활력' };
+export function reqStatName(s: ReqStat): string {
+  return STAT_NAMES[s];
+}
+
+/** 아이템 착용 요구 스탯 (없으면 null) */
+export function itemRequirement(item: Pick<Item, 'baseId' | 'slot' | 'reqStr'>): ItemRequirement | null {
+  const kind = item.baseId.replace(/\d$/, '');
+  const tier = Number(/(\d)$/.exec(item.baseId)?.[1] ?? 1);
+  const R = REQUIREMENTS;
+  if (item.slot === 'amulet' || item.slot === 'ring') return null;
+  if (kind === 'bow') return { stat: 'dex', value: item.reqStr || R.casterByTier[tier], soft: false };
+  if (kind === 'quiver') return { stat: 'dex', value: R.casterByTier[tier], soft: false };
+  if (kind === 'staff' || kind === 'orb') return { stat: 'int', value: R.casterByTier[tier], soft: false };
+  if (item.slot === 'weapon') return item.reqStr ? { stat: 'str', value: item.reqStr, soft: false } : null;
+  const mul = R.armorSlotMul[item.slot] ?? 1;
+  return { stat: 'vit', value: Math.round(R.armorVitByTier[tier] * mul), soft: true };
+}
+
+/** 방어구 활력이 모자랄 때 방어력 배율 (1 = 그대로) */
+export function softDefenseMul(item: Pick<Item, 'baseId' | 'slot' | 'reqStr'>, vit: number): number {
+  const r = itemRequirement(item);
+  if (!r || !r.soft || vit >= r.value) return 1;
+  return 1 - Math.min(REQUIREMENTS.softDefenseMax, (r.value - vit) * REQUIREMENTS.softDefensePerPoint) / 100;
 }
 
 export function affixDef(id: string): AffixDef {

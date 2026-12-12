@@ -3,7 +3,7 @@
 
 import { EQUIP_SLOT_KEYS, type EquipSlotKey } from '../data/items';
 import { INVENTORY } from '../data/player';
-import { canEquip, equipFromInventory, type Character } from './character';
+import { canEquip, equipFromInventory, type Character, type StatTotals } from './character';
 
 export type Loadout = Partial<Record<EquipSlotKey, string>>;
 
@@ -26,8 +26,8 @@ export interface LoadoutResult {
   blocked: string[];
 }
 
-/** 저장한 세트로 바꿔 낀다. 세트에 없는 칸은 그대로 둔다. totalStr: 지금 힘 (장비 포함) */
-export function applyLoadout(c: Character, n: number, totalStr: () => number): LoadoutResult | null {
+/** 저장한 세트로 바꿔 낀다. 세트에 없는 칸은 그대로 둔다. stats: 지금 스탯 (장비 포함) */
+export function applyLoadout(c: Character, n: number, stats: () => StatTotals): LoadoutResult | null {
   const l = c.loadouts?.[n];
   if (!l) return null;
   const res: LoadoutResult = { changed: 0, missing: 0, blocked: [] };
@@ -48,7 +48,7 @@ export function applyLoadout(c: Character, n: number, totalStr: () => number): L
       res.missing++;
       continue;
     }
-    const chk = canEquip(c, c.inventory[idx]!, totalStr());
+    const chk = canEquip(c, c.inventory[idx]!, stats());
     if (!chk.ok) {
       res.blocked.push(chk.reason);
       continue;

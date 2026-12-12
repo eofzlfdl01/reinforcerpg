@@ -227,7 +227,7 @@ export class Menu {
     const item = c.inventory[sel.index];
     if (!item) return '';
     const cur = c.equipment[slotKeyFor(c, item)];
-    const check = canEquip(c, item, s.str);
+    const check = canEquip(c, item, s);
     const ringSwap = item.slot === 'ring' && c.equipment.ring1 && c.equipment.ring2 ? '<button data-a="equip" data-v="ring2">반지2에 착용</button>' : '';
     const buttons = `${check.ok ? `<button class="main" data-a="equip">착용</button>${ringSwap}` : `<button disabled>${check.reason}</button>`}<button data-a="discard">버리기</button><button data-a="lock">${item.locked ? '잠금 풀기' : '🔒 잠금'}</button>`;
     const content = `${tooltip(item, c, s)}<div class="h2">착용하면</div>${compareHtml(c, item)}${cur ? tooltip(cur, c, s, '지금 착용 중') : ''}`;
@@ -510,7 +510,7 @@ export class Menu {
       case 'equip':
         if (this.sel?.where === 'inv') {
           const item = c.inventory[this.sel.index];
-          if (item && canEquip(c, item, w.stats.str).ok && equipFromInventory(c, this.sel.index, (v || undefined) as EquipSlotKey | undefined)) {
+          if (item && canEquip(c, item, w.stats).ok && equipFromInventory(c, this.sel.index, (v || undefined) as EquipSlotKey | undefined)) {
             sfx.pickup();
             this.sel = null;
             void Game.persist();
@@ -569,7 +569,7 @@ export class Menu {
         void Game.persist();
         break;
       case 'loUse': {
-        const r = applyLoadout(c, Number(v), () => deriveStats(c).str);
+        const r = applyLoadout(c, Number(v), () => deriveStats(c));
         if (!r) break;
         w.refreshStats();
         const extra = [r.missing ? `${r.missing}개는 가방에 없음` : '', ...new Set(r.blocked)].filter(Boolean).join(' · ');

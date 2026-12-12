@@ -6,7 +6,7 @@ import { INVENTORY, PROGRESSION } from '../data/player';
 import { SKILL_MAX_LEVEL, SKILLS, isToggleSkill, skillClass, type LearnableSkillId } from '../data/skills';
 import type { Difficulty } from '../data/difficulty';
 import { CLASSES, type ClassId } from '../data/classes';
-import { makeBaseItem, type Item } from './items';
+import { itemRequirement, makeBaseItem, reqStatName, type Item } from './items';
 import { mathRng } from './rng';
 
 export type BaseStat = 'str' | 'dex' | 'int' | 'vit';
@@ -238,12 +238,20 @@ export function slotKeyFor(c: Character, item: Item): EquipSlotKey {
 
 export type EquipCheck = { ok: true } | { ok: false; reason: string };
 
-/** 착용 요구치 확인. totalStr = 장비 보너스를 포함한 현재 힘 */
-export function canEquip(c: Character, item: Item, totalStr: number): EquipCheck {
+export interface StatTotals {
+  str: number;
+  dex: number;
+  int: number;
+  vit: number;
+}
+
+/** 착용 요구치 확인. s = 장비 보너스를 포함한 현재 스탯 (레벨·무기 스탯은 필수, 방어구 활력은 부족해도 착용) */
+export function canEquip(c: Character, item: Item, s: StatTotals): EquipCheck {
   if (item.slot === 'offhand' && c.equipment.weapon?.twoHanded) return { ok: false, reason: '양손 무기를 들고 있어요' };
   if (item.twoHanded && c.equipment.offhand && !c.inventory.includes(null)) return { ok: false, reason: '방패를 뺄 가방 칸이 없어요' };
   if (c.level < item.reqLevel) return { ok: false, reason: `레벨 ${item.reqLevel} 필요` };
-  if (totalStr < item.reqStr) return { ok: false, reason: `힘 ${item.reqStr} 필요` };
+  const r = itemRequirement(item);
+  if (r && !r.soft && s[r.stat] < r.value) return { ok: false, reason: `${reqStatName(r.stat)} ${r.value} 필요` };
   return { ok: true };
 }
 
