@@ -141,8 +141,9 @@ export const AFFIXES: AffixDef[] = [
   A('vit', 'vit', 'common', '활력 +{v}', 2, 5, 0.15),
   A('goldFind', 'goldFind', 'common', '골드 획득량 +{v}%', 10, 25, 0.3, 0, 6),
   // ── 레어 이상 ──
-  A('lifeSteal', 'lifeSteal', 'rare', '피해의 {v}% 체력 흡수', 2, 4, 0.03, 0, 6),
-  A('manaSteal', 'manaSteal', 'rare', '피해의 {v}% 마나 흡수', 1, 3, 0.03, 0, 6),
+  // 흡수는 무기·반지·목걸이에서만 (유저 결정: 아무 부위에나 붙으니 물약이 필요 없어짐)
+  { ...A('lifeSteal', 'lifeSteal', 'rare', '피해의 {v}% 체력 흡수', 2, 4, 0.03, 0, 6), slots: ['weapon', 'ring', 'amulet'] },
+  { ...A('manaSteal', 'manaSteal', 'rare', '피해의 {v}% 마나 흡수', 1, 3, 0.03, 0, 6), slots: ['weapon', 'ring', 'amulet'] },
   A('crushing', 'crushing', 'rare', '강타 확률 +{v}%', 3, 6, 0.05, 0, 7),
   A('dmgPct', 'dmgPct', 'rare', '피해 +{v}%', 5, 12, 0.2, 0, 8),
   A('magicFind', 'magicFind', 'rare', '상위 등급 확률 +{v}%', 5, 15, 0.2, 0, 5),

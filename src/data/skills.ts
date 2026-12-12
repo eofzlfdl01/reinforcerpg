@@ -318,6 +318,9 @@ export const SKILL_BALANCE = {
   mageSpellMul: 2.2,
   /** 직업별·스킬별 추가 피해 배율 (잘 안 쓰이던 스킬 살리기, 광전사 하향) */
   damageMul: { whirlwind: 0.9, frostBolt: 1.3, iceShard: 1.3, fireWall: 1.3, divineWrath: 1.4, thunderStorm: 1.4, trap: 2, pierceShot: 1.2, warRoar: 1.3, arrowRain: 0.75, justiceStrike: 1.25 } as Partial<Record<LearnableSkillId, number>>,
+  /** 광역기 한 마리당 피해 배율 (유저 결정: 보스를 광역기로 때리면 너무 오래 걸림) */
+  aoeMul: 1.25,
+  aoeSkills: ['whirlwind', 'warRoar', 'leapSlam', 'earthquake', 'shieldCharge', 'holyFireAura', 'judgmentHammer', 'divineWrath', 'fireball', 'fireWall', 'meteor', 'blizzard', 'chainLightning', 'thunderStorm', 'multishot', 'pierceShot', 'arrowRain', 'explosiveArrow', 'trap'] as LearnableSkillId[],
   /** 낙뢰 간격 (천벌·번개 폭풍) 빠르게 */
   stormInterval: 0.07,
   /**
@@ -344,8 +347,8 @@ for (const id of Object.keys(SKILLS) as LearnableSkillId[]) {
     mulScaled(d.params.magMin, SKILL_BALANCE.mageSpellMul);
     mulScaled(d.params.magMax, SKILL_BALANCE.mageSpellMul);
   }
-  const dm = SKILL_BALANCE.damageMul[id];
-  if (dm) {
+  const dm = (SKILL_BALANCE.damageMul[id] ?? 1) * (SKILL_BALANCE.aoeSkills.includes(id) ? SKILL_BALANCE.aoeMul : 1);
+  if (dm !== 1) {
     mulScaled(d.params.damage, dm);
     mulScaled(d.params.magMin, dm);
     mulScaled(d.params.magMax, dm);

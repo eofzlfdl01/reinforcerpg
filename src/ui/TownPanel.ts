@@ -9,7 +9,7 @@ import { PRICES } from '../data/economy';
 import { ENHANCE_FX, ENHANCE_MAX, ENHANCE_TABLE } from '../data/enhance';
 import { EQUIP_SLOT_KEYS, GRADES, type EquipSlotKey } from '../data/items';
 import { INVENTORY } from '../data/player';
-import { addToInventory, respecSkills, respecStats, wpKey } from '../core/character';
+import { addToInventory, respecSkills, respecStats, slotKeyFor, wpKey } from '../core/character';
 import { buyPrice, gamble, gamblePrice, respecPrice, sellPrice, stonePrice, type GambleKind } from '../core/economy';
 import { GAMBLE } from '../data/economy';
 import { upgradeMark } from '../core/compare';
@@ -22,7 +22,7 @@ import { bulkIndexes, sortInventory, sortItems, takeItems } from '../core/invent
 import { STASH_GOLD_STEPS, STASH_TAB_SIZE } from '../data/economy';
 import { itemIconUrl, miscIconUrl, type MiscIcon } from '../render/icons';
 import type { WorldScene } from '../scenes/WorldScene';
-import { compareHtml, enhanceClass, esc, itemCell, makeOverlay, popup, tooltip, bagTools, bulkBar, newBulkState } from './common';
+import { compareHtml, compareSummaryHtml, sideBySide, enhanceClass, esc, itemCell, makeOverlay, popup, tooltip, bagTools, bulkBar, newBulkState } from './common';
 
 export type PanelKind = 'general' | 'weapon' | 'armor' | 'stash' | 'smith' | 'waypoint' | 'rift';
 
@@ -180,7 +180,11 @@ export class TownPanel {
     const where = this.sel!.where;
     if (where === 'shop') {
       const price = buyPrice(item);
-      return popup(`${tooltip(item, c, s)}<div class="h2">착용하면</div>${compareHtml(c, item)}`, `<button class="main" data-a="buy" ${c.gold < price ? 'disabled' : ''}>구매 (${price} 골드)</button>`);
+      const cur = c.equipment[slotKeyFor(c, item)];
+      const body = cur
+        ? `${compareSummaryHtml(c, item)}${sideBySide(tooltip(cur, c, s, '지금 착용 중'), tooltip(item, c, s, '상점 물건'))}<details class="small"><summary class="dim">능력치 전체 비교</summary>${compareHtml(c, item)}</details>`
+        : `${compareSummaryHtml(c, item)}${tooltip(item, c, s)}`;
+      return popup(body, `<button class="main" data-a="buy" ${c.gold < price ? 'disabled' : ''}>구매 (${price} 골드)</button>`, !!cur);
     }
     if (where === 'stash') return popup(tooltip(item, c, s), '<button class="main" data-a="takeStash">가방으로</button>');
     if (this.kind === 'stash') return popup(tooltip(item, c, s), '<button class="main" data-a="putStash">창고에 넣기</button>');

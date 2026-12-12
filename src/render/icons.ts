@@ -173,13 +173,19 @@ function jewel(g: Ctx, x: number, y: number, r: number, color: string, look: num
   highlight(g, x - 2, y - r * 0.5, x - r * 0.5, y);
 }
 
+/** 등급 표시: 유니크 = 아이콘 뒤 주황빛, 세트 = 초록빛 (예전 금 사각형 대신, 유저 피드백) */
 function gradeTrim(g: Ctx, grade: string) {
-  if (grade === 'unique') {
-    g.strokeStyle = 'rgba(220,170,70,0.9)';
-    g.lineWidth = 2;
-    g.strokeRect(3, 3, 58, 58);
-  }
-  if (grade === 'set') circle(g, 54, 10, 4, '#3fd16a');
+  const col = grade === 'unique' ? '255,140,30' : grade === 'set' ? '80,230,110' : '';
+  if (!col) return;
+  g.save();
+  g.globalCompositeOperation = 'destination-over';
+  const gr = g.createRadialGradient(32, 32, 4, 32, 32, 34);
+  gr.addColorStop(0, `rgba(${col},0.45)`);
+  gr.addColorStop(0.6, `rgba(${col},0.18)`);
+  gr.addColorStop(1, `rgba(${col},0)`);
+  g.fillStyle = gr;
+  g.fillRect(0, 0, SIZE, SIZE);
+  g.restore();
 }
 
 function drawItem(g: Ctx, baseId: string, grade: string, look = 0) {

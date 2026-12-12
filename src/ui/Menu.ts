@@ -21,7 +21,7 @@ import { CLASSES } from '../data/classes';
 import { Settings, saveSettings } from '../game/settings';
 import { miscIconUrl, portraitHtml, skillIconUrl } from '../render/icons';
 import type { WorldScene } from '../scenes/WorldScene';
-import { compareHtml, esc, fmt, itemCell, makeOverlay, popup, tooltip, bagTools, bulkBar, newBulkState } from './common';
+import { compareHtml, compareSummaryHtml, sideBySide, esc, fmt, itemCell, makeOverlay, popup, tooltip, bagTools, bulkBar, newBulkState } from './common';
 
 type Tab = 'bag' | 'stats' | 'skills' | 'settings';
 type Selection = { where: 'inv'; index: number } | { where: 'eq'; key: EquipSlotKey } | null;
@@ -234,8 +234,10 @@ export class Menu {
     const check = canEquip(c, item, s);
     const ringSwap = item.slot === 'ring' && c.equipment.ring1 && c.equipment.ring2 ? '<button data-a="equip" data-v="ring2">반지2에 착용</button>' : '';
     const buttons = `${check.ok ? `<button class="main" data-a="equip">착용</button>${ringSwap}` : `<button disabled>${check.reason}</button>`}<button data-a="discard">버리기</button><button data-a="lock">${item.locked ? '잠금 풀기' : '🔒 잠금'}</button>`;
-    const content = `${tooltip(item, c, s)}<div class="h2">착용하면</div>${compareHtml(c, item)}${cur ? tooltip(cur, c, s, '지금 착용 중') : ''}`;
-    return popup(content, buttons);
+    const content = cur
+      ? `${compareSummaryHtml(c, item)}${sideBySide(tooltip(cur, c, s, '지금 착용 중'), tooltip(item, c, s, '새 아이템'))}<details class="small"><summary class="dim">능력치 전체 비교</summary>${compareHtml(c, item)}</details>`
+      : `${compareSummaryHtml(c, item)}${tooltip(item, c, s)}`;
+    return popup(content, buttons, !!cur);
   }
 
   // ───────── 능력치 ─────────

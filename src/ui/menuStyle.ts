@@ -9,7 +9,7 @@ export const MENU_CSS = `
   color: #ece2cf; font-family: serif; font-size: 15px; line-height: 1.45;
   padding: max(6px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
   box-sizing: border-box; touch-action: manipulation; user-select: none; -webkit-user-select: none;
-  --cell: min(64px, 13.5vh);
+  --cell: min(78px, 16.5vh);
   --node: min(56px, 11.5vh);
   --rowh: calc(var(--node) + min(14px, 3vh));
   --panel: #15110f;
@@ -82,7 +82,7 @@ export const MENU_CSS = `
 .overlay .bulk > button { padding: 6px 12px; min-height: 0; margin: 0; }
 .overlay .cell .enh { position: absolute; right: 3px; top: 1px; font-size: 12px; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; }
 .overlay .slotname { font-size: 11px; color: #6a5a48; line-height: 1.1; }
-.overlay .invgrid { display: grid; grid-template-columns: repeat(8, var(--cell)); gap: 4px; }
+.overlay .invgrid { display: grid; grid-template-columns: repeat(6, var(--cell)); gap: 4px; max-height: calc(100vh - 110px); overflow-y: auto; padding-right: 4px; }
 .overlay .shopgrid { display: grid; grid-template-columns: repeat(4, var(--cell)); gap: 4px; }
 .overlay .stashgrid { display: grid; grid-template-columns: repeat(5, var(--cell)); gap: 5px; }
 .overlay .invgrid.g5 { grid-template-columns: repeat(5, var(--cell)); gap: 5px; }
@@ -145,6 +145,12 @@ export const MENU_CSS = `
 
 /* 팝업 */
 .overlay .popup-bg { position: absolute; inset: 0; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; z-index: 10; }
+.overlay .popup.wide { width: min(780px, 97%); }
+.overlay .cmp2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.overlay .cmp2 > div { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; background: #17110e; }
+.overlay .csum { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 2px 0 8px; font-size: 17px; font-weight: bold; }
+.overlay .csum .up { color: #7ee07e; } .overlay .csum .down { color: #ff7a6a; }
+.overlay .popup-body { font-size: 16px; }
 .overlay .popup { width: min(460px, 92%); max-height: 96%; display: flex; flex-direction: column; background: #120e0c; border: 1px solid #6a5034; border-radius: 10px; box-shadow: 0 6px 30px #000; }
 .overlay .popup-body { overflow-y: auto; padding: 10px 12px 0; }
 .overlay .popup-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; padding: 6px 8px; border-top: 1px solid var(--line); }

@@ -208,6 +208,9 @@ export const BOSS_PATTERNS = {
   enrage: { hpPct: 0.5, speedMul: 1.25, patternMul: 0.6 },
 };
 
+/** 원거리 몹 거리 벌리기: 한 번에 time초까지 물러나고, 그 뒤 cooldown초 동안은 안 물러남 (유저 결정: 너무 도망다님) */
+export const RANGED_RETREAT = { time: 1.0, cooldown: 3.5 };
+
 export const PROJECTILES: Record<ProjectileKind, { texture: string; radius: number; glow: number; life: number }> = {
   arrow: { texture: 'proj_arrow', radius: 0.25, glow: 0, life: 1.6 },
   darkBolt: { texture: 'proj_orb', radius: 0.3, glow: 0xa050ff, life: 2.5 },

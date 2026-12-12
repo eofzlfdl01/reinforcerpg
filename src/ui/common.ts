@@ -146,9 +146,30 @@ export function compareHtml(c: Character, item: Item): string {
     .join('')}</div>`;
 }
 
+/** 비교 요약: 중요한 변화 몇 개만 크게 (좋아지면 초록, 나빠지면 빨강) */
+export function compareSummaryHtml(c: Character, item: Item): string {
+  const diffs = compareEquip(c, item);
+  if (!diffs.length) return '<div class="csum"><span class="dim">능력치 변화 없음</span></div>';
+  const main = ['초당 피해', '최대 체력', '방어력'];
+  const rel = (d: { before: number; after: number }) => Math.abs(d.after - d.before) / Math.max(1, Math.abs(d.before));
+  const picked = [...diffs.filter((d) => main.includes(d.label)), ...diffs.filter((d) => !main.includes(d.label)).sort((a, b) => rel(b) - rel(a))].slice(0, 4);
+  return `<div class="csum">${picked
+    .map((d) => {
+      const up = d.after > d.before;
+      const delta = d.after - d.before;
+      return `<span class="${up ? 'up' : 'down'}">${up ? '▲' : '▼'} ${d.label} ${up ? '+' : ''}${fmt(delta, d.decimals)}${d.suffix}</span>`;
+    })
+    .join('')}</div>`;
+}
+
+/** 지금 착용 | 새 아이템 나란히 */
+export function sideBySide(left: string, right: string): string {
+  return `<div class="cmp2"><div>${left}</div><div>${right}</div></div>`;
+}
+
 /** 화면 가운데 팝업 (바깥을 누르면 닫힘) */
-export function popup(content: string, buttons: string): string {
-  return `<div class="popup-bg" data-a="closePopup"><div class="popup" data-a="noop">
+export function popup(content: string, buttons: string, wide = false): string {
+  return `<div class="popup-bg" data-a="closePopup"><div class="popup${wide ? ' wide' : ''}" data-a="noop">
     <div class="popup-body">${content}</div>
     <div class="popup-btns">${buttons}<button data-a="closePopup">닫기</button></div>
   </div></div>`;

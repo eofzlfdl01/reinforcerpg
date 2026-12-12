@@ -176,7 +176,7 @@ export function generateFieldMap(p: MapGenParams, rng: Rng): FieldMap {
       for (let dy = -2; dy <= 2 && ok; dy++) {
         for (let dx = -2; dx <= 2 && ok; dx++) {
           const n = idx(x + dx, y + dy);
-          if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1 && tiles[n] !== TILE_GROUND) ok = false;
+          if (tiles[n] !== TILE_GROUND) ok = false; // 사방 2칸이 모두 땅인 넓은 곳에만 (좁은 길은 비워둔다)
           if (scattered[n]) ok = false;
         }
       }

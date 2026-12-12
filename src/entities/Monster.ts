@@ -5,7 +5,7 @@
 
 import Phaser from 'phaser';
 import { FEEL } from '../data/feel';
-import { MONSTER_SCALING, BOSS_PATTERNS, type BossPatternId, type Element, type MonsterData, type MonsterId } from '../data/monsters';
+import { MONSTER_SCALING, RANGED_RETREAT, BOSS_PATTERNS, type BossPatternId, type Element, type MonsterData, type MonsterId } from '../data/monsters';
 import type { EliteAffix } from '../data/elites';
 import { moveWithCollision, type Grid } from '../core/collision';
 import type { FlowField } from '../core/flowfield';
@@ -99,6 +99,9 @@ export class Monster implements Targetable {
   private stateT = 0;
   private wander: Vec2 | null = null;
   private attackCd = 0;
+  /** 원거리 몹: 남은 물러나기 시간 / 다시 물러나기까지 */
+  private retreatLeft = 0;
+  private retreatCd = 0;
   private summonT = 0;
   private healT = 0;
   private hiddenT = 0;
@@ -308,6 +311,8 @@ export class Monster implements Targetable {
     }
     this.flashT -= dt;
     this.attackCd -= dt;
+    this.retreatCd -= dt;
+    this.retreatLeft -= dt;
     this.stateT -= dt;
     this.summonT -= dt;
     this.patternT -= dt;
@@ -380,7 +385,11 @@ export class Monster implements Targetable {
           }
           if (d.ranged) {
             // 거리 유지: 너무 가까우면 물러나고, 멀면 다가간다
-            if (dPlayer < d.ranged.preferDist - 1.5) {
+            if (dPlayer < d.ranged.preferDist - 1.5 && this.retreatLeft <= 0 && this.retreatCd <= 0) {
+              this.retreatLeft = RANGED_RETREAT.time;
+              this.retreatCd = RANGED_RETREAT.time + RANGED_RETREAT.cooldown;
+            }
+            if (this.retreatLeft > 0 && dPlayer < d.ranged.preferDist) {
               const n = normalize(this.x - p.x, this.y - p.y);
               moveX = n.x;
               moveY = n.y;
