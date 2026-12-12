@@ -23,9 +23,9 @@ export interface MinionData {
 }
 
 export const MINIONS: Record<MinionKind, MinionData> = {
-  skeleton: { art: 'art_skeleton_necro', scale: 0.5, radius: 0.32, moveSpeed: 4.6, range: 1.2, interval: 1.0, armor: 0.2, hpPerCharLevel: 5, dmgPerCharLevel: 0.6, aggro: 2.4 },
-  skeletonMage: { art: 'art_shaman_necro', scale: 0.5, radius: 0.32, moveSpeed: 4.4, range: 6.5, interval: 1.4, armor: 0.1, hpPerCharLevel: 3, dmgPerCharLevel: 0.7, aggro: 1.6 },
-  boneGolem: { art: 'art_golem_necro', scale: 0.62, radius: 0.55, moveSpeed: 4.0, range: 1.5, interval: 1.6, armor: 0.45, hpPerCharLevel: 18, dmgPerCharLevel: 1.4, aggro: 5 },
+  skeleton: { art: 'art_skeleton_necro', scale: 0.5, radius: 0.32, moveSpeed: 4.6, range: 1.2, interval: 1.0, armor: 0.2, hpPerCharLevel: 5, dmgPerCharLevel: 0.8, aggro: 2.4 },
+  skeletonMage: { art: 'art_shaman_necro', scale: 0.5, radius: 0.32, moveSpeed: 4.4, range: 6.5, interval: 1.4, armor: 0.1, hpPerCharLevel: 3, dmgPerCharLevel: 0.9, aggro: 1.6 },
+  boneGolem: { art: 'art_golem_necro', scale: 0.62, radius: 0.55, moveSpeed: 4.0, range: 1.5, interval: 1.6, armor: 0.45, hpPerCharLevel: 18, dmgPerCharLevel: 1.8, aggro: 5 },
 };
 
 /** 소환수가 나에게서 이만큼 멀어지면 내 옆으로 순간이동 (칸) */
