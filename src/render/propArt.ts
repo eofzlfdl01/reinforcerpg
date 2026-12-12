@@ -14,15 +14,22 @@ function rnd(seed: number) {
   };
 }
 
-/** 잎 덩어리: 어두운 초록 덩이를 겹겹이 (위가 살짝 밝게) */
+/** 잎 덩어리: 둥근 공 대신 들쭉날쭉한 작은 잎 뭉치를 듬성듬성 (유저 피드백: 너무 동글동글) */
 function foliage(c: Ctx, cx: number, cy: number, r: number, color: number, r0: () => number): void {
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 6; i++) {
     const a = r0() * Math.PI * 2;
-    const d = r0() * r * 0.6;
+    const d = r0() * r * 0.75;
     const x = cx + Math.cos(a) * d;
-    const y = cy + Math.sin(a) * d * 0.7;
-    const rr = r * (0.38 + r0() * 0.22);
-    fillShaded(c, ellipseP(x, y, rr, rr * 0.85), color, [x - rr, y - rr, rr * 2, rr * 2], 1);
+    const y = cy + Math.sin(a) * d * 0.6;
+    const rr = r * (0.22 + r0() * 0.16);
+    const pts: number[] = [];
+    const n = 9;
+    for (let k = 0; k < n; k++) {
+      const t = (k / n) * Math.PI * 2;
+      const rad = rr * (k % 2 ? 0.55 + r0() * 0.2 : 1);
+      pts.push(x + Math.cos(t) * rad, y + Math.sin(t) * rad * 0.7);
+    }
+    fillShaded(c, poly(pts), color, [x - rr, y - rr, rr * 2, rr * 1.4], 0.8);
   }
 }
 
@@ -38,9 +45,9 @@ function tree(scene: Phaser.Scene, v: number) {
     limb(c, [56, 100, 82, 78, 90, 66], 6, bark);
     // 성긴 어두운 잎 (예전보다 어둡고 덩어리가 듬성듬성)
     const leaf = [0x1c2818, 0x1a2416, 0x222c1a, 0x1e2a1a][v % 4];
-    foliage(c, 55, 56, 34, leaf, r);
-    foliage(c, 26, 70, 18, leaf, r);
-    foliage(c, 88, 64, 18, leaf, r);
+    foliage(c, 55, 52, 26, leaf, r);
+    foliage(c, 26, 70, 13, leaf, r);
+    foliage(c, 88, 64, 13, leaf, r);
     // 빈틈으로 보이는 가지
     limb(c, [56, 80, 50, 40], 3, bark);
   });

@@ -235,7 +235,7 @@ function addForestEdge(tiles: Uint8Array, W: number, H: number, skip: Uint8Array
       if (!edge && !nearGround(x, y, 3)) continue;
       if (!chance(rng, edge ? 0.8 : 0.45)) continue;
       props.push({
-        kind: chance(rng, 0.65) ? 'tree' : 'deadTree',
+        kind: chance(rng, 0.35) ? 'tree' : 'deadTree',
         x: x + 0.5 + randRange(rng, -0.25, 0.25),
         y: y + 0.5 + randRange(rng, -0.25, 0.25),
         scale: randRange(rng, 0.9, 1.35),
