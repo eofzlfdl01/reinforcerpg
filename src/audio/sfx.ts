@@ -494,7 +494,10 @@ class Sfx {
   /** 스킬 배우기 */
   learn(): void {
     if (!this.gate('learn', 100)) return;
-    if (!this.file('learn', this.vol('levelUp'))) this.levelUp();
+    // 낮은 징 + 짧은 화음 (낮게 틀면 작게 들려서 크게)
+    const v = this.vol('levelUp');
+    this.file('learn', v * 3);
+    [196, 247, 294].forEach((f) => this.tone('triangle', f, f, v * 0.7, 0.01, 0.7));
   }
 
   monsterDeath(): void {
