@@ -2,6 +2,7 @@
 // 나중에 스프라이트 에셋으로 바꿀 때는 같은 텍스처 키(TEX)로 이미지를 로드하면 된다.
 
 import Phaser from 'phaser';
+import { makeBossArt } from './bossArt';
 import { ISO } from '../data/display';
 import { THEMES, type ThemeId } from '../data/themes';
 
@@ -860,6 +861,7 @@ export function generateAllTextures(scene: Phaser.Scene): void {
   makeEffects(scene);
   makeAct1(scene);
   makeActs(scene);
+  makeBossArt(scene);
 }
 
 /** 1액트 몬스터·마을·시설 */

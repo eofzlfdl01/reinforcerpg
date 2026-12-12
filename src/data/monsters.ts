@@ -355,3 +355,14 @@ const LOOKS: Record<MonsterId, Partial<MonsterData>> = {
   fallenKing: { texture: 'mon_demonlord', tint: undefined },
 };
 for (const [id, l] of Object.entries(LOOKS)) if (MONSTERS[id]) Object.assign(MONSTERS[id], l);
+
+// 준보스·보스 전용 그림 (render/bossArt.ts, 유저 피드백: 일반 몹을 키운 것뿐이라 특색이 없다). 값 = 크기 배수
+const BOSS_ART: Partial<Record<MonsterId, number>> = {
+  butcher: 0.95, wolfLord: 0.95, witch: 0.9, forestHorror: 1.1,
+  giantToad: 0.95, plagueLord: 0.9, swampQueen: 0.85, rotMother: 1.2,
+  mummyKing: 0.9, giantScarab: 0.9, sandWitch: 0.85, tombLord: 1.15,
+  yetiKing: 0.95, frostWolf: 0.95, frostQueen: 0.85, iceHeart: 1.1,
+  gatekeeper: 0.95, fireLord: 0.9, demonWitch: 0.85, fallenKing: 1.3,
+  riftLord: 1.05,
+};
+for (const [id, scale] of Object.entries(BOSS_ART)) if (MONSTERS[id]) Object.assign(MONSTERS[id], { texture: 'boss_' + id, tint: undefined, scale });
