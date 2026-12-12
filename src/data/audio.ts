@@ -68,6 +68,16 @@ export const SFX_FILES: Record<string, string[]> = {
   click: ['click_002.ogg', 'select_002.ogg'],
   levelUp: ['confirmation_001.ogg'],
   learn: ['maximize_006.ogg'],
+  potion: ['drink1.flac', 'drink2.flac', 'drink3.flac'],
+  bow: ['bow.wav'],
+  whirl: ['swish1.wav', 'swish2.wav', 'swish3.wav', 'swish4.wav'],
+  monsterDeath: ['die_01.ogg', 'die_02.ogg', 'die_03.ogg', 'die_04.ogg', 'creature_die_01.ogg'],
+  bossRoar: ['troll_roar.ogg', 'roar_04.ogg', 'roar_05.ogg'],
+  howl: ['wolf.mp3'],
+  windAmb: ['wind_loop.ogg', 'wind_short.wav'],
+  bubbleAmb: ['bubble_01.ogg', 'bubble_02.ogg', 'bubble_03.ogg'],
+  rareBig: ['bell_big.wav'],
+  rareSmall: ['bell_small.wav'],
 };
 
 /** 소리 파일 볼륨 배수 (코드 소리 볼륨 × 이 값) */
@@ -86,6 +96,8 @@ export const MUSIC_FILES: Record<string, string> = {
   boss: 'boss.ogg',
   /** 보스전 (지옥·균열) */
   boss2: 'boss2.ogg',
+  /** 타이틀 (캐릭터 선택) */
+  title: 'title.mp3',
 };
 /** 음악 파일 볼륨 (0~1, 설정의 배경음악 크기를 곱한다) */
 export const MUSIC_FILE_VOLUME = 0.45;

@@ -26,40 +26,58 @@ interface Playing {
   timers: number[];
 }
 
-/** 파일 음악: 서서히 커지고 작아진다 */
+/**
+ * 파일 음악: 서서히 커지고 작아진다.
+ * 아이폰 등은 audio.volume을 바꿀 수 없어서, Web Audio 게인으로 볼륨을 조절하고 멈출 때는 시간이 지나면 무조건 pause.
+ */
 class FileTrack {
   readonly el: HTMLAudioElement;
-  private target = 0;
-  private timer = 0;
+  private gain: GainNode | null = null;
+  private stopTimer = 0;
   failed = false;
+  private stopped = false;
 
   constructor(readonly key: string, url: string, onFail: () => void) {
     this.el = new Audio(url);
     this.el.loop = true;
     this.el.preload = 'auto';
-    this.el.volume = 0;
     this.el.addEventListener('error', () => {
+      if (this.stopped) return;
       this.failed = true;
       onFail();
     });
+    const ctx = sfx.context;
+    if (ctx) {
+      try {
+        const src = ctx.createMediaElementSource(this.el);
+        this.gain = ctx.createGain();
+        this.gain.gain.value = 0;
+        src.connect(this.gain);
+        this.gain.connect(ctx.destination);
+      } catch {
+        this.gain = null;
+      }
+    }
+    if (!this.gain) this.el.volume = 0;
   }
 
-  fadeTo(vol: number, sec: number, then?: () => void): void {
-    this.target = Math.max(0, Math.min(1, vol));
-    window.clearInterval(this.timer);
-    const step = Math.max(0.01, Math.abs(this.target - this.el.volume) / Math.max(1, sec * 20));
-    this.timer = window.setInterval(() => {
-      const v = this.el.volume;
-      const nv = v < this.target ? Math.min(this.target, v + step) : Math.max(this.target, v - step);
-      this.el.volume = nv;
-      if (nv === this.target) {
-        window.clearInterval(this.timer);
-        then?.();
-      }
-    }, 50);
+  fadeTo(vol: number, sec: number): void {
+    const v = Math.max(0, Math.min(1, vol));
+    const ctx = sfx.context;
+    if (this.gain && ctx) {
+      const g = this.gain.gain;
+      const now = ctx.currentTime;
+      g.cancelScheduledValues(now);
+      g.setValueAtTime(g.value, now);
+      g.linearRampToValueAtTime(v, now + Math.max(0.05, sec));
+    } else {
+      this.el.volume = v;
+    }
   }
 
   start(vol: number): void {
+    if (this.stopped) return;
+    window.clearTimeout(this.stopTimer);
     void this.el.play().catch(() => {
       /* 아직 터치 전 */
     });
@@ -67,7 +85,14 @@ class FileTrack {
   }
 
   stop(): void {
-    this.fadeTo(0, 1.5, () => this.el.pause());
+    this.stopped = true;
+    this.fadeTo(0, 1.2);
+    // 볼륨이 안 줄어드는 기기라도 무조건 멈춘다
+    this.stopTimer = window.setTimeout(() => {
+      this.el.pause();
+      this.el.removeAttribute('src');
+      this.el.load();
+    }, 1300);
   }
 }
 
@@ -104,6 +129,14 @@ class Music {
     this.file = track;
     track.start(this.fileVol(town));
     return true;
+  }
+
+  /** 타이틀 화면 음악 */
+  playTitle(): void {
+    this.area = null;
+    this.boss = false;
+    if (!this.enabled || Settings.music <= 0) return;
+    this.playFile('title', true);
   }
 
   /** 보스전 음악 켜기·끄기 (보스가 살아 있는 동안) */

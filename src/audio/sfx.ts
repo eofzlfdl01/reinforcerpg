@@ -161,6 +161,7 @@ class Sfx {
 
   whirlTick(): void {
     if (!this.gate('whirl', 100)) return;
+    if (this.file('whirl', this.vol('whirl') * 1.2)) return;
     this.noiseBurst('bandpass', 500, 3, this.vol('whirl'), 0.04, 0.14, 1600);
   }
 
@@ -223,6 +224,7 @@ class Sfx {
   potion(): void {
     if (!this.gate('potion', 100)) return;
     const v = this.vol('potion');
+    if (this.file('potion', v * 1.3)) return;
     this.tone('sine', 300, 600, v, 0.01, 0.12);
     this.tone('sine', 350, 700, v * 0.7, 0.01, 0.12, 0.13);
   }
@@ -245,6 +247,7 @@ class Sfx {
   bossRoar(): void {
     if (!this.gate('bossRoar', 1000)) return;
     const v = this.vol('bossRoar');
+    if (this.file('bossRoar', v, 0.85)) return;
     this.tone('sawtooth', 90, 45, v * 0.6, 0.1, 1.4);
     this.tone('square', 60, 35, v * 0.3, 0.1, 1.2);
     this.noiseBurst('lowpass', 500, 1, v * 0.6, 0.1, 1.2, 120);
@@ -254,6 +257,7 @@ class Sfx {
   howl(): void {
     if (!this.gate('howl', 5000)) return;
     const v = this.vol('howl');
+    if (this.file('howl', v * 2.5, 0.9)) return;
     const t = this.ctx!.currentTime;
     const o = this.ctx!.createOscillator();
     o.type = 'sine';
@@ -278,6 +282,8 @@ class Sfx {
   ambient(theme: string): void {
     if (!this.gate('ambient', 5000)) return;
     const v = this.vol('howl');
+    if ((theme === 'desert' || theme === 'snow') && this.file('windAmb', v * 2.5)) return;
+    if (theme === 'swamp' && this.file('bubbleAmb', v * 2.5)) return;
     if (theme === 'desert' || theme === 'snow') this.noiseBurst('bandpass', 500, 0.7, v * 1.2, 1.2, 2.5, 900);
     else if (theme === 'swamp') for (let i = 0; i < 4; i++) this.tone('sine', 180 + Math.random() * 120, 400, v * 0.8, 0.01, 0.12, i * 0.25);
     else this.tone('sawtooth', 50, 35, v * 1.5, 0.6, 2.2);
@@ -287,6 +293,7 @@ class Sfx {
   rareDrop(big: boolean): void {
     if (!this.gate('rareDrop', 200)) return;
     const v = this.vol('stone');
+    if (this.file(big ? 'rareBig' : 'rareSmall', v * (big ? 1 : 0.6))) return;
     if (big) {
       this.tone('sine', 196, 194, v, 0.01, 2.2);
       this.tone('sine', 294, 292, v * 0.6, 0.01, 2.0, 0.05);
@@ -340,6 +347,12 @@ class Sfx {
     this.tone('sawtooth', 70, 35, v * 0.6, 0.05, 1.5, 0.15);
   }
 
+  /** 활 쏘기 */
+  bow(): void {
+    if (!this.gate('bow', 60)) return;
+    if (!this.file('bow', this.vol('swing') * 1.4)) this.swing();
+  }
+
   /** 발소리 (지역마다 다름) */
   footstep(kind: string): void {
     if (!this.gate('foot', 150)) return;
@@ -382,6 +395,7 @@ class Sfx {
 
     if (!this.gate('death', 70)) return;
     const v = this.vol('monsterDeath');
+    if (this.gate('deathVoice', 140) && this.file('monsterDeath', v * 0.8)) return;
     this.tone('sawtooth', 190, 55, v * 0.35, 0.01, 0.35);
     this.noiseBurst('lowpass', 600, 1, v * 0.4, 0.01, 0.3, 150);
   }

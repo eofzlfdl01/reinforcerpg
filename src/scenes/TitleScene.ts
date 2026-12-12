@@ -2,6 +2,7 @@
 
 import Phaser from 'phaser';
 import { sfx } from '../audio/sfx';
+import { music } from '../audio/music';
 import { AREAS } from '../data/areas';
 import { createCharacter } from '../core/character';
 import { CLASSES, type ClassId } from '../data/classes';
@@ -90,8 +91,9 @@ export class TitleScene extends Phaser.Scene {
 
   private onClick(e: Event): void {
     const el = (e.target as HTMLElement).closest('[data-a]') as HTMLElement | null;
-    if (!el) return;
     sfx.unlock();
+    music.playTitle();
+    if (!el) return;
     const a = el.dataset.a!;
     const i = Number(el.dataset.v ?? -1);
     switch (a) {

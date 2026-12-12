@@ -17,7 +17,7 @@ import { ENHANCE_STONE, GRADES, type ItemGrade } from '../data/items';
 import { BOSS_PATTERNS, MONSTERS, type BossPatternId, type Element, type MonsterId } from '../data/monsters';
 import { INVENTORY, PLAYER_BASE } from '../data/player';
 import { AUTO_POTION, POTIONS, type PotionKind } from '../data/potions';
-import { BASIC_ATTACK, SKILLS, type LearnableSkillId } from '../data/skills';
+import { BASIC_ATTACK, SKILLS, SKILL_BALANCE, type LearnableSkillId } from '../data/skills';
 import { CLASSES, RANGED_BASIC } from '../data/classes';
 import { SPAWN } from '../data/spawn';
 import { actProgress, addExp, addToInventory, expPenaltyMul, levelUp, wpKey, type Character } from '../core/character';
@@ -966,7 +966,7 @@ export class WorldScene extends Phaser.Scene {
         } else {
           this.setAura(id);
           this.effects.shockwave(sx, sy, 2.5, 0xfff0a0, 0.5);
-          this.toast(`${SKILLS[id].name} 켜짐 (초당 마나 ${v.mana.toFixed(1)})`, '#ffe080');
+          this.toast(`${SKILLS[id].name} 켜짐 (초당 마나 ${this.auraManaPerSec(v.mana).toFixed(1)})`, '#ffe080');
         }
         break;
       case 'divineWrath':
@@ -1098,8 +1098,10 @@ export class WorldScene extends Phaser.Scene {
         scale: id === 'fireball' ? 1.7 : id === 'iceShard' ? 1.3 : id === 'chargedBolt' ? 0.7 : 1, spec,
       });
     }
-    if (isArrow) sfx.swing();
-    else sfx.cast(el ?? 'light');
+    if (isArrow) {
+      sfx.bow();
+      if (el) sfx.cast(el);
+    } else sfx.cast(el ?? 'light');
   }
 
   /** 체인 라이트닝: 적과 적 사이를 튄다 */
@@ -1321,6 +1323,11 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  /** 오라 초당 마나 = 스킬 마나 + 최대 마나의 일정 % */
+  auraManaPerSec(skillMana: number): number {
+    return skillMana + (this.player.maxMana * SKILL_BALANCE.auraPctOfMax) / 100;
+  }
+
   /** 오라: 마나를 초당 쓰면서 효과 */
   private tickAura(dt: number): void {
     if (!this.aura || dt <= 0) return;
@@ -1330,7 +1337,7 @@ export class WorldScene extends Phaser.Scene {
       if (!v || !p.alive) this.setAura(null);
       return;
     }
-    if (!this.spendMana(v.mana * dt)) {
+    if (!this.spendMana(this.auraManaPerSec(v.mana) * dt)) {
       this.toast('마나가 모자라 오라가 꺼졌다', '#6f8cff');
       this.setAura(null);
       return;

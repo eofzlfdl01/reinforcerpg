@@ -325,6 +325,8 @@ export const SKILL_BALANCE = {
    * 버프·순간이동은 제외, 오라(초당)는 aura 배율.
    */
   mana: { base: 0.85, perLevel: 1.5, aura: 1.1 },
+  /** 오라 추가 유지비: 초당 최대 마나의 auraPctOfMax% (유저 피드백: 1레벨 가시 오라가 마나 회복보다 싸서 안 닳음) */
+  auraPctOfMax: 2,
   /** 배우는 레벨 당기기 (유저 결정: 1/6/12/18/24/30 → 1/5/10/15/20/25) */
   reqLevelMap: { 6: 5, 12: 10, 18: 15, 24: 20, 30: 25 } as Record<number, number>,
 };
