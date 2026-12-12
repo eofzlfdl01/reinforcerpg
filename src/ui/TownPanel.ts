@@ -93,6 +93,7 @@ export class TownPanel {
     this.openFlag = true;
     this.w.paused = true;
     this.root.style.display = 'flex';
+    sfx.menuOpen();
     if (kind === 'weapon' || kind === 'armor') Game.shopStock(this.w.area.act);
     this.render();
   }
@@ -102,6 +103,7 @@ export class TownPanel {
     this.openFlag = false;
     this.w.paused = false;
     this.root.style.display = 'none';
+    sfx.menuClose();
     void Game.persist();
     this.onClose();
   }
@@ -481,6 +483,7 @@ export class TownPanel {
     const v = el.dataset.v ?? '';
     const c = this.c;
     if (a === 'noop') return;
+    sfx.click();
     if (a !== 'protect') this.lastResult = '';
     if (a !== 'bulkDo') this.bulk.confirm = false;
     if (a !== 'respec' && a !== 'respecSkill') this.respecConfirm = null;

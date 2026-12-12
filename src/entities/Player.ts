@@ -96,6 +96,10 @@ export class Player {
   private hurtT = 0;
   private respawnT = 0;
   private moving = false;
+  /** 이번 프레임에 걸었나 (발소리용) */
+  get isWalking(): boolean {
+    return this.moving;
+  }
 
   private body: PlayerBody;
   private weapon: Phaser.GameObjects.Image;

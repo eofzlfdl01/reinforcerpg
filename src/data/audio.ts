@@ -22,7 +22,16 @@ export const AUDIO = {
   howl: 0.12,
   hammer: 0.6,
   enhance: 0.6,
+  footstep: 0.12,
+  click: 0.2,
+  equip: 0.4,
+  menu: 0.3,
 };
+
+/** 발소리 간격 (초, 이동속도 100% 기준) */
+export const FOOTSTEP_INTERVAL = 0.32;
+/** 지역별 발소리 종류 */
+export const FOOTSTEP_BY_THEME: Record<string, string> = { town: 'footStone', forest: 'footGrass', swamp: 'footGrass', desert: 'footSand', snow: 'footSnow', hell: 'footStone', rift: 'footStone' };
 
 /**
  * 소리 파일 (public/audio/sfx). 여러 개면 무작위로 하나. 파일이 없거나 못 불러오면 코드로 만든 소리가 대신 난다.
@@ -48,6 +57,17 @@ export const SFX_FILES: Record<string, string[]> = {
   enhanceFail: ['glass_002.ogg'],
   enhanceDestroy: ['impactGlass_heavy_000.ogg'],
   swing: ['knifeSlice.ogg', 'knifeSlice2.ogg'],
+  footGrass: ['footstep_grass_000.ogg', 'footstep_grass_001.ogg', 'footstep_grass_002.ogg', 'footstep_grass_003.ogg'],
+  footSnow: ['footstep_snow_000.ogg', 'footstep_snow_001.ogg', 'footstep_snow_002.ogg', 'footstep_snow_003.ogg'],
+  footStone: ['footstep_concrete_000.ogg', 'footstep_concrete_001.ogg', 'footstep_concrete_002.ogg', 'footstep_concrete_003.ogg'],
+  footSand: ['footstep_carpet_000.ogg', 'footstep_carpet_001.ogg', 'footstep_carpet_002.ogg', 'footstep_carpet_003.ogg'],
+  equip: ['cloth1.ogg', 'cloth2.ogg', 'beltHandle1.ogg', 'beltHandle2.ogg', 'metalLatch.ogg'],
+  menuOpen: ['bookOpen.ogg'],
+  menuClose: ['bookClose.ogg'],
+  scroll: ['bookFlip1.ogg', 'bookFlip2.ogg'],
+  click: ['click_002.ogg', 'select_002.ogg'],
+  levelUp: ['confirmation_001.ogg'],
+  learn: ['maximize_006.ogg'],
 };
 
 /** 소리 파일 볼륨 배수 (코드 소리 볼륨 × 이 값) */

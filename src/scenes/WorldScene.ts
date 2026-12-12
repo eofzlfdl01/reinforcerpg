@@ -2,6 +2,7 @@
 // 계산(피해, 드랍, 경험치, 스탯, 스킬 수치, 강화)은 src/core/ 에, 수치는 src/data/ 에 있다.
 
 import Phaser from 'phaser';
+import { FOOTSTEP_BY_THEME, FOOTSTEP_INTERVAL } from '../data/audio';
 import { music } from '../audio/music';
 import { sfx } from '../audio/sfx';
 import { ACT_COUNT, AREAS, ESSENCE_IDS, WAYPOINTS, type AreaId, type FieldAreaData, type NpcData, type TownAreaData } from '../data/areas';
@@ -1956,6 +1957,7 @@ export class WorldScene extends Phaser.Scene {
     }
     if (!this.player.alive) return;
     c.belt.town--;
+    sfx.scroll();
     c.fieldPortal = { area: this.areaId, x: this.player.x, y: this.player.y };
     this.saveFieldSnapshot();
     const { sx, sy } = this.player.screenPos();
@@ -2288,6 +2290,7 @@ export class WorldScene extends Phaser.Scene {
     music.setBoss(!!this.boss?.alive);
     this.flow.update(this.player);
     this.player.update(simDt, input, this.playerWorld);
+    this.tickFootsteps(simDt);
     input.attackPressed = false;
     input.skillPressed.fill(false);
     for (let i = 0; i < 4; i++) {
@@ -2437,6 +2440,19 @@ export class WorldScene extends Phaser.Scene {
     if (this.isTown) return;
     const wp = this.interactables.find((i) => i.kind === 'waypoint');
     if (wp && Math.hypot(wp.x - this.player.x, wp.y - this.player.y) < 3) this.activateWaypoint(`wp_${this.areaId}`, true);
+  }
+
+  private footT = 0;
+  /** 발소리: 걷는 동안 일정 간격으로 (이동속도가 빠르면 촘촘히) */
+  private tickFootsteps(dt: number): void {
+    if (!this.player.alive || !this.player.isWalking) {
+      this.footT = 0;
+      return;
+    }
+    this.footT -= dt * Math.max(0.5, this.stats.moveSpeed / PLAYER_BASE.moveSpeed);
+    if (this.footT > 0) return;
+    this.footT = FOOTSTEP_INTERVAL;
+    sfx.footstep(FOOTSTEP_BY_THEME[this.isTown ? 'town' : this.area.theme] ?? 'footStone');
   }
 
   private tickBuffsAndRegen(dt: number): void {

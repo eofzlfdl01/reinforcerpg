@@ -208,6 +208,7 @@ class Sfx {
   levelUp(): void {
     if (!this.gate('levelUp', 300)) return;
     const v = this.vol('levelUp');
+    this.file('levelUp', v);
     [523, 659, 784, 1047].forEach((f, i) => this.tone('triangle', f, f, v, 0.01, 0.5, i * 0.09));
   }
 
@@ -337,6 +338,44 @@ class Sfx {
     for (let i = 0; i < 5; i++) this.tone('triangle', 2500 + Math.random() * 2000, 800, v * 0.3, 0.001, 0.2, i * 0.04);
     this.noiseBurst('bandpass', 3000, 1, v * 0.7, 0.001, 0.4, 500);
     this.tone('sawtooth', 70, 35, v * 0.6, 0.05, 1.5, 0.15);
+  }
+
+  /** 발소리 (지역마다 다름) */
+  footstep(kind: string): void {
+    if (!this.gate('foot', 150)) return;
+    this.file(kind, this.vol('footstep'));
+  }
+
+  /** 메뉴 버튼 */
+  click(): void {
+    if (!this.gate('click', 40)) return;
+    if (this.file('click', this.vol('click'))) return;
+    this.tone('square', 1200, 1200, this.vol('click') * 0.2, 0.001, 0.02);
+  }
+
+  /** 장비 끼기·벗기 */
+  equip(): void {
+    if (!this.gate('equip', 80)) return;
+    if (!this.file('equip', this.vol('equip'))) this.pickup();
+  }
+
+  menuOpen(): void {
+    if (this.gate('menuOpen', 200)) this.file('menuOpen', this.vol('menu'));
+  }
+
+  menuClose(): void {
+    if (this.gate('menuClose', 200)) this.file('menuClose', this.vol('menu'));
+  }
+
+  /** 주문서 펼치기 */
+  scroll(): void {
+    if (this.gate('scroll', 200)) this.file('scroll', this.vol('menu'));
+  }
+
+  /** 스킬 배우기 */
+  learn(): void {
+    if (!this.gate('learn', 100)) return;
+    if (!this.file('learn', this.vol('levelUp'))) this.levelUp();
   }
 
   monsterDeath(): void {

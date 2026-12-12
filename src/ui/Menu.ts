@@ -147,10 +147,12 @@ export class Menu {
     this.openFlag = true;
     this.w.paused = true;
     this.root.style.display = 'flex';
+    sfx.menuOpen();
     this.render();
   }
 
   close(): void {
+    sfx.menuClose();
     this.openFlag = false;
     this.w.paused = false;
     this.root.style.display = 'none';
@@ -454,6 +456,7 @@ export class Menu {
     const v = el.dataset.v ?? '';
     const c = this.c;
     const w = this.w;
+    if (a !== 'noop') sfx.click();
     if (a !== 'bulkDo' && a !== 'noop') this.bulk.confirm = false;
     switch (a) {
       case 'sortInv':
@@ -516,7 +519,7 @@ export class Menu {
         if (this.sel?.where === 'inv') {
           const item = c.inventory[this.sel.index];
           if (item && canEquip(c, item, w.stats).ok && equipFromInventory(c, this.sel.index, (v || undefined) as EquipSlotKey | undefined)) {
-            sfx.pickup();
+            sfx.equip();
             this.sel = null;
             void Game.persist();
           } else sfx.denied();
@@ -525,7 +528,7 @@ export class Menu {
       case 'unequip':
         if (this.sel?.where === 'eq') {
           if (unequip(c, this.sel.key)) {
-            sfx.pickup();
+            sfx.equip();
             this.sel = null;
             void Game.persist();
           } else sfx.denied();
@@ -546,7 +549,7 @@ export class Menu {
         this.skillSel = v as LearnableSkillId;
         break;
       case 'learn':
-        if (learnSkill(c, v as LearnableSkillId)) sfx.levelUp();
+        if (learnSkill(c, v as LearnableSkillId)) sfx.learn();
         this.skillSel = v as LearnableSkillId;
         break;
       case 'slot':
