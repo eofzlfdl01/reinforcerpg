@@ -165,3 +165,28 @@ describe('착용 요구치', () => {
     expect(itemRequirement(staff)?.stat).toBe('int');
   });
 });
+
+describe('장신구·요구 활력', () => {
+  it('장신구 전용 옵션은 반지·목걸이에만, 장신구는 기본 능력치가 있다', async () => {
+    const { affixDef } = await import('../src/core/items');
+    const rng = new SeededRng(13);
+    for (let i = 0; i < 400; i++) {
+      const it = generateItem(45, 'rare', rng);
+      for (const a of it.affixes) {
+        const d = affixDef(a.id);
+        if (d.slots) expect(d.slots).toContain(it.slot);
+      }
+      if (it.slot === 'amulet') expect(it.implicit?.stat).toBe('allRes');
+      if (it.slot === 'ring') expect(it.implicit?.stat).toBe('mpRegen');
+    }
+  });
+  it('방어구 요구 활력은 아이템마다 다르고, 높을수록 방어력도 높다', () => {
+    const rng = new SeededRng(17);
+    const xs = Array.from({ length: 200 }, () => generateItem(45, 'normal', rng, 'armor')).filter((x) => x.baseId === 'armor5');
+    const reqs = new Set(xs.map((x) => x.reqVit));
+    expect(reqs.size).toBeGreaterThan(5);
+    const lo = xs.reduce((a, b) => (a.reqVit! < b.reqVit! ? a : b));
+    const hi = xs.reduce((a, b) => (a.reqVit! > b.reqVit! ? a : b));
+    expect(hi.defense!).toBeGreaterThan(lo.defense!);
+  });
+});

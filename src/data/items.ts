@@ -18,6 +18,8 @@ export const REQUIREMENTS = {
   armorSlotMul: { armor: 1, helm: 0.8, gloves: 0.7, boots: 0.7, belt: 0.6, offhand: 0.9 } as Partial<Record<EquipSlot, number>>,
   /** 지팡이·오브(지능), 화살통(민첩) 단계별 요구치 */
   casterByTier: [0, 8, 20, 34, 50, 66],
+  /** 방어구 요구 활력은 아이템마다 무작위: 기본값 × (low~high). 요구치가 높게 나오면 방어력도 높다 (low → ×defLow, high → ×defHigh) */
+  vitRoll: { low: 0.65, high: 1.35, defLow: 0.85, defHigh: 1.15 },
   /** 활력 1 모자랄 때마다 그 장비 방어력 -2%, 최대 -60% */
   softDefensePerPoint: 2,
   softDefenseMax: 60,
@@ -206,8 +208,20 @@ export const ITEM_BASES: ItemBase[] = [
   a('boots4', '전쟁 장화', 'boots', 30, 15, 50),
   a('boots5', '악마의 장화', 'boots', 42, 22, 70),
   // 장신구 (기본 수치 없음, 옵션이 전부)
-  { id: 'amulet', name: '목걸이', slot: 'amulet', levelReq: 1, strReq: 0 },
-  { id: 'ring', name: '반지', slot: 'ring', levelReq: 1, strReq: 0 },
+  // 예전 저장 호환용 (새로 드랍되지 않음)
+  { id: 'amulet', name: '목걸이', slot: 'amulet', levelReq: 999, strReq: 0 },
+  { id: 'ring', name: '반지', slot: 'ring', levelReq: 999, strReq: 0 },
+  // 장신구 5단계 (유저 결정): 목걸이는 모든 저항, 반지는 마나 회복이 기본으로 붙는다
+  { id: 'amulet1', name: '구리 목걸이', slot: 'amulet', levelReq: 1, strReq: 0, implicit: { stat: 'allRes', value: 4, text: '모든 저항 +4%' } },
+  { id: 'amulet2', name: '은 목걸이', slot: 'amulet', levelReq: 10, strReq: 0, implicit: { stat: 'allRes', value: 8, text: '모든 저항 +8%' } },
+  { id: 'amulet3', name: '금 목걸이', slot: 'amulet', levelReq: 20, strReq: 0, implicit: { stat: 'allRes', value: 12, text: '모든 저항 +12%' } },
+  { id: 'amulet4', name: '미스릴 목걸이', slot: 'amulet', levelReq: 32, strReq: 0, implicit: { stat: 'allRes', value: 16, text: '모든 저항 +16%' } },
+  { id: 'amulet5', name: '악마의 목걸이', slot: 'amulet', levelReq: 44, strReq: 0, implicit: { stat: 'allRes', value: 20, text: '모든 저항 +20%' } },
+  { id: 'ring1', name: '구리 반지', slot: 'ring', levelReq: 1, strReq: 0, implicit: { stat: 'mpRegen', value: 0.4, text: '마나 회복 +0.4/초' } },
+  { id: 'ring2', name: '은 반지', slot: 'ring', levelReq: 10, strReq: 0, implicit: { stat: 'mpRegen', value: 0.8, text: '마나 회복 +0.8/초' } },
+  { id: 'ring3', name: '금 반지', slot: 'ring', levelReq: 20, strReq: 0, implicit: { stat: 'mpRegen', value: 1.2, text: '마나 회복 +1.2/초' } },
+  { id: 'ring4', name: '미스릴 반지', slot: 'ring', levelReq: 32, strReq: 0, implicit: { stat: 'mpRegen', value: 1.7, text: '마나 회복 +1.7/초' } },
+  { id: 'ring5', name: '악마의 반지', slot: 'ring', levelReq: 44, strReq: 0, implicit: { stat: 'mpRegen', value: 2.3, text: '마나 회복 +2.3/초' } },
 ];
 
 /** 무기 없이 맨손일 때 피해 */

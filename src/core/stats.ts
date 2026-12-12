@@ -55,6 +55,13 @@ export interface DerivedStats {
   lifeStealPct: number;
   manaStealPct: number;
   resist: { fire: number; cold: number; light: number; poison: number };
+  /** 받는 피해 감소 % (목걸이 전용, 최대 30) */
+  dmgReducePct: number;
+  /** 처치 시 마나·체력 (반지 전용) */
+  manaOnKill: number;
+  lifeOnKill: number;
+  /** 물약 회복량 % */
+  potionBoostPct: number;
   goldFindPct: number;
   magicFindPct: number;
   classSkills: number;
@@ -179,7 +186,11 @@ export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats
     crushing: Math.min(0.75, crushingPct / 100),
     lifeStealPct: g('lifeSteal'),
     manaStealPct: g('manaSteal'),
-    resist: { fire: g('resFire'), cold: g('resCold'), light: g('resLight'), poison: g('resPoison') },
+    resist: { fire: g('resFire') + g('allRes'), cold: g('resCold') + g('allRes'), light: g('resLight') + g('allRes'), poison: g('resPoison') + g('allRes') },
+    dmgReducePct: Math.min(30, g('dmgReduce')),
+    manaOnKill: g('manaOnKill'),
+    lifeOnKill: g('lifeOnKill'),
+    potionBoostPct: g('potionBoost'),
     goldFindPct: g('goldFind'),
     magicFindPct: g('magicFind'),
     classSkills: g('classSkills'),

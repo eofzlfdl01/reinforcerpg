@@ -46,6 +46,8 @@ export interface Item {
   quality?: number;
   /** 디자인 번호 (같은 종류·단계라도 모양·색이 다름). 유니크는 이름마다 고정 */
   look?: number;
+  /** 방어구 요구 활력 (아이템마다 무작위). 없으면 단계 기본값 */
+  reqVit?: number;
 }
 
 let uidCounter = 0;
@@ -68,7 +70,7 @@ export function reqStatName(s: ReqStat): string {
 }
 
 /** 아이템 착용 요구 스탯 (없으면 null) */
-export function itemRequirement(item: Pick<Item, 'baseId' | 'slot' | 'reqStr'>): ItemRequirement | null {
+export function itemRequirement(item: Pick<Item, 'baseId' | 'slot' | 'reqStr'> & { reqVit?: number }): ItemRequirement | null {
   const kind = item.baseId.replace(/\d$/, '');
   const tier = Number(/(\d)$/.exec(item.baseId)?.[1] ?? 1);
   const R = REQUIREMENTS;
@@ -78,11 +80,11 @@ export function itemRequirement(item: Pick<Item, 'baseId' | 'slot' | 'reqStr'>):
   if (kind === 'staff' || kind === 'orb') return { stat: 'int', value: R.casterByTier[tier], soft: false };
   if (item.slot === 'weapon') return item.reqStr ? { stat: 'str', value: item.reqStr, soft: false } : null;
   const mul = R.armorSlotMul[item.slot] ?? 1;
-  return { stat: 'vit', value: Math.round(R.armorVitByTier[tier] * mul), soft: true };
+  return { stat: 'vit', value: item.reqVit ?? Math.round(R.armorVitByTier[tier] * mul), soft: true };
 }
 
 /** 방어구 활력이 모자랄 때 방어력 배율 (1 = 그대로) */
-export function softDefenseMul(item: Pick<Item, 'baseId' | 'slot' | 'reqStr'>, vit: number): number {
+export function softDefenseMul(item: Pick<Item, 'baseId' | 'slot' | 'reqStr'> & { reqVit?: number }, vit: number): number {
   const r = itemRequirement(item);
   if (!r || !r.soft || vit >= r.value) return 1;
   return 1 - Math.min(REQUIREMENTS.softDefenseMax, (r.value - vit) * REQUIREMENTS.softDefensePerPoint) / 100;
@@ -129,7 +131,7 @@ export function rollAffix(def: AffixDef, itemLevel: number, rng: Rng, tier?: num
 export function pickBase(itemLevel: number, rng: Rng, slot?: EquipSlot): ItemBase {
   const slots: EquipSlot[] = ['weapon', 'offhand', 'helm', 'armor', 'gloves', 'belt', 'boots', 'amulet', 'ring'];
   const s = slot ?? pick(rng, slots);
-  const eligible = ITEM_BASES.filter((b) => b.slot === s && b.levelReq <= Math.max(1, itemLevel));
+  const eligible = ITEM_BASES.filter((b) => b.slot === s && b.levelReq <= Math.max(1, itemLevel) && b.levelReq < 999);
   const levels = [...new Set(eligible.map((b) => b.levelReq))].sort((x, y) => y - x).slice(0, 2);
   const chosenLevel = levels.length > 1 && rng.next() < 0.35 ? levels[1] : levels[0];
   return pick(rng, eligible.filter((b) => b.levelReq === chosenLevel));
@@ -161,7 +163,7 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
   const rules = GRADE_RULES[grade];
   const count = randInt(rng, rules.options.min, rules.options.max);
   const pools = poolsForGrade(grade);
-  const candidates = AFFIXES.filter((d) => pools.has(d.pool));
+  const candidates = AFFIXES.filter((d) => pools.has(d.pool) && (!d.slots || d.slots.includes(base.slot)));
   const affixes: Affix[] = [];
   const used = new Set<string>();
   // 유니크는 전용 옵션을 최소 1개 보장
@@ -217,6 +219,16 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
     look = h % looks;
   }
   const gm = GRADE_BASE_MUL[grade];
+  // 방어구: 요구 활력 무작위, 높게 나오면 방어력도 높게
+  let reqVit: number | undefined;
+  let defRoll = 1;
+  if (base.defense !== undefined && base.slot !== 'weapon') {
+    const R = REQUIREMENTS;
+    const t = Number(/(\d)$/.exec(base.id)?.[1] ?? 1);
+    const f = randRange(rng, R.vitRoll.low, R.vitRoll.high);
+    reqVit = Math.max(1, Math.round(R.armorVitByTier[t] * (R.armorSlotMul[base.slot] ?? 1) * f));
+    defRoll = R.vitRoll.defLow + ((R.vitRoll.defHigh - R.vitRoll.defLow) * (f - R.vitRoll.low)) / (R.vitRoll.high - R.vitRoll.low);
+  }
   return {
     uid: newUid(rng),
     baseId: base.id,
@@ -228,7 +240,8 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
     reqLevel,
     reqStr: base.strReq,
     damage: base.damage ? { min: Math.round(base.damage.min * gm), max: Math.round(base.damage.max * gm) } : undefined,
-    defense: base.defense !== undefined ? Math.round(base.defense * gm) : undefined,
+    defense: base.defense !== undefined ? Math.round(base.defense * gm * defRoll) : undefined,
+    reqVit,
     twoHanded: base.twoHanded,
     implicit: base.implicit ? { ...base.implicit } : undefined,
     enhance: 0,

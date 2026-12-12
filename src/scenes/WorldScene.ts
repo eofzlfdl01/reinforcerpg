@@ -1423,6 +1423,11 @@ export class WorldScene extends Phaser.Scene {
     sfx.monsterDeath();
     const c = this.character;
     c.kills++;
+    // 반지 전용: 처치 시 회복
+    if (this.player.alive) {
+      if (this.stats.manaOnKill) this.player.mana = Math.min(this.player.maxMana, this.player.mana + this.stats.manaOnKill);
+      if (this.stats.lifeOnKill) this.player.hp = Math.min(this.player.maxHp, this.player.hp + this.stats.lifeOnKill);
+    }
     const { sx, sy } = m.screenPos();
     this.effects.decal(TEX.bloodDecal(Math.floor(Math.random() * 4)), sx, sy, FEEL.bloodLife, 1.2 * m.data.scale);
     this.effects.bloodBurst(sx, sy - 20, 30);
@@ -1565,6 +1570,8 @@ export class WorldScene extends Phaser.Scene {
       dmg = Math.max(showNumber ? 1 : 0, raw * (1 - Math.min(75, eff) / 100));
     }
     if (this.curseT > 0) dmg *= 1 + this.cursePct / 100;
+    // 목걸이 전용: 받는 피해 감소
+    if (this.stats.dmgReducePct) dmg *= 1 - this.stats.dmgReducePct / 100;
     // 회전베기 변형 옵션: 도는 동안 받는 피해 감소
     if (this.player.channelSkill === 'whirlwind') {
       const g = this.skill('whirlwind')?.p.guardPct ?? 0;
@@ -1918,7 +1925,7 @@ export class WorldScene extends Phaser.Scene {
     }
     c.belt[kind]--;
     const def = POTIONS[kind];
-    const total = def.restore + def.perLevel * c.level;
+    const total = (def.restore + def.perLevel * c.level) * (1 + this.stats.potionBoostPct / 100);
     this.potionEffects.set(kind, { perSec: total / def.duration, t: def.duration });
     sfx.potion();
   }

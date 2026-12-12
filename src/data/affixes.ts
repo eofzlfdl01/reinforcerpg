@@ -15,6 +15,7 @@ export type StatKey =
   | 'resFire' | 'resCold' | 'resLight' | 'resPoison'
   | 'str' | 'dex' | 'int' | 'vit' | 'goldFind'
   | 'lifeSteal' | 'manaSteal' | 'crushing' | 'dmgPct' | 'magicFind'
+  | 'allRes' | 'dmgReduce' | 'manaOnKill' | 'lifeOnKill' | 'potionBoost'
   | 'classSkills' | 'skillLevel' | 'skillMod';
 
 export interface AffixDef {
@@ -37,6 +38,8 @@ export interface AffixDef {
   cls?: ClassId;
   /** 같은 옵션을 여러 부위에 껴도 합계는 여기까지 (스킬 변형 옵션) */
   cap?: number;
+  /** 이 부위에만 붙는 옵션 (장신구 전용 등) */
+  slots?: string[];
 }
 
 /**
@@ -99,6 +102,19 @@ const VARIANTS: AffixDef[] = [
   ...DMG_VARIANT_SKILLS.map(([skill, name]) => ({ ...A(`vDmg_${skill}`, 'skillMod', 'unique', `${name} 피해 +{v}%`, 20, 35, 0, 0, 2), skill, param: 'dmgPct', cap: 70 })),
 ];
 
+/**
+ * 장신구 전용 옵션 (유저 결정): 반지·목걸이에서만 나와서 장신구가 귀하고 거래 가치가 생긴다.
+ * 반지: 마나 회복, 처치 시 마나·체력 회복, 물약 효과 / 목걸이: 모든 저항, 받는 피해 감소
+ */
+const JEWEL_AFFIXES: AffixDef[] = [
+  { ...A('jMpRegen', 'mpRegen', 'common', '마나 회복 +{v}/초', 0.6, 1.5, 0.04, 1, 10), slots: ['ring'] },
+  { ...A('jManaOnKill', 'manaOnKill', 'rare', '처치 시 마나 +{v}', 2, 5, 0.12, 0, 7), slots: ['ring'] },
+  { ...A('jLifeOnKill', 'lifeOnKill', 'rare', '처치 시 체력 +{v}', 4, 9, 0.3, 0, 7), slots: ['ring'] },
+  { ...A('jPotion', 'potionBoost', 'common', '물약 회복량 +{v}%', 10, 25, 0, 0, 6), slots: ['ring', 'amulet'] },
+  { ...A('jAllRes', 'allRes', 'common', '모든 저항 +{v}%', 4, 9, 0.08, 0, 8), slots: ['amulet'] },
+  { ...A('jDmgReduce', 'dmgReduce', 'rare', '받는 피해 -{v}%', 2, 5, 0.04, 0, 5), slots: ['amulet'] },
+];
+
 export const AFFIXES: AffixDef[] = [
   // ── 공통 ──
   A('atkFlat', 'atkFlat', 'common', '공격력 +{v}', 1, 3, 0.35),
@@ -112,7 +128,7 @@ export const AFFIXES: AffixDef[] = [
   A('mpFlat', 'mpFlat', 'common', '마나 +{v}', 5, 10, 0.8),
   A('mpPct', 'mpPct', 'common', '마나 +{v}%', 3, 6, 0.08),
   A('hpRegen', 'hpRegen', 'common', '초당 체력 회복 +{v}', 0.4, 1.0, 0.05, 1),
-  A('mpRegen', 'mpRegen', 'common', '초당 마나 회복 +{v}', 0.3, 0.7, 0.03, 1),
+  { ...A('mpRegen', 'mpRegen', 'common', '초당 마나 회복 +{v}', 0.3, 0.7, 0.03, 1), slots: ['ring'] },
   A('moveSpd', 'moveSpd', 'common', '이동 속도 +{v}%', 3, 7, 0.05, 0, 6),
   A('atkSpd', 'atkSpd', 'common', '공격 속도 +{v}%', 4, 9, 0.08, 0, 7),
   A('resFire', 'resFire', 'common', '화염 저항 +{v}%', 5, 12, 0.25, 0, 5),
@@ -151,6 +167,7 @@ export const AFFIXES: AffixDef[] = [
   { ...A('arrowRainRadius', 'skillMod', 'unique', '화살비 범위 +{v}%', 15, 30, 0, 0, 3), skill: 'arrowRain', param: 'radius' },
   { ...A('boltCount', 'skillMod', 'unique', '파이어볼트 +{v}발', 1, 1.4, 0, 0, 3), skill: 'fireBolt', param: 'count', cap: 2 },
   ...VARIANTS,
+  ...JEWEL_AFFIXES,
 ];
 
 /** 직업 전용 옵션(직업 스킬·스킬 강화·스킬 레벨)이 붙을 때, 이 확률로 줍는 캐릭터 직업 것으로 바꾼다.
