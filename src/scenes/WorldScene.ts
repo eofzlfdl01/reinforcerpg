@@ -855,7 +855,7 @@ export class WorldScene extends Phaser.Scene {
     const { sx, sy } = m.screenPos();
     const top = sy - m.bodyHeight() * 0.7;
     this.effects.damageNumber(sx, top - 10, res.amount, res.crushing ? 'crushing' : kind === 'heavy' ? 'heavy' : 'normal');
-    if (element && element !== 'physical') this.effects.sparkBurst(sx, top + 10, 6);
+    if (element && element !== 'physical') this.effects.elementBurst(sx, top + 10, element, light ? 4 : 8);
     else this.effects.bloodBurst(sx, top + 10, kind === 'heavy' ? 24 : 11);
     if (!element && Math.random() < 0.35) this.effects.decal(TEX.bloodDecal(Math.floor(Math.random() * 4)), sx + (Math.random() - 0.5) * 30, sy + (Math.random() - 0.5) * 12, FEEL.bloodLife, 0.45, 0.8);
     this.effects.sparkBurst(sx, top + 10, kind === 'heavy' ? 10 : 4);
@@ -2349,9 +2349,6 @@ export class WorldScene extends Phaser.Scene {
     this.updateCamera(dt);
     this.drawAim();
     this.checkProximity();
-
-    const sp = this.player.weaponSparkle();
-    if (sp && Math.random() < dt * 6) this.effects.sparkBurst(sp.sx, sp.sy, 1);
 
     // 늑대 울음 (1액트 분위기)
     if (!this.isTown) {

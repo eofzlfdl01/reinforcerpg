@@ -176,13 +176,6 @@ export class Player {
     }
   }
 
-  /** +8 이상 무기의 작은 빛 파티클 위치 (없으면 null) */
-  weaponSparkle(): { sx: number; sy: number } | null {
-    if (this.weaponEnh < 6 || !this.weapon.visible) return null;
-    const len = 46;
-    return { sx: this.weapon.x + Math.sin(this.weapon.rotation) * len * (this.weapon.flipX ? -1 : 1) * 0.5, sy: this.weapon.y - Math.cos(this.weapon.rotation) * len };
-  }
-
   get isChanneling(): boolean {
     return this.state === 'channel';
   }

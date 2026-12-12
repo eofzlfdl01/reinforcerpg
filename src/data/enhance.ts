@@ -41,10 +41,10 @@ export const ENHANCE_COST = { goldBase: 60, goldExp: 1.6, goldPerItemLevel: 0.05
 
 /** 강화 빛 효과 (설계서 10장 강화 빛 효과) */
 export const ENHANCE_GLOW = [
-  // 무기: 외곽선 발광 색, 세기, 맥동, 파티클
-  { from: 4, to: 5, weapon: { color: 0xdde8ff, strength: 2, pulse: false, particles: false }, armorShineEvery: 2.2 },
-  { from: 6, to: 7, weapon: { color: 0x5aa0ff, strength: 4, pulse: false, particles: false }, armorShineEvery: 1.5 },
-  { from: 8, to: 9, weapon: { color: 0xb050ff, strength: 6, pulse: true, particles: true }, armorShineEvery: 1.0 },
+  // 무기: 외곽선 발광 색, 세기, 맥동 (유저 결정: 무기 위로 튀는 빛 알갱이는 없음, 반짝임만)
+  { from: 4, to: 5, weapon: { color: 0xdde8ff, strength: 2, pulse: false }, armorShineEvery: 2.2 },
+  { from: 6, to: 7, weapon: { color: 0x5aa0ff, strength: 4, pulse: false }, armorShineEvery: 1.5 },
+  { from: 8, to: 9, weapon: { color: 0xb050ff, strength: 6, pulse: true }, armorShineEvery: 1.0 },
 ];
 /** +9 는 붉은빛 */
 export const ENHANCE_GLOW_MAX_COLOR = 0xff3050;

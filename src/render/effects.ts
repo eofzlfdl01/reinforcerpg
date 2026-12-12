@@ -7,6 +7,7 @@ import { ISO_UNIT } from './iso';
 import { LAYER } from './layers';
 import { TEX } from './textures';
 import { Settings } from '../game/settings';
+import { FX_TEX } from './fxArt';
 
 const DMG_FONT = 'dmgfont';
 const DMG_CHARS = '0123456789!';
@@ -65,6 +66,8 @@ export class Effects {
   private sparks: Phaser.GameObjects.Particles.ParticleEmitter;
   private dust: Phaser.GameObjects.Particles.ParticleEmitter;
   private gore: Phaser.GameObjects.Particles.ParticleEmitter;
+  /** 원소별 타격 파티클 (불씨·얼음 조각·독 거품·번개 별) */
+  private elem: Record<'fire' | 'cold' | 'poison' | 'light', Phaser.GameObjects.Particles.ParticleEmitter>;
   private decals: { img: Phaser.GameObjects.Image; life: number; maxLife: number }[] = [];
   private decalPool: Phaser.GameObjects.Image[] = [];
   private bolts: { pts: number[]; life: number; color: number }[] = [];
@@ -87,7 +90,7 @@ export class Effects {
       emitting: false,
       lifespan: { min: 120, max: 260 },
       speed: { min: 150, max: 380 },
-      scale: { start: 0.7, end: 0 },
+      scale: { start: 0.45, end: 0 },
       tint: [0xfff2c0, 0xffd080, 0xffffff],
       blendMode: Phaser.BlendModes.ADD,
     });
@@ -112,6 +115,38 @@ export class Effects {
       rotate: { min: 0, max: 360 },
     });
     this.gore.setDepth(LAYER.fog - 9);
+    const add = Phaser.BlendModes.ADD;
+    this.elem = {
+      // 불씨: 위로 피어오르며 사그라듦
+      fire: scene.add.particles(0, 0, FX_TEX.ember, {
+        emitting: false, lifespan: { min: 350, max: 700 }, speed: { min: 30, max: 120 }, angle: { min: 230, max: 310 },
+        gravityY: -160, scale: { start: 0.9, end: 0.1 }, alpha: { start: 1, end: 0 }, tint: [0xffd060, 0xff8020, 0xff4010], blendMode: add,
+      }),
+      // 얼음 조각: 튀어 흩어지며 떨어짐, 돌면서
+      cold: scene.add.particles(0, 0, FX_TEX.shard, {
+        emitting: false, lifespan: { min: 300, max: 600 }, speed: { min: 80, max: 220 }, gravityY: 500,
+        scale: { start: 0.8, end: 0.2 }, rotate: { min: 0, max: 360 }, alpha: { start: 1, end: 0 }, tint: [0xd8f4ff, 0x90d8ff, 0xffffff], blendMode: add,
+      }),
+      // 독 거품: 천천히 떠오름
+      poison: scene.add.particles(0, 0, FX_TEX.bubble, {
+        emitting: false, lifespan: { min: 500, max: 900 }, speed: { min: 20, max: 70 }, angle: { min: 220, max: 320 },
+        gravityY: -60, scale: { start: 0.5, end: 1 }, alpha: { start: 0.9, end: 0 }, tint: [0xa0ff50, 0x70d030, 0xc8ff80], blendMode: add,
+      }),
+      // 번개: 빠르게 튀는 별빛
+      light: scene.add.particles(0, 0, FX_TEX.star, {
+        emitting: false, lifespan: { min: 120, max: 260 }, speed: { min: 160, max: 420 },
+        scale: { start: 0.9, end: 0 }, alpha: { start: 1, end: 0.2 }, tint: [0xffffff, 0xc8e0ff, 0x90b8ff], blendMode: add,
+      }),
+    };
+    for (const e of Object.values(this.elem)) e.setDepth(LAYER.glowOverDark);
+  }
+
+  /** 원소 공격이 맞았을 때 원소에 맞는 파티클 */
+  elementBurst(sx: number, sy: number, element: string, count: number): void {
+    const e = this.elem[element as keyof typeof this.elem];
+    const n = Settings.quality === 'low' ? Math.ceil(count / 2) : count;
+    if (e) e.explode(n, sx, sy);
+    else this.sparks.explode(n, sx, sy);
   }
 
   damageNumber(sx: number, sy: number, amount: number, kind: DamageTextKind): void {
@@ -203,6 +238,15 @@ export class Effects {
     }
     pts.push(x2, y2);
     this.bolts.push({ pts, life: 0.18, color });
+    // 곁가지 1~2개
+    for (let k = 0; k < 1 + Math.floor(Math.random() * 2); k++) {
+      const i = 2 + 2 * Math.floor(Math.random() * (n - 2));
+      const bx = pts[i];
+      const by = pts[i + 1];
+      const ang = Math.atan2(y2 - y1, x2 - x1) + (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.6);
+      const len = 20 + Math.random() * 30;
+      this.bolts.push({ pts: [bx, by, bx + Math.cos(ang) * len * 0.5 + (Math.random() - 0.5) * 8, by + Math.sin(ang) * len * 0.5, bx + Math.cos(ang) * len, by + Math.sin(ang) * len], life: 0.12, color });
+    }
     this.sparks.explode(5, x2, y2);
   }
 
@@ -254,6 +298,11 @@ export class Effects {
         continue;
       }
       const a = b.life / 0.18;
+      bg.lineStyle(14, b.color, 0.12 * a);
+      bg.beginPath();
+      bg.moveTo(b.pts[0], b.pts[1]);
+      for (let k = 2; k < b.pts.length; k += 2) bg.lineTo(b.pts[k], b.pts[k + 1]);
+      bg.strokePath();
       bg.lineStyle(6, b.color, 0.35 * a);
       bg.beginPath();
       bg.moveTo(b.pts[0], b.pts[1]);
