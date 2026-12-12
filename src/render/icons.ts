@@ -94,6 +94,36 @@ function poly(g: Ctx, pts: number[], fill: string, stroke = '#120a08') {
   g.stroke();
 }
 
+/** 날 가장자리: 밝게 벼린 선 + 안쪽 어두운 경사면 */
+function edge(g: Ctx, pts: number[], inward: [number, number]) {
+  g.save();
+  g.lineCap = 'round';
+  g.strokeStyle = 'rgba(0,0,0,0.35)';
+  g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(pts[0] + inward[0], pts[1] + inward[1]);
+  for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i] + inward[0], pts[i + 1] + inward[1]);
+  g.stroke();
+  g.strokeStyle = 'rgba(255,250,240,0.75)';
+  g.lineWidth = 1;
+  g.beginPath();
+  g.moveTo(pts[0], pts[1]);
+  for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
+  g.stroke();
+  g.restore();
+}
+
+/** 금속 머리의 반짝임 점 */
+function glint(g: Ctx, x: number, y: number, r: number) {
+  const gr = g.createRadialGradient(x, y, 0, x, y, r);
+  gr.addColorStop(0, 'rgba(255,255,255,0.8)');
+  gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr;
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.fill();
+}
+
 function highlight(g: Ctx, x1: number, y1: number, x2: number, y2: number) {
   g.strokeStyle = 'rgba(255,255,255,0.45)';
   g.lineWidth = 2;
@@ -194,6 +224,12 @@ function drawItemBody(g: Ctx, baseId: string, grade: string, look = 0) {
         g.stroke();
       }
       highlight(g, 50, 6, 54, 28);
+      if (t === 1) edge(g, [48, 9, 50, 23], [-2, 0]);
+      else if (t === 2) edge(g, [52, 5, 56, 29], [-2, 0]);
+      else if (t === 3) { edge(g, [52, 3, 56, 29], [-2, 0]); edge(g, [10, 3, 6, 29], [2, 0]); }
+      else if (t === 4) edge(g, [58, 1, 62, 35], [-2, 0]);
+      else { edge(g, [60, 1, 62, 39], [-2, 0]); edge(g, [4, 1, 2, 39], [2, 0]); }
+      glint(g, 40, 12, 5);
       break;
     }
     case 'greataxe': {
@@ -204,6 +240,9 @@ function drawItemBody(g: Ctx, baseId: string, grade: string, look = 0) {
       if (t >= 4) poly(g, [30, 2, 32, -4, 34, 2], '#d8cfbf');
       if (t === 5) circle(g, 32, 16, 4, '#ff3020');
       highlight(g, 34 + w - 2, 4, 36 + w - 2, 30);
+      edge(g, [34 + w, 1, 36 + w, 33], [-2.5, 0]);
+      if (t >= 3) edge(g, [30 - w, 1, 28 - w, 33], [2.5, 0]);
+      glint(g, 34 + w * 0.5, 12, 6);
       break;
     }
     case 'sword': {
@@ -223,7 +262,14 @@ function drawItemBody(g: Ctx, baseId: string, grade: string, look = 0) {
         g.stroke();
       } else {
         poly(g, [32, top, 32 + bw / 2, top + 6, 32 + bw / 2, 42, 32 - bw / 2, 42, 32 - bw / 2, top + 6], metal);
-        highlight(g, 31, top + 6, 31, 40);
+        g.strokeStyle = 'rgba(0,0,0,0.4)';
+        g.lineWidth = 1.2;
+        g.beginPath();
+        g.moveTo(32, top + 7);
+        g.lineTo(32, 39);
+        g.stroke();
+        edge(g, [32, top + 1, 32 - bw / 2 + 0.8, top + 6.5, 32 - bw / 2 + 0.8, 41], [0, 0]);
+        highlight(g, 33.2, top + 8, 33.2, 38);
       }
       if (t === 4) {
         g.strokeStyle = '#60a0ff';
@@ -271,6 +317,7 @@ function drawItemBody(g: Ctx, baseId: string, grade: string, look = 0) {
           g.fillRect(31, 16, 3, 3);
         }
       }
+      if (t >= 2) glint(g, 28, 11, 5);
       break;
     }
     case 'maul': {
@@ -282,6 +329,7 @@ function drawItemBody(g: Ctx, baseId: string, grade: string, look = 0) {
       if (t >= 3) for (const x of [32 - w / 2 + 4, 32 + w / 2 - 4]) circle(g, x, 14, 3, '#a08040');
       if (t === 5) circle(g, 32, 14, 5, '#ff4020');
       highlight(g, 32 - w / 2 + 2, 6, 32 + w / 2 - 2, 6);
+      glint(g, 32 - w / 4, 9, 6);
       break;
     }
     case 'shield': {
@@ -854,6 +902,27 @@ function skillBg(g: Ctx, tree: string) {
   g.fillRect(0, 0, SIZE, SIZE);
 }
 
+/** 스킬 아이콘 테두리: 가장자리 어둡게 + 검은 쇠 테 + 위쪽 옅은 빛 */
+function skillFrame(g: Ctx): void {
+  const v = g.createRadialGradient(32, 30, 18, 32, 32, 46);
+  v.addColorStop(0, 'rgba(0,0,0,0)');
+  v.addColorStop(1, 'rgba(0,0,0,0.6)');
+  g.fillStyle = v;
+  g.fillRect(0, 0, SIZE, SIZE);
+  g.strokeStyle = '#0a0706';
+  g.lineWidth = 4;
+  g.strokeRect(2, 2, SIZE - 4, SIZE - 4);
+  const fr = g.createLinearGradient(0, 0, SIZE, SIZE);
+  fr.addColorStop(0, '#6a5a48');
+  fr.addColorStop(0.5, '#2e2620');
+  fr.addColorStop(1, '#4a3e32');
+  g.strokeStyle = fr;
+  g.lineWidth = 2;
+  g.strokeRect(3, 3, SIZE - 6, SIZE - 6);
+  g.fillStyle = 'rgba(255,240,220,0.08)';
+  g.fillRect(5, 5, SIZE - 10, 10);
+}
+
 function stroke(g: Ctx, color: string, width: number, pts: number[]) {
   g.strokeStyle = color;
   g.lineWidth = width;
@@ -1239,7 +1308,10 @@ function drawSkill(g: Ctx, id: LearnableSkillId) {
 }
 
 export function skillIcon(id: LearnableSkillId): HTMLCanvasElement {
-  return make(`skill_${id}`, (g) => drawSkill(g, id));
+  return make(`skill_${id}`, (g) => {
+    drawSkill(g, id);
+    skillFrame(g);
+  });
 }
 
 export function skillIconUrl(id: LearnableSkillId): string {
