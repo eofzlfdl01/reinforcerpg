@@ -2,6 +2,7 @@
 // [ONLINE] 아이템 생성은 서버에서 해야 한다 (복제·조작 방지). uid도 서버가 발급.
 
 import { AFFIXES, AFFIX_TIERS, CLASS_AFFIX_FAVOR, type AffixDef, type StatKey } from '../data/affixes';
+import { ARMOR_COLOR_COUNT, isLookPart, randomDesignCount } from '../data/armorLooks';
 import { GRADE_BASE_MUL, REQUIREMENTS, GRADE_RULES, ITEM_BASES, ITEM_LOOKS, UNIQUE_QUALITY, RARE_PREFIXES, UNIQUE_NAMES, type EquipSlot, type ItemBase, type ItemGrade } from '../data/items';
 import { SET_AFFIX_TIER, SETS, setById } from '../data/sets';
 import type { ClassId } from '../data/classes';
@@ -214,7 +215,8 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
   // 레어 이상은 아이템 레벨에 따라 요구 레벨이 조금 오른다
   const reqLevel = grade === 'normal' ? base.levelReq : Math.max(base.levelReq, Math.floor(itemLevel * 0.8));
 
-  const looks = base.slot === 'amulet' || base.slot === 'ring' ? ITEM_LOOKS.jewel : ITEM_LOOKS.gear;
+  // 방어구(투구·갑옷·장갑·신발)는 디자인 × 색이 무작위 (액트와 상관없이, 유저 결정)
+  const looks = isLookPart(base.slot) ? randomDesignCount(base.slot) * ARMOR_COLOR_COUNT : base.slot === 'amulet' || base.slot === 'ring' ? ITEM_LOOKS.jewel : ITEM_LOOKS.gear;
   let look = randInt(rng, 0, looks - 1);
   if (grade === 'unique' || grade === 'set') {
     let h = 0;

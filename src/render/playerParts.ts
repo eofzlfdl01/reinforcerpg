@@ -6,6 +6,8 @@ import Phaser from 'phaser';
 import { ENHANCE_GLOW, ENHANCE_GLOW_MAX_COLOR } from '../data/enhance';
 import type { ClassId } from '../data/classes';
 import { ellipseP, fillShaded, path, poly } from './bossArt';
+import { drawArmorDesign, uniqueAccent } from './armorArt';
+import type { ArmorLook } from '../data/armorLooks';
 
 export type BodyPart = 'base' | 'boots' | 'armor' | 'gloves' | 'helm';
 export const BODY_PARTS: BodyPart[] = ['base', 'boots', 'armor', 'gloves', 'helm'];
@@ -20,15 +22,6 @@ const SWEEP = 0.45;
 type Ctx = CanvasRenderingContext2D;
 /** 2배 해상도로 그려서 또렷하게 (이미지는 절반 크기로 표시) */
 const RES = 2;
-
-function tri(g: Ctx, a: number, b: number, c: number, d: number, e: number, f: number) {
-  g.beginPath();
-  g.moveTo(a, b);
-  g.lineTo(c, d);
-  g.lineTo(e, f);
-  g.closePath();
-  g.fill();
-}
 
 /** 명암 있는 둥근 사각형 (부위 그림용) */
 function rrP(x: number, y: number, w: number, h: number, r: number): Path2D {
@@ -197,198 +190,49 @@ function drawPart(g: Ctx, part: BodyPart, cls: ClassId): void {
   }
 }
 
-/**
- * 입은 방어구 단계에 따른 겉모습 (유저 결정): 직업 모양은 그대로 두고 재질을 덧칠한다.
- * 1 가죽 → 2 사슬 → 3 판금 → 4 금테 두른 푸른 강철 → 5 악마 금속(가시).
- */
-const MATERIAL = ['', '#7a5432', '#7a7e88', '#9aa4b8', '#34508e', '#6a1420'];
-
-function drawPartTier(g: Ctx, part: BodyPart, cls: ClassId, tier: number): void {
-  if (tier <= 0 || part === 'base') {
+/** 입은 방어구의 디자인으로 그린다 (없으면 직업 기본 모습) */
+function drawPartLook(g: Ctx, part: BodyPart, cls: ClassId, look: ArmorLook | null): void {
+  if (!look || part === 'base') {
     drawPart(g, part, cls);
     return;
   }
-  // 재질 색을 입히되 명암(밝기)은 그대로 살린다: 따로 그려서 'color' 혼합 → 원래 모양으로 잘라 붙임
-  const m = g.getTransform();
-  const tmp = document.createElement('canvas');
-  tmp.width = g.canvas.width;
-  tmp.height = g.canvas.height;
-  const t = tmp.getContext('2d')!;
-  t.setTransform(m);
-  drawPart(t, part, cls);
-  t.globalCompositeOperation = 'color';
-  t.fillStyle = MATERIAL[tier];
-  t.fillRect(0, 0, W, H);
-  t.globalCompositeOperation = 'multiply';
-  t.globalAlpha = tier === 5 ? 0.6 : tier === 4 ? 0.4 : 0.25;
-  t.fillRect(0, 0, W, H);
-  t.globalAlpha = 1;
-  // 모양 틀 (한 장으로 그려서 한 번에 잘라냄)
-  const mask = document.createElement('canvas');
-  mask.width = tmp.width;
-  mask.height = tmp.height;
-  const mg = mask.getContext('2d')!;
-  mg.setTransform(m);
-  drawPart(mg, part, cls);
-  t.setTransform(1, 0, 0, 1, 0, 0);
-  t.globalCompositeOperation = 'destination-in';
-  t.drawImage(mask, 0, 0);
-  g.save();
-  g.setTransform(1, 0, 0, 1, 0, 0);
-  g.drawImage(tmp, 0, 0);
-  g.restore();
-  g.save();
-  g.globalCompositeOperation = 'source-atop';
-  if (tier === 2) {
-    // 사슬 무늬
-    g.fillStyle = 'rgba(30,30,36,0.45)';
-    for (let y = 0; y < H; y += 3) for (let x = (y / 3) % 2 ? 1 : 0; x < W; x += 3) g.fillRect(x, y, 1, 1);
-  }
-  if (tier >= 3) {
-    // 판금 이음새
-    g.strokeStyle = 'rgba(20,20,26,0.5)';
-    g.lineWidth = 1;
-    for (let y = 8; y < H; y += 7) {
-      g.beginPath();
-      g.moveTo(0, y);
-      g.lineTo(W, y);
-      g.stroke();
-    }
-    g.fillStyle = 'rgba(255,255,255,0.25)';
-    g.fillRect(0, 0, W, 3);
-  }
-  if (tier === 4) {
-    // 금테
-    g.strokeStyle = '#e0c060';
-    g.lineWidth = 2;
-    g.strokeRect(1, 1, W - 2, H - 2);
-  }
-  g.restore();
-  tierDetails(g, part, cls, tier);
+  drawArmorDesign(g, part, look);
+  if (look.unique) uniqueAccent(g, part);
 }
 
-/** 단계마다 모양도 달라지게 (유저 피드백: 색만 바뀌어 아쉽다) */
-function tierDetails(g: Ctx, part: BodyPart, cls: ClassId, tier: number): void {
-  const mat = parseInt(MATERIAL[tier].slice(1), 16);
-  const robe = cls === 'mage';
-  if (part === 'armor') {
-    // 3단계부터: 가슴 가운데 능선 + 아래 이음 판
-    if (tier >= 3 && !robe) {
-      g.strokeStyle = 'rgba(255,255,255,0.28)';
-      g.lineWidth = 1;
-      g.beginPath();
-      g.moveTo(24, 28);
-      g.lineTo(24, 44);
-      g.stroke();
-      fillShaded(g, poly([14, 50, 34, 50, 32, 56, 16, 56]), mat, [14, 50, 20, 6], 0.8);
-    }
-    // 어깨 갑주: 단계가 오를수록 크고 겹겹이
-    if (tier >= 2) {
-      const r = 5 + tier * 1.4;
-      for (const x of [10, 38]) {
-        fillShaded(g, ellipseP(x, 27, r, r * 0.7), mat, [x - r, 27 - r, r * 2, r * 1.4], 1);
-        if (tier >= 3) fillShaded(g, ellipseP(x, 30, r * 0.75, r * 0.45), mat, [x - r, 26, r * 1.5, r], 0.8);
-        if (tier >= 4) {
-          g.fillStyle = '#e8c860';
-          for (const dx of [-r * 0.5, 0, r * 0.5]) g.fillRect(x + dx - 0.6, 25, 1.2, 1.2);
-        }
-      }
-    }
-    // 4단계: 금테 장식 + 가슴 문장
-    if (tier === 4) {
-      g.strokeStyle = '#d8b450';
-      g.lineWidth = 1.2;
-      g.beginPath();
-      g.moveTo(13, 29);
-      g.quadraticCurveTo(24, 36, 35, 29);
-      g.stroke();
-      fillShaded(g, poly([24, 34, 28, 38, 24, 43, 20, 38]), 0xd8b450, [20, 34, 8, 9], 0.8);
-    }
-    // 5단계: 해골 문장 + 빛나는 붉은 균열
-    if (tier === 5) {
-      fillShaded(g, ellipseP(24, 36, 4, 4), 0xc8b8a0, [20, 32, 8, 8], 0.8);
-      g.fillStyle = '#100404';
-      g.fillRect(22.2, 35, 1.4, 1.4);
-      g.fillRect(24.6, 35, 1.4, 1.4);
-      g.save();
-      g.shadowColor = '#ff3010';
-      g.shadowBlur = 4;
-      g.strokeStyle = 'rgba(255,70,30,0.9)';
-      g.lineWidth = 0.8;
-      for (const [x0, y0, x1, y1] of [[15, 40, 18, 48], [33, 40, 30, 47], [19, 30, 16, 36]]) {
-        g.beginPath();
-        g.moveTo(x0, y0);
-        g.lineTo((x0 + x1) / 2 + 1, (y0 + y1) / 2);
-        g.lineTo(x1, y1);
-        g.stroke();
-      }
-      g.restore();
-      g.fillStyle = '#1a0808';
-      tri(g, 6, 26, -1, 14, 12, 22);
-      tri(g, 42, 26, 49, 14, 36, 22);
-      tri(g, 10, 24, 6, 12, 14, 21);
-      tri(g, 38, 24, 42, 12, 34, 21);
-    }
-  } else if (part === 'helm') {
-    // 3단계: 코가리개 / 4단계: 볏 장식 / 5단계: 큰 뿔 + 빛나는 눈
-    if (tier >= 3 && cls !== 'mage' && cls !== 'archer') {
-      g.fillStyle = shadeHex(mat, -0.2);
-      g.fillRect(23, 11, 2, 9);
-    }
-    if (tier === 4) {
-      fillShaded(g, poly([20, 6, 28, 6, 26, -4, 22, -4]), 0x5a1818, [20, -4, 8, 10], 0.8);
-      g.fillStyle = '#d8b450';
-      g.fillRect(17, 8, 14, 1.2);
-    }
-    if (tier === 5) {
-      g.fillStyle = '#1a0808';
-      tri(g, 16, 10, 6, -6, 20, 7);
-      tri(g, 32, 10, 42, -6, 28, 7);
-      g.save();
-      g.shadowColor = '#ff2010';
-      g.shadowBlur = 5;
-      g.fillStyle = '#ff4020';
-      g.fillRect(19.5, 15.2, 2, 1.3);
-      g.fillRect(26.5, 15.2, 2, 1.3);
-      g.restore();
-    }
-  } else if (part === 'gloves') {
-    if (tier >= 3) {
-      g.fillStyle = 'rgba(255,255,255,0.3)';
-      for (const x of [4, 38]) for (let i = 0; i < 3; i++) g.fillRect(x + i * 2.6, 46, 1.4, 1.2);
-    }
-    if (tier === 5) {
-      g.fillStyle = '#1a0808';
-      tri(g, 4, 42, 0, 34, 8, 42);
-      tri(g, 44, 42, 48, 34, 40, 42);
-    }
-  } else if (part === 'boots') {
-    if (tier >= 3) {
-      fillShaded(g, ellipseP(18, 64, 5, 2.5), mat, [13, 61, 10, 5], 0.8);
-      fillShaded(g, ellipseP(30, 64, 5, 2.5), mat, [25, 61, 10, 5], 0.8);
-    }
-    if (tier === 5) {
-      g.fillStyle = '#1a0808';
-      tri(g, 12, 70, 8, 66, 14, 67);
-      tri(g, 36, 70, 40, 66, 34, 67);
-    }
-  }
+function lookId(look: ArmorLook | null): string {
+  return look ? `${look.design}_${look.color}${look.unique ? 'u' : ''}` : '';
 }
 
-function shadeHex(hex: number, amt: number): string {
-  const t = amt < 0 ? 0 : 255;
-  const k = Math.abs(amt);
-  const ch = (v: number) => Math.round(v + (t - v) * k);
-  return `rgb(${ch((hex >> 16) & 255)},${ch((hex >> 8) & 255)},${ch(hex & 255)})`;
+/** 몸 전체 그림 (장비 화면 초상화용, 2배 해상도) */
+export function bodyCanvas(cls: ClassId, looks: Partial<Record<ArmorPart, ArmorLook | null>>): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = W * RES;
+  c.height = H * RES;
+  const g = c.getContext('2d')!;
+  g.scale(RES, RES);
+  for (const part of BODY_PARTS) drawPartLook(g, part, cls, part === 'base' ? null : looks[part] ?? null);
+  return c;
+}
+
+/** 한 부위만 (초상화 강화 빛 층용) */
+export function partCanvas(cls: ClassId, part: ArmorPart, look: ArmorLook | null): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = W * RES;
+  c.height = H * RES;
+  const g = c.getContext('2d')!;
+  g.scale(RES, RES);
+  drawPartLook(g, part, cls, look);
+  return c;
 }
 
 /** 부위·단계별 텍스처 + 빛 스침 프레임 (필요할 때 한 번만 만든다) */
-export function partKey(cls: ClassId, part: BodyPart, tier = 0): string {
-  return tier > 0 && part !== 'base' ? `pl_${cls}_${part}_t${tier}` : `pl_${cls}_${part}`;
+export function partKey(cls: ClassId, part: BodyPart, look: ArmorLook | null = null): string {
+  return look && part !== 'base' ? `pl_${cls}_${part}_d${lookId(look)}` : `pl_${cls}_${part}`;
 }
 
-function registerPart(scene: Phaser.Scene, cls: ClassId, part: BodyPart, tier: number): void {
-  const key = partKey(cls, part, tier);
+function registerPart(scene: Phaser.Scene, cls: ClassId, part: BodyPart, look: ArmorLook | null): void {
+  const key = partKey(cls, part, look);
   if (scene.textures.exists(key)) return;
   {
     const c = document.createElement('canvas');
@@ -396,7 +240,7 @@ function registerPart(scene: Phaser.Scene, cls: ClassId, part: BodyPart, tier: n
     c.height = H * RES;
     const cg = c.getContext('2d')!;
     cg.scale(RES, RES);
-    drawPartTier(cg, part, cls, tier);
+    drawPartLook(cg, part, cls, look);
     scene.textures.addCanvas(key, c);
     if (part === 'base') return;
     // 빛 띠 프레임: 부위 모양 안에서만 보이는 비스듬한 흰 띠
@@ -410,7 +254,7 @@ function registerPart(scene: Phaser.Scene, cls: ClassId, part: BodyPart, tier: n
       tmp.height = H * RES;
       const tg = tmp.getContext('2d')!;
       tg.scale(RES, RES);
-      drawPartTier(tg, part, cls, tier);
+      drawPartLook(tg, part, cls, look);
       tg.globalCompositeOperation = 'source-in';
       const t = f / (SHINE_FRAMES - 1);
       const cx = -20 + t * (W + 40);
@@ -428,7 +272,7 @@ function registerPart(scene: Phaser.Scene, cls: ClassId, part: BodyPart, tier: n
 }
 
 export function registerPlayerParts(scene: Phaser.Scene, cls: ClassId): void {
-  for (const part of BODY_PARTS) registerPart(scene, cls, part, 0);
+  for (const part of BODY_PARTS) registerPart(scene, cls, part, null);
 }
 
 /** 강화 단계 → 빛 색과 간격 */
@@ -472,12 +316,12 @@ export class PlayerBody {
     this.container = scene.add.container(0, 0, list);
   }
 
-  /** 입은 방어구 단계(0 = 없음, 1~5)에 맞게 부위 그림을 바꾼다 */
-  setLook(tiers: Record<ArmorPart, number>): void {
+  /** 입은 방어구 디자인(없으면 null = 직업 기본 모습)에 맞게 부위 그림을 바꾼다 */
+  setLook(looks: Partial<Record<ArmorPart, ArmorLook | null>>): void {
     for (const p of Object.keys(this.shines) as ArmorPart[]) {
-      const t = Math.max(0, Math.min(5, tiers[p] ?? 0));
-      registerPart(this.scene, this.cls, p, t);
-      const key = partKey(this.cls, p, t);
+      const look = looks[p] ?? null;
+      registerPart(this.scene, this.cls, p, look);
+      const key = partKey(this.cls, p, look);
       this.parts[p].setTexture(key);
       this.shines[p].setTexture(`${key}_shine`, '0');
     }

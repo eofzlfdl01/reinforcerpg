@@ -2,6 +2,9 @@
 // 나중에 아이콘 이미지 에셋으로 바꿀 때는 이 파일의 함수가 이미지 주소를 돌려주게 하면 된다.
 
 import { SKILLS, type LearnableSkillId } from '../data/skills';
+import { armorLookOf, isLookPart, type LookPart } from '../data/armorLooks';
+import { armorIconCanvas } from './armorArt';
+import { bodyCanvas, partCanvas } from './playerParts';
 import { CLASSES, type ClassId } from '../data/classes';
 import { ENHANCE_GLOW, ENHANCE_GLOW_MAX_COLOR } from '../data/enhance';
 import type { Item } from '../core/items';
@@ -565,15 +568,30 @@ function decorate(g: Ctx, kind: string, look: number, grade: string) {
   void grade;
 }
 
-export function itemIcon(item: Pick<Item, 'baseId'> & { grade?: string; look?: number }): HTMLCanvasElement {
+type IconItem = Pick<Item, 'baseId'> & { grade?: string; look?: number; setId?: string };
+
+/** 방어구 부위면 그 부위 이름 */
+function lookPartOf(baseId: string): LookPart | null {
+  const kind = baseId.replace(/\d+$/, '');
+  return isLookPart(kind) ? kind : null;
+}
+
+export function itemIcon(item: IconItem): HTMLCanvasElement {
   const grade = item.grade ?? 'normal';
   const look = item.look ?? 0;
+  const part = lookPartOf(item.baseId);
+  if (part) {
+    return make(`item_${item.baseId}_${grade}_${look}_${item.setId ?? ''}`, (g) => {
+      g.drawImage(armorIconCanvas(part, armorLookOf(item, part)!), 0, 0);
+      gradeTrim(g, grade);
+    });
+  }
   return make(`item_${item.baseId}_${grade}_${look}`, (g) => drawItem(g, item.baseId, grade, look));
 }
 
-export function itemIconUrl(item: Pick<Item, 'baseId'> & { grade?: string; look?: number }): string {
+export function itemIconUrl(item: IconItem): string {
   const grade = item.grade ?? 'normal';
-  return url(`item_${item.baseId}_${grade}_${item.look ?? 0}`, itemIcon(item));
+  return url(`item_${item.baseId}_${grade}_${item.look ?? 0}_${item.setId ?? ''}`, itemIcon(item));
 }
 
 /** 게임 화면에서 손에 드는 무기 그림 (아이콘과 같은 모양) */
@@ -596,6 +614,15 @@ function glowCss(enh: number): string {
 
 /** 초상화 속 무기 위치·크기 (본 그림과 빛 층이 같이 쓴다) */
 const WPN = { x: 136, y: 150, rot1: -0.38, rot2: -0.55 };
+/** 초상화 속 몸 위치 (부위 좌표 48×76 을 s배) */
+const BODY = (() => {
+  const s = 2.9;
+  return { s, x: 90 - 24 * s, y: 232 - 75 * s, w: 48 * s, h: 76 * s };
+})();
+
+function portraitLooks(eq: Record<string, Item | null>) {
+  return { helm: armorLookOf(eq.helm, 'helm'), armor: armorLookOf(eq.armor, 'armor'), gloves: armorLookOf(eq.gloves, 'gloves'), boots: armorLookOf(eq.boots, 'boots') };
+}
 const wpnScale = (twoH: boolean) => (twoH ? 2.75 : 2.5);
 
 interface GlowLayer {
@@ -629,7 +656,7 @@ function silhouette(src: HTMLCanvasElement, color: string): HTMLCanvasElement {
 }
 
 /** 방어구 강화 빛 층: +4 이상 부위만 그 색으로 (없으면 null) */
-function armorGlow(eq: Record<string, Item | null>): GlowLayer | null {
+function armorGlow(eq: Record<string, Item | null>, cls: ClassId): GlowLayer | null {
   const enh = (k: string) => eq[k]?.enhance ?? 0;
   const parts = {
     helm: enh('helm'),
@@ -640,46 +667,19 @@ function armorGlow(eq: Record<string, Item | null>): GlowLayer | null {
   };
   const top = Math.max(...Object.values(parts));
   if (top < 4) return null;
-  const key = 'a' + Object.values(parts).join(',') + '|' + (eq.offhand?.baseId ?? '') + ':' + (eq.offhand?.look ?? 0);
+  const key = 'a' + cls + Object.values(parts).join(',') + '|' + (['helm', 'armor', 'gloves', 'boots'] as const).map((k) => `${eq[k]?.look ?? '-'}${eq[k]?.setId ?? ''}${eq[k]?.grade ?? ''}`).join(',') + '|' + (eq.offhand?.baseId ?? '') + ':' + (eq.offhand?.look ?? 0);
   if (glowCache.has(key)) return glowCache.get(key)!;
   const [c, g] = newCanvas();
-  const shape = (k: keyof typeof parts, draw: () => void) => {
+  const looks = portraitLooks(eq);
+  for (const k of ['boots', 'armor', 'gloves', 'helm'] as const) {
     const col = glowCss(parts[k]);
-    if (!col) return;
+    if (!col) continue;
     g.save();
-    g.fillStyle = col;
     g.shadowColor = col;
     g.shadowBlur = 4 + parts[k] * 0.5;
-    draw();
+    g.drawImage(silhouette(partCanvas(cls, k, looks[k]), col), BODY.x, BODY.y, BODY.w, BODY.h);
     g.restore();
-  };
-  const rect = (x: number, y: number, w: number, h: number) => g.fillRect(x, y, w, h);
-  const circ = (x: number, y: number, r: number) => {
-    g.beginPath();
-    g.arc(x, y, r, 0, Math.PI * 2);
-    g.fill();
-  };
-  const pts = (p: number[]) => {
-    g.beginPath();
-    g.moveTo(p[0], p[1]);
-    for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]);
-    g.closePath();
-    g.fill();
-  };
-  shape('boots', () => {
-    rect(62, 194, 26, 30);
-    rect(92, 194, 26, 30);
-  });
-  shape('armor', () => {
-    pts([56, 72, 124, 72, 120, 156, 60, 156]);
-    circ(54, 78, 16);
-    circ(126, 78, 16);
-  });
-  shape('gloves', () => {
-    rect(34, 124, 18, 18);
-    rect(128, 124, 18, 18);
-  });
-  shape('helm', () => pts([68, 58, 70, 34, 80, 26, 100, 26, 110, 34, 112, 58]));
+  }
   if (eq.offhand && parts.offhand >= 4) {
     const col = glowCss(parts.offhand);
     const icon = document.createElement('canvas');
@@ -762,12 +762,12 @@ function glowLayers(layer: GlowLayer | null, kind: 'arm' | 'wpn'): string {
 
 /** 초상화 + 강화 반짝임 (HTML). 방어구 빛은 은은하게, 무기 빛은 진하게 */
 export function portraitHtml(eq: Record<string, Item | null>, cls: ClassId, extraClass = ''): string {
-  return `<div class="pwrap ${extraClass}"><img class="pbase" src="${portraitUrl(eq, cls)}" alt="">${glowLayers(armorGlow(eq), 'arm')}${glowLayers(weaponGlow(eq, cls), 'wpn')}</div>`;
+  return `<div class="pwrap ${extraClass}"><img class="pbase" src="${portraitUrl(eq, cls)}" alt="">${glowLayers(armorGlow(eq, cls), 'arm')}${glowLayers(weaponGlow(eq, cls), 'wpn')}</div>`;
 }
 
 export function portraitUrl(eq: Record<string, Item | null>, cls: ClassId = 'berserker'): string {
   const key = cls + '#' + ['weapon', 'offhand', 'helm', 'armor', 'gloves', 'belt', 'boots']
-    .map((k) => `${eq[k]?.baseId ?? '-'}:${eq[k]?.look ?? 0}:${eq[k]?.enhance ?? 0}`)
+    .map((k) => `${eq[k]?.baseId ?? '-'}:${eq[k]?.look ?? 0}:${eq[k]?.enhance ?? 0}:${eq[k]?.grade ?? ''}:${eq[k]?.setId ?? ''}`)
     .join('|');
   const hit = portraitCache.get(key);
   if (hit) return hit;
@@ -790,79 +790,14 @@ export function portraitUrl(eq: Record<string, Item | null>, cls: ClassId = 'ber
   g.ellipse(90, 226, 50, 10, 0, 0, Math.PI * 2);
   g.fill();
 
-  const tier = (k: string) => (eq[k] ? tierOf(eq[k]!.baseId) : 0);
-  const skin = '#b89a80';
-  const leg = eq.boots ? (tier('boots') === 1 ? LEATHER[1] : METAL[tier('boots')]) : '#2a2018';
-  // 다리
-  g.fillStyle = '#1c1714';
-  g.fillRect(66, 150, 18, 60);
-  g.fillRect(96, 150, 18, 60);
-  g.fillStyle = leg;
-  g.fillRect(62, 194, 26, 30);
-  g.fillRect(92, 194, 26, 30);
-  // 몸통
-  const at = tier('armor');
-  const baseTorso = cls === 'paladin' ? '#8a909e' : cls === 'mage' ? '#3a2050' : cls === 'archer' ? '#4a5a30' : '#5a2f22';
-  const torso = at === 0 ? baseTorso : at === 1 ? LEATHER[1] : at === 5 ? '#3a1414' : METAL[at];
-  poly(g, [56, 72, 124, 72, 120, 156, 60, 156], torso);
-  if (at >= 2) {
-    g.strokeStyle = 'rgba(0,0,0,0.45)';
-    g.lineWidth = 2;
-    for (let y = 92; y < 154; y += 12) {
-      g.beginPath();
-      g.moveTo(62, y);
-      g.lineTo(118, y);
-      g.stroke();
-    }
-  }
+  // 몸: 게임 화면과 같은 부위 그림 (입은 방어구 디자인 그대로)
+  g.drawImage(bodyCanvas(cls, portraitLooks(eq)), BODY.x, BODY.y, BODY.w, BODY.h);
   // 허리띠
-  g.fillStyle = eq.belt ? LEATHER[tier('belt')] : '#3d1f17';
-  g.fillRect(58, 140, 64, 12);
-  g.fillStyle = eq.belt && tier('belt') >= 3 ? '#c0a060' : '#8c6a3a';
-  g.fillRect(84, 138, 12, 16);
-  // 어깨
-  const sh = at >= 3 ? METAL[at] : '#4b3f33';
-  circle(g, 54, 78, 16, sh);
-  circle(g, 126, 78, 16, sh);
-  if (at >= 4) {
-    poly(g, [46, 66, 40, 48, 56, 62], '#d8cfbf');
-    poly(g, [134, 66, 140, 48, 124, 62], '#d8cfbf');
-  }
-  // 팔 + 장갑
-  const gl = eq.gloves ? (tier('gloves') === 1 ? LEATHER[1] : METAL[tier('gloves')]) : skin;
-  g.fillStyle = skin;
-  g.fillRect(36, 84, 14, 44);
-  g.fillRect(130, 84, 14, 44);
-  g.fillStyle = gl;
-  g.fillRect(34, 124, 18, 18);
-  g.fillRect(128, 124, 18, 18);
-  // 머리 + 투구
-  circle(g, 90, 50, 20, skin);
-  const ht = tier('helm');
-  if (ht === 0) {
-    if (cls === 'mage') poly(g, [66, 62, 90, 0, 114, 62], '#2a1640');
-    else if (cls === 'archer') poly(g, [66, 60, 70, 34, 90, 24, 110, 34, 114, 60], '#3a4a26');
-    else if (cls === 'paladin') {
-      poly(g, [68, 58, 70, 34, 80, 26, 100, 26, 110, 34, 112, 58], '#b0b4c0');
-      g.fillStyle = '#120a08';
-      g.fillRect(76, 44, 28, 4);
-    } else {
-      g.fillStyle = '#2a1a10';
-      g.fillRect(70, 30, 40, 12);
-    }
-    if (cls === 'mage' || cls === 'archer') {
-      circle(g, 90, 50, 14, cls === 'mage' ? '#100818' : '#1a1a14');
-      if (cls === 'archer') circle(g, 90, 54, 10, skin);
-    }
-  } else {
-    const hc = ht === 1 ? LEATHER[1] : ht === 5 ? '#3a1414' : METAL[ht];
-    poly(g, [68, 58, 70, 34, 80, 26, 100, 26, 110, 34, 112, 58], hc);
-    g.fillStyle = '#120a08';
-    g.fillRect(78, 46, 24, 5);
-    if (ht >= 3) {
-      poly(g, [70, 36, 54, 10, 78, 30], '#d8cfbf');
-      poly(g, [110, 36, 126, 10, 102, 30], '#d8cfbf');
-    }
+  if (eq.belt) {
+    g.fillStyle = LEATHER[tierOf(eq.belt.baseId)];
+    g.fillRect(BODY.x + 11 * BODY.s, BODY.y + 46 * BODY.s, 26 * BODY.s, 4 * BODY.s);
+    g.fillStyle = tierOf(eq.belt.baseId) >= 3 ? '#c0a060' : '#8c6a3a';
+    g.fillRect(BODY.x + 21.5 * BODY.s, BODY.y + 45.5 * BODY.s, 5 * BODY.s, 5 * BODY.s);
   }
   // 강화 빛 (무기)
   const we = eq.weapon?.enhance ?? 0;

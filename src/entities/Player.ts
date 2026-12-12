@@ -15,6 +15,7 @@ import { depthOf, isoX, isoY, screenDirToWorld, worldDirToScreen } from '../rend
 import { LAYER } from '../render/layers';
 import { TEX } from '../render/textures';
 import { PlayerBody, type ArmorPart } from '../render/playerParts';
+import type { ArmorLook } from '../data/armorLooks';
 import type { ClassId } from '../data/classes';
 
 export type MeleeId = 'basicAttack' | LearnableSkillId;
@@ -133,8 +134,8 @@ export class Player {
   }
 
   /** 입은 방어구 단계에 따라 몸 그림을 바꾼다 */
-  setArmorLook(tiers: Record<ArmorPart, number>): void {
-    this.body.setLook(tiers);
+  setArmorLook(looks: Partial<Record<ArmorPart, ArmorLook | null>>): void {
+    this.body.setLook(looks);
   }
 
   /**

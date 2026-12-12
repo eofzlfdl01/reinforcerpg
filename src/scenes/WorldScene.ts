@@ -2,6 +2,7 @@
 // 계산(피해, 드랍, 경험치, 스탯, 스킬 수치, 강화)은 src/core/ 에, 수치는 src/data/ 에 있다.
 
 import Phaser from 'phaser';
+import { armorLookOf } from '../data/armorLooks';
 import { FOOTSTEP_BY_THEME, FOOTSTEP_INTERVAL } from '../data/audio';
 import { music } from '../audio/music';
 import { sfx } from '../audio/sfx';
@@ -522,7 +523,7 @@ export class WorldScene extends Phaser.Scene {
     // 장비가 바뀌면 강화 빛 효과 갱신
     const eq = this.character.equipment;
     const armorEnh = (['armor', 'helm', 'gloves', 'boots', 'belt', 'offhand'] as const).map((k) => eq[k]?.enhance ?? 0).join(',');
-    const armorIds = (['helm', 'armor', 'gloves', 'boots'] as const).map((k) => eq[k]?.baseId ?? '-').join(',');
+    const armorIds = (['helm', 'armor', 'gloves', 'boots'] as const).map((k) => `${eq[k]?.uid ?? '-'}:${eq[k]?.look ?? 0}`).join(',');
     const key = `${eq.weapon?.uid ?? ''}:${eq.weapon?.enhance ?? 0}:${armorEnh}:${eq.offhand?.uid ?? ''}:${eq.offhand?.enhance ?? 0}:${armorIds}`;
     if (key !== this.equipKey) {
       this.equipKey = key;
@@ -542,8 +543,8 @@ export class WorldScene extends Phaser.Scene {
       const twoH = eq.weapon ? !!eq.weapon.twoHanded : this.character.className === 'mage' || this.character.className === 'archer';
       this.player.setGear(wKey, twoH, sKey);
       // 입은 방어구 단계 → 몸 그림
-      const tierOf = (it: Item | null) => (it ? Number(/(\d)$/.exec(it.baseId)?.[1] ?? 1) : 0);
-      this.player.setArmorLook({ helm: tierOf(eq.helm), armor: tierOf(eq.armor), gloves: tierOf(eq.gloves), boots: tierOf(eq.boots) });
+      // 입은 방어구 디자인 → 몸 그림 (무작위 디자인, 세트는 세트 디자인)
+      this.player.setArmorLook({ helm: armorLookOf(eq.helm, 'helm'), armor: armorLookOf(eq.armor, 'armor'), gloves: armorLookOf(eq.gloves, 'gloves'), boots: armorLookOf(eq.boots, 'boots') });
       // 부위별 강화 빛 (허리띠는 갑옷 부위로 함께 표시)
       this.player.setEnhanceVisuals(
         eq.weapon?.enhance ?? 0,
