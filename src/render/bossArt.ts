@@ -4,9 +4,9 @@
 
 import Phaser from 'phaser';
 
-type Ctx = CanvasRenderingContext2D;
+export type Ctx = CanvasRenderingContext2D;
 
-function canvasTex(scene: Phaser.Scene, key: string, w: number, h: number, draw: (c: Ctx, w: number, h: number) => void): void {
+export function canvasTex(scene: Phaser.Scene, key: string, w: number, h: number, draw: (c: Ctx, w: number, h: number) => void): void {
   if (scene.textures.exists(key)) scene.textures.remove(key);
   const tex = scene.textures.createCanvas(key, w, h);
   if (!tex) return;
@@ -18,7 +18,7 @@ function canvasTex(scene: Phaser.Scene, key: string, w: number, h: number, draw:
 }
 
 /** 색 밝기 조절 (amt: -1 ~ 1) */
-function shade(hex: number, amt: number): string {
+export function shade(hex: number, amt: number): string {
   let r = (hex >> 16) & 255;
   let g = (hex >> 8) & 255;
   let b = hex & 255;
@@ -30,10 +30,10 @@ function shade(hex: number, amt: number): string {
   return `rgb(${r},${g},${b})`;
 }
 
-const OUTLINE = 'rgba(8,4,4,0.9)';
+export const OUTLINE = 'rgba(8,4,4,0.9)';
 
 /** 왼쪽 위에서 빛이 드는 명암으로 채우고 어두운 윤곽선 */
-function fillShaded(c: Ctx, p: Path2D, color: number, box: [number, number, number, number], outline = 2): void {
+export function fillShaded(c: Ctx, p: Path2D, color: number, box: [number, number, number, number], outline = 2): void {
   const [x, y, w, h] = box;
   const gr = c.createRadialGradient(x + w * 0.3, y + h * 0.25, Math.max(w, h) * 0.05, x + w * 0.45, y + h * 0.5, Math.max(w, h) * 0.75);
   gr.addColorStop(0, shade(color, 0.28));
@@ -49,7 +49,7 @@ function fillShaded(c: Ctx, p: Path2D, color: number, box: [number, number, numb
 }
 
 /** 빛나는 점 (눈, 보석, 불씨) */
-function glow(c: Ctx, x: number, y: number, r: number, color: string, blur = 10): void {
+export function glow(c: Ctx, x: number, y: number, r: number, color: string, blur = 10): void {
   c.save();
   c.shadowColor = color;
   c.shadowBlur = blur;
@@ -64,17 +64,17 @@ function glow(c: Ctx, x: number, y: number, r: number, color: string, blur = 10)
   c.restore();
 }
 
-function path(build: (p: Path2D) => void): Path2D {
+export function path(build: (p: Path2D) => void): Path2D {
   const p = new Path2D();
   build(p);
   return p;
 }
 
-function ellipseP(cx: number, cy: number, rx: number, ry: number, rot = 0): Path2D {
+export function ellipseP(cx: number, cy: number, rx: number, ry: number, rot = 0): Path2D {
   return path((p) => p.ellipse(cx, cy, rx, ry, rot, 0, Math.PI * 2));
 }
 
-function poly(pts: number[]): Path2D {
+export function poly(pts: number[]): Path2D {
   return path((p) => {
     p.moveTo(pts[0], pts[1]);
     for (let i = 2; i < pts.length; i += 2) p.lineTo(pts[i], pts[i + 1]);
@@ -83,7 +83,7 @@ function poly(pts: number[]): Path2D {
 }
 
 /** 굵은 선 (팔다리·무기 자루) */
-function limb(c: Ctx, pts: number[], width: number, color: number): void {
+export function limb(c: Ctx, pts: number[], width: number, color: number): void {
   c.save();
   c.strokeStyle = OUTLINE;
   c.lineWidth = width + 3;
@@ -101,7 +101,7 @@ function limb(c: Ctx, pts: number[], width: number, color: number): void {
 }
 
 /** 너덜너덜한 천 아래단 */
-function tatteredRobe(cx: number, top: number, bottom: number, halfTop: number, halfBottom: number, teeth = 7): Path2D {
+export function tatteredRobe(cx: number, top: number, bottom: number, halfTop: number, halfBottom: number, teeth = 7): Path2D {
   return path((p) => {
     p.moveTo(cx - halfTop, top);
     p.lineTo(cx + halfTop, top);
@@ -890,7 +890,7 @@ function iceHeart(scene: Phaser.Scene) {
 // ─────────────────────────────── 5장 지옥 ───────────────────────────────
 
 /** 용암처럼 갈라진 틈 (빛남) */
-function lavaCracks(c: Ctx, lines: number[][]): void {
+export function lavaCracks(c: Ctx, lines: number[][]): void {
   c.save();
   c.shadowColor = '#ff6010';
   c.shadowBlur = 8;

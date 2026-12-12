@@ -3,6 +3,8 @@
 
 import Phaser from 'phaser';
 import { makeBossArt } from './bossArt';
+import { makeMonsterArt } from './monsterArt';
+import { MONSTER_ART, type SkinId } from '../data/monsters';
 import { ISO } from '../data/display';
 import { THEMES, type ThemeId } from '../data/themes';
 
@@ -862,6 +864,7 @@ export function generateAllTextures(scene: Phaser.Scene): void {
   makeAct1(scene);
   makeActs(scene);
   makeBossArt(scene);
+  makeMonsterArt(scene, [...new Set(Object.values(MONSTER_ART).map((v) => v!.join('|')))].map((k) => k.split('|') as [string, SkinId]));
 }
 
 /** 1액트 몬스터·마을·시설 */
