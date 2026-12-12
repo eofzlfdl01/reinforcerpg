@@ -99,7 +99,7 @@ const A = (
 
 const VARIANTS: AffixDef[] = [
   ...VARIANT_LIST.map(([id, skill, param, text, min, max, cap]) => ({ ...A(id, 'skillMod', 'unique', text, min, max, 0, Math.abs(min) < 1 ? 2 : 0, 2), skill, param, cap })),
-  ...DMG_VARIANT_SKILLS.map(([skill, name]) => ({ ...A(`vDmg_${skill}`, 'skillMod', 'unique', `${name} 피해 +{v}%`, 20, 35, 0, 0, 2), skill, param: 'dmgPct', cap: 70 })),
+  ...DMG_VARIANT_SKILLS.map(([skill, name]) => ({ ...A(`vDmg_${skill}`, 'skillMod', 'unique', `${name} 피해 +{v}%`, 15, 25, 0, 0, 2), skill, param: 'dmgPct', cap: 45 })),
 ];
 
 /**

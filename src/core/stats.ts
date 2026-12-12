@@ -55,6 +55,8 @@ export interface DerivedStats {
   lifeStealPct: number;
   manaStealPct: number;
   resist: { fire: number; cold: number; light: number; poison: number };
+  /** 지팡이 마법 공격력 (평균 × 강화): 1당 마법 스킬 피해 +1% */
+  staffPower: number;
   /** 받는 피해 감소 % (목걸이 전용, 최대 30) */
   dmgReducePct: number;
   /** 처치 시 마나·체력 (반지 전용) */
@@ -122,9 +124,17 @@ function magEnhancePct(c: Character): number {
   const w = c.equipment.weapon;
   const o = c.equipment.offhand;
   let pct = 0;
-  if (w && w.implicit?.stat === 'magFlat') pct += (enhanceMul(w.enhance) - 1) * 100;
+  // 지팡이 강화는 이제 지팡이 마법 공격력(staffPower)에 곱해진다. 오브 강화만 마법 피해 %
   if (o && o.implicit?.stat === 'magPct') pct += (enhanceMul(o.enhance) - 1) * 50;
+  void w;
   return Math.round(pct);
+}
+
+/** 지팡이 마법 공격력: 지팡이 피해 평균 × 강화 배율 */
+export function staffPower(c: Character): number {
+  const w = c.equipment.weapon;
+  if (!w || w.implicit?.stat !== 'magFlat' || !w.damage) return 0;
+  return Math.round(((w.damage.min + w.damage.max) / 2) * enhanceMul(w.enhance));
 }
 
 export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats {
@@ -178,6 +188,7 @@ export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats
     magStatPct: int * E.intMagicPct,
     physOptionPct: g('atkPct') + g('dmgPct') + buffs.dmgPct,
     magOptionPct: g('magPct') + g('dmgPct') + buffs.dmgPct + (buffs.magPct ?? 0) + magEnhancePct(c),
+    staffPower: staffPower(c),
     attacksPerSec: C.attacksPerSec * (1 + atkSpdPct / 100),
     atkSpdPct,
     moveSpeed: PLAYER_BASE.moveSpeed * (1 + (g('moveSpd') + buffs.moveSpdPct - heavyMovePct) / 100),

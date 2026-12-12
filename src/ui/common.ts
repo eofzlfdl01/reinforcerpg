@@ -79,7 +79,10 @@ export function tooltip(item: Item, c: Character, s: DerivedStats, title = ''): 
     <div class="tt-name" style="color:${g.color}">${esc(item.name)}${item.enhance ? ` <span class="enhtxt">+${item.enhance}</span>` : ''}</div>
     <div class="tt-sub">${g.name} ${item.twoHanded ? '양손 ' : ''}${SLOT_NAMES[item.slot]} · 아이템 레벨 ${item.itemLevel}${item.quality !== undefined ? ` · <span class="${item.quality >= UNIQUE_QUALITY.perfectFrom ? 'q-perfect' : ''}">${item.quality >= UNIQUE_QUALITY.perfectFrom ? '★' : ''}품질 ${Math.round(item.quality * 100)}%</span>` : ''}</div></div></div>`);
   const mul = enhanceMul(item.enhance);
-  if (item.damage) {
+  if (item.damage && item.implicit?.stat === 'magFlat') {
+    const avg = Math.round(((item.damage.min + item.damage.max) / 2) * mul);
+    lines.push(`<div class="big">마법 공격력 ${Math.round(item.damage.min * mul)} ~ ${Math.round(item.damage.max * mul)} <span class="dim">(마법 스킬 피해 +${avg}%)</span></div>`);
+  } else if (item.damage) {
     lines.push(`<div class="big">피해 ${Math.round(item.damage.min * mul)} ~ ${Math.round(item.damage.max * mul)}${item.enhance ? ` <span class="dim">(기본 ${item.damage.min}~${item.damage.max})</span>` : ''}</div>`);
   }
   if (item.defense) {

@@ -42,6 +42,8 @@ export interface DropContext {
   magicFindPct?: number;
   /** 줍는 캐릭터 직업 (직업 옵션이 그쪽으로 조금 더) */
   playerClass?: ClassId;
+  /** 줍는 캐릭터가 배운 스킬 (유니크 스킬 옵션이 그쪽으로 조금 더) */
+  playerSkills?: string[];
   goldFindPct?: number;
   /** 드랍률 배율 (균열 2배 등) */
   itemRateMul?: number;
@@ -68,12 +70,12 @@ export function rollMonsterDrops(ctx: DropContext, rng: Rng): DropResult[] {
   const penalty = levelPenaltyMul(ctx.playerLevel, ctx.monsterLevel);
   if (chance(rng, DROPS.gold.chance)) out.push({ kind: 'gold', amount: goldAmount(ctx, rng) });
   if (chance(rng, DROPS.itemChance * penalty * (ctx.itemRateMul ?? 1))) {
-    out.push({ kind: 'item', item: generateItem(ctx.monsterLevel, rollGrade(rng, ctx.magicFindPct, ctx.rareMul, ctx.uniqueMul), rng, undefined, ctx.playerClass) });
+    out.push({ kind: 'item', item: generateItem(ctx.monsterLevel, rollGrade(rng, ctx.magicFindPct, ctx.rareMul, ctx.uniqueMul), rng, undefined, ctx.playerClass, ctx.playerSkills) });
   }
   if (ctx.guaranteedRare) {
     let g = rollGrade(rng, ctx.magicFindPct, 3 * (ctx.rareMul ?? 1), 3 * (ctx.uniqueMul ?? 1));
     if (g === 'normal') g = 'rare';
-    out.push({ kind: 'item', item: generateItem(ctx.monsterLevel, g, rng, undefined, ctx.playerClass) });
+    out.push({ kind: 'item', item: generateItem(ctx.monsterLevel, g, rng, undefined, ctx.playerClass, ctx.playerSkills) });
   }
   if (ctx.protectChance && chance(rng, ctx.protectChance)) out.push({ kind: 'protect', count: 1 });
   if (chance(rng, DROPS.stoneChance * penalty * (ctx.stoneRateMul ?? 1))) out.push({ kind: 'stone', count: 1 });
@@ -89,7 +91,7 @@ function rollRankDrops(ctx: DropContext, rank: Exclude<MonsterRank, 'normal'>, r
   const out: DropResult[] = [{ kind: 'gold', amount: goldAmount(ctx, rng, r.goldMul) }];
   const n = Math.max(1, Math.round(randInt(rng, r.items.min, r.items.max) * penalty * (ctx.itemRateMul ?? 1)));
   for (let i = 0; i < n; i++) {
-    out.push({ kind: 'item', item: generateItem(ctx.monsterLevel, rollGrade(rng, ctx.magicFindPct, r.rareMul * (ctx.rareMul ?? 1), r.uniqueMul * (ctx.uniqueMul ?? 1)), rng, undefined, ctx.playerClass) });
+    out.push({ kind: 'item', item: generateItem(ctx.monsterLevel, rollGrade(rng, ctx.magicFindPct, r.rareMul * (ctx.rareMul ?? 1), r.uniqueMul * (ctx.uniqueMul ?? 1)), rng, undefined, ctx.playerClass, ctx.playerSkills) });
   }
   const stones = Math.max(rank === 'boss' ? 1 : 0, Math.round(randInt(rng, r.stones.min, r.stones.max) * penalty * (ctx.stoneRateMul ?? 1)));
   for (let i = 0; i < stones; i++) out.push({ kind: 'stone', count: 1 });

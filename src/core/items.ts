@@ -3,7 +3,7 @@
 
 import { AFFIXES, AFFIX_TIERS, CLASS_AFFIX_FAVOR, type AffixDef, type StatKey } from '../data/affixes';
 import { GRADE_BASE_MUL, REQUIREMENTS, GRADE_RULES, ITEM_BASES, ITEM_LOOKS, UNIQUE_QUALITY, RARE_PREFIXES, UNIQUE_NAMES, type EquipSlot, type ItemBase, type ItemGrade } from '../data/items';
-import { SETS, setById } from '../data/sets';
+import { SET_AFFIX_TIER, SETS, setById } from '../data/sets';
 import type { ClassId } from '../data/classes';
 import { LEARNABLE_SKILLS, SKILLS, type LearnableSkillId } from '../data/skills';
 import { pick, randInt, randRange, weightedPick, type Rng } from './rng';
@@ -145,11 +145,18 @@ function affixClass(d: AffixDef): ClassId | null {
 }
 
 /** favorCls: 줍는 캐릭터 직업 (직업 전용 옵션이 그쪽으로 조금 더 붙음) */
-export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot?: EquipSlot, favorCls?: ClassId): Item {
+/** favorSkills: 줍는 캐릭터가 배운 스킬 (유니크 스킬 옵션이 이쪽으로 조금 더) */
+export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot?: EquipSlot, favorCls?: ClassId, favorSkills?: string[]): Item {
   const favor = (d: AffixDef, used: Set<string>, pool: AffixDef[]): AffixDef => {
     const dc = affixClass(d);
     if (!favorCls || !dc || dc === favorCls || rng.next() >= CLASS_AFFIX_FAVOR) return d;
     const alt = pool.filter((x) => x.stat === d.stat && affixClass(x) === favorCls && !used.has(x.id));
+    return alt.length ? pickWeighted(alt, rng) : d;
+  };
+  /** 스킬 강화·변형 옵션이면 50% 확률로 내가 배운 스킬의 것으로 */
+  const favorLearned = (d: AffixDef, used: Set<string>, pool: AffixDef[]): AffixDef => {
+    if (d.stat !== 'skillMod' || !favorSkills?.length || (d.skill && favorSkills.includes(d.skill)) || rng.next() >= 0.5) return d;
+    const alt = pool.filter((x) => x.stat === 'skillMod' && x.skill && favorSkills.includes(x.skill) && !used.has(x.id));
     return alt.length ? pickWeighted(alt, rng) : d;
   };
   // 세트: 세트와 부위를 먼저 고른다 (슬롯이 정해져 있으면 그 슬롯의 세트 부위만)
@@ -169,8 +176,9 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
   // 유니크는 전용 옵션을 최소 1개 보장
   if (grade === 'unique') {
     const uniq = candidates.filter((d) => d.pool === 'unique');
-    const d = favor(pickWeighted(uniq, rng), used, uniq);
-    affixes.push(rollAffix(d, itemLevel, rng, undefined, favorCls));
+    const d = favorLearned(favor(pickWeighted(uniq, rng), used, uniq), used, uniq);
+    // 유니크 전용 옵션은 최소 Ⅱ단계
+    affixes.push(rollAffix(d, itemLevel, rng, Math.max(2, Number(weightedPick(rng, AFFIX_TIERS.dropWeights as Record<string, number>))), favorCls));
     used.add(d.id);
   }
   // 스킬 관련 옵션(스킬 레벨·직업 스킬·스킬 강화·변형)은 아이템당 1개까지 (유저 결정)
@@ -180,7 +188,7 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
   const fixed = setPiece ? setById(setPiece.setId)?.pieces.find((p) => p.name === setPiece!.name)?.affixes : undefined;
   if (fixed) {
     affixes.length = 0;
-    for (const id of fixed) affixes.push(rollAffix(affixDef(id), itemLevel, rng, undefined, favorCls));
+    for (const id of fixed) affixes.push(rollAffix(affixDef(id), itemLevel, rng, SET_AFFIX_TIER, favorCls));
   }
   while (!fixed && affixes.length < count) {
     const left = candidates.filter((d) => !used.has(d.id) && !(skillTaken && isSkillAff(d)));

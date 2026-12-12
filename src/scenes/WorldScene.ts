@@ -1034,7 +1034,8 @@ export class WorldScene extends Phaser.Scene {
     }
     if (spec.magMax) {
       // 마법: 방어 무시, 강타 없음 (설계서 5장)
-      amount += (randRange(this.rng, spec.magMin ?? 0, spec.magMax) + s.magFlat) * (1 + (s.magStatPct + s.magOptionPct) / 100);
+      // 마법: 스킬 피해 × (1 + 지팡이 마법 공격력%) + 마법 공격력 옵션, 그다음 지능·마법 피해 %
+      amount += (randRange(this.rng, spec.magMin ?? 0, spec.magMax) * (1 + s.staffPower / 100) + s.magFlat) * (1 + (s.magStatPct + s.magOptionPct) / 100);
     }
     if (spec.bossMul && this.isStrong(m)) amount *= spec.bossMul;
     this.dealDamage(m, Math.max(1, Math.round(amount)), crushing, spec.knock ?? 'basic', normalize(m.x - from.x, m.y - from.y), spec.stun ?? 0, spec.weaponMul ? undefined : spec.element, true);
@@ -1478,6 +1479,7 @@ export class WorldScene extends Phaser.Scene {
         rank: m.rank,
         magicFindPct: this.stats.magicFindPct,
         playerClass: c.className,
+        playerSkills: Object.keys(c.skills),
         goldFindPct: this.stats.goldFindPct,
         rareMul: DIFFICULTY[c.difficulty].rareMul,
         uniqueMul: DIFFICULTY[c.difficulty].uniqueMul,

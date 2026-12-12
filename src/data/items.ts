@@ -32,7 +32,7 @@ export const REQUIREMENTS = {
 export const ITEM_LOOKS = { gear: 3, jewel: 5 };
 
 /** 등급별 기본 피해·방어력 배율 (유니크·세트는 기본부터 강하게) */
-export const GRADE_BASE_MUL: Record<ItemGrade, number> = { normal: 1, rare: 1, unique: 1.2, set: 1.12 };
+export const GRADE_BASE_MUL: Record<ItemGrade, number> = { normal: 1, rare: 1, unique: 1.3, set: 1.15 };
 
 export const UNIQUE_QUALITY = { min: 0.7, max: 1.3, curve: 2, perfectFrom: 0.95 };
 
@@ -47,7 +47,7 @@ export const GRADES: Record<ItemGrade, { name: string; color: string; colorNum: 
 export const GRADE_RULES: Record<ItemGrade, { options: { min: number; max: number }; refines: number }> = {
   normal: { options: { min: 0, max: 1 }, refines: 1 },
   rare: { options: { min: 2, max: 4 }, refines: 2 },
-  unique: { options: { min: 4, max: 5 }, refines: 3 },
+  unique: { options: { min: 5, max: 6 }, refines: 3 },
   set: { options: { min: 3, max: 4 }, refines: 3 },
 };
 
@@ -154,11 +154,12 @@ export const ITEM_BASES: ItemBase[] = [
   bow('bow4', '뼈 활', 30, 26, 54, 48),
   bow('bow5', '악마의 활', 42, 38, 80, 64),
   // 지팡이 (마법공격력이 붙어 있음)
-  staff('staff1', '참나무 지팡이', 1, 2, 6, 3),
-  staff('staff2', '해골 지팡이', 8, 4, 10, 8),
-  staff('staff3', '룬 지팡이', 18, 6, 14, 16),
-  staff('staff4', '별의 지팡이', 30, 9, 20, 28),
-  staff('staff5', '공허의 지팡이', 42, 12, 28, 42),
+  // 지팡이 피해 = 마법 공격력: 평균 1당 마법 스킬 피해 +1% (강화 배율이 곱해짐). 유저 결정: 마법사도 무기 단계·강화로 성장
+  staff('staff1', '참나무 지팡이', 1, 4, 10, 3),
+  staff('staff2', '해골 지팡이', 8, 10, 20, 8),
+  staff('staff3', '룬 지팡이', 18, 18, 36, 16),
+  staff('staff4', '별의 지팡이', 30, 30, 58, 28),
+  staff('staff5', '공허의 지팡이', 42, 45, 95, 42),
   // 구슬 (마법사 보조)
   offImp('orb1', '흐린 구슬', 1, 'magPct', 8, '마법공격력 +8%'),
   offImp('orb2', '수정 구슬', 8, 'magPct', 15, '마법공격력 +15%'),

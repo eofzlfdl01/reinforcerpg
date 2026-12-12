@@ -303,6 +303,8 @@ MONSTERS.egg = {
 };
 
 const BOSS_TUNING: Record<MonsterId, Partial<MonsterData>> = {
+  // 균열의 군주: 엔드 콘텐츠지만 시뮬레이션에서 거의 못 잡아서 하향 (체력 4000 → 2400, 피해 -25%)
+  riftLord: { hp: 2400, damage: { min: 22, max: 34 } },
   // 1장 숲 — 입문
   butcher: { hp: 360, damage: { min: 10, max: 16 }, patterns: [{ id: 'charge', weight: 3 }, { id: 'pull', weight: 3 }, { id: 'slam', weight: 2 }] },
   wolfLord: { hp: 300, damage: { min: 8, max: 13 }, patterns: [{ id: 'leapAt', weight: 3 }, { id: 'summon', weight: 3 }, { id: 'slam', weight: 1 }] },
