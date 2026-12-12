@@ -17,7 +17,7 @@ import { ENHANCE_STONE, GRADES, type ItemGrade } from '../data/items';
 import { BOSS_PATTERNS, MONSTERS, type BossPatternId, type Element, type MonsterId } from '../data/monsters';
 import { INVENTORY, PLAYER_BASE } from '../data/player';
 import { AUTO_POTION, POTIONS, type PotionKind } from '../data/potions';
-import { BASIC_ATTACK, SKILLS, SKILL_BALANCE, type LearnableSkillId } from '../data/skills';
+import { BASIC_ATTACK, SKILLS, SKILL_BALANCE, isToggleSkill, type LearnableSkillId } from '../data/skills';
 import { CLASSES, RANGED_BASIC } from '../data/classes';
 import { SPAWN } from '../data/spawn';
 import { actProgress, addExp, addToInventory, expPenaltyMul, levelUp, wpKey, type Character } from '../core/character';
@@ -955,7 +955,10 @@ export class WorldScene extends Phaser.Scene {
     if (!v) return;
     const p = this.player;
     const { sx, sy } = p.screenPos();
-    if (SKILLS[id].cls === 'mage' || SKILLS[id].cls === 'archer') sfx.cast(SKILLS[id].element ?? 'light');
+    if (isToggleSkill(id)) {
+      if (this.buffs.has(id) || this.aura === id) sfx.buffOff();
+      else sfx.buffOn();
+    } else if (SKILLS[id].cls === 'mage' || SKILLS[id].cls === 'archer') sfx.cast(SKILLS[id].element ?? 'light');
     else sfx.shout();
     switch (id) {
       case 'thornsAura':

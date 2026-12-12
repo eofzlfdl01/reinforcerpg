@@ -88,6 +88,25 @@ export const SFX_FILES: Record<string, string[]> = {
   castPoison: ['creature_slime_01.ogg', 'creature_slime_02.ogg'],
   hellAmb: ['troll_idle.ogg#0.95-3.5', 'troll_idle.ogg#4-5.8', 'troll_idle.ogg#6.9-8.45', 'troll_idle.ogg#8.75-12.2', 'troll_idle.ogg#14.1-16.4', 'troll_idle.ogg#16.9-18.75', 'roar_06.ogg'],
   bossDeath: ['roar_05.ogg', 'troll_roar.ogg#7-8.8'],
+  /** 버프·오라 켜기 (어둡고 낮게) */
+  buff: ['spell_02.ogg', 'magic1.ogg'],
+};
+
+/**
+ * 어두운 톤 (유저 피드백: 효과음이 너무 밝고 높다)
+ * - filePitch: 소리 파일 기본 재생 속도 (1 미만 = 낮고 무겁게)
+ * - synthPitch: 코드로 만든 소리의 음높이 배수
+ * - lowpassHz: 전체 효과음에서 이 주파수 위의 높은 소리를 깎는다 (작을수록 둔하고 어둡게)
+ */
+export const SFX_TONE = { filePitch: 0.85, synthPitch: 0.6, lowpassHz: 3200 };
+/** 소리별 재생 속도 (특히 밝게 들리는 것들은 더 낮게). 없으면 filePitch */
+export const SFX_PITCH: Record<string, number> = {
+  click: 0.65, menuOpen: 0.8, menuClose: 0.8, scroll: 0.8, equip: 0.8,
+  levelUp: 0.55, learn: 0.55, denied: 0.7,
+  enhanceSuccess: 0.55, enhanceFail: 0.6, enhanceDestroy: 0.7,
+  stone: 0.55, rareBig: 0.5, waypoint: 0.65, portal: 0.65, shout: 0.6, buff: 0.6,
+  gold: 0.8, pickup: 0.8, castLight: 0.8, castCold: 0.85,
+  footGrass: 0.95, footSnow: 0.95, footStone: 0.95, footSand: 0.95,
 };
 
 /** 소리 파일 볼륨 배수 (코드 소리 볼륨 × 이 값) */

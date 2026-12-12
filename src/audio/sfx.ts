@@ -1,7 +1,7 @@
 // 효과음: 소리 파일(data/audio.ts SFX_FILES)이 있으면 그걸 틀고, 없으면 Web Audio로 합성한다.
 // 브라우저는 첫 터치 전에는 소리를 막으므로 unlock()을 첫 터치에서 호출한다.
 
-import { AUDIO, SFX_FILES, SFX_FILE_VOLUME } from '../data/audio';
+import { AUDIO, SFX_FILES, SFX_FILE_VOLUME, SFX_PITCH, SFX_TONE } from '../data/audio';
 import { Settings, onSettingsChange } from '../game/settings';
 
 type SfxName = keyof Omit<typeof AUDIO, 'master'>;
@@ -52,7 +52,7 @@ class Sfx {
     const src = this.ctx.createBufferSource();
     const pick = list[Math.floor(Math.random() * list.length)];
     src.buffer = pick.buf;
-    src.playbackRate.value = rate * (0.94 + Math.random() * 0.12);
+    src.playbackRate.value = rate * (SFX_PITCH[name] ?? SFX_TONE.filePitch) * (0.94 + Math.random() * 0.12);
     const g = this.ctx.createGain();
     g.gain.value = vol * SFX_FILE_VOLUME;
     src.connect(g);
@@ -76,7 +76,13 @@ class Sfx {
       onSettingsChange(() => {
         if (this.master) this.master.gain.value = AUDIO.master * Settings.sfx;
       });
-      this.master.connect(this.ctx.destination);
+      // 높은 소리를 깎아 전체 톤을 어둡게
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = SFX_TONE.lowpassHz;
+      lp.Q.value = 0.5;
+      this.master.connect(lp);
+      lp.connect(this.ctx.destination);
       const len = this.ctx.sampleRate * 0.5;
       this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
       const data = this.noise.getChannelData(0);
@@ -109,8 +115,8 @@ class Sfx {
     const t = this.ctx!.currentTime + delay;
     const o = this.ctx!.createOscillator();
     o.type = type;
-    o.frequency.setValueAtTime(f0, t);
-    o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + attack + decay);
+    o.frequency.setValueAtTime(f0 * SFX_TONE.synthPitch, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(1, f1 * SFX_TONE.synthPitch), t + attack + decay);
     o.connect(this.env(vol, attack, decay, t));
     o.start(t);
     o.stop(t + attack + decay + 0.05);
@@ -223,7 +229,8 @@ class Sfx {
     if (!this.gate('levelUp', 300)) return;
     const v = this.vol('levelUp');
     this.file('levelUp', v);
-    [523, 659, 784, 1047].forEach((f, i) => this.tone('triangle', f, f, v, 0.01, 0.5, i * 0.09));
+    // 단조 화음 (어둡게)
+    [440, 523, 659, 880].forEach((f, i) => this.tone('triangle', f, f, v * 0.8, 0.01, 0.6, i * 0.1));
   }
 
   shout(): void {
@@ -341,7 +348,9 @@ class Sfx {
   enhanceSuccess(): void {
     const v = this.vol('enhance');
     this.file('enhanceSuccess', v * 0.6);
-    [1047, 1319, 1568, 2093].forEach((f, i) => this.tone('sine', f, f, v, 0.005, 1.0, i * 0.07));
+    // 낮게 울리는 단조 종소리
+    [262, 311, 392, 523].forEach((f, i) => this.tone('sine', f, f, v * 0.9, 0.005, 1.4, i * 0.06));
+    this.tone('triangle', 131, 130, v * 0.5, 0.01, 1.6);
   }
 
   /** 강화 실패: 금 가는 소리 */
@@ -412,6 +421,21 @@ class Sfx {
     if (!this.gate('bossDeath', 1500)) return;
     this.file('bossDeath', this.vol('bossRoar'), 0.55);
     this.rareDrop(true);
+  }
+
+  /** 버프·오라 켜기: 낮게 부풀어 오르는 소리 */
+  buffOn(): void {
+    if (!this.gate('buff', 150)) return;
+    const v = this.vol('shout');
+    this.file('buff', v * 0.8);
+    this.tone('sawtooth', 110, 220, v * 0.25, 0.25, 0.5);
+  }
+
+  /** 버프·오라 끄기: 낮게 가라앉는 소리 */
+  buffOff(): void {
+    if (!this.gate('buff', 150)) return;
+    const v = this.vol('shout');
+    this.tone('sine', 260, 90, v * 0.5, 0.02, 0.4);
   }
 
   /** 활 쏘기 */
