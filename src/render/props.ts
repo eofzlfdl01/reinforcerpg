@@ -7,9 +7,13 @@ import { isoX, isoY } from './iso';
 import { LAYER } from './layers';
 import { TEX } from './textures';
 import { THEMES, type ThemeId } from '../data/themes';
+import { ART_SHEETS, THEME_ART } from '../data/art';
 
 interface Placed {
   key: string;
+  /** 그림 파일(스프라이트 시트)의 프레임 */
+  frame?: number;
+  originX?: number;
   sx: number;
   sy: number;
   scale: number;
@@ -33,7 +37,26 @@ export class PropRenderer {
 
   constructor(private scene: Phaser.Scene, props: MapProp[], decor: MapDecor[], theme: ThemeId = 'forest') {
     const th = THEMES[theme];
+    const art = THEME_ART[theme];
+    // 자리마다 늘 같은 그림이 나오게 (좌표로 정하는 난수)
+    const hash = (x: number, y: number, k: number) => {
+      const h = Math.sin(x * 12.9898 + y * 78.233 + k * 37.719) * 43758.5453;
+      return h - Math.floor(h);
+    };
+    const useArt = (sheetIds: string[], p: MapProp): boolean => {
+      const ids = sheetIds.filter((id) => scene.textures.exists(ART_SHEETS[id]?.key));
+      if (!ids.length) return false;
+      const a = ART_SHEETS[ids[Math.floor(hash(p.x, p.y, 1) * ids.length)]];
+      const frame = a.frames[Math.floor(hash(p.x, p.y, 2) * a.frames.length)];
+      const sx = isoX(p.x, p.y);
+      const sy = isoY(p.x, p.y);
+      this.add({ key: a.key, frame, originX: a.pivotX / a.frameW, originY: a.pivotY / a.frameH, sx, sy, scale: a.scale * (0.9 + hash(p.x, p.y, 3) * 0.2), depth: sy, flipX: false, alpha: 1, tint: a.tint });
+      return true;
+    };
     for (const p of props) {
+      if (art?.deadTree && p.kind === 'deadTree' && useArt(art.deadTree, p)) continue;
+      if (art?.tree && p.kind === 'tree' && useArt(art.tree, p)) continue;
+      if (art?.scatter && (p.kind === 'rock' || p.kind === 'stump') && hash(p.x, p.y, 4) < art.scatter.chance && useArt(art.scatter.sheets, p)) continue;
       let tint: number | undefined;
       let key: string;
       let originY = 0.95;
@@ -157,9 +180,9 @@ export class PropRenderer {
       const p = this.items[i];
       const img = this.pool.pop() ?? this.scene.add.image(0, 0, p.key);
       img
-        .setTexture(p.key)
+        .setTexture(p.key, p.frame)
         .setPosition(p.sx, p.sy)
-        .setOrigin(0.5, p.originY)
+        .setOrigin(p.originX ?? 0.5, p.originY)
         .setScale(p.scale)
         .setFlipX(p.flipX)
         .setAlpha(p.alpha)
