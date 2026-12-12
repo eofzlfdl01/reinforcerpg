@@ -286,7 +286,7 @@ export class TownPanel {
     return `${head}
       <div class="kv"><span>+${item.enhance + 1} 성공 확률</span><span class="up">${Math.round(step.success * 100)}%</span></div>
       <div class="kv"><span>실패하면</span><span class="${step.destroyOnFail ? 'bad' : ''}">${failText}</span></div>
-      <div class="kv"><span>비용</span><span><img class="inl" src="${miscIconUrl('stone')}">${cost.stones} · ${cost.gold} 골드</span></div>
+      <div class="kv"><span>비용</span><span>${cost.stones ? `<img class="inl" src="${miscIconUrl('stone')}">${cost.stones} · ` : ''}${cost.gold} 골드</span></div>
       ${risk ? `<label class="chk"><input type="checkbox" data-a="protect" ${this.useProtect ? 'checked' : ''} ${c.protectScrolls ? '' : 'disabled'}> 보호 주문서 사용 (파괴만 막음 · 보유 ${c.protectScrolls})</label>` : ''}
       <div class="btns" style="justify-content:center"><button class="main big" data-a="enhance" ${enough ? '' : 'disabled'}>강화하기</button></div>
       ${enough ? '' : '<div class="bad small" style="text-align:center">재료가 부족해요</div>'}`;
@@ -306,12 +306,12 @@ export class TownPanel {
     const enough = !!cost && c.stones >= cost.stones && c.gold >= cost.gold;
     const sel = this.affixSel >= 0 ? item.affixes[this.affixSel] : null;
     const chanceTxt = sel
-      ? `${AFFIX_TIERS.names[sel.tier]} → ${AFFIX_TIERS.names[sel.tier + 1] ?? ''} 성공 확률 <b>${Math.round(refineChance(sel.tier) * 100)}%</b> · 실패하면 재료만 들고 횟수는 그대로`
-      : '단계별 성공 확률: Ⅰ→Ⅱ 90% · Ⅱ→Ⅲ 70% · Ⅲ→Ⅳ 50% · Ⅳ→Ⅴ 30%';
+      ? `${AFFIX_TIERS.names[sel.tier]} → ${AFFIX_TIERS.names[sel.tier + 1] ?? ''} 성공 확률 <b>${Math.round(refineChance(sel.tier) * 100)}%</b> · 성공·실패 관계없이 횟수 1 소모`
+      : `성공 확률 ${Math.round(refineChance(1) * 100)}% (+1단계) · 성공·실패 관계없이 횟수 1 소모`;
     return `${head}
       <div class="h2">강화할 옵션 고르기</div><div class="affixlist">${list}</div>
       <div class="dim small">${chanceTxt}</div>
-      ${cost ? `<div class="kv"><span>비용</span><span><img class="inl" src="${miscIconUrl('stone')}">${cost.stones} · ${cost.gold} 골드</span></div>` : ''}
+      ${cost ? `<div class="kv"><span>비용</span><span>${cost.stones ? `<img class="inl" src="${miscIconUrl('stone')}">${cost.stones} · ` : ''}${cost.gold} 골드</span></div>` : ''}
       <div class="btns" style="justify-content:center"><button class="main big" data-a="refine" ${enough && this.affixSel >= 0 ? '' : 'disabled'}>재련하기</button></div>`;
   }
 
@@ -451,7 +451,7 @@ export class TownPanel {
     if (outcome === 'fail') {
       sfx.enhanceFail();
       forge?.classList.add('fail');
-      msg = '<div class="result bad">재련 실패 (재료만 소모, 재련 횟수는 그대로)</div>';
+      msg = '<div class="result bad">재련 실패 (횟수 1 소모)</div>';
     } else {
       sfx.enhanceSuccess();
       forge?.classList.add('success');
