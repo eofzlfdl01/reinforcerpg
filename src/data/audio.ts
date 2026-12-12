@@ -106,6 +106,8 @@ export const SFX_FILES: Record<string, string[]> = {
  * - lowpassHz: 전체 효과음에서 이 주파수 위의 높은 소리를 깎는다 (작을수록 둔하고 어둡게)
  */
 export const SFX_TONE = { filePitch: 0.85, synthPitch: 0.6, lowpassHz: 3200 };
+/** 대장간(강화·재련) 소리만 고음을 더 깎는 주파수 (작을수록 둔하고 낮게) */
+export const FORGE_LOWPASS = 1400;
 /** 소리별 재생 속도 (특히 밝게 들리는 것들은 더 낮게). 없으면 filePitch */
 export const SFX_PITCH: Record<string, number> = {
   menuOpen: 0.8, menuClose: 0.8, scroll: 0.8, equip: 0.8,
@@ -113,7 +115,7 @@ export const SFX_PITCH: Record<string, number> = {
   enhanceSuccess: 0.45, enhanceFail: 0.5, enhanceDestroy: 0.5,
   stone: 0.55, rareBig: 0.5, waypoint: 0.5, portal: 0.55, shout: 0.75, buff: 0.6,
   teleport: 0.5, monsterCast: 0.7, click: 0.9,
-  hammer: 0.9, anvilRing: 0.85,
+  hammer: 0.65, anvilRing: 0.6,
   gold: 0.8, pickup: 0.8, castLight: 0.8, castCold: 0.85,
   footGrass: 0.95, footSnow: 0.95, footStone: 0.95, footSand: 0.95,
 };

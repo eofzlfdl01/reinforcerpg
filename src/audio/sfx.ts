@@ -1,7 +1,7 @@
 // 효과음: 소리 파일(data/audio.ts SFX_FILES)이 있으면 그걸 틀고, 없으면 Web Audio로 합성한다.
 // 브라우저는 첫 터치 전에는 소리를 막으므로 unlock()을 첫 터치에서 호출한다.
 
-import { AUDIO, SFX_FILES, SFX_FILE_VOLUME, SFX_PITCH, SFX_TONE } from '../data/audio';
+import { AUDIO, FORGE_LOWPASS, SFX_FILES, SFX_FILE_VOLUME, SFX_PITCH, SFX_TONE } from '../data/audio';
 import { Settings, onSettingsChange } from '../game/settings';
 
 type SfxName = keyof Omit<typeof AUDIO, 'master'>;
@@ -46,18 +46,42 @@ class Sfx {
   }
 
   /** 소리 파일 틀기. 파일이 없으면 false (→ 합성 소리) */
-  private file(name: string, vol: number, rate = 1): boolean {
+  /**
+   * 소리 파일 틀기. 파일이 없으면 false (→ 합성 소리)
+   * lowpassHz: 이 소리만 고음을 더 깎는다 (대장간 소리 등)
+   */
+  private file(name: string, vol: number, rate = 1, lowpassHz = 0): boolean {
     const list = this.buffers.get(name);
     if (!list?.length || !this.ctx || !this.master) return false;
-    const src = this.ctx.createBufferSource();
+    const ctx = this.ctx;
+    const src = ctx.createBufferSource();
     const pick = list[Math.floor(Math.random() * list.length)];
     src.buffer = pick.buf;
-    src.playbackRate.value = rate * (SFX_PITCH[name] ?? SFX_TONE.filePitch) * (0.94 + Math.random() * 0.12);
-    const g = this.ctx.createGain();
-    g.gain.value = vol * SFX_FILE_VOLUME;
-    src.connect(g);
+    const pr = rate * (SFX_PITCH[name] ?? SFX_TONE.filePitch) * (0.96 + Math.random() * 0.08);
+    src.playbackRate.value = pr;
+    const g = ctx.createGain();
+    const gain = Math.min(1, vol * SFX_FILE_VOLUME);
+    g.gain.value = gain;
+    let out: AudioNode = src;
+    if (lowpassHz > 0) {
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = lowpassHz;
+      f.Q.value = 0.6;
+      src.connect(f);
+      out = f;
+    }
+    out.connect(g);
     g.connect(this.master);
-    src.start(0, pick.off, pick.dur);
+    const now = ctx.currentTime;
+    src.start(now, pick.off, pick.dur);
+    // 긴 파일의 일부만 틀 때 끝을 부드럽게 줄여서 '틱' 하고 끊기지 않게
+    if (pick.dur !== undefined) {
+      const real = pick.dur / pr;
+      const fade = Math.min(0.08, real * 0.3);
+      g.gain.setValueAtTime(gain, now + real - fade);
+      g.gain.linearRampToValueAtTime(0.0001, now + real);
+    }
     return true;
   }
 
@@ -82,7 +106,15 @@ class Sfx {
       lp.frequency.value = SFX_TONE.lowpassHz;
       lp.Q.value = 0.5;
       this.master.connect(lp);
-      lp.connect(this.ctx.destination);
+      // 여러 소리가 겹쳐 소리가 깨지지(찢어지지) 않게 마지막에 압축기
+      const comp = this.ctx.createDynamicsCompressor();
+      comp.threshold.value = -12;
+      comp.knee.value = 8;
+      comp.ratio.value = 10;
+      comp.attack.value = 0.003;
+      comp.release.value = 0.2;
+      lp.connect(comp);
+      comp.connect(this.ctx.destination);
       const len = this.ctx.sampleRate * 0.5;
       this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
       const data = this.noise.getChannelData(0);
@@ -338,33 +370,35 @@ class Sfx {
   /** 강화 망치질: 실제 모루 녹음 + 낮은 쿵 */
   hammer(): void {
     const v = this.vol('hammer');
-    if (!this.file('hammer', v * 1.2)) this.noiseBurst('lowpass', 1200, 1, v * 0.6, 0.002, 0.2, 300);
-    this.tone('sine', 110, 45, v * 0.5, 0.002, 0.22);
+    // 모루 녹음(낮게, 고음 깎음) + 묵직한 타격 몸통 + 낮은 쿵
+    if (!this.file('hammer', v * 0.6, 1, FORGE_LOWPASS)) this.noiseBurst('lowpass', 900, 1, v * 0.5, 0.002, 0.2, 200);
+    this.file('heavyHit', v * 0.45, 0.6, FORGE_LOWPASS);
+    this.tone('sine', 110, 45, v * 0.4, 0.002, 0.22);
   }
 
   /** 강화 성공: 모루가 길게 울림 + 낮은 징 + 한 번에 울리는 낮은 화음 (밝은 띠리링 X) */
   enhanceSuccess(): void {
     const v = this.vol('enhance');
-    this.file('anvilRing', v * 1.2);
-    this.file('enhanceSuccess', v * 0.9);
-    [131, 156, 196].forEach((f) => this.tone('sine', f, f, v * 0.45, 0.02, 1.8));
+    this.file('anvilRing', v * 0.6, 1, FORGE_LOWPASS);
+    this.file('enhanceSuccess', v * 0.5, 1, FORGE_LOWPASS);
+    [131, 156, 196].forEach((f) => this.tone('sine', f, f, v * 0.3, 0.02, 1.8));
   }
 
   /** 강화 실패 (변화 없음): 둔탁한 쇳덩이 소리 + 낮은 탄식 */
   enhanceFail(): void {
     const v = this.vol('enhance');
-    this.file('enhanceFail', v * 1.1);
-    this.noiseBurst('lowpass', 500, 1, v * 0.5, 0.005, 0.3, 120);
-    this.tone('sawtooth', 120, 70, v * 0.25, 0.02, 0.5, 0.05);
+    this.file('enhanceFail', v * 0.6, 1, FORGE_LOWPASS);
+    this.noiseBurst('lowpass', 400, 1, v * 0.4, 0.005, 0.3, 100);
+    this.tone('sawtooth', 120, 70, v * 0.2, 0.02, 0.5, 0.05);
   }
 
   /** 강화 실패 + 단계 하락: 실패 + 무겁게 가라앉는 소리 */
   enhanceDrop(): void {
     const v = this.vol('enhance');
     this.enhanceFail();
-    this.file('heavyHit', v * 0.8, 0.6);
-    this.tone('sawtooth', 160, 40, v * 0.4, 0.05, 1.1, 0.15);
-    this.tone('sine', 90, 30, v * 0.5, 0.05, 1.2, 0.2);
+    this.file('heavyHit', v * 0.5, 0.55, FORGE_LOWPASS);
+    this.tone('sawtooth', 160, 40, v * 0.3, 0.05, 1.1, 0.15);
+    this.tone('sine', 90, 30, v * 0.4, 0.05, 1.2, 0.2);
   }
 
   /** 보호 주문서가 파괴를 막음: 실패 + 어두운 마법 막이 */
@@ -372,19 +406,19 @@ class Sfx {
     const v = this.vol('enhance');
     this.enhanceFail();
     window.setTimeout(() => {
-      this.file('buff', v * 0.9);
-      this.tone('sawtooth', 80, 160, v * 0.25, 0.15, 0.6);
+      this.file('buff', v * 0.5, 1, FORGE_LOWPASS);
+      this.tone('sawtooth', 80, 160, v * 0.2, 0.15, 0.6);
     }, 150);
   }
 
   /** 강화 파괴: 낮게 깨지는 소리 + 묵직한 충격 + 길게 깔리는 어두운 울림 */
   enhanceDestroy(): void {
     const v = this.vol('enhance');
-    this.file('enhanceDestroy', v * 1.2);
-    this.file('heavyHit', v, 0.55);
-    this.noiseBurst('lowpass', 700, 1, v * 0.7, 0.005, 0.9, 80);
-    this.tone('sawtooth', 70, 30, v * 0.6, 0.05, 2.0, 0.1);
-    this.tone('sine', 55, 28, v * 0.6, 0.05, 2.2, 0.1);
+    this.file('enhanceDestroy', v * 0.6, 1, FORGE_LOWPASS);
+    this.file('heavyHit', v * 0.6, 0.5, FORGE_LOWPASS);
+    this.noiseBurst('lowpass', 600, 1, v * 0.5, 0.005, 0.9, 80);
+    this.tone('sawtooth', 70, 30, v * 0.4, 0.05, 2.0, 0.1);
+    this.tone('sine', 55, 28, v * 0.45, 0.05, 2.2, 0.1);
   }
 
   /** 방패 막기 */
