@@ -201,7 +201,7 @@ function drawPart(g: Ctx, part: BodyPart, cls: ClassId): void {
  * 입은 방어구 단계에 따른 겉모습 (유저 결정): 직업 모양은 그대로 두고 재질을 덧칠한다.
  * 1 가죽 → 2 사슬 → 3 판금 → 4 금테 두른 푸른 강철 → 5 악마 금속(가시).
  */
-const MATERIAL = ['', '#7a5432', '#7a7e88', '#9aa4b8', '#4a68b0', '#8a1828'];
+const MATERIAL = ['', '#7a5432', '#7a7e88', '#9aa4b8', '#34508e', '#6a1420'];
 
 function drawPartTier(g: Ctx, part: BodyPart, cls: ClassId, tier: number): void {
   if (tier <= 0 || part === 'base') {
@@ -220,7 +220,7 @@ function drawPartTier(g: Ctx, part: BodyPart, cls: ClassId, tier: number): void 
   t.fillStyle = MATERIAL[tier];
   t.fillRect(0, 0, W, H);
   t.globalCompositeOperation = 'multiply';
-  t.globalAlpha = tier === 5 ? 0.45 : 0.25;
+  t.globalAlpha = tier === 5 ? 0.6 : tier === 4 ? 0.4 : 0.25;
   t.fillRect(0, 0, W, H);
   t.globalAlpha = 1;
   // 모양 틀 (한 장으로 그려서 한 번에 잘라냄)
@@ -264,20 +264,122 @@ function drawPartTier(g: Ctx, part: BodyPart, cls: ClassId, tier: number): void 
     g.strokeRect(1, 1, W - 2, H - 2);
   }
   g.restore();
-  if (tier === 5) {
-    // 악마 금속: 가시
-    g.fillStyle = '#2a1014';
-    if (part === 'armor') {
-      tri(g, 8, 28, 2, 18, 13, 25);
-      tri(g, 40, 28, 46, 18, 35, 25);
-    } else if (part === 'helm') {
-      tri(g, 16, 10, 10, -2, 20, 8);
-      tri(g, 32, 10, 38, -2, 28, 8);
-    } else if (part === 'gloves') {
-      tri(g, 4, 42, 1, 36, 8, 42);
-      tri(g, 44, 42, 47, 36, 40, 42);
+  tierDetails(g, part, cls, tier);
+}
+
+/** 단계마다 모양도 달라지게 (유저 피드백: 색만 바뀌어 아쉽다) */
+function tierDetails(g: Ctx, part: BodyPart, cls: ClassId, tier: number): void {
+  const mat = parseInt(MATERIAL[tier].slice(1), 16);
+  const robe = cls === 'mage';
+  if (part === 'armor') {
+    // 3단계부터: 가슴 가운데 능선 + 아래 이음 판
+    if (tier >= 3 && !robe) {
+      g.strokeStyle = 'rgba(255,255,255,0.28)';
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(24, 28);
+      g.lineTo(24, 44);
+      g.stroke();
+      fillShaded(g, poly([14, 50, 34, 50, 32, 56, 16, 56]), mat, [14, 50, 20, 6], 0.8);
+    }
+    // 어깨 갑주: 단계가 오를수록 크고 겹겹이
+    if (tier >= 2) {
+      const r = 5 + tier * 1.4;
+      for (const x of [10, 38]) {
+        fillShaded(g, ellipseP(x, 27, r, r * 0.7), mat, [x - r, 27 - r, r * 2, r * 1.4], 1);
+        if (tier >= 3) fillShaded(g, ellipseP(x, 30, r * 0.75, r * 0.45), mat, [x - r, 26, r * 1.5, r], 0.8);
+        if (tier >= 4) {
+          g.fillStyle = '#e8c860';
+          for (const dx of [-r * 0.5, 0, r * 0.5]) g.fillRect(x + dx - 0.6, 25, 1.2, 1.2);
+        }
+      }
+    }
+    // 4단계: 금테 장식 + 가슴 문장
+    if (tier === 4) {
+      g.strokeStyle = '#d8b450';
+      g.lineWidth = 1.2;
+      g.beginPath();
+      g.moveTo(13, 29);
+      g.quadraticCurveTo(24, 36, 35, 29);
+      g.stroke();
+      fillShaded(g, poly([24, 34, 28, 38, 24, 43, 20, 38]), 0xd8b450, [20, 34, 8, 9], 0.8);
+    }
+    // 5단계: 해골 문장 + 빛나는 붉은 균열
+    if (tier === 5) {
+      fillShaded(g, ellipseP(24, 36, 4, 4), 0xc8b8a0, [20, 32, 8, 8], 0.8);
+      g.fillStyle = '#100404';
+      g.fillRect(22.2, 35, 1.4, 1.4);
+      g.fillRect(24.6, 35, 1.4, 1.4);
+      g.save();
+      g.shadowColor = '#ff3010';
+      g.shadowBlur = 4;
+      g.strokeStyle = 'rgba(255,70,30,0.9)';
+      g.lineWidth = 0.8;
+      for (const [x0, y0, x1, y1] of [[15, 40, 18, 48], [33, 40, 30, 47], [19, 30, 16, 36]]) {
+        g.beginPath();
+        g.moveTo(x0, y0);
+        g.lineTo((x0 + x1) / 2 + 1, (y0 + y1) / 2);
+        g.lineTo(x1, y1);
+        g.stroke();
+      }
+      g.restore();
+      g.fillStyle = '#1a0808';
+      tri(g, 6, 26, -1, 14, 12, 22);
+      tri(g, 42, 26, 49, 14, 36, 22);
+      tri(g, 10, 24, 6, 12, 14, 21);
+      tri(g, 38, 24, 42, 12, 34, 21);
+    }
+  } else if (part === 'helm') {
+    // 3단계: 코가리개 / 4단계: 볏 장식 / 5단계: 큰 뿔 + 빛나는 눈
+    if (tier >= 3 && cls !== 'mage' && cls !== 'archer') {
+      g.fillStyle = shadeHex(mat, -0.2);
+      g.fillRect(23, 11, 2, 9);
+    }
+    if (tier === 4) {
+      fillShaded(g, poly([20, 6, 28, 6, 26, -4, 22, -4]), 0x5a1818, [20, -4, 8, 10], 0.8);
+      g.fillStyle = '#d8b450';
+      g.fillRect(17, 8, 14, 1.2);
+    }
+    if (tier === 5) {
+      g.fillStyle = '#1a0808';
+      tri(g, 16, 10, 6, -6, 20, 7);
+      tri(g, 32, 10, 42, -6, 28, 7);
+      g.save();
+      g.shadowColor = '#ff2010';
+      g.shadowBlur = 5;
+      g.fillStyle = '#ff4020';
+      g.fillRect(19.5, 15.2, 2, 1.3);
+      g.fillRect(26.5, 15.2, 2, 1.3);
+      g.restore();
+    }
+  } else if (part === 'gloves') {
+    if (tier >= 3) {
+      g.fillStyle = 'rgba(255,255,255,0.3)';
+      for (const x of [4, 38]) for (let i = 0; i < 3; i++) g.fillRect(x + i * 2.6, 46, 1.4, 1.2);
+    }
+    if (tier === 5) {
+      g.fillStyle = '#1a0808';
+      tri(g, 4, 42, 0, 34, 8, 42);
+      tri(g, 44, 42, 48, 34, 40, 42);
+    }
+  } else if (part === 'boots') {
+    if (tier >= 3) {
+      fillShaded(g, ellipseP(18, 64, 5, 2.5), mat, [13, 61, 10, 5], 0.8);
+      fillShaded(g, ellipseP(30, 64, 5, 2.5), mat, [25, 61, 10, 5], 0.8);
+    }
+    if (tier === 5) {
+      g.fillStyle = '#1a0808';
+      tri(g, 12, 70, 8, 66, 14, 67);
+      tri(g, 36, 70, 40, 66, 34, 67);
     }
   }
+}
+
+function shadeHex(hex: number, amt: number): string {
+  const t = amt < 0 ? 0 : 255;
+  const k = Math.abs(amt);
+  const ch = (v: number) => Math.round(v + (t - v) * k);
+  return `rgb(${ch((hex >> 16) & 255)},${ch((hex >> 8) & 255)},${ch(hex & 255)})`;
 }
 
 /** 부위·단계별 텍스처 + 빛 스침 프레임 (필요할 때 한 번만 만든다) */

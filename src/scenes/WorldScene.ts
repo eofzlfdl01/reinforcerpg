@@ -225,7 +225,14 @@ export class WorldScene extends Phaser.Scene {
         this.effects.sparkBurst(sx, sy - 10, 10);
         sfx.heavyHit();
       },
-      spark: (x, y) => this.effects.sparkBurst(isoX(x, y), isoY(x, y) - 20, 3),
+      spark: (x, y, _c, kind) => {
+        const sx = isoX(x, y);
+        const sy = isoY(x, y);
+        // 불 지대: 불씨가 피어오름 / 눈보라: 위에서 얼음 조각 / 나머지: 불꽃
+        if (kind === 'burn' || kind === 'fire') this.effects.elementBurst(sx, sy - 6, 'fire', 2);
+        else if (kind === 'blizzard') this.effects.elementBurst(sx, sy - 70, 'cold', 2);
+        else this.effects.sparkBurst(sx, sy - 20, 3);
+      },
     });
     this.lighting = new Lighting(this);
     this.flow = new FlowField(this.map, 32);
@@ -1227,7 +1234,11 @@ export class WorldScene extends Phaser.Scene {
           this.scheduled.push({ t: 0.25 * k, run: () => this.onAimCast(id, extra, from, true) });
         }
         const rock = this.add.image(sx + 120, sy - 420, TEX.projOrb).setTint(0xff5010).setScale(3.2).setBlendMode(Phaser.BlendModes.ADD).setDepth(LAYER.glowOverDark);
-        this.tweens.add({ targets: rock, x: sx, y: sy - 10, duration: P.delay * 1000, ease: 'Quad.in', onComplete: () => rock.destroy() });
+        this.tweens.add({
+          targets: rock, x: sx, y: sy - 10, duration: P.delay * 1000, ease: 'Quad.in',
+          onUpdate: () => { if (Math.random() < 0.6) this.effects.elementBurst(rock.x, rock.y, 'fire', 2); },
+          onComplete: () => rock.destroy(),
+        });
         sfx.cast('fire');
         this.hazards.telegraph([{ x: dest.x, y: dest.y, r: P.radius }], P.delay, () => {
           this.effects.shockwave(sx, sy, P.radius, 0xff6020, 0.5);
@@ -2345,6 +2356,10 @@ export class WorldScene extends Phaser.Scene {
     this.hazards.update(simDt, this.map, { x: this.player.x, y: this.player.y, radius: this.player.radius, alive: this.player.alive, invulnerable: this.player.isAirborne }, (dmg, el) => this.onHazardHit(dmg, el), this.lighting);
     this.groundItems.update(dt, this.player.x, this.player.y, this.player.alive, this.lighting, this.pickupHandlers, this.elapsed);
     this.effects.update(dt);
+    if (Math.random() < dt * 10) {
+      const pp = this.hazards.randomPoolPoint();
+      if (pp) this.effects.elementBurst(isoX(pp.x, pp.y), isoY(pp.x, pp.y), pp.element === 'physical' ? 'poison' : pp.element, 1);
+    }
     this.updateFog(dt);
     this.updateCamera(dt);
     this.drawAim();

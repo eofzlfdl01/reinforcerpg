@@ -91,8 +91,8 @@ interface Hammer {
 export interface FxCallbacks {
   /** 폭발·바닥 효과 연출 */
   burst(x: number, y: number, radius: number, color: number): void;
-  /** 작은 불꽃 */
-  spark(x: number, y: number, color: number): void;
+  /** 작은 불꽃 (kind: 바닥 효과 종류 → 원소에 맞는 파티클) */
+  spark(x: number, y: number, color: number, kind?: string): void;
 }
 
 export class PlayerAttacks {
@@ -239,9 +239,9 @@ export class PlayerAttacks {
         for (const m of targets) hit(m, z.spec, { x: z.x, y: z.y });
       }
       if (z.fxT <= 0) {
-        z.fxT = z.kind === 'arrows' ? 0.05 : 0.12;
+        z.fxT = z.kind === 'arrows' ? 0.05 : 0.09;
         const p = this.randomPoint(z);
-        this.fx.spark(p.x, p.y, z.color);
+        this.fx.spark(p.x, p.y, z.color, z.kind);
       }
       const cx = z.x2 !== undefined ? (z.x + z.x2) / 2 : z.x;
       const cy = z.y2 !== undefined ? (z.y + z.y2!) / 2 : z.y;
@@ -329,13 +329,22 @@ export class PlayerAttacks {
         for (let k = 0; k <= n; k++) {
           const x = z.x + ((z.x2 - z.x) * k) / n;
           const y = z.y + ((z.y2! - z.y) * k) / n;
-          const w = z.r * ISO_UNIT;
-          g.fillStyle(z.color, 0.22 * fade).fillEllipse(isoX(x, y), isoY(x, y), w * 2, w);
+          const w = z.r * ISO_UNIT * (1 + Math.sin(this.time * 9 + k * 1.7) * 0.08);
+          g.fillStyle(z.color, 0.1 * fade).fillEllipse(isoX(x, y), isoY(x, y), w * 2.6, w * 1.3);
+          g.fillStyle(z.color, 0.18 * fade).fillEllipse(isoX(x, y), isoY(x, y), w * 1.8, w * 0.9);
+          g.fillStyle(0xffe0a0, 0.12 * fade).fillEllipse(isoX(x, y), isoY(x, y), w * 0.9, w * 0.45);
         }
       } else {
         const w = z.r * ISO_UNIT;
-        g.fillStyle(z.color, (z.kind === 'burn' ? 0.18 : 0.14) * fade).fillEllipse(isoX(z.x, z.y), isoY(z.x, z.y), w * 2, w);
-        g.lineStyle(2, z.color, 0.5 * fade).strokeEllipse(isoX(z.x, z.y), isoY(z.x, z.y), w * 2, w);
+        const cx = isoX(z.x, z.y);
+        const cy = isoY(z.x, z.y);
+        const pulse = 1 + Math.sin(this.time * 4) * 0.04;
+        const base = z.kind === 'burn' ? 0.16 : 0.12;
+        g.fillStyle(z.color, base * 0.6 * fade).fillEllipse(cx, cy, w * 2.2 * pulse, w * 1.1 * pulse);
+        g.fillStyle(z.color, base * fade).fillEllipse(cx, cy, w * 1.6, w * 0.8);
+        g.fillStyle(z.color, base * 0.8 * fade).fillEllipse(cx, cy, w * 0.9, w * 0.45);
+        g.lineStyle(2, z.color, 0.35 * fade).strokeEllipse(cx, cy, w * 2, w);
+        g.lineStyle(1, 0xffffff, 0.12 * fade).strokeEllipse(cx, cy, w * 1.92, w * 0.96);
       }
     }
   }

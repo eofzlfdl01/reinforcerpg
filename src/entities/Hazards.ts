@@ -74,6 +74,15 @@ export class Hazards {
     this.telegraphs.push({ circles, t: 0, warn, color, onFire });
   }
 
+  /** 아무 웅덩이 안의 무작위 점 (거품 연출용, 없으면 null) */
+  randomPoolPoint(): { x: number; y: number; element: Element } | null {
+    if (!this.pools.length) return null;
+    const p = this.pools[Math.floor(Math.random() * this.pools.length)];
+    const a = Math.random() * Math.PI * 2;
+    const d = Math.sqrt(Math.random()) * p.r;
+    return { x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, element: p.element };
+  }
+
   addPool(x: number, y: number, r: number, duration: number, dps: number, element: Element): void {
     this.pools.push({ x, y, r, t: duration, dps, element });
   }

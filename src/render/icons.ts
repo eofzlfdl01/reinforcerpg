@@ -48,12 +48,43 @@ function tierOf(baseId: string): number {
   return m ? Number(m[1]) : 1;
 }
 
+/** '#rrggbb' → 밝기 조절한 색 (amt -1~1). 못 읽는 색이면 그대로 */
+function tone(fill: string, amt: number): string {
+  const m = /^#([0-9a-f]{6})$/i.exec(fill);
+  if (!m) return fill;
+  const n = parseInt(m[1], 16);
+  const t = amt < 0 ? 0 : 255;
+  const k = Math.abs(amt);
+  const ch = (v: number) => Math.round(v + (t - v) * k);
+  return `rgb(${ch((n >> 16) & 255)},${ch((n >> 8) & 255)},${ch(n & 255)})`;
+}
+
+/** 왼쪽 위에서 빛이 드는 명암 채우기 (평평한 색 대신) */
+function shadedFill(g: Ctx, fill: string, x0: number, y0: number, x1: number, y1: number): void {
+  if (!/^#([0-9a-f]{6})$/i.test(fill)) {
+    g.fillStyle = fill;
+    return;
+  }
+  const gr = g.createLinearGradient(x0, y0, x1, y1);
+  gr.addColorStop(0, tone(fill, 0.3));
+  gr.addColorStop(0.45, fill);
+  gr.addColorStop(1, tone(fill, -0.5));
+  g.fillStyle = gr;
+}
+
 function poly(g: Ctx, pts: number[], fill: string, stroke = '#120a08') {
   g.beginPath();
   g.moveTo(pts[0], pts[1]);
-  for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
+  let minX = pts[0], minY = pts[1], maxX = pts[0], maxY = pts[1];
+  for (let i = 2; i < pts.length; i += 2) {
+    g.lineTo(pts[i], pts[i + 1]);
+    minX = Math.min(minX, pts[i]);
+    maxX = Math.max(maxX, pts[i]);
+    minY = Math.min(minY, pts[i + 1]);
+    maxY = Math.max(maxY, pts[i + 1]);
+  }
   g.closePath();
-  g.fillStyle = fill;
+  shadedFill(g, fill, minX, minY, maxX, maxY);
   g.fill();
   g.strokeStyle = stroke;
   g.lineWidth = 2;
@@ -72,7 +103,7 @@ function highlight(g: Ctx, x1: number, y1: number, x2: number, y2: number) {
 function circle(g: Ctx, x: number, y: number, r: number, fill: string, stroke = '#120a08') {
   g.beginPath();
   g.arc(x, y, r, 0, Math.PI * 2);
-  g.fillStyle = fill;
+  shadedFill(g, fill, x - r, y - r, x + r, y + r);
   g.fill();
   g.strokeStyle = stroke;
   g.lineWidth = 2;
@@ -80,7 +111,7 @@ function circle(g: Ctx, x: number, y: number, r: number, fill: string, stroke = 
 }
 
 function shaft(g: Ctx, x: number, y1: number, y2: number, w: number, color = '#4a3020') {
-  g.fillStyle = color;
+  shadedFill(g, color, x - w / 2, y1, x + w / 2, y1 + w * 2);
   g.fillRect(x - w / 2, y1, w, y2 - y1);
   g.strokeStyle = '#120a08';
   g.lineWidth = 1.5;
@@ -118,6 +149,19 @@ function gradeTrim(g: Ctx, grade: string) {
 }
 
 function drawItem(g: Ctx, baseId: string, grade: string, look = 0) {
+  drawItemBody(g, baseId, grade, look);
+  g.save();
+  g.globalCompositeOperation = 'source-atop';
+  const gr = g.createLinearGradient(8, 6, 58, 60);
+  gr.addColorStop(0, 'rgba(255,240,220,0.14)');
+  gr.addColorStop(0.5, 'rgba(0,0,0,0)');
+  gr.addColorStop(1, 'rgba(0,0,0,0.38)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, SIZE, SIZE);
+  g.restore();
+}
+
+function drawItemBody(g: Ctx, baseId: string, grade: string, look = 0) {
   const t = tierOf(baseId);
   const metal = (look === 1 ? METAL_B : look === 2 ? METAL_D : METAL)[t];
   const dark = ['#555', '#5a5a62', '#6a6e78', '#4a5670', '#6a2a2a', '#3a1424'][t];
