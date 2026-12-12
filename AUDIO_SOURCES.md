@@ -11,11 +11,11 @@
 | fire1·2, ice1·2, bolt1·2 (.wav, 22kHz 모노로 줄임) | lentikula — Basic Spell Impacts https://lentikula.itch.io/freecc0-basic-spell-impacts-sfx |
 | ice3.wav | bart — Ice spells https://opengameart.org/content/ice-spells |
 | magic1·4·7.ogg | JaggedStone — Magic Spell SFX https://opengameart.org/content/magic-spell-sfx |
-| footstep_*, cloth*, beltHandle*, book*, metalLatch, click_002, select_002, confirmation_001, maximize_006 | Kenney (위 3개 팩) |
+| impactMetal_light_*, footstep_*, cloth*, beltHandle*, book*, metalLatch, click_002, select_002, confirmation_001, maximize_006 | Kenney (위 3개 팩) |
 | drink1~3.flac | qubodup — Liquid/Bottle Drink Set https://opengameart.org/content/liquid-bottle-drink-set |
-| die_01~04, roar_04·05 | rubberduck — 80 CC0 Creature SFX 2 https://opengameart.org/content/80-cc0-creture-sfx-2 |
-| creature_die_01 | rubberduck — 80 CC0 RPG SFX https://opengameart.org/content/80-cc0-rpg-sfx |
-| troll_roar.ogg | Big Scary Troll Sounds https://opengameart.org/content/big-scary-troll-sounds |
+| die_01~04, roar_04~06, attack_01~05, monster_08~18, human_01·03·05 | rubberduck — 80 CC0 Creature SFX 2 https://opengameart.org/content/80-cc0-creture-sfx-2 |
+| creature_die_01, creature_slime_01·02, spell_01·02 | rubberduck — 80 CC0 RPG SFX https://opengameart.org/content/80-cc0-rpg-sfx |
+| troll_roar.ogg, troll_idle.ogg | Big Scary Troll Sounds https://opengameart.org/content/big-scary-troll-sounds |
 | bow.wav | artisticdude — Battle Sound Effects https://opengameart.org/content/battle-sound-effects (여러 라이선스 중 CC0 선택) |
 | swish1~4.wav | artisticdude — Swishes Sound Pack https://opengameart.org/content/swishes-sound-pack |
 | wolf.mp3 | Wolf Monster Sound https://opengameart.org/content/wolf-monster-sound |

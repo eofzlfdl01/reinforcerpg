@@ -11,19 +11,31 @@ class Sfx {
   private master: GainNode | null = null;
   private noise: AudioBuffer | null = null;
   private lastPlayed = new Map<string, number>();
-  private buffers = new Map<string, AudioBuffer[]>();
+  private buffers = new Map<string, { buf: AudioBuffer; off: number; dur?: number }[]>();
 
   /** 소리 파일 불러오기 (첫 터치 때 한 번) */
   private loadFiles(): void {
     const base = import.meta.env.BASE_URL + 'audio/sfx/';
+    // 같은 파일은 한 번만 받는다
+    const cache = new Map<string, Promise<AudioBuffer>>();
+    const load = (file: string) => {
+      let p = cache.get(file);
+      if (!p) {
+        p = fetch(base + file)
+          .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(file))))
+          .then((ab) => this.ctx!.decodeAudioData(ab));
+        cache.set(file, p);
+      }
+      return p;
+    };
     for (const [name, files] of Object.entries(SFX_FILES)) {
-      for (const f of files) {
-        fetch(base + f)
-          .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(f))))
-          .then((ab) => this.ctx!.decodeAudioData(ab))
+      for (const entry of files) {
+        const [file, clip] = entry.split('#');
+        const [a, b] = clip ? clip.split('-').map(Number) : [0, undefined];
+        load(file)
           .then((buf) => {
             const list = this.buffers.get(name) ?? [];
-            list.push(buf);
+            list.push({ buf, off: a, dur: b !== undefined ? b - a : undefined });
             this.buffers.set(name, list);
           })
           .catch(() => {
@@ -38,13 +50,14 @@ class Sfx {
     const list = this.buffers.get(name);
     if (!list?.length || !this.ctx || !this.master) return false;
     const src = this.ctx.createBufferSource();
-    src.buffer = list[Math.floor(Math.random() * list.length)];
+    const pick = list[Math.floor(Math.random() * list.length)];
+    src.buffer = pick.buf;
     src.playbackRate.value = rate * (0.94 + Math.random() * 0.12);
     const g = this.ctx.createGain();
     g.gain.value = vol * SFX_FILE_VOLUME;
     src.connect(g);
     g.connect(this.master);
-    src.start();
+    src.start(0, pick.off, pick.dur);
     return true;
   }
 
@@ -149,7 +162,7 @@ class Sfx {
   cast(el: string): void {
     if (!this.gate('cast', 70)) return;
     const v = this.vol('swing');
-    const fileName = el === 'fire' ? 'castFire' : el === 'cold' ? 'castCold' : el === 'light' || el === 'lightning' ? 'castLight' : '';
+    const fileName = el === 'fire' ? 'castFire' : el === 'cold' ? 'castCold' : el === 'light' || el === 'lightning' ? 'castLight' : el === 'poison' ? 'castPoison' : el === 'dark' ? 'castDark' : '';
     if (fileName && this.file(fileName, v * 0.9)) return;
     if (el === 'fire') this.noiseBurst('lowpass', 900, 1, v * 1.1, 0.02, 0.25, 300);
     else if (el === 'cold') this.tone('sine', 1600, 900, v * 0.5, 0.01, 0.2);
@@ -284,6 +297,7 @@ class Sfx {
     const v = this.vol('howl');
     if ((theme === 'desert' || theme === 'snow') && this.file('windAmb', v * 2.5)) return;
     if (theme === 'swamp' && this.file('bubbleAmb', v * 2.5)) return;
+    if ((theme === 'hell' || theme === 'rift') && this.file('hellAmb', v * 2.5, 0.6)) return;
     if (theme === 'desert' || theme === 'snow') this.noiseBurst('bandpass', 500, 0.7, v * 1.2, 1.2, 2.5, 900);
     else if (theme === 'swamp') for (let i = 0; i < 4; i++) this.tone('sine', 180 + Math.random() * 120, 400, v * 0.8, 0.01, 0.12, i * 0.25);
     else this.tone('sawtooth', 50, 35, v * 1.5, 0.6, 2.2);
@@ -345,6 +359,43 @@ class Sfx {
     for (let i = 0; i < 5; i++) this.tone('triangle', 2500 + Math.random() * 2000, 800, v * 0.3, 0.001, 0.2, i * 0.04);
     this.noiseBurst('bandpass', 3000, 1, v * 0.7, 0.001, 0.4, 500);
     this.tone('sawtooth', 70, 35, v * 0.6, 0.05, 1.5, 0.15);
+  }
+
+  /** 방패 막기 */
+  block(): void {
+    if (!this.gate('block', 80)) return;
+    if (!this.file('block', this.vol('hit') * 1.1)) this.hit();
+  }
+
+  /** 몹 근접 공격 (보스는 낮고 크게) */
+  monsterAttack(boss: boolean): void {
+    if (!this.gate('mAttack', boss ? 300 : 160)) return;
+    this.file('monsterAttack', this.vol('monsterVoice') * (boss ? 1.6 : 1), boss ? 0.7 : 1);
+  }
+
+  /** 몹이 나를 알아챘을 때 으르렁 */
+  growl(boss: boolean): void {
+    if (!this.gate('growl', boss ? 800 : 500)) return;
+    this.file('growl', this.vol('monsterVoice') * (boss ? 1.8 : 0.9), boss ? 0.7 : 1);
+  }
+
+  /** 내가 쓰러짐 */
+  playerDeath(): void {
+    if (!this.gate('pDeath', 1000)) return;
+    if (!this.file('playerDeath', this.vol('playerHurt') * 1.4)) this.playerHurt();
+  }
+
+  /** 웨이포인트 활성화 */
+  waypoint(): void {
+    if (!this.gate('waypoint', 500)) return;
+    if (!this.file('waypoint', this.vol('portal') * 1.2)) this.portal();
+  }
+
+  /** 보스 처치: 낮고 긴 단말마 */
+  bossDeath(): void {
+    if (!this.gate('bossDeath', 1500)) return;
+    this.file('bossDeath', this.vol('bossRoar'), 0.55);
+    this.rareDrop(true);
   }
 
   /** 활 쏘기 */

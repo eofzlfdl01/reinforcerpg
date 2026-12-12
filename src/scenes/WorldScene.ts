@@ -643,6 +643,7 @@ export class WorldScene extends Phaser.Scene {
         }
       },
       alertPack: (m) => {
+        sfx.growl(m.isBossLike);
         for (const o of this.monsters) {
           if (o !== m && o.alive && o.pointIndex === m.pointIndex && Math.hypot(o.x - m.x, o.y - m.y) < 9) o.alert();
         }
@@ -1531,6 +1532,7 @@ export class WorldScene extends Phaser.Scene {
     this.boss = null;
     this.cameras.main.flash(600, 255, 220, 180);
     vibrate([80, 60, 160]);
+    sfx.bossDeath();
     this.toast(`${m.data.name} 처치!`, '#ffd890');
     if (this.area.next) this.toast('다음 액트로 가는 길이 열렸다', '#ffd890');
     if (this.area.act === ACT_COUNT && this.character.difficulty === 'normal' && !this.character.hardUnlocked) {
@@ -1570,7 +1572,7 @@ export class WorldScene extends Phaser.Scene {
         const { sx, sy } = p.screenPos();
         this.effects.shockwave(sx, sy - 10, 0.8, 0xa0c0ff, 0.2);
         this.effects.sparkBurst(sx + 14, sy - 40, 6);
-        sfx.hit();
+        sfx.block();
         return;
       }
       dmg = computeSimpleDamage(raw, raw, attackerLevel, this.stats.defense, this.rng);
@@ -1616,12 +1618,14 @@ export class WorldScene extends Phaser.Scene {
   private onPlayerDeath(): void {
     this.buffs.clear();
     this.potionEffects.clear();
+    sfx.playerDeath();
     this.toast('쓰러졌습니다… 야영지에서 깨어납니다', '#ff4040');
     this.time.delayedCall(PLAYER_BASE.respawnDelay * 1000, () => this.goTo(this.isTown ? this.areaId : (this.area as FieldAreaData).town, 'death'));
   }
 
   private onMonsterAttack(m: Monster): void {
     if (this.player.isAirborne) return;
+    sfx.monsterAttack(m.isBossLike);
     const raw = randRange(this.rng, m.damageMin, m.damageMax);
     this.damagePlayer(raw, m.element === 'physical' ? 'physical' : m.element, m.level);
     if (this.aura === 'thornsAura' && m.alive) {
@@ -1665,7 +1669,10 @@ export class WorldScene extends Phaser.Scene {
       const dd = { x: Math.cos(a), y: Math.sin(a) };
       this.hazards.shoot(m.x + dd.x * 0.5, m.y + dd.y * 0.5, dd, d.ranged.projectile, d.ranged.speed * 0.9, randRange(this.rng, m.damageMin, m.damageMax) * (n > 1 ? 0.7 : 1) * RANGED_MONSTER_DAMAGE, m.element);
     }
-    sfx.swing();
+    // 몹 원거리: 화살은 활 소리, 마법탄은 원소 소리
+    const pj = d.ranged.projectile;
+    if (pj === 'arrow') sfx.bow();
+    else sfx.cast(pj === 'fireBolt' ? 'fire' : pj === 'iceBolt' ? 'cold' : pj === 'poisonBolt' ? 'poison' : 'dark');
   }
 
   // ───────────── 준보스·보스 패턴 ─────────────
@@ -2049,7 +2056,7 @@ export class WorldScene extends Phaser.Scene {
     if (c.waypoints.includes(id)) return;
     c.waypoints.push(id);
     if (announce || !id.endsWith('Town')) {
-      sfx.portal();
+      sfx.waypoint();
       this.toast('웨이포인트 활성화', '#80c0ff');
     }
     void Game.persist();

@@ -26,6 +26,7 @@ export const AUDIO = {
   click: 0.2,
   equip: 0.4,
   menu: 0.3,
+  monsterVoice: 0.3,
 };
 
 /** 발소리 간격 (초, 이동속도 100% 기준) */
@@ -34,7 +35,7 @@ export const FOOTSTEP_INTERVAL = 0.32;
 export const FOOTSTEP_BY_THEME: Record<string, string> = { town: 'footStone', forest: 'footGrass', swamp: 'footGrass', desert: 'footSand', snow: 'footSnow', hell: 'footStone', rift: 'footStone' };
 
 /**
- * 소리 파일 (public/audio/sfx). 여러 개면 무작위로 하나. 파일이 없거나 못 불러오면 코드로 만든 소리가 대신 난다.
+ * 소리 파일 (public/audio/sfx). 여러 개면 무작위로 하나. '파일#시작-끝'(초)은 긴 파일의 일부만 튼다. 파일이 없거나 못 불러오면 코드로 만든 소리가 대신 난다.
  * 출처·라이선스: AUDIO_SOURCES.md (전부 CC0)
  */
 export const SFX_FILES: Record<string, string[]> = {
@@ -72,12 +73,21 @@ export const SFX_FILES: Record<string, string[]> = {
   bow: ['bow.wav'],
   whirl: ['swish1.wav', 'swish2.wav', 'swish3.wav', 'swish4.wav'],
   monsterDeath: ['die_01.ogg', 'die_02.ogg', 'die_03.ogg', 'die_04.ogg', 'creature_die_01.ogg'],
-  bossRoar: ['troll_roar.ogg', 'roar_04.ogg', 'roar_05.ogg'],
+  bossRoar: ['troll_roar.ogg#0-1.1', 'troll_roar.ogg#1.8-3', 'troll_roar.ogg#3.55-4.5', 'troll_roar.ogg#5.3-6.4', 'troll_roar.ogg#7-8.8', 'troll_roar.ogg#9.3-10.2', 'roar_04.ogg', 'roar_05.ogg'],
   howl: ['wolf.mp3'],
   windAmb: ['wind_loop.ogg', 'wind_short.wav'],
   bubbleAmb: ['bubble_01.ogg', 'bubble_02.ogg', 'bubble_03.ogg'],
   rareBig: ['bell_big.wav'],
   rareSmall: ['bell_small.wav'],
+  block: ['impactMetal_light_000.ogg', 'impactMetal_light_001.ogg', 'impactMetal_light_002.ogg'],
+  monsterAttack: ['attack_01.ogg', 'attack_02.ogg', 'attack_03.ogg', 'attack_04.ogg', 'attack_05.ogg'],
+  growl: ['monster_08.ogg', 'monster_10.ogg', 'monster_12.ogg', 'monster_14.ogg', 'monster_16.ogg', 'monster_18.ogg'],
+  playerDeath: ['human_01.ogg', 'human_03.ogg', 'human_05.ogg'],
+  waypoint: ['spell_01.ogg'],
+  castDark: ['spell_02.ogg'],
+  castPoison: ['creature_slime_01.ogg', 'creature_slime_02.ogg'],
+  hellAmb: ['troll_idle.ogg#0.95-3.5', 'troll_idle.ogg#4-5.8', 'troll_idle.ogg#6.9-8.45', 'troll_idle.ogg#8.75-12.2', 'troll_idle.ogg#14.1-16.4', 'troll_idle.ogg#16.9-18.75', 'roar_06.ogg'],
+  bossDeath: ['roar_05.ogg', 'troll_roar.ogg#7-8.8'],
 };
 
 /** 소리 파일 볼륨 배수 (코드 소리 볼륨 × 이 값) */
