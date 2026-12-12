@@ -53,7 +53,9 @@ export const SFX_FILES: Record<string, string[]> = {
   denied: ['impactSoft_heavy_000.ogg'],
   portal: ['spell_02.ogg'],
   shout: ['roar_04.ogg'],
-  hammer: ['impactMetal_heavy_000.ogg', 'impactMetal_heavy_001.ogg', 'impactMetal_heavy_002.ogg'],
+  /** 대장간 망치: 곡괭이로 돌 치는 소리(묵직한 쇳소리) + 두꺼운 판금 소리를 겹친다 */
+  hammer: ['impactMining_000.ogg', 'impactMining_001.ogg', 'impactMining_002.ogg', 'impactMining_003.ogg'],
+  hammerBody: ['impactPlate_heavy_000.ogg', 'impactPlate_heavy_001.ogg', 'impactPlate_heavy_002.ogg'],
   enhanceSuccess: ['impactBell_heavy_002.ogg', 'impactBell_heavy_003.ogg'],
   enhanceFail: ['impactGlass_heavy_000.ogg'],
   enhanceDestroy: ['impactGlass_heavy_000.ogg'],
@@ -110,6 +112,7 @@ export const SFX_PITCH: Record<string, number> = {
   enhanceSuccess: 0.45, enhanceFail: 0.8, enhanceDestroy: 0.6,
   stone: 0.55, rareBig: 0.5, waypoint: 0.5, portal: 0.55, shout: 0.75, buff: 0.6,
   teleport: 0.5, monsterCast: 0.7, click: 0.9,
+  hammer: 0.7, hammerBody: 0.6,
   gold: 0.8, pickup: 0.8, castLight: 0.8, castCold: 0.85,
   footGrass: 0.95, footSnow: 0.95, footStone: 0.95, footSand: 0.95,
 };

@@ -337,7 +337,12 @@ class Sfx {
   /** 강화: 망치질 */
   hammer(): void {
     const v = this.vol('hammer');
-    if (this.file('hammer', v)) return;
+    // 묵직한 쇳소리 + 두꺼운 판금 + 낮은 쿵 (가볍게 '뿅' 하지 않게)
+    const ok = this.file('hammer', v);
+    this.file('hammerBody', v * 0.7);
+    this.tone('sine', 110, 45, v * 0.6, 0.002, 0.25);
+    this.noiseBurst('lowpass', 900, 1, v * 0.4, 0.002, 0.12, 200);
+    if (ok) return;
     this.tone('triangle', 1800, 1700, v * 0.5, 0.001, 0.25);
     this.tone('sine', 2600, 2500, v * 0.3, 0.001, 0.3);
     this.noiseBurst('highpass', 3000, 1, v * 0.4, 0.001, 0.06);
