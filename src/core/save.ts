@@ -2,6 +2,7 @@
 // [ONLINE] SaveStore 인터페이스 구현을 서버 API로 바꾸면 온라인 저장이 된다.
 
 import { STASH_SIZE } from '../data/economy';
+import { INVENTORY } from '../data/player';
 import { AFFIXES } from '../data/affixes';
 import { SKILLS, isToggleSkill } from '../data/skills';
 import { createCharacter, respecSkills, type Character } from './character';
@@ -63,6 +64,9 @@ function normalizeCharacter(c: Character): Character {
   const merged = { ...fresh, ...c } as Character;
   merged.equipment = { ...fresh.equipment, ...(c.equipment ?? {}) };
   merged.belt = { ...fresh.belt, ...(c.belt ?? {}) };
+  // 벨트 최대 개수가 줄었으면 맞춘다 (20 → 10)
+  merged.belt.hp = Math.min(merged.belt.hp, INVENTORY.beltMax);
+  merged.belt.mp = Math.min(merged.belt.mp, INVENTORY.beltMax);
   merged.stats = { ...fresh.stats, ...(c.stats ?? {}) };
   // 예전 저장: 진행 키가 "1" → "normal:1"
   const prog: Character['progress'] = {};

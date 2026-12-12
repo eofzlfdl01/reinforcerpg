@@ -2,6 +2,7 @@
 // 월드 장면(마을↔필드)이 바뀌어도 이 장면은 계속 살아 있다.
 
 import Phaser from 'phaser';
+import { POTION_COOLDOWN } from '../data/potions';
 import { showTutorial, tutorialSeen } from '../ui/Tutorial';
 import { sfx } from '../audio/sfx';
 import { music } from '../audio/music';
@@ -580,6 +581,11 @@ export class UIScene extends Phaser.Scene {
         const n = c.belt[b.kind];
         b.icon?.setAlpha(n > 0 ? 1 : 0.3);
         b.count.setText(String(n));
+        const cd = b.kind === 'hp' || b.kind === 'mp' ? w.potionCooldown[b.kind] : 0;
+        if (cd > 0) {
+          const k = cd / (POTION_COOLDOWN[b.kind as 'hp' | 'mp'] || 1);
+          g.fillStyle(0x000000, 0.6).fillRect(b.x - 30, b.y + 30 - 60 * k, 60, 60 * k);
+        }
       } else b.count.setText('');
     }
 
@@ -693,7 +699,7 @@ export class UIScene extends Phaser.Scene {
     const st = w.input2;
     const parts: (string | number | boolean)[] = [
       this.scale.width, Math.round((p.hp / p.maxHp) * 120), Math.round((p.mana / p.maxMana) * 120), Math.ceil(p.hp), Math.floor(p.mana), p.maxHp, p.maxMana,
-      w.potionEffects.has('hp'), w.potionEffects.has('mp'), c.belt.hp, c.belt.mp, c.belt.town, c.level, Math.round((c.exp / expToNext(c.level)) * 400),
+      w.potionEffects.has('hp'), w.potionEffects.has('mp'), Math.ceil(w.potionCooldown.mp * 4), Math.ceil(w.potionCooldown.hp * 4), c.belt.hp, c.belt.mp, c.belt.town, c.level, Math.round((c.exp / expToNext(c.level)) * 400),
       c.gold, c.stones, c.statPoints > 0 || c.skillPoints > 0, c.slots.join(), w.isTown, bossHp, c.name,
       [...w.buffs.entries()].map(([id, b]) => id + (Number.isFinite(b.t) ? Math.ceil(b.t) : 0)).join(),
       this.toggleList(w).join(), w.activeAura ?? '',

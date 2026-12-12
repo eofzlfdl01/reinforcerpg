@@ -16,7 +16,7 @@ import { FEEL } from '../data/feel';
 import { ENHANCE_STONE, GRADES, type ItemGrade } from '../data/items';
 import { BOSS_PATTERNS, MONSTERS, type BossPatternId, type Element, type MonsterId } from '../data/monsters';
 import { INVENTORY, PLAYER_BASE } from '../data/player';
-import { AUTO_POTION, POTIONS, type PotionKind } from '../data/potions';
+import { AUTO_POTION, POTIONS, POTION_COOLDOWN, type PotionKind } from '../data/potions';
 import { BASIC_ATTACK, SKILLS, SKILL_BALANCE, isToggleSkill, type LearnableSkillId } from '../data/skills';
 import { CLASSES, RANGED_BASIC } from '../data/classes';
 import { SPAWN } from '../data/spawn';
@@ -152,6 +152,8 @@ export class WorldScene extends Phaser.Scene {
   private rng = mathRng; // [ONLINE] 전투·드랍 난수는 서버에서 굴린다.
   readonly buffs = new Map<LearnableSkillId, ActiveBuff>();
   readonly potionEffects = new Map<PotionKind, { perSec: number; t: number }>();
+  /** 물약 재사용 대기 남은 시간 (초) */
+  readonly potionCooldown: Record<PotionKind, number> = { hp: 0, mp: 0 };
   private scheduled: Scheduled[] = [];
   private maxSpawnDist = 1;
   private equipKey = '';
@@ -1621,6 +1623,7 @@ export class WorldScene extends Phaser.Scene {
   private onPlayerDeath(): void {
     this.buffs.clear();
     this.potionEffects.clear();
+    this.potionCooldown.hp = this.potionCooldown.mp = 0;
     sfx.playerDeath();
     this.toast('쓰러졌습니다… 야영지에서 깨어납니다', '#ff4040');
     this.time.delayedCall(PLAYER_BASE.respawnDelay * 1000, () => this.goTo(this.isTown ? this.areaId : (this.area as FieldAreaData).town, 'death'));
@@ -1938,12 +1941,20 @@ export class WorldScene extends Phaser.Scene {
 
   // ───────────── 물약·주문서 ─────────────
 
-  usePotion(kind: PotionKind): void {
+  usePotion(kind: PotionKind, auto = false): void {
     const c = this.character;
     if (!this.player.alive || c.belt[kind] <= 0) {
-      sfx.denied();
+      if (!auto) sfx.denied();
       return;
     }
+    if (this.potionCooldown[kind] > 0) {
+      if (!auto) {
+        sfx.denied();
+        this.toast(`${POTIONS[kind].name} ${Math.ceil(this.potionCooldown[kind])}초 뒤에 마실 수 있다`, '#8090c0');
+      }
+      return;
+    }
+    this.potionCooldown[kind] = POTION_COOLDOWN[kind];
     c.belt[kind]--;
     const def = POTIONS[kind];
     const total = (def.restore + def.perLevel * c.level) * (1 + this.stats.potionBoostPct / 100);
@@ -1956,8 +1967,8 @@ export class WorldScene extends Phaser.Scene {
     const p = this.player;
     const c = this.character;
     if (!p.alive) return;
-    if (p.hp / p.maxHp < AUTO_POTION.hpPct && c.belt.hp > 0 && !this.potionEffects.has('hp')) this.usePotion('hp');
-    if (p.mana / p.maxMana < AUTO_POTION.mpPct && c.belt.mp > 0 && !this.potionEffects.has('mp')) this.usePotion('mp');
+    if (p.hp / p.maxHp < AUTO_POTION.hpPct && c.belt.hp > 0 && !this.potionEffects.has('hp') && this.potionCooldown.hp <= 0) this.usePotion('hp', true);
+    if (p.mana / p.maxMana < AUTO_POTION.mpPct && c.belt.mp > 0 && !this.potionEffects.has('mp') && this.potionCooldown.mp <= 0) this.usePotion('mp', true);
   }
 
   /** 마을 귀환 주문서: 그 자리에 포탈을 열고 마을로 */
@@ -2482,6 +2493,7 @@ export class WorldScene extends Phaser.Scene {
     const mul = this.isTown ? TOWN.regenMul : 1;
     p.hp = Math.min(p.maxHp, p.hp + this.stats.hpRegen * mul * dt);
     p.mana = Math.min(p.maxMana, p.mana + this.stats.manaRegen * mul * dt);
+    for (const k of ['hp', 'mp'] as PotionKind[]) if (this.potionCooldown[k] > 0) this.potionCooldown[k] = Math.max(0, this.potionCooldown[k] - dt);
     if (Settings.autoPotion && !this.isTown) this.autoPotion();
     for (const [kind, e] of this.potionEffects) {
       const step = Math.min(dt, e.t);

@@ -56,7 +56,7 @@ export const PROGRESSION = {
 export const INVENTORY = {
   size: 40,
   /** 벨트 물약 최대 개수 */
-  beltMax: 20,
+  beltMax: 10,
   startingPotions: { hp: 5, mp: 5 },
   /** 장비 세트 저장 칸 수 */
   loadouts: 2,
