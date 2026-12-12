@@ -335,60 +335,56 @@ class Sfx {
   }
 
   /** 강화: 망치질 */
+  /** 강화 망치질: 실제 모루 녹음 + 낮은 쿵 */
   hammer(): void {
     const v = this.vol('hammer');
-    // 묵직한 쇳소리 + 두꺼운 판금 + 낮은 쿵 (가볍게 '뿅' 하지 않게)
-    const ok = this.file('hammer', v);
-    this.file('hammerBody', v * 0.7);
-    this.tone('sine', 110, 45, v * 0.6, 0.002, 0.25);
-    this.noiseBurst('lowpass', 900, 1, v * 0.4, 0.002, 0.12, 200);
-    if (ok) return;
-    this.tone('triangle', 1800, 1700, v * 0.5, 0.001, 0.25);
-    this.tone('sine', 2600, 2500, v * 0.3, 0.001, 0.3);
-    this.noiseBurst('highpass', 3000, 1, v * 0.4, 0.001, 0.06);
+    if (!this.file('hammer', v * 1.2)) this.noiseBurst('lowpass', 1200, 1, v * 0.6, 0.002, 0.2, 300);
+    this.tone('sine', 110, 45, v * 0.5, 0.002, 0.22);
   }
 
-  /** 강화 성공: 맑은 소리 */
+  /** 강화 성공: 모루가 길게 울림 + 낮은 징 + 한 번에 울리는 낮은 화음 (밝은 띠리링 X) */
   enhanceSuccess(): void {
     const v = this.vol('enhance');
-    this.file('enhanceSuccess', v * 0.6);
-    // 모루 + 낮은 징 + 한 번에 울리는 단조 화음
-    this.file('hammer', v * 0.8);
-    [196, 233, 294].forEach((f) => this.tone('sine', f, f, v * 0.6, 0.005, 1.6));
-    this.tone('triangle', 98, 97, v * 0.5, 0.01, 1.8);
+    this.file('anvilRing', v * 1.2);
+    this.file('enhanceSuccess', v * 0.9);
+    [131, 156, 196].forEach((f) => this.tone('sine', f, f, v * 0.45, 0.02, 1.8));
   }
 
-  /** 강화 실패: 금 가는 소리 */
+  /** 강화 실패 (변화 없음): 둔탁한 쇳덩이 소리 + 낮은 탄식 */
   enhanceFail(): void {
     const v = this.vol('enhance');
-    if (this.file('enhanceFail', v)) return;
-    this.noiseBurst('highpass', 2500, 2, v * 0.6, 0.001, 0.15);
-    this.tone('square', 220, 110, v * 0.25, 0.005, 0.25, 0.05);
+    this.file('enhanceFail', v * 1.1);
+    this.noiseBurst('lowpass', 500, 1, v * 0.5, 0.005, 0.3, 120);
+    this.tone('sawtooth', 120, 70, v * 0.25, 0.02, 0.5, 0.05);
   }
 
-  /** 강화 실패 + 단계 하락: 금 가는 소리 + 뚝 떨어지는 낮은 소리 */
+  /** 강화 실패 + 단계 하락: 실패 + 무겁게 가라앉는 소리 */
   enhanceDrop(): void {
     const v = this.vol('enhance');
     this.enhanceFail();
-    this.tone('triangle', 330, 90, v * 0.5, 0.01, 0.6, 0.12);
-    this.tone('sine', 160, 55, v * 0.4, 0.01, 0.7, 0.18);
+    this.file('heavyHit', v * 0.8, 0.6);
+    this.tone('sawtooth', 160, 40, v * 0.4, 0.05, 1.1, 0.15);
+    this.tone('sine', 90, 30, v * 0.5, 0.05, 1.2, 0.2);
   }
 
-  /** 보호 주문서가 파괴를 막음: 금 가는 소리 + 방패 막는 금속 소리 */
+  /** 보호 주문서가 파괴를 막음: 실패 + 어두운 마법 막이 */
   enhanceProtected(): void {
+    const v = this.vol('enhance');
     this.enhanceFail();
     window.setTimeout(() => {
-      if (!this.file('block', this.vol('enhance') * 1.2)) this.tone('triangle', 900, 880, this.vol('enhance') * 0.4, 0.002, 0.4);
-    }, 120);
+      this.file('buff', v * 0.9);
+      this.tone('sawtooth', 80, 160, v * 0.25, 0.15, 0.6);
+    }, 150);
   }
 
-  /** 강화 파괴: 산산조각 + 어두운 소리 */
+  /** 강화 파괴: 낮게 깨지는 소리 + 묵직한 충격 + 길게 깔리는 어두운 울림 */
   enhanceDestroy(): void {
     const v = this.vol('enhance');
-    this.file('enhanceDestroy', v);
-    for (let i = 0; i < 5; i++) this.tone('triangle', 2500 + Math.random() * 2000, 800, v * 0.3, 0.001, 0.2, i * 0.04);
-    this.noiseBurst('bandpass', 3000, 1, v * 0.7, 0.001, 0.4, 500);
-    this.tone('sawtooth', 70, 35, v * 0.6, 0.05, 1.5, 0.15);
+    this.file('enhanceDestroy', v * 1.2);
+    this.file('heavyHit', v, 0.55);
+    this.noiseBurst('lowpass', 700, 1, v * 0.7, 0.005, 0.9, 80);
+    this.tone('sawtooth', 70, 30, v * 0.6, 0.05, 2.0, 0.1);
+    this.tone('sine', 55, 28, v * 0.6, 0.05, 2.2, 0.1);
   }
 
   /** 방패 막기 */

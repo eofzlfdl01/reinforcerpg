@@ -8,6 +8,8 @@
 | impact*.ogg | Kenney — Impact Sounds https://kenney.nl/assets/impact-sounds |
 | handleCoins*, handleSmallLeather*, dropLeather, knifeSlice* | Kenney — RPG Audio https://kenney.nl/assets/rpg-audio |
 | fire1·2, ice1·2, bolt1·2 (.wav, 22kHz 모노로 줄임) | lentikula — Basic Spell Impacts https://lentikula.itch.io/freecc0-basic-spell-impacts-sfx |
+| anvil1.wav | Blacksmith's Hammer https://opengameart.org/content/blacksmiths-hammer (22kHz 모노로 줄임) |
+| anvil3.ogg | Hammer on Anvil https://opengameart.org/content/hammer-on-anvil |
 | ice3.wav | bart — Ice spells https://opengameart.org/content/ice-spells |
 | impactMetal_light_*, footstep_*, cloth*, beltHandle*, book*, metalLatch | Kenney (위 3개 팩) |
 | drink1~3.flac | qubodup — Liquid/Bottle Drink Set https://opengameart.org/content/liquid-bottle-drink-set |
