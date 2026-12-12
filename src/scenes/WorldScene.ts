@@ -878,10 +878,10 @@ export class WorldScene extends Phaser.Scene {
     if (killed) this.onKill(m);
   }
 
-  private hitArea(x: number, y: number, radius: number, skillMul: number, kind: FeelKind, stun = 0): void {
+  private hitArea(x: number, y: number, radius: number, skillMul: number, kind: FeelKind, stun = 0, bossMul = 1): void {
     for (const i of targetsInRadius({ x, y }, this.monsters, radius)) {
       const m = this.monsters[i];
-      this.applyHit(m, skillMul, kind, normalize(m.x - x, m.y - y), stun);
+      this.applyHit(m, skillMul * (this.isStrong(m) ? bossMul : 1), kind, normalize(m.x - x, m.y - y), stun);
     }
   }
 
@@ -989,7 +989,7 @@ export class WorldScene extends Phaser.Scene {
         break;
       case 'judgmentHammer':
         this.effects.shockwave(sx, sy, 2, 0xffe080, 0.4);
-        this.attacks.spawnHammers(p.x, p.y, Math.round(v.p.count), v.p.duration, v.p.radius, { magMin: v.p.magMin, magMax: v.p.magMax, element: 'light', knock: 'basic' });
+        this.attacks.spawnHammers(p.x, p.y, Math.round(v.p.count), v.p.duration, v.p.radius, { magMin: v.p.magMin, magMax: v.p.magMax, element: 'light', knock: 'basic', bossMul: v.p.bossMul });
         break;
       case 'holyShield':
       case 'frostArmor':
@@ -1019,7 +1019,7 @@ export class WorldScene extends Phaser.Scene {
         this.effects.dustBurst(sx, sy, 16);
         const s = FEEL.shake.heavy;
         this.cameras.main.shake(s.duration * 1.5, s.intensity * 1.3);
-        this.hitArea(p.x, p.y, v.p.radius, v.p.damage, 'heavy', v.p.stun);
+        this.hitArea(p.x, p.y, v.p.radius, v.p.damage, 'heavy', v.p.stun, v.p.bossMul ?? 1);
         break;
       }
     }
@@ -1122,7 +1122,7 @@ export class WorldScene extends Phaser.Scene {
   private castChain(id: LearnableSkillId, v: SkillValues, dir: Vec2, focus: Targetable | null): void {
     const P = v.p;
     const p = this.player;
-    const spec: HitSpec = { magMin: P.magMin, magMax: P.magMax, element: SKILLS[id].element };
+    const spec: HitSpec = { magMin: P.magMin, magMax: P.magMax, element: SKILLS[id].element, bossMul: P.bossMul };
     let target: Monster | null = focus && focus.alive ? (focus as Monster) : null;
     if (!target) {
       const idx = targetsInArc(p, dir, this.monsters, P.range, 70);
@@ -1174,7 +1174,7 @@ export class WorldScene extends Phaser.Scene {
     const P = v.p;
     const p = this.player;
     if (id === 'divineWrath') {
-      const spec: HitSpec = { magMin: P.magMin, magMax: P.magMax, element: 'light', knock: 'heavy' };
+      const spec: HitSpec = { magMin: P.magMin, magMax: P.magMax, element: 'light', knock: 'heavy', bossMul: P.bossMul };
       for (let k = 0; k < Math.round(P.count); k++) {
         this.scheduled.push({
           t: k * P.interval,
@@ -1191,7 +1191,7 @@ export class WorldScene extends Phaser.Scene {
       return;
     }
     const color = 0xa0c8ff;
-    const spec: HitSpec = { magMin: P.magMin, magMax: P.magMax, element: 'light' };
+    const spec: HitSpec = { magMin: P.magMin, magMax: P.magMax, element: 'light', bossMul: P.bossMul };
     for (let k = 0; k < Math.round(P.count); k++) {
       this.scheduled.push({
         t: k * P.interval,
@@ -1249,20 +1249,20 @@ export class WorldScene extends Phaser.Scene {
           this.cameras.main.shake(180, 0.008);
           sfx.heavyHit();
           sfx.bossRoar();
-          const spec: HitSpec = { magMin: P.magMin, magMax: P.magMax, element: 'fire', knock: 'heavy' };
+          const spec: HitSpec = { magMin: P.magMin, magMax: P.magMax, element: 'fire', knock: 'heavy', bossMul: P.bossMul };
           for (const i of targetsInRadius(dest, this.monsters, P.radius)) this.applySkillHit(this.monsters[i], spec, dest);
           // 불타는 땅
-          this.attacks.zone({ x: dest.x, y: dest.y, r: P.radius * 0.8, t: P.burnDuration, tick: 2, kind: 'burn', color: 0xff5010, spec: { magMin: P.magMin * (P.burnMul ?? 0.08), magMax: P.magMax * (P.burnMul ?? 0.08), element: 'fire' } });
+          this.attacks.zone({ x: dest.x, y: dest.y, r: P.radius * 0.8, t: P.burnDuration, tick: 2, kind: 'burn', color: 0xff5010, spec: { magMin: P.magMin * (P.burnMul ?? 0.08), magMax: P.magMax * (P.burnMul ?? 0.08), element: 'fire' , bossMul: P.bossMul } });
         }, 0xff8020);
         break;
       }
       case 'blizzard':
         sfx.cast('cold');
-        this.attacks.zone({ x: dest.x, y: dest.y, r: P.radius, t: P.duration, tick: P.tickRate, kind: 'blizzard', color: 0x80c8ff, spec: { magMin: P.magMin, magMax: P.magMax, element: 'cold', slowPct: P.slowPct, slowDur: 1 } });
+        this.attacks.zone({ x: dest.x, y: dest.y, r: P.radius, t: P.duration, tick: P.tickRate, kind: 'blizzard', color: 0x80c8ff, spec: { magMin: P.magMin, magMax: P.magMax, element: 'cold', slowPct: P.slowPct, slowDur: 1 , bossMul: P.bossMul } });
         break;
       case 'arrowRain':
         sfx.swing();
-        this.attacks.zone({ x: dest.x, y: dest.y, r: P.radius, t: P.duration, tick: P.tickRate, kind: 'arrows', color: 0xd8c8a0, spec: { weaponMul: P.damage, ranged: true } });
+        this.attacks.zone({ x: dest.x, y: dest.y, r: P.radius, t: P.duration, tick: P.tickRate, kind: 'arrows', color: 0xd8c8a0, spec: { weaponMul: P.damage, ranged: true , bossMul: P.bossMul } });
         break;
       case 'fireWall': {
         sfx.cast('fire');
@@ -1270,7 +1270,7 @@ export class WorldScene extends Phaser.Scene {
         const half = P.length / 2;
         this.attacks.zone({
           x: dest.x - d.y * half, y: dest.y + d.x * half, x2: dest.x + d.y * half, y2: dest.y - d.x * half, r: 0.7,
-          t: P.duration, tick: P.tickRate, kind: 'fire', color: 0xff7020, spec: { magMin: P.magMin, magMax: P.magMax, element: 'fire' },
+          t: P.duration, tick: P.tickRate, kind: 'fire', color: 0xff7020, spec: { magMin: P.magMin, magMax: P.magMax, element: 'fire', bossMul: P.bossMul },
         });
         break;
       }
@@ -1299,7 +1299,7 @@ export class WorldScene extends Phaser.Scene {
       const m = this.monsters[i];
       if (this.dashHit.has(m)) continue;
       this.dashHit.add(m);
-      this.applySkillHit(m, { weaponMul: v.p.damage, stun: v.p.stun, knock: 'heavy' }, { x, y });
+      this.applySkillHit(m, { weaponMul: v.p.damage, stun: v.p.stun, knock: 'heavy', bossMul: v.p.bossMul }, { x, y });
     }
   }
 
@@ -1408,7 +1408,7 @@ export class WorldScene extends Phaser.Scene {
       this.effects.decal(TEX.crack, sx, sy, 4, 1 + v.p.radius * 0.2, 0.9);
       const s = FEEL.shake.heavy;
       this.cameras.main.shake(s.duration, s.intensity * 1.2);
-      this.hitArea(x, y, v.p.radius, v.p.damage, 'heavy', 0.3);
+      this.hitArea(x, y, v.p.radius, v.p.damage, 'heavy', 0.3, v.p.bossMul ?? 1);
     } else {
       for (const i of targetsInRadius({ x, y }, this.monsters, v.p.radius)) {
         const m = this.monsters[i];
@@ -1441,7 +1441,7 @@ export class WorldScene extends Phaser.Scene {
           const s = FEEL.shake.crushing;
           this.cameras.main.shake(s.duration, s.intensity);
           sfx.heavyHit();
-          this.hitArea(x, y, v.p.radius, v.p.damage, 'basic', 0.1);
+          this.hitArea(x, y, v.p.radius, v.p.damage, 'basic', 0.1, v.p.bossMul ?? 1);
         },
       });
     }
