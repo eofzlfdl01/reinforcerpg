@@ -18,9 +18,10 @@ export const ENHANCE_TABLE: EnhanceStep[] = [
   { success: 0.75, dropOnFail: true, destroyOnFail: 0, stones: 2 },
   { success: 0.65, dropOnFail: true, destroyOnFail: 0, stones: 2 },
   { success: 0.55, dropOnFail: true, destroyOnFail: 0, stones: 3 },
-  { success: 0.45, dropOnFail: true, destroyOnFail: 0.2, stones: 3 },
-  { success: 0.35, dropOnFail: true, destroyOnFail: 0.3, stones: 4 },
-  { success: 0.25, dropOnFail: true, destroyOnFail: 0.4, stones: 5 },
+  // +7~+9 (유저 결정): 확률↑·파괴↓ 대신 강화석↑ → +8 평균 강화석 약 87개·파괴 0.55번 (예전 102개·1.26번)
+  { success: 0.5, dropOnFail: true, destroyOnFail: 0.1, stones: 4 },
+  { success: 0.4, dropOnFail: true, destroyOnFail: 0.2, stones: 6 },
+  { success: 0.3, dropOnFail: true, destroyOnFail: 0.3, stones: 8 },
 ];
 
 export const ENHANCE_MAX = 9;

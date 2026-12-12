@@ -43,7 +43,7 @@ describe('강화', () => {
     it.enhance = 8;
     const c9 = enhanceCost(it)!;
     expect(c9.gold).toBeGreaterThan(c1.gold);
-    expect(c9.stones).toBe(5);
+    expect(c9.stones).toBe(8);
   });
 });
 
