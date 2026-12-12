@@ -1,8 +1,8 @@
 // 배경음악: 소리 파일 없이 Web Audio로 만드는 어둡고 우울한 분위기 음악.
 // 낮게 깔리는 웅웅거림(드론) + 가끔 울리는 단조 화음 + 마을은 쓸쓸한 현 뜯는 소리, 지옥·균열은 심장 박동.
-// (정식 음악 파일로 바꿀 때는 play()가 파일을 재생하게 바꾸면 된다)
+// 음악 파일(data/audio.ts MUSIC_FILES)이 있으면 파일을 틀고, 못 불러오면 이 합성 음악으로 대신한다.
 
-import { AUDIO } from '../data/audio';
+import { AUDIO, MUSIC_FILES, MUSIC_FILE_VOLUME } from '../data/audio';
 import type { ThemeId } from '../data/themes';
 import { sfx } from './sfx';
 import { Settings, onSettingsChange } from '../game/settings';
@@ -26,12 +26,100 @@ interface Playing {
   timers: number[];
 }
 
+/** 파일 음악: 서서히 커지고 작아진다 */
+class FileTrack {
+  readonly el: HTMLAudioElement;
+  private target = 0;
+  private timer = 0;
+  failed = false;
+
+  constructor(readonly key: string, url: string, onFail: () => void) {
+    this.el = new Audio(url);
+    this.el.loop = true;
+    this.el.preload = 'auto';
+    this.el.volume = 0;
+    this.el.addEventListener('error', () => {
+      this.failed = true;
+      onFail();
+    });
+  }
+
+  fadeTo(vol: number, sec: number, then?: () => void): void {
+    this.target = Math.max(0, Math.min(1, vol));
+    window.clearInterval(this.timer);
+    const step = Math.max(0.01, Math.abs(this.target - this.el.volume) / Math.max(1, sec * 20));
+    this.timer = window.setInterval(() => {
+      const v = this.el.volume;
+      const nv = v < this.target ? Math.min(this.target, v + step) : Math.max(this.target, v - step);
+      this.el.volume = nv;
+      if (nv === this.target) {
+        window.clearInterval(this.timer);
+        then?.();
+      }
+    }, 50);
+  }
+
+  start(vol: number): void {
+    void this.el.play().catch(() => {
+      /* 아직 터치 전 */
+    });
+    this.fadeTo(vol, 2.5);
+  }
+
+  stop(): void {
+    this.fadeTo(0, 1.5, () => this.el.pause());
+  }
+}
+
 class Music {
   private cur: Playing | null = null;
+  private file: FileTrack | null = null;
   private enabled = true;
+  /** 지금 지역 (보스전이 끝나면 돌아갈 곡) */
+  private area: { theme: ThemeId; town: boolean } | null = null;
+  private boss = false;
+  private failedKeys = new Set<string>();
+
+  private fileVol(town: boolean): number {
+    return MUSIC_FILE_VOLUME * Settings.music * (town ? 0.8 : 1);
+  }
+
+  /** 파일 음악 틀기. 파일이 없거나 실패한 적 있으면 false */
+  private playFile(key: string, town: boolean): boolean {
+    const name = MUSIC_FILES[key];
+    if (!name || this.failedKeys.has(key)) return false;
+    if (this.file?.key === key && !this.file.failed) {
+      // 터치 전이라 못 틀었으면 다시
+      if (this.file.el.paused) this.file.start(this.fileVol(town));
+      return true;
+    }
+    this.stop();
+    const track = new FileTrack(key, import.meta.env.BASE_URL + 'audio/music/' + name, () => {
+      this.failedKeys.add(key);
+      if (this.file === track) {
+        this.file = null;
+        if (this.area) this.play(this.area.theme, this.area.town);
+      }
+    });
+    this.file = track;
+    track.start(this.fileVol(town));
+    return true;
+  }
+
+  /** 보스전 음악 켜기·끄기 (보스가 살아 있는 동안) */
+  setBoss(on: boolean): void {
+    if (on === this.boss || !this.area) return;
+    this.boss = on;
+    if (!this.enabled || Settings.music <= 0) return;
+    if (on) {
+      const key = this.area.theme === 'hell' || this.area.theme === 'rift' ? 'boss2' : 'boss';
+      this.playFile(key, false);
+    } else this.play(this.area.theme, this.area.town);
+  }
 
   constructor() {
     onSettingsChange(() => {
+      if (this.file && Settings.music > 0) this.file.fadeTo(this.fileVol(!!this.area?.town), 0.2);
       if (this.cur && Settings.music > 0) this.cur.gain.gain.value = AUDIO.music * Settings.music;
       if (Settings.music <= 0) this.stop();
     });
@@ -43,6 +131,10 @@ class Music {
   }
 
   stop(): void {
+    if (this.file) {
+      this.file.stop();
+      this.file = null;
+    }
     const p = this.cur;
     if (!p) return;
     this.cur = null;
@@ -57,8 +149,16 @@ class Music {
   }
 
   play(theme: ThemeId, town: boolean): void {
+    this.area = { theme, town };
+    this.boss = false;
+    if (!this.enabled || Settings.music <= 0) return;
+    if (this.playFile(town ? 'town' : theme, town)) return;
+    this.playSynth(theme, town);
+  }
+
+  private playSynth(theme: ThemeId, town: boolean): void {
     const key = `${theme}:${town}`;
-    if (!this.enabled || Settings.music <= 0 || this.cur?.key === key) return;
+    if (this.cur?.key === key) return;
     const ctx = sfx.context;
     if (!ctx || ctx.state !== 'running') return;
     this.stop();

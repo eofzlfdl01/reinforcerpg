@@ -2,6 +2,7 @@
 // 계산(피해, 드랍, 경험치, 스탯, 스킬 수치, 강화)은 src/core/ 에, 수치는 src/data/ 에 있다.
 
 import Phaser from 'phaser';
+import { music } from '../audio/music';
 import { sfx } from '../audio/sfx';
 import { ACT_COUNT, AREAS, ESSENCE_IDS, WAYPOINTS, type AreaId, type FieldAreaData, type NpcData, type TownAreaData } from '../data/areas';
 import { ACT_LEVELS, ACT_MUL, DIFFICULTY } from '../data/difficulty';
@@ -2284,6 +2285,7 @@ export class WorldScene extends Phaser.Scene {
     this.tickBuffsAndRegen(simDt);
     this.refreshStats();
 
+    music.setBoss(!!this.boss?.alive);
     this.flow.update(this.player);
     this.player.update(simDt, input, this.playerWorld);
     input.attackPressed = false;

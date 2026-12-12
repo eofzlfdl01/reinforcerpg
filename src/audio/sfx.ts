@@ -1,7 +1,7 @@
-// 임시 효과음: 소리 파일 없이 Web Audio로 합성한다. (Phase 4에서 정식 사운드로 교체)
+// 효과음: 소리 파일(data/audio.ts SFX_FILES)이 있으면 그걸 틀고, 없으면 Web Audio로 합성한다.
 // 브라우저는 첫 터치 전에는 소리를 막으므로 unlock()을 첫 터치에서 호출한다.
 
-import { AUDIO } from '../data/audio';
+import { AUDIO, SFX_FILES, SFX_FILE_VOLUME } from '../data/audio';
 import { Settings, onSettingsChange } from '../game/settings';
 
 type SfxName = keyof Omit<typeof AUDIO, 'master'>;
@@ -11,6 +11,42 @@ class Sfx {
   private master: GainNode | null = null;
   private noise: AudioBuffer | null = null;
   private lastPlayed = new Map<string, number>();
+  private buffers = new Map<string, AudioBuffer[]>();
+
+  /** 소리 파일 불러오기 (첫 터치 때 한 번) */
+  private loadFiles(): void {
+    const base = import.meta.env.BASE_URL + 'audio/sfx/';
+    for (const [name, files] of Object.entries(SFX_FILES)) {
+      for (const f of files) {
+        fetch(base + f)
+          .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(f))))
+          .then((ab) => this.ctx!.decodeAudioData(ab))
+          .then((buf) => {
+            const list = this.buffers.get(name) ?? [];
+            list.push(buf);
+            this.buffers.set(name, list);
+          })
+          .catch(() => {
+            /* 못 불러오면 합성 소리 */
+          });
+      }
+    }
+  }
+
+  /** 소리 파일 틀기. 파일이 없으면 false (→ 합성 소리) */
+  private file(name: string, vol: number, rate = 1): boolean {
+    const list = this.buffers.get(name);
+    if (!list?.length || !this.ctx || !this.master) return false;
+    const src = this.ctx.createBufferSource();
+    src.buffer = list[Math.floor(Math.random() * list.length)];
+    src.playbackRate.value = rate * (0.94 + Math.random() * 0.12);
+    const g = this.ctx.createGain();
+    g.gain.value = vol * SFX_FILE_VOLUME;
+    src.connect(g);
+    g.connect(this.master);
+    src.start();
+    return true;
+  }
 
   /** 배경음악이 같은 오디오 장치를 쓴다 */
   get context(): AudioContext | null {
@@ -32,6 +68,7 @@ class Sfx {
       this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
       const data = this.noise.getChannelData(0);
       for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      this.loadFiles();
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
   }
@@ -88,6 +125,7 @@ class Sfx {
   hit(): void {
     if (!this.gate('hit', 35)) return;
     const v = this.vol('hit');
+    if (this.file('hit', v)) return;
     this.noiseBurst('lowpass', 2200, 1, v * 0.7, 0.002, 0.08);
     this.tone('sine', 140, 50, v, 0.002, 0.12);
   }
@@ -95,6 +133,7 @@ class Sfx {
   heavyHit(): void {
     if (!this.gate('heavy', 60)) return;
     const v = this.vol('heavyHit');
+    if (this.file('heavyHit', v)) return;
     this.noiseBurst('lowpass', 1400, 1, v * 0.8, 0.002, 0.25, 200);
     this.tone('sine', 110, 32, v, 0.003, 0.3);
     this.tone('triangle', 70, 40, v * 0.6, 0.003, 0.25);
@@ -102,6 +141,7 @@ class Sfx {
 
   swing(): void {
     if (!this.gate('swing', 60)) return;
+    if (this.file('swing', this.vol('swing'))) return;
     this.noiseBurst('bandpass', 700, 2, this.vol('swing'), 0.03, 0.1, 2400);
   }
 
@@ -109,6 +149,8 @@ class Sfx {
   cast(el: string): void {
     if (!this.gate('cast', 70)) return;
     const v = this.vol('swing');
+    const fileName = el === 'fire' ? 'castFire' : el === 'cold' ? 'castCold' : el === 'light' || el === 'lightning' ? 'castLight' : '';
+    if (fileName && this.file(fileName, v * 0.9)) return;
     if (el === 'fire') this.noiseBurst('lowpass', 900, 1, v * 1.1, 0.02, 0.25, 300);
     else if (el === 'cold') this.tone('sine', 1600, 900, v * 0.5, 0.01, 0.2);
     else {
@@ -125,6 +167,7 @@ class Sfx {
   gold(): void {
     if (!this.gate('gold', 50)) return;
     const v = this.vol('gold');
+    if (this.file('gold', v)) return;
     this.tone('sine', 2100, 2000, v, 0.002, 0.09);
     this.tone('sine', 2800, 2700, v * 0.7, 0.002, 0.12, 0.05);
   }
@@ -133,6 +176,7 @@ class Sfx {
   stone(): void {
     if (!this.gate('stone', 100)) return;
     const v = this.vol('stone');
+    if (this.file('stone', v * 0.7)) return;
     this.tone('sine', 1320, 1318, v, 0.004, 1.4);
     this.tone('sine', 1980, 1976, v * 0.5, 0.004, 1.1, 0.02);
     this.tone('sine', 2640, 2636, v * 0.3, 0.004, 0.9, 0.04);
@@ -141,12 +185,14 @@ class Sfx {
 
   itemDrop(): void {
     if (!this.gate('itemDrop', 60)) return;
+    if (this.file('itemDrop', this.vol('itemDrop'))) return;
     this.tone('triangle', 300, 120, this.vol('itemDrop'), 0.002, 0.1);
   }
 
   pickup(): void {
     if (!this.gate('pickup', 60)) return;
     const v = this.vol('pickup');
+    if (this.file('pickup', v)) return;
     this.tone('square', 600, 600, v * 0.3, 0.002, 0.04);
     this.tone('square', 900, 900, v * 0.3, 0.002, 0.06, 0.05);
   }
@@ -154,6 +200,7 @@ class Sfx {
   playerHurt(): void {
     if (!this.gate('hurt', 120)) return;
     const v = this.vol('playerHurt');
+    if (this.file('playerHurt', v)) return;
     this.tone('sawtooth', 220, 90, v * 0.4, 0.005, 0.15);
     this.noiseBurst('lowpass', 900, 1, v * 0.5, 0.002, 0.1);
   }
@@ -167,6 +214,7 @@ class Sfx {
   shout(): void {
     if (!this.gate('shout', 150)) return;
     const v = this.vol('shout');
+    if (this.file('shout', v * 0.7)) return;
     this.tone('sawtooth', 130, 70, v * 0.5, 0.03, 0.5);
     this.noiseBurst('bandpass', 400, 1.5, v * 0.6, 0.03, 0.5, 200);
   }
@@ -180,12 +228,14 @@ class Sfx {
 
   denied(): void {
     if (!this.gate('denied', 400)) return;
+    if (this.file('denied', this.vol('pickup') * 0.6)) return;
     this.tone('square', 180, 150, this.vol('pickup') * 0.3, 0.005, 0.12);
   }
 
   portal(): void {
     if (!this.gate('portal', 300)) return;
     const v = this.vol('portal');
+    if (this.file('portal', v)) return;
     this.tone('sine', 300, 900, v, 0.05, 0.6);
     this.tone('sine', 450, 1350, v * 0.5, 0.05, 0.6, 0.05);
     this.noiseBurst('bandpass', 2000, 4, v * 0.3, 0.1, 0.5, 600);
@@ -251,6 +301,7 @@ class Sfx {
   gore(): void {
     if (!this.gate('gore', 80)) return;
     const v = this.vol('monsterDeath');
+    if (this.file('gore', v)) return;
     this.noiseBurst('lowpass', 900, 2, v * 0.7, 0.005, 0.18, 200);
     this.tone('sine', 90, 40, v * 0.5, 0.005, 0.2);
   }
@@ -258,6 +309,7 @@ class Sfx {
   /** 강화: 망치질 */
   hammer(): void {
     const v = this.vol('hammer');
+    if (this.file('hammer', v)) return;
     this.tone('triangle', 1800, 1700, v * 0.5, 0.001, 0.25);
     this.tone('sine', 2600, 2500, v * 0.3, 0.001, 0.3);
     this.noiseBurst('highpass', 3000, 1, v * 0.4, 0.001, 0.06);
@@ -266,12 +318,14 @@ class Sfx {
   /** 강화 성공: 맑은 소리 */
   enhanceSuccess(): void {
     const v = this.vol('enhance');
+    this.file('enhanceSuccess', v * 0.6);
     [1047, 1319, 1568, 2093].forEach((f, i) => this.tone('sine', f, f, v, 0.005, 1.0, i * 0.07));
   }
 
   /** 강화 실패: 금 가는 소리 */
   enhanceFail(): void {
     const v = this.vol('enhance');
+    if (this.file('enhanceFail', v)) return;
     this.noiseBurst('highpass', 2500, 2, v * 0.6, 0.001, 0.15);
     this.tone('square', 220, 110, v * 0.25, 0.005, 0.25, 0.05);
   }
@@ -279,6 +333,7 @@ class Sfx {
   /** 강화 파괴: 산산조각 + 어두운 소리 */
   enhanceDestroy(): void {
     const v = this.vol('enhance');
+    this.file('enhanceDestroy', v);
     for (let i = 0; i < 5; i++) this.tone('triangle', 2500 + Math.random() * 2000, 800, v * 0.3, 0.001, 0.2, i * 0.04);
     this.noiseBurst('bandpass', 3000, 1, v * 0.7, 0.001, 0.4, 500);
     this.tone('sawtooth', 70, 35, v * 0.6, 0.05, 1.5, 0.15);
