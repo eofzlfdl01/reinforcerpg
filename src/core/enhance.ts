@@ -61,10 +61,16 @@ export function canDestroy(item: Item): boolean {
 
 // ───────── 재련 ─────────
 
-export function refineCost(item: Item): EnhanceCost | null {
+/** 재련 성공 확률 (이 옵션의 지금 단계 기준) */
+export function refineChance(tier: number): number {
+  return REFINE.successByTier[tier] ?? 0;
+}
+
+export function refineCost(item: Item, affixIndex = -1): EnhanceCost | null {
   if (item.refineLeft <= 0) return null;
   const used = item.refineMax - item.refineLeft;
-  const mul = 1 + used * REFINE.costGrowth;
+  const tier = affixIndex >= 0 ? (item.affixes[affixIndex]?.tier ?? 1) : 1;
+  const mul = 1 + used * REFINE.costGrowth + (tier - 1) * REFINE.tierCostGrowth;
   return {
     stones: Math.round(REFINE.stones * mul),
     gold: Math.round((REFINE.goldBase + item.itemLevel * REFINE.goldPerItemLevel) * mul),
@@ -74,14 +80,13 @@ export function refineCost(item: Item): EnhanceCost | null {
 export type RefineOutcome = 'fail' | 'success' | 'great';
 
 /** 재련 시도. 옵션 단계를 올리고 남은 횟수를 1 줄인다 */
+/** 재련: 성공하면 +1단계·횟수 -1, 실패하면 아무것도 안 변함 (재료는 부르는 쪽에서 이미 소모) */
 export function tryRefine(item: Item, affixIndex: number, rng: Rng): RefineOutcome {
   const a = item.affixes[affixIndex];
+  if (rng.next() >= refineChance(a.tier)) return 'fail';
+  a.tier = Math.min(REFINE.maxTier, a.tier + 1);
   item.refineLeft = Math.max(0, item.refineLeft - 1);
-  const r = rng.next();
-  if (r < REFINE.fail) return 'fail';
-  const up = r < REFINE.fail + REFINE.success ? 1 : 2;
-  a.tier = Math.min(REFINE.maxTier, a.tier + up);
-  return up === 2 ? 'great' : 'success';
+  return 'success';
 }
 
 export function canRefineAffix(item: Item, affixIndex: number): boolean {

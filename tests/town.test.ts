@@ -48,18 +48,20 @@ describe('강화', () => {
 });
 
 describe('재련', () => {
-  it('실패 40% / 성공 +1 / 대성공 +2, 횟수는 항상 1 소모', () => {
+  it('단계별 확률(Ⅰ→Ⅱ 90% … Ⅳ→Ⅴ 30%), 성공해야만 횟수 소모', () => {
     const it = generateItem(10, 'rare', new SeededRng(4));
     it.affixes[0].tier = 1;
     const left = it.refineLeft;
-    expect(tryRefine(it, 0, fixed(0.1))).toBe('fail');
+    expect(tryRefine(it, 0, fixed(0.95))).toBe('fail');
     expect(it.affixes[0].tier).toBe(1);
+    expect(it.refineLeft).toBe(left);
     expect(tryRefine(it, 0, fixed(0.5))).toBe('success');
     expect(it.affixes[0].tier).toBe(2);
-    expect(it.refineLeft).toBe(left - 2);
+    expect(it.refineLeft).toBe(left - 1);
     const u = generateItem(10, 'unique', new SeededRng(5));
     u.affixes[0].tier = 4;
-    expect(tryRefine(u, 0, fixed(0.95))).toBe('great');
+    expect(tryRefine(u, 0, fixed(0.35))).toBe('fail');
+    expect(tryRefine(u, 0, fixed(0.25))).toBe('success');
     expect(u.affixes[0].tier).toBe(5); // 최대 V
   });
 });

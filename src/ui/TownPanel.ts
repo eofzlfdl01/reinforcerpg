@@ -9,12 +9,11 @@ import { PRICES } from '../data/economy';
 import { ENHANCE_FX, ENHANCE_MAX, ENHANCE_TABLE } from '../data/enhance';
 import { EQUIP_SLOT_KEYS, GRADES, type EquipSlotKey } from '../data/items';
 import { INVENTORY } from '../data/player';
-import { REFINE } from '../data/refine';
 import { addToInventory, respecSkills, respecStats, wpKey } from '../core/character';
 import { buyPrice, gamble, gamblePrice, respecPrice, sellPrice, stonePrice, type GambleKind } from '../core/economy';
 import { GAMBLE } from '../data/economy';
 import { upgradeMark } from '../core/compare';
-import { canDestroy, canRefineAffix, enhanceCost, refineCost, tryEnhance, tryRefine, type EnhanceOutcome, type RefineOutcome } from '../core/enhance';
+import { canDestroy, canRefineAffix, enhanceCost, refineChance, refineCost, tryEnhance, tryRefine, type EnhanceOutcome, type RefineOutcome } from '../core/enhance';
 import { affixText, type Item } from '../core/items';
 import { mathRng } from '../core/rng';
 import { Game } from '../game/state';
@@ -292,11 +291,15 @@ export class TownPanel {
     const list = item.affixes
       .map((a, i) => `<button class="affix ${this.affixSel === i ? 'main' : ''}" data-a="affix" data-v="${i}" ${canRefineAffix(item, i) ? '' : 'disabled'}>${esc(affixText(a))} <span class="tier">${AFFIX_TIERS.names[a.tier]}</span></button>`)
       .join('');
-    const cost = refineCost(item);
+    const cost = refineCost(item, this.affixSel);
     const enough = !!cost && c.stones >= cost.stones && c.gold >= cost.gold;
+    const sel = this.affixSel >= 0 ? item.affixes[this.affixSel] : null;
+    const chanceTxt = sel
+      ? `${AFFIX_TIERS.names[sel.tier]} → ${AFFIX_TIERS.names[sel.tier + 1] ?? ''} 성공 확률 <b>${Math.round(refineChance(sel.tier) * 100)}%</b> · 실패하면 재료만 들고 횟수는 그대로`
+      : '단계별 성공 확률: Ⅰ→Ⅱ 90% · Ⅱ→Ⅲ 70% · Ⅲ→Ⅳ 50% · Ⅳ→Ⅴ 30%';
     return `${head}
       <div class="h2">강화할 옵션 고르기</div><div class="affixlist">${list}</div>
-      <div class="dim small">실패 ${Math.round(REFINE.fail * 100)}% · 성공(+1단계) ${Math.round(REFINE.success * 100)}% · 대성공(+2단계) ${Math.round(REFINE.great * 100)}%</div>
+      <div class="dim small">${chanceTxt}</div>
       ${cost ? `<div class="kv"><span>비용</span><span><img class="inl" src="${miscIconUrl('stone')}">${cost.stones} · ${cost.gold} 골드</span></div>` : ''}
       <div class="btns" style="justify-content:center"><button class="main big" data-a="refine" ${enough && this.affixSel >= 0 ? '' : 'disabled'}>재련하기</button></div>`;
   }
@@ -421,7 +424,7 @@ export class TownPanel {
     const item = this.itemAt(this.work);
     if (!item || this.busy || this.affixSel < 0) return;
     const c = this.c;
-    const cost = refineCost(item);
+    const cost = refineCost(item, this.affixSel);
     if (!cost || c.stones < cost.stones || c.gold < cost.gold || !canRefineAffix(item, this.affixSel)) return;
     this.busy = true;
     this.setButtonsDisabled();
@@ -437,11 +440,11 @@ export class TownPanel {
     if (outcome === 'fail') {
       sfx.enhanceFail();
       forge?.classList.add('fail');
-      msg = '<div class="result bad">재련 실패 (횟수만 줄었다)</div>';
+      msg = '<div class="result bad">재련 실패 (재료만 소모, 재련 횟수는 그대로)</div>';
     } else {
       sfx.enhanceSuccess();
       forge?.classList.add('success');
-      msg = `<div class="result up">${outcome === 'great' ? '대성공! ' : '재련 성공! '}${esc(affixText(a))} ${AFFIX_TIERS.names[before]} → ${AFFIX_TIERS.names[a.tier]}</div>`;
+      msg = `<div class="result up">재련 성공! ${esc(affixText(a))} ${AFFIX_TIERS.names[before]} → ${AFFIX_TIERS.names[a.tier]}</div>`;
     }
     await wait(800);
     this.busy = false;
