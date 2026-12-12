@@ -17,7 +17,7 @@ export const UNIQUE_QUALITY = { min: 0.7, max: 1.3, curve: 2, perfectFrom: 0.95 
 export const GRADES: Record<ItemGrade, { name: string; color: string; colorNum: number }> = {
   normal: { name: '노말', color: '#e8e4da', colorNum: 0xe8e4da },
   rare: { name: '레어', color: '#f2d24b', colorNum: 0xf2d24b },
-  unique: { name: '유니크', color: '#c8973a', colorNum: 0xc8973a },
+  unique: { name: '유니크', color: '#ff8a1e', colorNum: 0xff8a1e },
   set: { name: '세트', color: '#3fd16a', colorNum: 0x3fd16a },
 };
 

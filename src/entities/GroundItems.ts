@@ -27,6 +27,8 @@ export interface GroundEntry {
   /** 떨어지는 연출 */
   popT: number;
   magnet: boolean;
+  /** 자동 습득 실패 (벨트 가득 등): 더는 끌어오지 않음 */
+  noMagnet?: boolean;
 }
 
 export interface PickupHandlers {
@@ -179,8 +181,9 @@ export class GroundItems {
         this.remove(i);
         continue;
       }
-      // 골드 자동 습득
-      if (e.drop.kind === 'gold' && alive && e.popT >= 0.3) {
+      // 자동 습득: 골드·강화석·보호 주문서·정수·물약 (장비만 직접 줍기). 못 줍는 것(벨트 가득 등)은 끌어오지 않음
+      const auto = e.drop.kind === 'gold' || e.drop.kind === 'stone' || e.drop.kind === 'protect' || e.drop.kind === 'essence' || e.drop.kind === 'potion';
+      if (auto && !e.noMagnet && alive && e.popT >= (e.drop.kind === 'gold' ? 0.3 : 0.6)) {
         const dx = px - e.x;
         const dy = py - e.y;
         const d = Math.hypot(dx, dy);
@@ -190,7 +193,12 @@ export class GroundItems {
           e.x += (dx / (d || 1)) * step;
           e.y += (dy / (d || 1)) * step;
           if (d < 0.35) {
+            const before = this.entries.length;
             this.pickUp(e, h);
+            if (this.entries.length === before) {
+              e.noMagnet = true;
+              e.magnet = false;
+            }
             continue;
           }
         }

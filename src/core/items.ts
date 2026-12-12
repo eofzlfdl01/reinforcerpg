@@ -3,7 +3,7 @@
 
 import { AFFIXES, AFFIX_TIERS, CLASS_AFFIX_FAVOR, type AffixDef, type StatKey } from '../data/affixes';
 import { GRADE_BASE_MUL, GRADE_RULES, ITEM_BASES, ITEM_LOOKS, UNIQUE_QUALITY, RARE_PREFIXES, UNIQUE_NAMES, type EquipSlot, type ItemBase, type ItemGrade } from '../data/items';
-import { SETS } from '../data/sets';
+import { SETS, setById } from '../data/sets';
 import type { ClassId } from '../data/classes';
 import { LEARNABLE_SKILLS, SKILLS, type LearnableSkillId } from '../data/skills';
 import { pick, randInt, randRange, weightedPick, type Rng } from './rng';
@@ -137,11 +137,21 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
     affixes.push(rollAffix(d, itemLevel, rng, undefined, favorCls));
     used.add(d.id);
   }
-  while (affixes.length < count) {
-    const left = candidates.filter((d) => !used.has(d.id));
+  // 스킬 관련 옵션(스킬 레벨·직업 스킬·스킬 강화·변형)은 아이템당 1개까지 (유저 결정)
+  const isSkillAff = (d: AffixDef) => d.stat === 'skillLevel' || d.stat === 'classSkills' || d.stat === 'skillMod';
+  let skillTaken = affixes.some((a) => isSkillAff(affixDef(a.id)));
+  // 세트: 부위마다 정해진 옵션 (수치·단계만 무작위)
+  const fixed = setPiece ? setById(setPiece.setId)?.pieces.find((p) => p.name === setPiece!.name)?.affixes : undefined;
+  if (fixed) {
+    affixes.length = 0;
+    for (const id of fixed) affixes.push(rollAffix(affixDef(id), itemLevel, rng, undefined, favorCls));
+  }
+  while (!fixed && affixes.length < count) {
+    const left = candidates.filter((d) => !used.has(d.id) && !(skillTaken && isSkillAff(d)));
     if (!left.length) break;
     const d = favor(pickWeighted(left, rng), used, left);
     used.add(d.id);
+    if (isSkillAff(d)) skillTaken = true;
     affixes.push(rollAffix(d, itemLevel, rng, undefined, favorCls));
   }
 

@@ -117,16 +117,16 @@ export const PALADIN_SKILLS: Record<string, SkillDef> = {
   divineWrath: {
     id: 'divineWrath', cls: 'paladin', name: '천벌', tree: 'pJudge', tier: 2, prereq: 'judgmentHammer', reqLevel: 30,
     kind: 'storm', aim: false,
-    desc: '주변 적들에게 무작위로 하늘의 낙뢰가 쏟아진다.',
+    desc: '자기 주변에 신성한 폭발을 연속으로 일으킨다. 둘러싼 적을 한꺼번에 태운다. (근접 탱커형)',
     mana: { base: 18, perLevel: 0.8 },
     params: {
-      magMin: { base: 20, perLevel: 6 },
-      magMax: { base: 36, perLevel: 9 },
-      count: { base: 8, perLevel: 0.2, at: { 10: 3, 20: 4 } },
-      radius: { base: 7 },
-      interval: { base: 0.12 },
+      magMin: { base: 30, perLevel: 7 },
+      magMax: { base: 50, perLevel: 11 },
+      count: { base: 3, at: { 10: 1, 20: 1 } },
+      radius: { base: 3.2, perLevel: 0.05 },
+      interval: { base: 0.35 },
     },
-    milestones: { 10: '낙뢰 +3', 20: '낙뢰 +4' },
+    milestones: { 10: '폭발 +1회', 20: '폭발 +1회' },
   },
 };
 

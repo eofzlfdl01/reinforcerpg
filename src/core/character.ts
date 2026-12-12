@@ -184,6 +184,7 @@ export function canLearn(c: Character, id: LearnableSkillId): LearnCheck {
   const cur = c.skills[id] ?? 0;
   if (skillClass(id) !== c.className) return { ok: false, reason: '다른 직업의 스킬' };
   if (cur >= SKILL_MAX_LEVEL) return { ok: false, reason: '최대 레벨' };
+  if (cur + 1 > c.level - SKILLS[id].reqLevel + 1) return { ok: false, reason: `캐릭터 Lv ${SKILLS[id].reqLevel + cur} 필요` };
   if (c.skillPoints <= 0) return { ok: false, reason: '스킬 포인트 부족' };
   if (c.level < def.reqLevel) return { ok: false, reason: `캐릭터 Lv ${def.reqLevel} 필요` };
   if (def.prereq && (c.skills[def.prereq] ?? 0) < 1) return { ok: false, reason: `${SKILLS[def.prereq].name} 먼저 배우기` };

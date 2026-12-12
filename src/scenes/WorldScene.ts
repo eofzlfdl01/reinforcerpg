@@ -27,7 +27,7 @@ import { generateItem, type Item } from '../core/items';
 import { generateFieldMap, generateTownMap, type FieldMap } from '../core/mapgen';
 import { mathRng, randInt, randRange, SeededRng } from '../core/rng';
 import { applySynergy, skillValues, synergyPct, type SkillValues } from '../core/skillcalc';
-import { Spawner } from '../core/spawner';
+import { Spawner, type PointSnapshot } from '../core/spawner';
 import { pickSpawnPoints, pickSpotInClock, reachableFrom, type Avoid, type Clock } from '../core/placement';
 import { deriveStats, skillLevelOf, type Buffs, type DerivedStats } from '../core/stats';
 import { targetsInArc, targetsInRadius, type Targetable } from '../core/targeting';
@@ -49,6 +49,15 @@ import type { MapMarker } from '../render/minimap';
 import { PropRenderer } from '../render/props';
 import { TEX, tilesKey } from '../render/textures';
 import { itemIcon, weaponCanvas } from '../render/icons';
+
+/**
+ * 마을 귀환 주문서로 잠깐 다녀올 때 필드 상태 (유저 결정): 포탈로 돌아오면 잡은 몹·준보스 위치 그대로,
+ * 입구·웨이포인트로 새로 들어오면 새 필드. 메모리에만 둔다 (게임을 껐다 켜면 새 필드).
+ */
+let FIELD_SNAPSHOT: { area: AreaId; difficulty: string; points: PointSnapshot[]; subbosses: { pos: Vec2; dead: boolean }[] } | null = null;
+
+/** 원거리 몹 피해 배율 (스킬 쓰는 동안 맞고 죽는 문제, 유저 피드백) */
+const RANGED_MONSTER_DAMAGE = 0.8;
 
 type FeelKind = 'basic' | 'heavy' | 'whirl';
 export type Entry = 'start' | 'gate' | 'waypoint' | 'portal' | 'death';
@@ -233,6 +242,9 @@ export class WorldScene extends Phaser.Scene {
 
     if (this.area.kind === 'field') {
       const area = this.area;
+      // 포탈로 돌아온 경우: 떠날 때 상태 그대로
+      const snap = this.entry === 'portal' && FIELD_SNAPSHOT && FIELD_SNAPSHOT.area === this.areaId && FIELD_SNAPSHOT.difficulty === c.difficulty ? FIELD_SNAPSHOT : null;
+      if (!snap) FIELD_SNAPSHOT = null;
       // 입장할 때마다 새 배치: 준보스는 3·6·9시 구역에 하나씩, 몹 무리 지점도 새로 (지형은 그대로)
       const lm = this.map.landmarks;
       const reach = reachableFrom(this.map, lm.gate);
@@ -251,6 +263,10 @@ export class WorldScene extends Phaser.Scene {
       }
       const sbPos: Vec2[] = [];
       area.subbosses.forEach((sb, i) => {
+        if (snap?.subbosses[i]) {
+          sbPos.push(snap.subbosses[i].pos);
+          return;
+        }
         let pos = sb.landmark ? lm[sb.landmark] : null;
         if (!pos) {
           pos = pickSpotInClock(this.map, clocks[i % 3], this.rng, reach, [...avoid, ...sbPos.map((p) => ({ pos: p, dist: S.apart }))], S.minCenterFrac);
@@ -258,7 +274,8 @@ export class WorldScene extends Phaser.Scene {
         }
         sbPos.push(pos);
       });
-      if (!area.rift) {
+      if (snap) this.map.monsterSpawnPoints = snap.points.map((p) => p.pos);
+      else if (!area.rift) {
         this.map.monsterSpawnPoints = pickSpawnPoints(this.map, area.spawn.pointCount, this.rng, reach, start, SPAWN.minDistanceFromPlayer, [
           { pos: lm.gate, dist: SPAWN.landmarkClearance },
           ...(lm.waypoint ? [{ pos: lm.waypoint, dist: SPAWN.landmarkClearance }] : []),
@@ -270,10 +287,12 @@ export class WorldScene extends Phaser.Scene {
       const gate = this.map.landmarks.gate;
       this.maxSpawnDist = Math.max(1, ...this.map.monsterSpawnPoints.map((p) => Math.hypot(p.x - gate.x, p.y - gate.y)));
       this.spawnCheckT = 0; // 첫 프레임에 근처 무리 생성
+      if (snap) this.spawner.restore(snap.points);
       for (const [i, sb] of area.subbosses.entries()) {
         const slot: SubbossSlot = { id: sb.id, pos: sbPos[i], level: this.levelRange().max + 1, monster: null, respawnAt: null };
         this.subbosses.push(slot);
-        this.spawnSubboss(slot);
+        if (snap?.subbosses[i]?.dead) slot.respawnAt = Number.POSITIVE_INFINITY;
+        else this.spawnSubboss(slot);
       }
       for (let i = 0; i < (Settings.quality === 'low' ? 0 : FOG.count); i++) {
         const img = this.add.image(0, 0, TEX.fog).setDepth(LAYER.fog).setAlpha(theme.fogAlpha).setTint(theme.fogColor).setScale(randRange(this.rng, 2.5, 4.5));
@@ -468,7 +487,7 @@ export class WorldScene extends Phaser.Scene {
                 : id === 'arcanePower'
                   ? { magPct: v.magPct }
                   : { atkSpdPct: v.atkSpd, moveSpdPct: v.moveSpd ?? 0, crushingPct: v.crushing };
-      ab.manaCostPct = v.manaCostPct;
+      ab.manaCostPct = 0;
     }
     for (const ab of this.buffs.values()) {
       b.dmgPct += ab.values.dmgPct ?? 0;
@@ -536,10 +555,6 @@ export class WorldScene extends Phaser.Scene {
     const lv = this.skillLevel(id);
     if (lv <= 0) return null;
     const v = applySynergy(skillValues(id, lv, this.stats.skillMods), synergyPct(id, this.character.skills));
-    // 켜둔 버프만큼 마나 소모 증가
-    let pct = 0;
-    for (const ab of this.buffs.values()) pct += ab.manaCostPct ?? 0;
-    if (pct) v.mana *= 1 + pct / 100;
     return v;
   }
 
@@ -811,7 +826,10 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** 피해를 주고 손맛(넉백·경직·숫자·피·소리)을 낸다 */
-  private dealDamage(m: Monster, amount: number, crushing: boolean, kind: FeelKind, kbDir: Vec2, stun = 0, element?: Element): void {
+  /** 이번 프레임에 남은 타격 효과 수 (여러 발이 한꺼번에 맞을 때 버벅임 방지) */
+  private fxBudget = 24;
+
+  private dealDamage(m: Monster, amount: number, crushing: boolean, kind: FeelKind, kbDir: Vec2, stun = 0, element?: Element, light = false): void {
     // 공포의 외침: 달아나는 적은 피해를 더 받는다
     if (m.isFeared) {
       const t = this.skill('terror');
@@ -819,7 +837,13 @@ export class WorldScene extends Phaser.Scene {
     }
     const res = { amount, crushing };
     const killed = m.takeHit(res.amount, kbDir, FEEL.knockback[kind], Math.max(stun, kind === 'heavy' ? 0.2 : 0));
-    this.hitstopT = Math.max(this.hitstopT, FEEL.hitstop[kind], killed ? FEEL.hitstop.kill : 0);
+    // 스킬 투사체·바닥 피해는 화면 멈춤 연출을 하지 않는다 (여러 발이면 버벅임)
+    if (!light) this.hitstopT = Math.max(this.hitstopT, FEEL.hitstop[kind], killed ? FEEL.hitstop.kill : 0);
+    if (light && this.fxBudget <= 0) {
+      if (killed) this.onKill(m);
+      return;
+    }
+    this.fxBudget--;
     // 흡수는 모아뒀다가 매 프레임 상한까지만 회복 (tickLeech)
     if (this.stats.lifeStealPct > 0) this.leechHp += (res.amount * this.stats.lifeStealPct) / 100;
     if (this.stats.manaStealPct > 0) this.leechMp += (res.amount * this.stats.manaStealPct) / 100;
@@ -962,11 +986,11 @@ export class WorldScene extends Phaser.Scene {
           this.buffs.delete(id);
           this.toast(`${SKILLS[id].name} 꺼짐`, '#a09080');
         } else {
-          this.buffs.set(id, { t: Infinity, values: {}, manaCostPct: v.p.manaCostPct });
+          this.buffs.set(id, { t: Infinity, values: {}, manaCostPct: 0 });
           const col = id === 'frenzy' ? 0xff2020 : id === 'holyShield' ? 0xfff0a0 : id === 'frostArmor' ? 0x80c8ff : id === 'focus' ? 0x80ff90 : 0xff4030;
           this.effects.shockwave(sx, sy, 2.5, col, 0.5);
           if (id === 'frenzy') this.effects.sparkBurst(sx, sy - 40, 20);
-          this.toast(`${SKILLS[id].name} 켜짐 (초당 마나 ${((this.player.maxMana * (v.p.upkeepPct ?? 0)) / 100).toFixed(1)} · 스킬 마나 +${Math.round(v.p.manaCostPct)}%)`, '#ff8060');
+          this.toast(`${SKILLS[id].name} 켜짐 (초당 마나 ${((this.player.maxMana * (v.p.upkeepPct ?? 0)) / 100).toFixed(1)})`, '#ff8060');
         }
         break;
       }
@@ -1013,7 +1037,7 @@ export class WorldScene extends Phaser.Scene {
       amount += (randRange(this.rng, spec.magMin ?? 0, spec.magMax) + s.magFlat) * (1 + (s.magStatPct + s.magOptionPct) / 100);
     }
     if (spec.bossMul && this.isStrong(m)) amount *= spec.bossMul;
-    this.dealDamage(m, Math.max(1, Math.round(amount)), crushing, spec.knock ?? 'basic', normalize(m.x - from.x, m.y - from.y), spec.stun ?? 0, spec.weaponMul ? undefined : spec.element);
+    this.dealDamage(m, Math.max(1, Math.round(amount)), crushing, spec.knock ?? 'basic', normalize(m.x - from.x, m.y - from.y), spec.stun ?? 0, spec.weaponMul ? undefined : spec.element, true);
     if (spec.slowPct && m.alive) m.slow(spec.slowPct, spec.slowDur ?? 2);
   }
 
@@ -1130,7 +1154,24 @@ export class WorldScene extends Phaser.Scene {
   private castStorm(id: LearnableSkillId, v: SkillValues): void {
     const P = v.p;
     const p = this.player;
-    const color = id === 'divineWrath' ? 0xfff0a0 : 0xa0c8ff;
+    if (id === 'divineWrath') {
+      const spec: HitSpec = { magMin: P.magMin, magMax: P.magMax, element: 'light', knock: 'heavy' };
+      for (let k = 0; k < Math.round(P.count); k++) {
+        this.scheduled.push({
+          t: k * P.interval,
+          run: () => {
+            const { sx, sy } = p.screenPos();
+            this.effects.shockwave(sx, sy, P.radius, 0xfff0a0, 0.45);
+            this.effects.sparkBurst(sx, sy - 20, 16);
+            this.lighting.addLight(sx, sy - 30, 200, 1);
+            sfx.heavyHit();
+            for (const i of targetsInRadius(p, this.monsters, P.radius)) this.applySkillHit(this.monsters[i], spec, p);
+          },
+        });
+      }
+      return;
+    }
+    const color = 0xa0c8ff;
     const spec: HitSpec = { magMin: P.magMin, magMax: P.magMax, element: 'light' };
     for (let k = 0; k < Math.round(P.count); k++) {
       this.scheduled.push({
@@ -1567,7 +1608,10 @@ export class WorldScene extends Phaser.Scene {
     this.damagePlayer(raw, m.element === 'physical' ? 'physical' : m.element, m.level);
     if (this.aura === 'thornsAura' && m.alive) {
       const v = this.skill('thornsAura');
-      if (v) this.dealDamage(m, Math.max(1, Math.round((raw * v.p.reflectPct) / 100)), false, 'basic', normalize(m.x - this.player.x, m.y - this.player.y));
+      if (v) {
+        const amt = Math.max(1, Math.round((raw * v.p.reflectPct) / 100));
+        this.scheduled.push({ t: 0, run: () => { if (m.alive) this.dealDamage(m, amt, false, 'basic', normalize(m.x - this.player.x, m.y - this.player.y), 0, undefined, true); } });
+      }
     }
     const fa = this.buffs.has('frostArmor') ? this.skill('frostArmor') : null;
     if (fa && m.alive) m.slow(fa.p.chillPct, 2);
@@ -1601,7 +1645,7 @@ export class WorldScene extends Phaser.Scene {
     for (let k = 0; k < n; k++) {
       const a = base + (n > 1 ? (k - (n - 1) / 2) * 0.22 : 0);
       const dd = { x: Math.cos(a), y: Math.sin(a) };
-      this.hazards.shoot(m.x + dd.x * 0.5, m.y + dd.y * 0.5, dd, d.ranged.projectile, d.ranged.speed, randRange(this.rng, m.damageMin, m.damageMax) * (n > 1 ? 0.7 : 1), m.element);
+      this.hazards.shoot(m.x + dd.x * 0.5, m.y + dd.y * 0.5, dd, d.ranged.projectile, d.ranged.speed * 0.9, randRange(this.rng, m.damageMin, m.damageMax) * (n > 1 ? 0.7 : 1) * RANGED_MONSTER_DAMAGE, m.element);
     }
     sfx.swing();
   }
@@ -1894,6 +1938,7 @@ export class WorldScene extends Phaser.Scene {
     if (!this.player.alive) return;
     c.belt.town--;
     c.fieldPortal = { area: this.areaId, x: this.player.x, y: this.player.y };
+    this.saveFieldSnapshot();
     const { sx, sy } = this.player.screenPos();
     this.add.image(sx, sy, TEX.portal).setOrigin(0.5, 0.9).setBlendMode(Phaser.BlendModes.ADD).setDepth(sy + 1);
     sfx.portal();
@@ -2036,6 +2081,24 @@ export class WorldScene extends Phaser.Scene {
   }
 
   // ───────────── 지역 이동 ─────────────
+
+  /** 포탈로 잠깐 떠날 때 필드 상태 저장 */
+  private saveFieldSnapshot(): void {
+    if (this.area.kind !== 'field' || !this.spawner) return;
+    const counts = new Array(this.spawner.pointCount).fill(0);
+    const kind: (MonsterId | null)[] = new Array(this.spawner.pointCount).fill(null);
+    for (const m of this.monsters) {
+      if (!m.alive || m.pointIndex < 0) continue;
+      counts[m.pointIndex]++;
+      kind[m.pointIndex] ??= m.data.id;
+    }
+    FIELD_SNAPSHOT = {
+      area: this.areaId,
+      difficulty: this.character.difficulty,
+      points: this.spawner.snapshot((i) => counts[i], (i) => kind[i]),
+      subbosses: this.subbosses.map((s) => ({ pos: s.pos, dead: !s.monster?.alive })),
+    };
+  }
 
   goTo(area: AreaId, entry: Entry): void {
     if (this.transitioning) return;
@@ -2281,6 +2344,7 @@ export class WorldScene extends Phaser.Scene {
         m.setAsleep((m.x - p.x) ** 2 + (m.y - p.y) ** 2 > sd2);
       }
     }
+    this.fxBudget = 24;
     for (const m of this.monsters) if (!m.asleep) m.update(simDt, this.monsterWorld);
     for (const m of this.monsters) {
       if (!m.alive || !m.data.hatch || m.age < m.data.hatch.after) continue;

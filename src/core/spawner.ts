@@ -26,6 +26,12 @@ interface PointState {
   kept: { id: MonsterId; n: number } | null;
 }
 
+export interface PointSnapshot {
+  pos: Vec2;
+  dead?: boolean;
+  kept?: { id: MonsterId; n: number };
+}
+
 export interface SpawnUpdate {
   spawn: SpawnRequest[];
   /** 멀어져서 치울 지점 */
@@ -46,6 +52,29 @@ export class Spawner {
     private respawnMul = 1,
   ) {
     this.points = points.map((p) => ({ pos: p, active: false, respawnAt: null, kept: null }));
+  }
+
+  /** 마을 포탈로 잠깐 떠날 때: 지점마다 상태 저장 (전멸 / 남은 몹 / 아직 안 만남) */
+  snapshot(aliveAt: (i: number) => number, kindAt: (i: number) => MonsterId | null): PointSnapshot[] {
+    return this.points.map((pt, i) => {
+      if (pt.active) {
+        const n = aliveAt(i);
+        const id = kindAt(i);
+        return n > 0 && id ? { pos: pt.pos, kept: { id, n } } : { pos: pt.pos, dead: true };
+      }
+      if (pt.respawnAt !== null) return { pos: pt.pos, dead: true };
+      return { pos: pt.pos, kept: pt.kept ?? undefined };
+    });
+  }
+
+  /** 포탈로 돌아왔을 때: 저장한 상태 그대로 */
+  restore(snap: PointSnapshot[]): void {
+    snap.forEach((s, i) => {
+      const pt = this.points[i];
+      if (!pt) return;
+      if (s.dead) pt.respawnAt = Number.POSITIVE_INFINITY;
+      else if (s.kept) pt.kept = { ...s.kept };
+    });
   }
 
   get pointCount(): number {

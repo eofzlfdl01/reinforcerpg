@@ -69,6 +69,7 @@ describe('골드 소비처', () => {
     expect(respecPrice(30)).toBeGreaterThan(respecPrice(10));
     expect(gamblePrice(30)).toBeGreaterThan(gamblePrice(10));
     const c = createCharacter('t', 't');
+    c.level = 5;
     c.skillPoints = 5;
     learnSkill(c, 'smash');
     learnSkill(c, 'smash');

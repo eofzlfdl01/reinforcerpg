@@ -55,7 +55,7 @@ const PARAM_LABELS: Record<string, (v: number) => string> = {
   moveSpd: (v) => `이동 속도 +${Math.round(v)}%`,
   crushing: (v) => `강타 확률 +${v.toFixed(1)}%`,
   dmgPct: (v) => `피해 +${Math.round(v)}%`,
-  manaCostPct: (v) => `켜두는 동안 모든 스킬 마나 소모 +${Math.round(v)}%`,
+  manaCostPct: () => '',
   upkeepPct: (v) => `켜두는 동안 초당 최대 마나의 ${v.toFixed(1)}% 소모`,
   magPct: (v) => `마법 피해 +${Math.round(v)}%`,
   burnMul: (v) => `불타는 땅 피해: 운석의 ${Math.round(v * 100)}%/0.5초`,
@@ -86,6 +86,7 @@ function countLabel(id: LearnableSkillId, v: number): string {
   const n = Math.round(v);
   const k = SKILLS[id].kind;
   if (k === 'hammers') return `망치 ${n}개`;
+  if (id === 'divineWrath') return `폭발 ${n}회`;
   if (k === 'storm') return `낙뢰 ${n}번`;
   if (id === 'meteor') return `운석 ${n}개`;
   if (id === 'chargedBolt') return `구슬 ${n}개`;
@@ -102,7 +103,7 @@ const STAT_INFO: { id: BaseStat; name: string; desc: string }[] = [
   { id: 'vit', name: '활력', desc: '체력 +3, 체력 회복 소폭' },
 ];
 
-const TREE_ROWS = [1, 6, 12, 18, 24, 30];
+const TREE_ROWS = [1, 5, 10, 15, 20, 25];
 
 export class Menu {
   private root: HTMLDivElement;

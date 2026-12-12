@@ -70,3 +70,19 @@ describe('스킬 변형 옵션', () => {
     expect(skillValues('fireball', 5, { fireball: { dmgPct: 50 } }).p.magMax).toBeCloseTo(base * 1.5);
   });
 });
+
+describe('스킬 레벨 규칙', () => {
+  it('스킬 레벨은 캐릭터 레벨 - 배우는 레벨 + 1 까지', () => {
+    const c = createCharacter('t', 't');
+    c.skillPoints = 20;
+    c.level = 10;
+    expect(learnSkill(c, 'smash')).toBe(true);
+    // 내려찍기(1레벨 스킬)는 10레벨에 최대 10까지
+    for (let i = 0; i < 12; i++) learnSkill(c, 'smash');
+    expect(c.skills.smash).toBe(10);
+    // 10레벨 스킬(회전베기)은 10레벨엔 1까지만
+    c.skills.doubleStrike = 1;
+    expect(learnSkill(c, 'whirlwind')).toBe(true);
+    expect(learnSkill(c, 'whirlwind')).toBe(false);
+  });
+});

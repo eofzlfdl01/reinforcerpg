@@ -324,7 +324,9 @@ export const SKILL_BALANCE = {
    * 스킬 마나: 기본 ×base, 레벨당 증가 ×perLevel (레벨이 오를수록 더 빨리 늘어 후반엔 마나 장비가 필요).
    * 버프·순간이동은 제외, 오라(초당)는 aura 배율.
    */
-  mana: { base: 1.4, perLevel: 2.4, aura: 1.3 },
+  mana: { base: 1.0, perLevel: 1.5, aura: 1.1 },
+  /** 배우는 레벨 당기기 (유저 결정: 1/6/12/18/24/30 → 1/5/10/15/20/25) */
+  reqLevelMap: { 6: 5, 12: 10, 18: 15, 24: 20, 30: 25 } as Record<number, number>,
 };
 
 function mulScaled(s: Scaled | undefined, m: number): void {
@@ -346,7 +348,10 @@ for (const id of Object.keys(SKILLS) as LearnableSkillId[]) {
     mulScaled(d.params.magMin, dm);
     mulScaled(d.params.magMax, dm);
   }
-  if (d.kind === 'storm' && d.params.interval) d.params.interval.base = SKILL_BALANCE.stormInterval;
+  if (d.kind === 'storm' && id !== 'divineWrath' && d.params.interval) d.params.interval.base = SKILL_BALANCE.stormInterval;
+  d.reqLevel = SKILL_BALANCE.reqLevelMap[d.reqLevel] ?? d.reqLevel;
+  // 버프는 이제 초당 유지비만 (다른 스킬 마나 증가 없음)
+  delete d.params.manaCostPct;
   if (d.kind === 'aura') mulScaled(d.mana, SKILL_BALANCE.mana.aura);
   else if (d.kind !== 'buff' && d.kind !== 'blink' && d.mana.base > 0) {
     d.mana.base *= SKILL_BALANCE.mana.base;
@@ -354,7 +359,9 @@ for (const id of Object.keys(SKILLS) as LearnableSkillId[]) {
   }
 }
 // 스킬 변형 옵션이 바꾸는 기본값 (옵션이 없으면 효과 없음)
-SKILLS.multishot.params.pierce = { base: 0 };
+// 멀티샷: 기본 1마리 관통, 더 넓게 (근접 광역과 비슷하게 여럿을 맞추도록)
+SKILLS.multishot.params.pierce = { base: 1 };
+SKILLS.multishot.params.spreadDeg = { base: 70, at: { 10: 15, 20: 15 } };
 SKILLS.meteor.params.count = { base: 1 };
 SKILLS.meteor.params.burnMul = { base: 0.08 };
 SKILLS.chainLightning.params.bounceGrow = { base: 0 };

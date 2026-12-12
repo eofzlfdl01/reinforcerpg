@@ -57,7 +57,7 @@ const VARIANT_LIST: V[] = [
   ['vBashStun', 'shieldBash', 'stun', '방패치기 기절 +{v}초', 0.4, 0.8, 1.5],
   ['vChargeRange', 'shieldCharge', 'range', '방패 돌진 거리 +{v}칸', 2, 3, 5],
   ['vHammerTime', 'judgmentHammer', 'duration', '심판의 망치 지속 +{v}초', 1, 1.5, 3],
-  ['vWrathMore', 'divineWrath', 'count', '천벌 낙뢰 +{v}개', 4, 6, 10],
+  ['vWrathMore', 'divineWrath', 'count', '천벌 폭발 +{v}회', 1, 1, 2],
   ['vBlessHeal', 'blessingAura', 'healPct', '축복 오라 회복 +{v}%p', 0.5, 1, 2],
   ['vShieldUpkeep', 'holyShield', 'upkeepCut', '신성 방패 유지비 -{v}%', 25, 40, 60],
   // 마법사

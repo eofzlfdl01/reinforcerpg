@@ -29,6 +29,9 @@ export interface MeleeSpec {
   hitInterval: number;
 }
 
+/** 원거리 직업이 쏘는 동안 이동속도 배율 */
+const RANGED_CAST_MOVE = 0.6;
+
 export interface PlayerWorld {
   grid: Grid;
   targets: readonly Targetable[];
@@ -294,6 +297,8 @@ export class Player {
     // ── 시전 동작 (함성·버프) ──
     if (this.state === 'cast') {
       this.castT -= dt;
+      // 원거리 직업은 쏘는 동안에도 걸을 수 있다 (느리게)
+      if ((this.cls === 'mage' || this.cls === 'archer') && hasMove) this.move(w.grid, normalize(mv.x, mv.y), w.moveSpeed * RANGED_CAST_MOVE, dt);
       if (this.castT <= 0) this.state = 'normal';
       else {
         this.render();
@@ -567,7 +572,9 @@ export class Player {
   /** 원거리 조준: 조이스틱 방향을 우선한 가까운 적, 없으면 조이스틱·바라보는 방향 */
   private rangedAim(w: PlayerWorld, mv: Vec2, range: number): { dir: Vec2; focus: Targetable | null } {
     const hasMove = mv.x !== 0 || mv.y !== 0;
-    const ti = pickSoftTarget(this, w.targets, range, hasMove ? mv : null);
+    // 이동 방향 쪽 적을 먼저, 없으면 사거리 안 아무 적이나 (도망치면서도 뒤의 적을 쏜다)
+    let ti = pickSoftTarget(this, w.targets, range, hasMove ? mv : null);
+    if (ti < 0 && hasMove) ti = pickSoftTarget(this, w.targets, range, null);
     if (ti >= 0) {
       const t = w.targets[ti];
       return { dir: normalize(t.x - this.x, t.y - this.y), focus: t };
@@ -664,10 +671,10 @@ export class Player {
     }
 
     if (this.state === 'cast' && this.castPose === 'shoot' && this.cls === 'archer') {
-      // 활을 목표 쪽으로 겨눈다
-      weaponRot = Math.atan2(fs.y, fs.x) + (left ? Math.PI : 0);
-      handX = side * 18;
-      handY = -36;
+      // 활을 몸 앞 손에 세워 들고 목표 쪽으로 살짝 기울인다
+      weaponRot = side * 0.25 + fs.y * 0.3;
+      handX = side * 16;
+      handY = -24;
     } else if (this.state === 'cast' && this.castPose === 'shoot') {
       // 마법: 지팡이·무기를 앞으로 내민다
       weaponRot = side * 0.9;
