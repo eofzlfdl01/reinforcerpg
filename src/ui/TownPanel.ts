@@ -411,12 +411,12 @@ export class TownPanel {
         msg = '<div class="result bad">강화 실패 (변화 없음)</div>';
         break;
       case 'drop':
-        sfx.enhanceFail();
+        sfx.enhanceDrop();
         forge?.classList.add('fail');
         msg = `<div class="result bad">강화 실패… +${before} → +${item.enhance}</div>`;
         break;
       case 'protected':
-        sfx.enhanceFail();
+        sfx.enhanceProtected();
         forge?.classList.add('fail');
         msg = `<div class="result bad">부서질 뻔했지만 보호 주문서가 막았다. +${before} → +${item.enhance}</div>`;
         break;
@@ -652,7 +652,6 @@ export class TownPanel {
         const item = gamble(v as GambleKind, c.level, mathRng, c.className);
         addToInventory(c, item);
         if (item.grade === 'unique' || item.grade === 'set') sfx.rareDrop(true);
-        else if (item.grade === 'rare') sfx.rareDrop(false);
         else sfx.gold();
         this.lastResult = `<div class="result ${item.grade === 'normal' ? '' : 'up'}">운명의 상자: <b style="color:${GRADES[item.grade].color}">${esc(item.name)}</b></div>`;
         void Game.persist();

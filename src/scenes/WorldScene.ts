@@ -1521,7 +1521,7 @@ export class WorldScene extends Phaser.Scene {
     if (best >= 2) {
       this.effects.beam(sx, sy, best === 3 ? 0xffb040 : 0x40ff70);
       sfx.rareDrop(true);
-    } else if (best === 1) sfx.rareDrop(false);
+    }
   }
 
   private onBossKilled(m: Monster): void {

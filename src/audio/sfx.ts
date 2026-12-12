@@ -352,6 +352,22 @@ class Sfx {
     this.tone('square', 220, 110, v * 0.25, 0.005, 0.25, 0.05);
   }
 
+  /** 강화 실패 + 단계 하락: 금 가는 소리 + 뚝 떨어지는 낮은 소리 */
+  enhanceDrop(): void {
+    const v = this.vol('enhance');
+    this.enhanceFail();
+    this.tone('triangle', 330, 90, v * 0.5, 0.01, 0.6, 0.12);
+    this.tone('sine', 160, 55, v * 0.4, 0.01, 0.7, 0.18);
+  }
+
+  /** 보호 주문서가 파괴를 막음: 금 가는 소리 + 방패 막는 금속 소리 */
+  enhanceProtected(): void {
+    this.enhanceFail();
+    window.setTimeout(() => {
+      if (!this.file('block', this.vol('enhance') * 1.2)) this.tone('triangle', 900, 880, this.vol('enhance') * 0.4, 0.002, 0.4);
+    }, 120);
+  }
+
   /** 강화 파괴: 산산조각 + 어두운 소리 */
   enhanceDestroy(): void {
     const v = this.vol('enhance');
