@@ -32,7 +32,7 @@ def paste(canvas, img, cx, bottom):
 
 
 files = sorted(f for f in os.listdir(SRC) if f.endswith('.png'))
-cell_w, cell_h = 130, 190
+cell_w, cell_h = int(os.environ.get("CW", 130)), int(os.environ.get("CH", 190))
 rows = (len(files) + COLS - 1) // COLS
 W, H = cell_w * COLS, cell_h * rows
 canvas = np.zeros((H, W, 4), np.float32)
