@@ -104,8 +104,10 @@ const w = (id: string, name: string, levelReq: number, min: number, max: number,
 const w2 = (id: string, name: string, levelReq: number, min: number, max: number, strReq: number): ItemBase => ({
   id, name, slot: 'weapon', levelReq, strReq, damage: { min, max }, twoHanded: true,
 });
+/** 활 기본 피해 배율 (유저 결정: 궁수 한 방이 약해서 방어에 많이 막힘 → 활 자체를 강하게) */
+export const BOW_DAMAGE_MUL = 1.3;
 const bow = (id: string, name: string, levelReq: number, min: number, max: number, strReq: number): ItemBase => ({
-  id, name, slot: 'weapon', levelReq, strReq, damage: { min, max }, twoHanded: true,
+  id, name, slot: 'weapon', levelReq, strReq, damage: { min: Math.round(min * BOW_DAMAGE_MUL), max: Math.round(max * BOW_DAMAGE_MUL) }, twoHanded: true,
 });
 const staff = (id: string, name: string, levelReq: number, min: number, max: number, mag: number): ItemBase => ({
   id, name, slot: 'weapon', levelReq, strReq: 0, damage: { min, max }, twoHanded: true,

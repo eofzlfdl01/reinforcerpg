@@ -159,7 +159,7 @@ export class Monster implements Targetable {
     const L = Math.max(0, level - 1);
     this.level = level;
     const dm = mods.damageMul ?? 1;
-    this.defense = monsterDefense(data.defense, level);
+    this.defense = monsterDefense(data.defense, level, data.rank);
     this.damageMin = data.damage.min * (1 + MONSTER_SCALING.damage * L) * dm;
     this.damageMax = data.damage.max * (1 + MONSTER_SCALING.damage * L) * dm;
     this.speedMul = mods.speedMul ?? 1;

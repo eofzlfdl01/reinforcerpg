@@ -169,13 +169,19 @@ export const MONSTER_SCALING = {
    */
   defLin: 0.05,
   defQuad: 0.1,
+  /**
+   * 준보스·보스 방어 기본값 (유저 결정: 보스는 방어가 아니라 체력으로 버티게).
+   * 몹 데이터의 방어 대신 이 값을 쓴다. 일반 몹 평균 약 5 → 준보스 1.4배, 보스 1.6배
+   */
+  bossDefBase: { subboss: 7, boss: 8 } as Record<string, number>,
   /** 이 레벨까지는 방어를 줄여서 시작 (1레벨 = 1/8) */
   defRampLevel: 8,
   exp: 0.35,
 };
 
 /** 레벨 L 몹의 방어력 */
-export function monsterDefense(base: number, level: number): number {
+export function monsterDefense(base: number, level: number, rank: MonsterRank = 'normal'): number {
+  if (rank !== 'normal') base = MONSTER_SCALING.bossDefBase[rank] ?? base;
   const L = Math.max(1, level);
   const ramp = Math.min(1, L / MONSTER_SCALING.defRampLevel);
   return Math.round(base * (MONSTER_SCALING.defLin * L + MONSTER_SCALING.defQuad * L * L) * ramp);
