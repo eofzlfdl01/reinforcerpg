@@ -3,6 +3,7 @@
 // 발 위치 = 그림 아래쪽 가운데 (몹 origin 0.5, 0.95)
 
 import Phaser from 'phaser';
+import { BLENDER_PREFIX } from '../data/art';
 
 export type Ctx = CanvasRenderingContext2D;
 
@@ -13,7 +14,10 @@ export function canvasTex(scene: Phaser.Scene, key: string, w: number, h: number
   const c = tex.getContext();
   c.lineJoin = 'round';
   c.lineCap = 'round';
-  draw(c, w, h);
+  // Blender로 찍은 같은 키의 그림이 있으면 그걸 쓴다 (data/art.ts BLENDER_PROPS)
+  const bl = scene.textures.exists(BLENDER_PREFIX + key) ? (scene.textures.get(BLENDER_PREFIX + key).getSourceImage() as CanvasImageSource) : null;
+  if (bl) c.drawImage(bl, 0, 0, w, h);
+  else draw(c, w, h);
   tex.refresh();
 }
 

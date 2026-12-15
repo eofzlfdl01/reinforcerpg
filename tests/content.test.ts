@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { actProgress, addToInventory, createCharacter, equipFromInventory, wpKey } from '../src/core/character';
-import { generateFieldMap, TILE_GROUND } from '../src/core/mapgen';
+import { generateFieldMap, generateTownMap, TILE_GROUND } from '../src/core/mapgen';
 import { generateItem } from '../src/core/items';
 import { SeededRng } from '../src/core/rng';
 import { deriveStats } from '../src/core/stats';
@@ -78,5 +78,18 @@ describe('액트·난이도', () => {
     c.difficulty = 'hard';
     expect(actProgress(c, 1).bossKilled).toBe(false);
     expect(wpKey(c, 'wp_act1Town')).toBe('hard:wp_act1Town');
+  });
+});
+
+describe('마을 지도', () => {
+  it('모닥불 위에 숲 가장자리 나무가 심어지지 않는다', () => {
+    for (const a of Object.values(AREAS)) {
+      if (a.kind !== 'town') continue;
+      const blocked = a.npcs.filter((n) => n.id !== 'gate' && n.id !== 'waypoint').map((n) => ({ x: n.x, y: n.y }));
+      const map = generateTownMap(a.width, a.height, a.spawn, blocked, a.decos, new SeededRng(a.act * 101));
+      const fire = map.props.find((p) => p.kind === 'campfire')!;
+      const near = map.props.filter((p) => (p.kind === 'tree' || p.kind === 'deadTree') && Math.hypot(p.x - fire.x, p.y - fire.y) < 1.5);
+      expect(near, a.id).toEqual([]);
+    }
   });
 });

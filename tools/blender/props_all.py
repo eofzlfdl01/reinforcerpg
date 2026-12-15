@@ -1,0 +1,514 @@
+# 모든 맵 배경 물체를 Blender로 찍는다 (그림체 B: 입체감 + 외곽선).
+# 크기·발 위치는 지금 게임 그림(canvasTex)과 똑같이 → 게임은 같은 키의 그림을 바꿔 끼우기만 한다.
+#
+# blender --background --factory-startup --python tools/blender/props_all.py -- <출력폴더> [이름...]
+#   출력: <출력폴더>/<키>.png (게임 1배 크기, 2배로 찍어서 줄임). 이름을 주면 그것만.
+
+import math
+import os
+import random
+import sys
+
+import bpy
+import bmesh
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import style  # noqa: E402
+
+argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+OUT = argv[0] if argv else os.path.abspath('public/art/props')
+ONLY = set(argv[1:])
+os.makedirs(OUT, exist_ok=True)
+
+# ───────────── 재질 ─────────────
+def M(name, base, **kw):
+    return style.material(name, base, **kw)
+
+
+def emission(name, color, strength):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    for n in list(nt.nodes):
+        if n.type != 'OUTPUT_MATERIAL':
+            nt.nodes.remove(n)
+    e = nt.nodes.new('ShaderNodeEmission')
+    e.inputs['Color'].default_value = (*color, 1)
+    e.inputs['Strength'].default_value = strength
+    nt.links.new(e.outputs[0], nt.nodes['Material Output'].inputs['Surface'])
+    return m
+
+
+def snowy(name, base, snow=(0.78, 0.82, 0.88), amount=0.55):
+    """위를 향한 면에 눈이 쌓인 재질 (소나무·눈 바위)"""
+    m = M(name, base, noise_scale=10, noise_mix=0.5, dark=0.45, bump=0.6)
+    nt = m.node_tree
+    bsdf = nt.nodes['Principled BSDF']
+    geo = nt.nodes.new('ShaderNodeNewGeometry')
+    sep = nt.nodes.new('ShaderNodeSeparateXYZ')
+    nt.links.new(geo.outputs['Normal'], sep.inputs[0])
+    ramp = nt.nodes.new('ShaderNodeValToRGB')
+    ramp.color_ramp.elements[0].position = amount
+    ramp.color_ramp.elements[1].position = amount + 0.12
+    nt.links.new(sep.outputs['Z'], ramp.inputs['Fac'])
+    mix = nt.nodes.new('ShaderNodeMix')
+    mix.data_type = 'RGBA'
+    old = bsdf.inputs['Base Color'].links[0].from_socket
+    nt.links.new(old, mix.inputs[6])
+    mix.inputs[7].default_value = (*snow, 1)
+    nt.links.new(ramp.outputs['Color'], mix.inputs['Factor'])
+    nt.links.new(mix.outputs[2], bsdf.inputs['Base Color'])
+    return m
+
+
+# ───────────── 도우미 ─────────────
+def displace(obj, strength, size, kind='CLOUDS', seed=0):
+    t = bpy.data.textures.new(f'disp{seed}_{obj.name}', kind)
+    t.noise_scale = size
+    m = obj.modifiers.new('Displace', 'DISPLACE')
+    m.texture = t
+    m.strength = strength
+    m.mid_level = 0.5
+    return m
+
+
+def smooth(obj):
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    bpy.ops.object.shade_smooth()
+    obj.select_set(False)
+
+
+def give(obj, mat):
+    obj.data.materials.clear()
+    obj.data.materials.append(mat)
+    return obj
+
+
+def cube(loc, scale, rot=(0, 0, 0), bevel=0.0):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=loc, rotation=rot)
+    o = bpy.context.object
+    o.scale = scale
+    if bevel:
+        b = o.modifiers.new('Bevel', 'BEVEL')
+        b.width = bevel
+        b.segments = 2
+    return o
+
+
+def cyl(loc, r, depth, rot=(0, 0, 0), verts=12, r2=None):
+    if r2 is None:
+        bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=r, depth=depth, location=loc, rotation=rot)
+    else:
+        bpy.ops.mesh.primitive_cone_add(vertices=verts, radius1=r, radius2=r2, depth=depth, location=loc, rotation=rot)
+    return bpy.context.object
+
+
+def blob(loc, r, scale=(1, 1, 1), sub=3, rough=0.25, seed=0):
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=sub, radius=r, location=loc)
+    o = bpy.context.object
+    o.scale = scale
+    displace(o, rough, r * 0.9, seed=seed)
+    return o
+
+
+def skeleton(seed, root_r, height, depth, spread, twig=0.012, lean=0.15, forks=2):
+    """가지 뼈대 → Skin 모디파이어 메시. 반환: (오브젝트, 가지 끝 위치들)"""
+    rnd = random.Random(seed)
+    me = bpy.data.meshes.new(f'skel{seed}')
+    obj = bpy.data.objects.new(f'Skel{seed}', me)
+    bpy.context.collection.objects.link(obj)
+    bm = bmesh.new()
+    radii = []
+    tips = []
+
+    def add(p, r):
+        v = bm.verts.new(p)
+        radii.append(r)
+        return v
+
+    def branch(v0, pos, d, length, r, dep):
+        steps = 3
+        prev, p = v0, pos
+        for i in range(steps):
+            wob = lean if dep == depth else 0.45
+            d = [d[0] + rnd.uniform(-wob, wob), d[1] + rnd.uniform(-wob, wob), d[2] + rnd.uniform(-0.05, 0.12)]
+            n = math.sqrt(sum(c * c for c in d))
+            d = [c / n for c in d]
+            p = [p[k] + d[k] * length / steps for k in range(3)]
+            rr = max(twig, r * (1 - (i + 1) / (steps + 1.2)))
+            v = add(p, rr)
+            bm.edges.new((prev, v))
+            if dep > 0 and i >= 1:
+                for _ in range(forks if dep == depth else 1):
+                    a = rnd.uniform(0, math.pi * 2)
+                    nd = [math.cos(a) * spread, math.sin(a) * spread, 0.65]
+                    branch(v, p, nd, length * 0.58, max(twig, rr * 0.72), dep - 1)
+            prev = v
+        tips.append(p)
+
+    root = add((0, 0, 0), root_r)
+    for a in (0.3, 2.4, 4.3):
+        a += rnd.uniform(-0.4, 0.4)
+        v = add((math.cos(a) * root_r * 2.6, math.sin(a) * root_r * 2.6, -0.03), root_r * 0.35)
+        bm.edges.new((root, v))
+    branch(root, [0, 0, 0], [0, 0, 1], height, root_r, depth)
+    bm.to_mesh(me)
+    bm.free()
+    obj.modifiers.new('Skin', 'SKIN')
+    for i, r in enumerate(radii):
+        obj.data.skin_vertices[0].data[i].radius = (r, r)
+    obj.data.skin_vertices[0].data[0].use_root = True
+    sub = obj.modifiers.new('Sub', 'SUBSURF')
+    sub.levels = 1
+    displace(obj, 0.025, 0.08, seed=seed)
+    smooth(obj)
+    return obj, tips
+
+
+# ───────────── 물체들 ─────────────
+BARK = None
+
+
+def mat_bark(tone=1.0):
+    return M('bark', (0.15 * tone, 0.115 * tone, 0.085 * tone), noise_scale=14, noise_mix=0.6, dark=0.4, bump=0.9)
+
+
+def tree(v):
+    """잎이 성긴 나무 (유저 피드백: 둥글고 빽빽하면 안 됨)"""
+    trunk, tips = skeleton(100 + v, 0.15, 1.85 + v * 0.1, 2, 0.55, lean=0.1)
+    give(trunk, mat_bark())
+    leaf = M('leaf', (0.12, 0.17, 0.08), noise_scale=8, noise_mix=0.65, dark=0.35, bump=0.8)
+    rnd = random.Random(200 + v)
+    for i, t in enumerate(tips):
+        # 성기게: 일부 가지 끝만, 그림 밖으로 나가지 않게
+        if rnd.random() < 0.35 or t[2] < 1.0 or abs(t[0]) > 0.8 or abs(t[1]) > 0.8:
+            continue
+        for k in range(2):
+            p = (t[0] + rnd.uniform(-0.12, 0.12), t[1] + rnd.uniform(-0.12, 0.12), t[2] + rnd.uniform(-0.1, 0.1))
+            o = blob(p, rnd.uniform(0.16, 0.26), scale=(1.3, 1.1, 0.55), sub=2, rough=0.45, seed=300 + v * 50 + i * 3 + k)
+            dec = o.modifiers.new('Dec', 'DECIMATE')
+            dec.ratio = 0.5
+            give(o, leaf)
+
+
+def dead_tree(v):
+    obj, _ = skeleton(10 + v * 7, 0.15, 1.85 + (v % 2) * 0.2, 2, 0.9, lean=0.14, forks=2 + (v % 2))
+    give(obj, mat_bark(0.95))
+
+
+def rock(v):
+    rnd = random.Random(40 + v)
+    o = blob((0, 0, 0.14), 0.42, scale=(1.0 + v * 0.08, 0.75 + rnd.uniform(0, 0.2), 0.55 + (v % 2) * 0.15), sub=4, rough=0.3, seed=40 + v)
+    displace(o, 0.05, 0.1, kind='VORONOI', seed=60 + v)
+    dec = o.modifiers.new('Dec', 'DECIMATE')
+    dec.ratio = 0.22
+    o.rotation_euler = (0, 0, rnd.uniform(0, 6.28))
+    give(o, M('rock', (0.22, 0.21, 0.2), noise_scale=5, noise_mix=0.5, dark=0.5, bump=0.5))
+
+
+def stump():
+    o = cyl((0, 0, 0.14), 0.26, 0.28, verts=16, r2=None)
+    displace(o, 0.04, 0.12, seed=5)
+    top = cyl((0, 0, 0.285), 0.245, 0.02, verts=16)
+    give(o, mat_bark())
+    give(top, M('ring', (0.36, 0.27, 0.17), noise_scale=30, noise_mix=0.6, dark=0.55, bump=0.4))
+    obj, _ = skeleton(77, 0.07, 0.01, 0, 0.5)
+    give(obj, mat_bark())
+
+
+def cactus(v):
+    rnd = random.Random(500 + v)
+    green = M('cactus', (0.2, 0.25, 0.15), noise_scale=12, noise_mix=0.45, dark=0.5, bump=0.5)
+
+    def column(p, r, h, rot=(0, 0, 0)):
+        o = cyl(p, r, h, rot=rot, verts=14)
+        # 세로 주름: 짝수 정점을 안쪽으로
+        me = o.data
+        for i, vv in enumerate(me.vertices):
+            if i % 2 == 0:
+                vv.co.x *= 0.82
+                vv.co.y *= 0.82
+        sub = o.modifiers.new('Sub', 'SUBSURF')
+        sub.levels = 2
+        smooth(o)
+        give(o, green)
+        return o
+
+    H = 1.6 + v * 0.15
+    column((0, 0, H / 2), 0.2, H)
+    blob((0, 0, H), 0.2, sub=2, rough=0.02)
+    bpy.context.object.data.materials.append(green)
+    for side in ([1, -1] if v % 2 == 0 else [1]):
+        z = rnd.uniform(0.6, 0.9) * H * 0.7
+        arm_out = 0.38
+        column((side * arm_out * 0.55, 0, z), 0.12, arm_out, rot=(0, math.pi / 2, 0))
+        column((side * arm_out, 0, z + 0.32), 0.12, 0.64)
+        blob((side * arm_out, 0, z + 0.64), 0.12, sub=2, rough=0.01)
+        bpy.context.object.data.materials.append(green)
+
+
+def pine(v):
+    rnd = random.Random(600 + v)
+    trunk = cyl((0, 0, 0.5), 0.1, 1.0, r2=0.05, verts=10)
+    give(trunk, mat_bark())
+    needles = snowy('pine', (0.07, 0.12, 0.08), amount=0.7)
+    H = 2.6 + v * 0.15
+    layers = 5
+    for i in range(layers):
+        t = i / (layers - 1)
+        z = 0.45 + t * (H - 0.9)
+        r = 0.75 * (1 - t * 0.8) + 0.1
+        o = cyl((0, 0, z + 0.35), r, 0.85 - t * 0.2, r2=0.02, verts=12)
+        o.rotation_euler = (rnd.uniform(-0.05, 0.05), rnd.uniform(-0.05, 0.05), rnd.uniform(0, 6.28))
+        displace(o, 0.12, 0.2, seed=610 + v * 10 + i)
+        give(o, needles)
+
+
+def tomb():
+    # 윗부분이 둥근 비석 + 십자가 새김 + 받침
+    me = bpy.data.meshes.new('tombm')
+    obj = bpy.data.objects.new('Tomb', me)
+    bpy.context.collection.objects.link(obj)
+    bm = bmesh.new()
+    pts = [(-0.3, 0), (0.3, 0)]
+    for i in range(0, 13):
+        a = i / 12 * math.pi
+        pts.append((math.cos(a) * 0.3, 0.68 + math.sin(a) * 0.3))
+    pts = [pts[0], pts[1]] + pts[2:]
+    vs = [bm.verts.new((x, 0, z)) for x, z in [(-0.3, 0), (0.3, 0)] + [(math.cos(i / 12 * math.pi) * 0.3, 0.68 + math.sin(i / 12 * math.pi) * 0.3) for i in range(13)]]
+    face = bm.faces.new(vs)
+    ext = bmesh.ops.extrude_face_region(bm, geom=[face])
+    for e in ext['geom']:
+        if isinstance(e, bmesh.types.BMVert):
+            e.co.y += 0.14
+    bm.to_mesh(me)
+    bm.free()
+    obj.location = (0, -0.07, 0.1)
+    bev = obj.modifiers.new('Bevel', 'BEVEL')
+    bev.width = 0.03
+    bev.segments = 2
+    stone = M('stone', (0.3, 0.29, 0.27), noise_scale=9, noise_mix=0.55, dark=0.45, bump=0.7)
+    give(obj, stone)
+    # 십자가 새김
+    for sc, loc in (((0.05, 0.06, 0.34), (0, -0.075, 0.62)), ((0.22, 0.06, 0.05), (0, -0.075, 0.68))):
+        cut = cube(loc, sc)
+        mod = obj.modifiers.new('Bool', 'BOOLEAN')
+        mod.operation = 'DIFFERENCE'
+        mod.object = cut
+        cut.hide_render = True
+    obj.rotation_euler = (math.radians(3), math.radians(-4), math.radians(-8))
+    base = cube((0, 0, 0.05), (0.75, 0.32, 0.1), bevel=0.03)
+    displace(base, 0.02, 0.15, seed=2)
+    give(base, M('moss', (0.17, 0.2, 0.14), noise_scale=7, noise_mix=0.6, dark=0.4, bump=0.7))
+
+
+def spike():
+    """지옥·균열: 뒤틀린 가시 무더기"""
+    rnd = random.Random(70)
+    mat = M('spike', (0.22, 0.17, 0.15), noise_scale=10, noise_mix=0.55, dark=0.4, bump=0.8)
+    for i in range(5):
+        a = i / 5 * math.pi * 2 + rnd.uniform(-0.3, 0.3)
+        d = 0.0 if i == 0 else rnd.uniform(0.15, 0.3)
+        h = 1.9 if i == 0 else rnd.uniform(1.0, 1.5)
+        o = cyl((math.cos(a) * d, math.sin(a) * d, h / 2), 0.24 if i == 0 else 0.17, h, r2=0.005, verts=8)
+        o.rotation_euler = (rnd.uniform(-0.35, 0.35) * (i > 0), rnd.uniform(-0.35, 0.35) * (i > 0), 0)
+        bend = o.modifiers.new('Bend', 'SIMPLE_DEFORM')
+        bend.deform_method = 'BEND'
+        bend.angle = rnd.uniform(-0.6, 0.6)
+        bend.deform_axis = 'X'
+        sub = o.modifiers.new('Sub', 'SUBSURF')
+        sub.levels = 1
+        displace(o, 0.03, 0.1, seed=80 + i)
+        smooth(o)
+        give(o, mat)
+    blob((0, 0, 0.05), 0.35, scale=(1, 1, 0.35), sub=3, rough=0.12, seed=88)
+    give(bpy.context.object, mat)
+    # 굵고 크게 (지옥·균열의 장애물)
+    for o in bpy.context.scene.objects:
+        if o.type == 'MESH' and o.name != 'ShadowCatcher' and o.dimensions.z > 0.3:
+            o.location.x *= 1.5
+            o.location.y *= 1.5
+            o.scale = (o.scale.x * 1.6, o.scale.y * 1.6, o.scale.z * 1.15)
+
+
+WOOD = (0.2, 0.14, 0.09)
+
+
+def mat_wood(tone=1.0):
+    return M('wood', (WOOD[0] * tone, WOOD[1] * tone, WOOD[2] * tone), noise_scale=20, noise_mix=0.55, dark=0.45, bump=0.5)
+
+
+def tent(v):
+    cloth = M('cloth', (0.3, 0.25, 0.19) if v == 0 else (0.26, 0.2, 0.17), noise_scale=6, noise_mix=0.5, dark=0.55, bump=0.3)
+    L, Wd, H = 1.5, 1.3, 1.05
+    me = bpy.data.meshes.new('tent')
+    o = bpy.data.objects.new('Tent', me)
+    bpy.context.collection.objects.link(o)
+    bm = bmesh.new()
+    a = [bm.verts.new(p) for p in [(-L / 2, -Wd / 2, 0), (L / 2, -Wd / 2, 0), (L / 2, Wd / 2, 0), (-L / 2, Wd / 2, 0), (-L / 2, 0, H), (L / 2, 0, H)]]
+    bm.faces.new([a[0], a[1], a[5], a[4]])
+    bm.faces.new([a[2], a[3], a[4], a[5]])
+    bm.faces.new([a[3], a[0], a[4]])
+    bm.faces.new([a[1], a[2], a[5]])
+    bm.to_mesh(me)
+    bm.free()
+    sub = o.modifiers.new('Sub', 'SUBSURF')
+    sub.levels = 3
+    sub.subdivision_type = 'SIMPLE'
+    displace(o, 0.05, 0.25, seed=90 + v)
+    sol = o.modifiers.new('Sol', 'SOLIDIFY')
+    sol.thickness = 0.02
+    give(o, cloth)
+    # 입구 어둠 (앞쪽 삼각형 안)
+    door = cube((L / 2 + 0.005, 0, 0.3), (0.01, 0.4, 0.6))
+    give(door, M('dark', (0.02, 0.015, 0.01), noise_mix=0))
+    o.rotation_euler = (0, 0, math.radians(20 + v * 40))
+    o.scale = (0.78, 0.78, 0.82)
+    door.parent = o
+    door.matrix_parent_inverse = o.matrix_world.inverted()
+
+
+def fence(v):
+    """0 = 월드 x 방향(마을 위·아래 줄), 1 = 월드 y 방향(좌우 줄). 한 칸 길이"""
+    rnd = random.Random(900 + v)
+    grp = []
+    for i in range(5):
+        x = -0.5 + (i + 0.5) / 5
+        h = 0.52 + rnd.uniform(-0.05, 0.06)
+        p = cyl((x, 0, h / 2), 0.055, h, verts=8)
+        tip = cyl((x, 0, h + 0.06), 0.055, 0.12, r2=0.0, verts=8)
+        give(p, mat_wood(0.9 if i % 2 else 1.1))
+        give(tip, mat_wood(0.9 if i % 2 else 1.1))
+        grp += [p, tip]
+    rail = cube((0, 0.05, 0.3), (1.02, 0.04, 0.05))
+    give(rail, mat_wood(0.7))
+    grp.append(rail)
+    if v == 1:
+        for o in grp:
+            x, y = o.location.x, o.location.y
+            o.location.x, o.location.y = -y, -x  # 게임 y축 = Blender -Y
+            o.rotation_euler.z += math.pi / 2
+
+
+def crate():
+    o = cube((0, 0, 0.22), (0.44, 0.44, 0.44), bevel=0.03)
+    give(o, M('crate', (0.26, 0.18, 0.11), noise_scale=25, noise_mix=0.6, dark=0.45, bump=0.6))
+    for z in (0.05, 0.39):
+        b = cube((0, 0, z), (0.46, 0.46, 0.04))
+        give(b, mat_wood(0.6))
+    o.rotation_euler.z = math.radians(15)
+
+
+def chest():
+    body = cube((0, 0, 0.18), (0.62, 0.4, 0.36), bevel=0.02)
+    give(body, mat_wood(1.1))
+    lid = cyl((0, 0, 0.36), 0.2, 0.62, rot=(0, math.pi / 2, 0), verts=16)
+    lid.scale = (1, 1, 1)
+    give(lid, mat_wood(1.1))
+    iron = M('iron', (0.2, 0.2, 0.22), noise_scale=12, noise_mix=0.4, dark=0.5, bump=0.3)
+    for x in (-0.2, 0.2):
+        b = cube((x, 0, 0.3), (0.05, 0.43, 0.62))
+        give(b, iron)
+    lock = cube((0, -0.205, 0.33), (0.08, 0.03, 0.1))
+    give(lock, M('gold', (0.55, 0.4, 0.12), noise_mix=0.2, rough=0.4))
+    for o in (body, lid):
+        o.rotation_euler.z = math.radians(-10)
+
+
+def anvil():
+    iron = M('anvil', (0.13, 0.13, 0.15), noise_scale=12, noise_mix=0.4, dark=0.5, bump=0.3, rough=0.45)
+    stump_ = cyl((0, 0, 0.14), 0.22, 0.28, verts=14)
+    give(stump_, mat_bark())
+    waist = cube((0, 0, 0.36), (0.16, 0.12, 0.16))
+    top = cube((0, 0, 0.48), (0.46, 0.17, 0.1), bevel=0.015)
+    horn = cyl((0.33, 0, 0.48), 0.08, 0.24, rot=(0, math.pi / 2, 0), r2=0.0, verts=12)
+    for o in (waist, top, horn):
+        give(o, iron)
+
+
+def campfire():
+    rnd = random.Random(31)
+    stone = M('fstone', (0.22, 0.21, 0.2), noise_scale=6, noise_mix=0.5, dark=0.5, bump=0.5)
+    for i in range(9):
+        a = i / 9 * math.pi * 2
+        o = blob((math.cos(a) * 0.42, math.sin(a) * 0.42, 0.05), 0.09, scale=(1.2, 1, 0.8), sub=2, rough=0.04, seed=120 + i)
+        give(o, stone)
+    for i in range(4):
+        a = i / 4 * math.pi + rnd.uniform(-0.2, 0.2)
+        log = cyl((0, 0, 0.1), 0.05, 0.6, rot=(math.radians(70), 0, a), verts=8)
+        give(log, M('char', (0.08, 0.05, 0.03), noise_mix=0.6, dark=0.3, bump=0.6))
+    for i, (h, r, col, s) in enumerate([(0.55, 0.14, (1.0, 0.25, 0.04), 6), (0.4, 0.09, (1.0, 0.5, 0.1), 8), (0.24, 0.05, (1.0, 0.85, 0.45), 10)]):
+        f = cyl((0, 0, 0.12 + h / 2), r, h, r2=0.0, verts=10)
+        displace(f, 0.03, 0.1, seed=140 + i)
+        give(f, emission('flame', col, s))
+        f.visible_shadow = False
+
+
+def gate_arch():
+    stone = M('gstone', (0.27, 0.26, 0.25), noise_scale=8, noise_mix=0.55, dark=0.45, bump=0.8)
+    span = 1.5
+    # 문은 화면 가로로 펼쳐짐 = Blender (1, 1) 방향
+    ang = math.radians(45)
+    for s in (-1, 1):
+        p = cube((s * span / 2 * math.cos(ang), s * span / 2 * math.sin(ang), 0.8), (0.32, 0.32, 1.6), rot=(0, 0, ang), bevel=0.03)
+        displace(p, 0.03, 0.12, seed=160 + s)
+        give(p, stone)
+        cap = cube((s * span / 2 * math.cos(ang), s * span / 2 * math.sin(ang), 1.65), (0.4, 0.4, 0.1), rot=(0, 0, ang), bevel=0.02)
+        give(cap, stone)
+    bpy.ops.mesh.primitive_torus_add(major_radius=span / 2, minor_radius=0.13, major_segments=24, minor_segments=8, location=(0, 0, 1.6), rotation=(math.pi / 2, 0, ang))
+    arch = bpy.context.object
+    bis = arch.modifiers.new('Bis', 'BOOLEAN')
+    bis.operation = 'DIFFERENCE'
+    cutter = cube((0, 0, 1.0), (3, 3, 1.2))
+    cutter.hide_render = True
+    bis.object = cutter
+    displace(arch, 0.03, 0.12, seed=170)
+    give(arch, stone)
+    sk = blob((0, 0, 2.25), 0.13, scale=(1, 0.9, 1.1), sub=2, rough=0.02)
+    give(sk, M('bone', (0.55, 0.52, 0.45), noise_mix=0.4, dark=0.6, bump=0.3))
+
+
+def torch():
+    pole = cyl((0, 0, 0.55), 0.04, 1.1, verts=8)
+    give(pole, mat_wood())
+    bowl = cyl((0, 0, 1.12), 0.09, 0.08, r2=0.05, verts=10)
+    give(bowl, M('iron2', (0.15, 0.15, 0.17), noise_mix=0.3))
+    for i, (h, r, col, s) in enumerate([(0.3, 0.07, (1.0, 0.3, 0.05), 7), (0.18, 0.04, (1.0, 0.75, 0.3), 10)]):
+        f = cyl((0, 0, 1.16 + h / 2), r, h, r2=0.0, verts=8)
+        give(f, emission('tflame', col, s))
+        f.visible_shadow = False
+
+
+# 키: (만들기, 가로, 세로, 발 위치 = 게임 originY, 그림자 받는 바닥 크기)
+JOBS = {}
+for v in range(4):
+    JOBS[f'tree_{v}'] = (lambda v=v: tree(v), 110, 170, 0.95)
+    JOBS[f'deadtree_{v}'] = (lambda v=v: dead_tree(v), 100, 150, 0.95)
+    JOBS[f'rock_{v}'] = (lambda v=v: rock(v), 60, 40, 0.7)
+    JOBS[f'cactus_{v}'] = (lambda v=v: cactus(v), 70, 110, 0.95)
+    JOBS[f'pine_{v}'] = (lambda v=v: pine(v), 90, 160, 0.95)
+JOBS['stump'] = (stump, 40, 34, 0.8)
+JOBS['tomb'] = (tomb, 50, 60, 0.92)
+JOBS['spike'] = (spike, 60, 90, 0.92)
+for v in range(2):
+    JOBS[f'tent_{v}'] = (lambda v=v: tent(v), 110, 90, 0.85)
+    JOBS[f'fence_{v}'] = (lambda v=v: fence(v), 50, 40, 0.9)
+JOBS['crate'] = (crate, 40, 40, 0.85)
+JOBS['chest'] = (chest, 54, 44, 0.8)
+JOBS['anvil'] = (anvil, 60, 44, 0.8)
+JOBS['campfire'] = (campfire, 70, 60, 0.75)
+JOBS['gate_arch'] = (gate_arch, 120, 120, 0.92)
+JOBS['torch'] = (torch, 20, 70, 0.95)
+
+for key, (build, w, h, origin_y) in JOBS.items():
+    if ONLY and key not in ONLY:
+        continue
+    style.reset()
+    style.setup_render(2.0, samples=64, outline=True)
+    style.add_lights()
+    style.add_shadow_catcher(8)
+    build()
+    style.add_camera(w, h, h * (1 - origin_y))
+    style.render_to(os.path.join(OUT, f'{key}.png'), final_scale=0.5)
+print('DONE', len(JOBS))

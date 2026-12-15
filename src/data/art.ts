@@ -22,6 +22,18 @@ export interface ArtSheet {
 export const ART_SHEETS: Record<string, ArtSheet> = {};
 
 /**
+ * Blender로 찍은 배경 물체 그림 (유저 결정: 그림체 B = 입체감 + 외곽선). public/art/props/<키>.png
+ * 코드 그림(canvasTex)과 키·크기·발 위치가 같아서, 있으면 그 자리에 바꿔 끼운다 (render/bossArt.ts canvasTex).
+ * 만들기: tools/blender/props_all.py (Blender 백그라운드 실행)
+ */
+export const BLENDER_PROPS: string[] = [
+  ...[0, 1, 2, 3].flatMap((v) => [`tree_${v}`, `deadtree_${v}`, `rock_${v}`, `cactus_${v}`, `pine_${v}`]),
+  'stump', 'tomb', 'spike', 'tent_0', 'tent_1', 'fence_0', 'fence_1', 'crate', 'chest', 'anvil', 'campfire', 'gate_arch', 'torch',
+];
+/** Blender 그림 텍스처 키 앞에 붙는 말 */
+export const BLENDER_PREFIX = 'bl_';
+
+/**
  * 지역(테마)별로 코드 그림 대신 쓸 그림. 없으면 예전 코드 그림.
  * - deadTree: 마른 나무 대신
  * - scatter: 길 위 바위·그루터기 중 일부(chance)를 이 그림들로

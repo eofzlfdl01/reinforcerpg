@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { Game } from '../game/state';
 import { generateAllTextures } from '../render/textures';
-import { ART_SHEETS } from '../data/art';
+import { ART_SHEETS, BLENDER_PREFIX, BLENDER_PROPS } from '../data/art';
 
 /** 텍스처를 만들고 저장을 불러온 뒤 캐릭터 선택 화면으로 */
 export class BootScene extends Phaser.Scene {
@@ -13,6 +13,8 @@ export class BootScene extends Phaser.Scene {
   preload(): void {
     const base = import.meta.env.BASE_URL + 'art/';
     for (const a of Object.values(ART_SHEETS)) this.load.spritesheet(a.key, base + a.file, { frameWidth: a.frameW, frameHeight: a.frameH });
+    // Blender 배경 물체 (없으면 코드 그림 그대로)
+    for (const k of BLENDER_PROPS) this.load.image(BLENDER_PREFIX + k, base + 'props/' + k + '.png');
   }
 
   create(): void {

@@ -149,36 +149,54 @@ def material(name, base, rough=0.85, noise_scale=6.0, noise_mix=0.35, dark=0.55,
     return m
 
 
-def render_to(path, border_fade=0.12):
+def render_to(path, border_fade=0.12, final_scale=1.0):
+    """렌더 → 가장자리 그림자 정리 → (외곽선) → final_scale 배로 줄여 저장"""
+    import numpy as np
     sc = bpy.context.scene
     sc.render.filepath = path
     bpy.ops.render.render(write_still=True)
-    # 가장자리 그림자를 부드럽게 없앤다 (그림 경계가 네모로 보이지 않게)
-    import numpy as np
     img = bpy.data.images.load(path)
     w, h = img.size
     px = np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)
+    # 가장자리 그림자를 부드럽게 없앤다 (그림 경계가 네모로 보이지 않게)
     fy = np.minimum(np.arange(h), np.arange(h)[::-1]) / max(1, h * border_fade)
     fx = np.minimum(np.arange(w), np.arange(w)[::-1]) / max(1, w * border_fade)
     mask = np.clip(np.minimum.outer(fy, fx), 0, 1)
-    # 물체(밝은 픽셀)는 그대로, 그림자(검은 픽셀)만 가장자리에서 흐리게
     lum = px[..., :3].max(axis=2)
     is_shadow = (lum < 0.02).astype(np.float32)
     px[..., 3] *= 1 - is_shadow * (1 - mask)
     if sc.get('outline'):
-        # 실루엣 외곽선: 물체 영역을 굵기만큼 넓힌 테두리를 어두운 색으로 (지금 게임 그림처럼)
+        # 실루엣 외곽선: 물체 영역을 굵기만큼 넓힌 테두리 (가장자리 넘어가지 않게 패딩)
         obj = ((px[..., 3] > 0.5) & (lum >= 0.02)).astype(np.float32)
         r = max(1, int(round(STYLE['outline']['thickness'] * sc.get('res_scale', 1.0) / 2 + 0.5)))
-        grown = obj.copy()
+        pad = np.pad(obj, r)
+        grown = np.zeros_like(pad)
         for dy in range(-r, r + 1):
             for dx in range(-r, r + 1):
                 if dx * dx + dy * dy > r * r + r:
                     continue
-                grown = np.maximum(grown, np.roll(np.roll(obj, dy, 0), dx, 1))
+                grown = np.maximum(grown, np.roll(np.roll(pad, dy, 0), dx, 1))
+        grown = grown[r:-r, r:-r]
         ring = (grown > 0) & (obj == 0)
         col = STYLE['outline']['color']
         px[ring, 0], px[ring, 1], px[ring, 2] = col
-        px[ring, 3] = 1.0
-    img.pixels = px.ravel()
-    img.save()
+        px[ring, 3] = np.maximum(px[ring, 3], 0.95)
+    if final_scale != 1.0:
+        f = int(round(1 / final_scale))
+        h2, w2 = h // f, w // f
+        p = px[:h2 * f, :w2 * f]
+        a = p[..., 3:4]
+        rgb = (p[..., :3] * a).reshape(h2, f, w2, f, 3).sum((1, 3))
+        aa = a.reshape(h2, f, w2, f, 1).sum((1, 3))
+        out = np.zeros((h2, w2, 4), np.float32)
+        out[..., :3] = rgb / np.maximum(aa, 1e-6)
+        out[..., 3:4] = aa / (f * f)
+        img2 = bpy.data.images.new('final', w2, h2, alpha=True)
+        img2.pixels = out.ravel()
+        img2.filepath_raw = path
+        img2.file_format = 'PNG'
+        img2.save()
+    else:
+        img.pixels = px.ravel()
+        img.save()
     print('RENDERED', path)

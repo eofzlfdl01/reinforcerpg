@@ -314,6 +314,8 @@ export function generateTownMap(
   // 장식: 천막, 상자, 횃불, 모닥불
   props.push({ kind: 'campfire', x: ox + spawn.x, y: oy + spawn.y - 1.5, scale: 1, variant: 0 });
   tiles[Math.floor(oy + spawn.y - 1.5) * W + Math.floor(ox + spawn.x)] = TILE_FOREST;
+  // 모닥불 칸은 숲이 아니다 (가장자리 나무가 모닥불 위에 심어지던 문제)
+  scattered[Math.floor(oy + spawn.y - 1.5) * W + Math.floor(ox + spawn.x)] = 1;
   for (const d of decos) {
     props.push({ kind: d.kind, x: ox + d.x, y: oy + d.y, scale: d.kind === 'tent' ? 1 : randRange(rng, 0.85, 1.1), variant: randInt(rng, 0, 1) });
     if (d.block) {
