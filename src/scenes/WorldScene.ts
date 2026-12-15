@@ -190,6 +190,7 @@ export class WorldScene extends Phaser.Scene {
     this.spawner = null;
     this.fog = [];
     this.interactables.length = 0;
+    this.townNpcs = [];
     this.subbosses = [];
     this.boss = null;
     this.lightProps = [];
@@ -377,6 +378,24 @@ export class WorldScene extends Phaser.Scene {
     );
   }
 
+  /** 마을 NPC: 숨쉬듯 흔들리고, 마을 가운데를 보다가 플레이어가 가까이 오면 플레이어를 본다 (유저 요청) */
+  private townNpcs: { sprite: Phaser.GameObjects.Image; x: number; y: number; scale: number; phase: number }[] = [];
+
+  private updateTownNpcs(): void {
+    if (!this.townNpcs.length || this.area.kind !== 'town') return;
+    const o = this.townOrigin();
+    const center = { x: o.x + this.area.width / 2, y: o.y + this.area.height / 2 };
+    const p = this.player;
+    for (const n of this.townNpcs) {
+      const near = Math.hypot(p.x - n.x, p.y - n.y) < 4;
+      const look = near ? p : center;
+      // 그림은 화면 오른쪽을 본다 → 볼 곳이 왼쪽이면 뒤집기
+      n.sprite.setFlipX(isoX(look.x, look.y) < isoX(n.x, n.y) - 4);
+      const t = this.elapsed * 1.8 + n.phase;
+      n.sprite.setScale(n.scale * (1 + Math.sin(t * 0.5) * 0.008), n.scale * (1 + Math.sin(t) * 0.018));
+    }
+  }
+
   private townOrigin(): Vec2 {
     return this.map.landmarks.origin ?? { x: 0, y: 0 };
   }
@@ -455,6 +474,7 @@ export class WorldScene extends Phaser.Scene {
           it.sprite.setScale((n.scale ?? 1) * (own ? 0.5 : 1));
           // 이름표를 줄어든 그림 머리 위로
           it.label.setY(isoY(x, y) - it.sprite.displayHeight * 0.92 - 8);
+          if (own) this.townNpcs.push({ sprite: it.sprite, x, y, scale: it.sprite.scaleX, phase: this.townNpcs.length * 1.7 });
           if (n.id === 'smith') this.add.image(isoX(x + 0.9, y), isoY(x + 0.9, y), TEX.anvil).setOrigin(0.5, 0.8).setDepth(isoY(x + 0.9, y));
         }
       }
@@ -2656,6 +2676,7 @@ export class WorldScene extends Phaser.Scene {
     this.updateCamera(dt);
     this.drawAim();
     this.checkProximity();
+    this.updateTownNpcs();
 
     // 늑대 울음 (1액트 분위기)
     if (!this.isTown) {
