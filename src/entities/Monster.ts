@@ -4,6 +4,7 @@
 // [ONLINE] 파티 플레이에서는 몹 상태를 서버가 관리하고, 클라이언트는 받은 위치를 그리기만 한다.
 
 import Phaser from 'phaser';
+import { BLENDER_PREFIX } from '../data/art';
 import { FEEL } from '../data/feel';
 import { BOSS_MOVE, type BossMovement, MONSTER_SCALING, monsterDefense, RANGED_RETREAT, BOSS_PATTERNS, type BossPatternId, type Element, type MonsterData, type MonsterId } from '../data/monsters';
 import type { EliteAffix } from '../data/elites';
@@ -137,6 +138,8 @@ export class Monster implements Targetable {
   /** 저주: 받는 피해 +% / 주는 피해 -% / 나를 때리면 플레이어 회복 % (남은 시간) */
   curse = { dmgTakenPct: 0, weakPct: 0, siphonPct: 0, t: 0 };
   private facingLeft = false;
+  /** 그림이 오른쪽을 보고 그려졌는지 (Blender 그림은 오른쪽, 옛 코드 그림은 늑대만 오른쪽) */
+  private artFacesRight = false;
   private lift = 0;
 
   private body: Phaser.GameObjects.Image;
@@ -216,6 +219,8 @@ export class Monster implements Targetable {
     this.flashT = 0;
     this.stunT = 0;
     this.lift = 0;
+    const tex = this.body.scene.textures;
+    this.artFacesRight = data.texture === TEX.wolf || data.texture.startsWith(BLENDER_PREFIX) || tex.exists(BLENDER_PREFIX + data.texture);
     this.body.setTexture(data.texture).setOrigin(0.5, 0.95).setVisible(true).setAlpha(0).setRotation(0).setScale(data.scale * this.scaleMul);
     this.applyBaseTint();
     const shadowScale = Math.max(1, this.radius / 0.34);
@@ -673,7 +678,7 @@ export class Monster implements Targetable {
     } else {
       scaleY = 1 + Math.sin(this.animT * 2.5) * 0.02;
     }
-    const flip = this.data.texture === TEX.wolf ? this.facingLeft : !this.facingLeft;
+    const flip = this.artFacesRight ? this.facingLeft : !this.facingLeft;
     this.body
       .setPosition(sx, sy - bob - this.lift)
       .setDepth(depthOf(this.x, this.y))
