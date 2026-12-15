@@ -43,7 +43,7 @@ def liquid(name, color, glow):
     m.use_nodes = True
     nt = m.node_tree
     b = nt.nodes['Principled BSDF']
-    b.inputs['Roughness'].default_value = 0.15
+    b.inputs['Roughness'].default_value = 0.45
     tex = nt.nodes.new('ShaderNodeTexNoise')
     tex.inputs['Scale'].default_value = 3.5
     tex.inputs['Detail'].default_value = 6
@@ -73,12 +73,13 @@ def front_camera(px, size):
 def lights():
     bpy.ops.object.light_add(type='SUN', rotation=(math.radians(55), 0, math.radians(-35)))
     k = bpy.context.object
-    k.data.energy = 3.0
-    k.data.color = (1.0, 0.92, 0.8)
+    k.data.energy = 2.0
+    k.data.color = (0.95, 0.88, 0.78)
+    k.data.angle = math.radians(25)  # 부드러운 그림자
     bpy.ops.object.light_add(type='SUN', rotation=(math.radians(120), 0, math.radians(150)))
     r = bpy.context.object
-    r.data.energy = 1.2
-    r.data.color = (0.6, 0.7, 1.0)
+    r.data.energy = 0.35
+    r.data.color = (0.7, 0.72, 0.8)
 
 
 def setup(px, size):
@@ -96,11 +97,13 @@ def render(name):
 
 
 def iron():
-    return mat('iron', (0.09, 0.085, 0.08), rough=0.45, metal=0.8, noise=14, bump=0.7)
+    # 녹슬고 닳은 검은 쇠: 광택 거의 없음
+    return mat('iron', (0.055, 0.05, 0.046), rough=0.88, metal=0.25, noise=18, mix=0.6, bump=1.0)
 
 
 def bronze():
-    return mat('bronze', (0.3, 0.19, 0.08), rough=0.4, metal=0.85, noise=12, bump=0.6)
+    # 빛바랜 어두운 청동 (포인트만)
+    return mat('bronze', (0.13, 0.085, 0.045), rough=0.8, metal=0.35, noise=14, mix=0.55, bump=0.8)
 
 
 def bone():
@@ -143,19 +146,25 @@ def spike(base, tip, r, m):
 
 # ───────────── 그림들 ─────────────
 def orb_frame():
-    """HP/MP 구슬 테두리: 검은 쇠 고리 + 위쪽 가시 + 아래 해골 받침"""
+    """HP/MP 구슬 테두리: 두툼한 무광 쇠 고리 + 가는 안쪽 테 + 네 군데 쇠 죔쇠 (장식 최소)"""
     setup(320, 2.7)
-    I, Bo = iron(), bone()
-    torus(1.0, 0.11, I)
-    torus(1.12, 0.04, bronze())
-    for k in range(12):
-        a = k / 12 * math.pi * 2
-        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.04, location=(math.cos(a) * 1.0, -0.1, math.sin(a) * 1.0), segments=8, ring_count=6)
-        bpy.context.object.data.materials.append(bronze())
-    for a in (60, 90, 120):
-        r = math.radians(a)
-        spike((math.cos(r) * 1.05, 0, math.sin(r) * 1.05), (math.cos(r) * 1.32, 0, math.sin(r) * 1.32), 0.07, I)
-    skull((0, -0.05, -1.08), 0.16, Bo, eye=emission('seye', (1.0, 0.25, 0.05), 3))
+    I = iron()
+    t = torus(1.04, 0.13, I)
+    # 두드려 만든 쇠: 표면을 울퉁불퉁하게 (매끈한 고무처럼 보이지 않게)
+    tex = bpy.data.textures.new('hammered', 'VORONOI')
+    tex.noise_scale = 0.09
+    d = t.modifiers.new('D', 'DISPLACE')
+    d.texture = tex
+    d.strength = 0.025
+    torus(0.9, 0.025, bronze())
+    for k in range(4):
+        a = k / 4 * math.pi * 2 + math.pi / 4
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(math.cos(a) * 1.04, -0.06, math.sin(a) * 1.04), rotation=(0, -a, 0))
+        o = bpy.context.object
+        o.scale = (0.3, 0.2, 0.13)
+        bev = o.modifiers.new('B', 'BEVEL')
+        bev.width = 0.03
+        o.data.materials.append(I)
     render('ui_orb_frame')
 
 
@@ -169,34 +178,29 @@ def orb_fill(name, color, glow):
 
 
 def ring():
-    """버튼 고리: 청동 테 + 룬 새김 점"""
+    """버튼 고리: 가는 무광 쇠 테 (장식 없음)"""
     setup(256, 2.3)
-    torus(1.0, 0.075, bronze())
-    torus(0.9, 0.03, iron())
-    for k in range(8):
-        a = k / 8 * math.pi * 2 + math.pi / 8
-        bpy.ops.mesh.primitive_cube_add(size=1, location=(math.cos(a) * 1.0, -0.07, math.sin(a) * 1.0), rotation=(0, -a, 0))
-        o = bpy.context.object
-        o.scale = (0.05, 0.03, 0.12)
-        o.data.materials.append(iron())
+    t = torus(1.0, 0.06, iron())
+    tex = bpy.data.textures.new('hammered', 'VORONOI')
+    tex.noise_scale = 0.07
+    d = t.modifiers.new('D', 'DISPLACE')
+    d.texture = tex
+    d.strength = 0.015
+    torus(0.93, 0.015, bronze())
     render('ui_ring')
 
 
 def slot():
-    """벨트 칸: 둥근 모서리 쇠 틀"""
+    """벨트 칸: 가는 무광 쇠 틀"""
     setup(128, 2.25)
     I = iron()
-    for (x, z, sx, sz) in ((0, 0.95, 2.0, 0.12), (0, -0.95, 2.0, 0.12), (0.95, 0, 0.12, 2.0), (-0.95, 0, 0.12, 2.0)):
+    for (x, z, sx, sz) in ((0, 0.95, 2.0, 0.09), (0, -0.95, 2.0, 0.09), (0.95, 0, 0.09, 2.0), (-0.95, 0, 0.09, 2.0)):
         bpy.ops.mesh.primitive_cube_add(size=1, location=(x, 0, z))
         o = bpy.context.object
-        o.scale = (sx, 0.12, sz)
+        o.scale = (sx, 0.1, sz)
         bev = o.modifiers.new('B', 'BEVEL')
-        bev.width = 0.04
-        bev.segments = 2
+        bev.width = 0.03
         o.data.materials.append(I)
-    for x, z in ((0.95, 0.95), (-0.95, 0.95), (0.95, -0.95), (-0.95, -0.95)):
-        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.11, location=(x, -0.06, z), segments=10, ring_count=8)
-        bpy.context.object.data.materials.append(bronze())
     render('ui_slot')
 
 
@@ -252,7 +256,7 @@ def icon_skills():
     p = bpy.context.object
     p.scale = (1.2, 0.26, 1.5)
     p.data.materials.append(mat('page', (0.5, 0.45, 0.32), noise=20, mix=0.3))
-    glow = emission('rune', (1.0, 0.45, 0.1), 4)
+    glow = emission('rune', (0.8, 0.3, 0.06), 1.3)
     torus(0.32, 0.04, glow, loc=(0, -0.16, 0.05), seg=32)
     for k in range(3):
         a = k / 3 * math.pi * 2 + math.pi / 2
@@ -277,7 +281,7 @@ def icon_menu():
         o.scale = (0.22, 0.2, 0.22)
         o.data.materials.append(I)
     bpy.ops.mesh.primitive_uv_sphere_add(radius=0.18, location=(0, -0.1, 0), segments=12, ring_count=8)
-    bpy.context.object.data.materials.append(emission('gem', (1.0, 0.2, 0.05), 3))
+    bpy.context.object.data.materials.append(emission('gem', (0.7, 0.12, 0.03), 1.0))
     render('ui_icon_menu')
 
 
