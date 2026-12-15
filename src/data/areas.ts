@@ -119,6 +119,8 @@ const BASE_LANDMARKS: Landmark[] = [
   { id: 'z3a', fx: 0.3, fy: 0.2, radius: 11 },
   { id: 'z3b', fx: 0.2, fy: 0.3, radius: 11 },
   { id: 'sb3', fx: 0.17, fy: 0.17, radius: 6 },
+  // 보스 제단 웨이포인트 (유저 요청): 3구역 준보스를 지나 제단 옆
+  { id: 'waypoint3', fx: 0.1, fy: 0.145, radius: 4 },
   { id: 'altar', fx: 0.12, fy: 0.12, radius: 9 },
   { id: 'exit', fx: 0.06, fy: 0.06, radius: 4 },
 ];
@@ -128,6 +130,7 @@ const BASE_ROUTES = [
   ['gate', 'z1b', 'sb1'],
   ['waypoint', 'z2b', 'sb2'],
   ['waypoint2', 'z3b', 'sb3'],
+  ['sb3', 'waypoint3', 'altar'],
   ['z1a', 'z1b'],
   ['z2a', 'z2b'],
   ['z3a', 'z3b'],
@@ -347,11 +350,12 @@ AREAS.rift = {
 
 export const ACT_COUNT = ACTS.length;
 
-/** 웨이포인트 목록: 각 마을 + 필드 2구역 입구 + 3구역 입구 (landmark = 필드의 도착 지점) */
+/** 웨이포인트 목록: 각 마을 + 필드 2구역 입구 + 3구역 입구 + 보스 제단 (landmark = 필드의 도착 지점) */
 export const WAYPOINTS: { id: string; name: string; area: AreaId; act: number; landmark?: string }[] = ACTS.flatMap((a) => [
   { id: `wp_act${a.act}Town`, name: a.townName, area: `act${a.act}Town`, act: a.act },
   { id: `wp_act${a.act}Field`, name: `${a.fieldName} 2구역`, area: `act${a.act}Field`, act: a.act, landmark: 'waypoint' },
   { id: `wp_act${a.act}Field_2`, name: `${a.fieldName} 3구역`, area: `act${a.act}Field`, act: a.act, landmark: 'waypoint2' },
+  { id: `wp_act${a.act}Field_3`, name: `${a.fieldName} 보스 제단`, area: `act${a.act}Field`, act: a.act, landmark: 'waypoint3' },
 ]);
 
 /** 보스의 정수 5종 (균열 입장 재료) */

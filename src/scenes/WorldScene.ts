@@ -296,7 +296,7 @@ export class WorldScene extends Phaser.Scene {
       else if (!area.rift) {
         this.map.monsterSpawnPoints = pickSpawnPoints(this.map, area.spawn.pointCount, this.rng, reach, start, SPAWN.minDistanceFromPlayer, [
           { pos: lm.gate, dist: SPAWN.landmarkClearance },
-          ...(lm.waypoint ? [{ pos: lm.waypoint, dist: SPAWN.landmarkClearance }] : []),
+          ...['waypoint', 'waypoint2', 'waypoint3'].filter((k) => lm[k]).map((k) => ({ pos: lm[k], dist: SPAWN.landmarkClearance })),
           ...(lm.altar ? [{ pos: lm.altar, dist: SPAWN.landmarkClearance }] : []),
           ...(lm.exit ? [{ pos: lm.exit, dist: SPAWN.landmarkClearance }] : []),
         ]);
@@ -465,6 +465,7 @@ export class WorldScene extends Phaser.Scene {
     this.addInteractable('gate', 'gate', `${townName}(으)로`, lm.gate.x + 0.5, lm.gate.y + 0.5, TEX.gateArch);
     this.addInteractable('waypoint', 'waypoint', '웨이포인트 (2구역)', lm.waypoint.x, lm.waypoint.y, TEX.waypoint, { flat: true, originY: 0.5 });
     if (lm.waypoint2) this.addInteractable('waypoint', 'waypoint2', '웨이포인트 (3구역)', lm.waypoint2.x, lm.waypoint2.y, TEX.waypoint, { flat: true, originY: 0.5 });
+    if (lm.waypoint3) this.addInteractable('waypoint', 'waypoint3', '웨이포인트 (보스 제단)', lm.waypoint3.x, lm.waypoint3.y, TEX.waypoint, { flat: true, originY: 0.5 });
     this.addInteractable('altar', 'altar', '보스 제단', lm.altar.x, lm.altar.y - 2, TEX.altar, { originY: 0.8 });
     this.addInteractable('exit', 'exit', '봉인된 길', lm.exit.x, lm.exit.y, TEX.gateArch).sprite.setTint(0x806060);
     this.updateAltarLabel();
@@ -2317,7 +2318,7 @@ export class WorldScene extends Phaser.Scene {
         if (c.fieldPortal) this.goTo(c.fieldPortal.area as AreaId, 'portal');
         return;
       case 'waypoint':
-        this.activateWaypoint(it.id === 'waypoint2' ? `wp_${this.areaId}_2` : `wp_${this.areaId}`, true);
+        this.activateWaypoint(this.fieldWpKey(it.id), true);
         this.game.events.emit('open-panel', 'waypoint');
         return;
       case 'altar':
@@ -2336,6 +2337,12 @@ export class WorldScene extends Phaser.Scene {
       default:
         this.game.events.emit('open-panel', it.kind, it.label.text);
     }
+  }
+
+  /** 필드 웨이포인트 물체 id → 웨이포인트 목록 id (waypoint = 2구역, waypoint2 = 3구역, waypoint3 = 보스 제단) */
+  private fieldWpKey(objId: string): string {
+    const n = objId.replace('waypoint', '');
+    return n ? `wp_${this.areaId}_${n}` : `wp_${this.areaId}`;
   }
 
   private activateWaypoint(rawId: string, announce: boolean): void {
@@ -2742,7 +2749,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.isTown) return;
     for (const wp of this.interactables) {
       if (wp.kind !== 'waypoint' || Math.hypot(wp.x - this.player.x, wp.y - this.player.y) >= 3) continue;
-      this.activateWaypoint(wp.id === 'waypoint2' ? `wp_${this.areaId}_2` : `wp_${this.areaId}`, true);
+      this.activateWaypoint(this.fieldWpKey(wp.id), true);
     }
   }
 
