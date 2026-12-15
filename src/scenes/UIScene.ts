@@ -2,6 +2,7 @@
 // 월드 장면(마을↔필드)이 바뀌어도 이 장면은 계속 살아 있다.
 
 import Phaser from 'phaser';
+import { UI_ART } from '../data/art';
 import { POTION_COOLDOWN } from '../data/potions';
 import { showTutorial, tutorialSeen } from '../ui/Tutorial';
 import { sfx } from '../audio/sfx';
@@ -77,6 +78,14 @@ export class UIScene extends Phaser.Scene {
   private buffText!: Phaser.GameObjects.Text;
   private fpsText!: Phaser.GameObjects.Text;
   private menuText!: Phaser.GameObjects.Text;
+  /** Blender UI 그림 (없으면 null → 코드 그림) */
+  private orbImgs: { hpFill: Phaser.GameObjects.Image; mpFill: Phaser.GameObjects.Image; hpFrame: Phaser.GameObjects.Image; mpFrame: Phaser.GameObjects.Image } | null = null;
+  private rings = new Map<object, Phaser.GameObjects.Image>();
+  private slotImgs: Phaser.GameObjects.Image[] = [];
+  private menuIcon: Phaser.GameObjects.Image | null = null;
+  private menuRing: Phaser.GameObjects.Image | null = null;
+  /** 바로가기 버튼 (유저 요청: 메뉴를 거치지 않고 가방·상태·스킬 바로 열기) */
+  private quick: { tab: 'bag' | 'stats' | 'skills'; x: number; y: number; r: number; icon: Phaser.GameObjects.Image | null; label: Phaser.GameObjects.Text }[] = [];
   private bossText!: Phaser.GameObjects.Text;
   private toasts: { text: Phaser.GameObjects.Text; life: number }[] = [];
   private keys: Record<string, boolean> = {};
@@ -152,6 +161,7 @@ export class UIScene extends Phaser.Scene {
       this.belt.push({ x: 0, y: 0, kind: k, count: txt(15, '#ffffff'), icon });
     }
 
+    this.makeUiArt(txt);
     this.layout();
     this.scale.on('resize', this.layout, this);
 
@@ -260,6 +270,14 @@ export class UIScene extends Phaser.Scene {
     this.buffText.setPosition(SIDE_PAD, 48);
     this.menuBtn = { x: W - SIDE_PAD - 30, y: 46, r: 34 };
     this.menuText.setPosition(this.menuBtn.x, this.menuBtn.y);
+    // 바로가기: 메뉴 버튼 아래로 세로 줄
+    this.quick.forEach((q, i) => {
+      q.x = this.menuBtn.x;
+      q.y = this.menuBtn.y + 78 * (i + 1);
+      q.icon?.setPosition(q.x, q.y).setDisplaySize(q.r * 1.5, q.r * 1.5);
+      q.label.setPosition(q.x, q.y + q.r + 9);
+    });
+    this.layoutUiArt();
     this.fpsText.setPosition(SIDE_PAD, H - 18);
     this.layoutMinimap();
   }
@@ -300,6 +318,12 @@ export class UIScene extends Phaser.Scene {
     }
     if ((p.x - this.menuBtn.x) ** 2 + (p.y - this.menuBtn.y) ** 2 <= (this.menuBtn.r + 8) ** 2) {
       this.openMenu();
+      return;
+    }
+    const qb = this.quick.find((q) => (p.x - q.x) ** 2 + (p.y - q.y) ** 2 <= (q.r + 8) ** 2);
+    if (qb) {
+      sfx.menuOpen?.();
+      this.openMenu(qb.tab);
       return;
     }
     const bb = this.buffBtns.find((x) => x.id && (p.x - x.x) ** 2 + (p.y - x.y) ** 2 <= 30 * 30);
@@ -569,14 +593,23 @@ export class UIScene extends Phaser.Scene {
     this.lastDrawKey = key;
     g.clear();
 
-    this.drawOrb(this.hpOrb.x, this.hpOrb.y, ORB_RADIUS, p.hp / p.maxHp, 0x9a1010, 0x4a0606, w.potionEffects.has('hp'));
-    this.drawOrb(this.mpOrb.x, this.mpOrb.y, ORB_RADIUS, p.mana / p.maxMana, 0x1838a8, 0x08124a, w.potionEffects.has('mp'));
+    if (this.orbImgs) {
+      this.fillOrb(this.orbImgs.hpFill, p.hp / p.maxHp);
+      this.fillOrb(this.orbImgs.mpFill, p.mana / p.maxMana);
+      g.fillStyle(0x050303, 0.92).fillCircle(this.hpOrb.x, this.hpOrb.y, ORB_RADIUS).fillCircle(this.mpOrb.x, this.mpOrb.y, ORB_RADIUS);
+      // 물약 효과 중: 금빛 테
+      if (w.potionEffects.has('hp')) g.lineStyle(6, 0xd0a050, 0.8).strokeCircle(this.hpOrb.x, this.hpOrb.y, ORB_RADIUS + 9);
+      if (w.potionEffects.has('mp')) g.lineStyle(6, 0xd0a050, 0.8).strokeCircle(this.mpOrb.x, this.mpOrb.y, ORB_RADIUS + 9);
+    } else {
+      this.drawOrb(this.hpOrb.x, this.hpOrb.y, ORB_RADIUS, p.hp / p.maxHp, 0x9a1010, 0x4a0606, w.potionEffects.has('hp'));
+      this.drawOrb(this.mpOrb.x, this.mpOrb.y, ORB_RADIUS, p.mana / p.maxMana, 0x1838a8, 0x08124a, w.potionEffects.has('mp'));
+    }
     this.hpText.setText(`${Math.ceil(p.hp)}/${p.maxHp}`);
     this.mpText.setText(`${Math.floor(p.mana)}/${p.maxMana}`);
 
     for (const b of this.belt) {
       g.fillStyle(0x140c0a, 0.85).fillRoundedRect(b.x - 32, b.y - 32, 64, 64, 8);
-      g.lineStyle(2, 0x5a4430, 1).strokeRoundedRect(b.x - 32, b.y - 32, 64, 64, 8);
+      if (!this.slotImgs.length) g.lineStyle(2, 0x5a4430, 1).strokeRoundedRect(b.x - 32, b.y - 32, 64, 64, 8);
       if (b.kind) {
         const n = c.belt[b.kind];
         b.icon?.setAlpha(n > 0 ? 1 : 0.3);
@@ -610,9 +643,15 @@ export class UIScene extends Phaser.Scene {
 
     const mb = this.menuBtn;
     g.fillStyle(0x1a1210, 0.85).fillCircle(mb.x, mb.y, mb.r);
-    g.lineStyle(3, 0x7a6040, 1).strokeCircle(mb.x, mb.y, mb.r);
-    this.menuText.setText('메뉴');
-    if (c.statPoints > 0 || c.skillPoints > 0) g.fillStyle(0xe03030, 1).fillCircle(mb.x + mb.r * 0.7, mb.y - mb.r * 0.7, 8);
+    if (!this.rings.size) g.lineStyle(3, 0x7a6040, 1).strokeCircle(mb.x, mb.y, mb.r);
+    this.menuText.setText(this.menuIcon ? '' : '메뉴');
+    for (const q of this.quick) {
+      g.fillStyle(0x1a1210, 0.85).fillCircle(q.x, q.y, q.r);
+      if (!this.rings.size) g.lineStyle(3, 0x7a6040, 1).strokeCircle(q.x, q.y, q.r);
+      // 알림 점: 상태창 = 남은 스탯, 스킬 = 남은 스킬 포인트
+      const dot = (q.tab === 'stats' && c.statPoints > 0) || (q.tab === 'skills' && c.skillPoints > 0);
+      if (dot) g.fillStyle(0xe03030, 1).fillCircle(q.x + q.r * 0.72, q.y - q.r * 0.72, 7);
+    }
 
     // 버프·오라 버튼 (배운 켜두기 스킬이 자동으로 나옴)
     const toggles = this.toggleList(w);
@@ -637,8 +676,12 @@ export class UIScene extends Phaser.Scene {
       const noMana = !!v && p.mana < (SKILLS[id!].kind === 'channel' ? v.mana * 0.3 : v.mana);
       g.fillStyle(pressed ? 0x5a2a1a : 0x1a1210, empty ? 0.35 : 0.75);
       g.fillCircle(b.x, b.y, b.r);
-      g.lineStyle(b.slot < 0 ? 5 : 3, pressed ? 0xe0b070 : empty ? 0x3a3028 : noMana ? 0x30406a : 0x7a6040, 1);
-      g.strokeCircle(b.x, b.y, b.r);
+      const ring = this.rings.get(b);
+      if (ring) ring.setTint(pressed ? 0xffe0a0 : noMana ? 0x7090ff : 0xffffff).setAlpha(empty ? 0.45 : 1);
+      else {
+        g.lineStyle(b.slot < 0 ? 5 : 3, pressed ? 0xe0b070 : empty ? 0x3a3028 : noMana ? 0x30406a : 0x7a6040, 1);
+        g.strokeCircle(b.x, b.y, b.r);
+      }
       if (b.slot < 0) {
         // 기본 공격 그림: 직업별 (도끼·마법 구슬·활)
         if (c.className === 'necromancer') {
@@ -728,6 +771,65 @@ export class UIScene extends Phaser.Scene {
       }
     }
     return parts.join('|');
+  }
+
+  /** Blender UI 그림 만들기 (있을 때만) */
+  private makeUiArt(txt: (size: number, color?: string) => Phaser.GameObjects.Text): void {
+    const has = (k: string) => this.textures.exists(k);
+    if (has('ui_orb_frame') && has('ui_orb_hp') && has('ui_orb_mp')) {
+      this.orbImgs = {
+        hpFill: this.add.image(0, 0, 'ui_orb_hp').setDepth(0.5),
+        mpFill: this.add.image(0, 0, 'ui_orb_mp').setDepth(0.5),
+        hpFrame: this.add.image(0, 0, 'ui_orb_frame').setDepth(0.8),
+        mpFrame: this.add.image(0, 0, 'ui_orb_frame').setDepth(0.8),
+      };
+    }
+    const tabs: { tab: 'bag' | 'stats' | 'skills'; icon: string; name: string }[] = [
+      { tab: 'bag', icon: 'ui_icon_bag', name: '가방' },
+      { tab: 'stats', icon: 'ui_icon_stats', name: '상태' },
+      { tab: 'skills', icon: 'ui_icon_skills', name: '스킬' },
+    ];
+    for (const t of tabs) {
+      const label = txt(13, '#c8b898').setText(t.name);
+      this.quick.push({ tab: t.tab, x: 0, y: 0, r: 30, icon: has(t.icon) ? this.add.image(0, 0, t.icon).setDepth(1.2) : null, label });
+    }
+    if (has('ui_icon_menu')) this.menuIcon = this.add.image(0, 0, 'ui_icon_menu').setDepth(1.2);
+    if (has('ui_ring')) {
+      for (const b of this.buttons) this.rings.set(b, this.add.image(0, 0, 'ui_ring').setDepth(1.5));
+      this.menuRing = this.add.image(0, 0, 'ui_ring').setDepth(1.5);
+      for (const q of this.quick) this.rings.set(q, this.add.image(0, 0, 'ui_ring').setDepth(1.5));
+    }
+    if (has('ui_slot')) for (let i = 0; i < this.belt.length; i++) this.slotImgs.push(this.add.image(0, 0, 'ui_slot').setDepth(0.9));
+  }
+
+  private layoutUiArt(): void {
+    const A = UI_ART;
+    if (this.orbImgs) {
+      const fill = ORB_RADIUS * 0.94 * A.orbFillDiv;
+      const frame = ORB_RADIUS * A.orbFrameDiv;
+      this.orbImgs.hpFill.setPosition(this.hpOrb.x, this.hpOrb.y).setDisplaySize(fill, fill);
+      this.orbImgs.mpFill.setPosition(this.mpOrb.x, this.mpOrb.y).setDisplaySize(fill, fill);
+      this.orbImgs.hpFrame.setPosition(this.hpOrb.x, this.hpOrb.y).setDisplaySize(frame, frame);
+      this.orbImgs.mpFrame.setPosition(this.mpOrb.x, this.mpOrb.y).setDisplaySize(frame, frame);
+    }
+    for (const b of this.buttons) this.rings.get(b)?.setPosition(b.x, b.y).setDisplaySize((b.r + 3) * A.ringDiv, (b.r + 3) * A.ringDiv);
+    // 메뉴 버튼은 배치할 때마다 새 객체라 고리를 따로 둔다
+    this.menuRing?.setPosition(this.menuBtn.x, this.menuBtn.y).setDisplaySize((this.menuBtn.r + 3) * A.ringDiv, (this.menuBtn.r + 3) * A.ringDiv);
+    this.menuIcon?.setPosition(this.menuBtn.x, this.menuBtn.y).setDisplaySize(this.menuBtn.r * 1.5, this.menuBtn.r * 1.5);
+    for (const q of this.quick) this.rings.get(q)?.setPosition(q.x, q.y).setDisplaySize((q.r + 3) * A.ringDiv, (q.r + 3) * A.ringDiv);
+    this.slotImgs.forEach((s, i) => {
+      const b = this.belt[i];
+      if (b) s.setPosition(b.x, b.y).setDisplaySize(64 * A.slotDiv, 64 * A.slotDiv);
+    });
+  }
+
+  /** 구슬 액체를 남은 양만큼 위에서 잘라 보여준다 */
+  private fillOrb(img: Phaser.GameObjects.Image, ratio: number): void {
+    const r = Phaser.Math.Clamp(ratio, 0, 1);
+    const H = img.height;
+    const m = UI_ART.orbFillMargin * H;
+    const top = m + (1 - r) * (H - 2 * m);
+    img.setCrop(0, top, img.width, H - top);
   }
 
   private drawOrb(cx: number, cy: number, r: number, ratio: number, color: number, dark: number, glowing: boolean): void {

@@ -47,6 +47,12 @@ export const BLENDER_MOBS: string[] = [
   'boss_mummyKing', 'boss_giantScarab', 'boss_sandWitch', 'boss_tombLord', 'boss_yetiKing', 'boss_frostWolf', 'boss_frostQueen', 'boss_iceHeart',
   'boss_gatekeeper', 'boss_fireLord', 'boss_demonWitch', 'boss_fallenKing', 'boss_riftLord',
 ];
+/** Blender로 찍은 마을 NPC (public/art/npcs/npc_<장>_<역할>.png). 없으면 기본 NPC 그림에 색만 입힘 */
+export const BLENDER_NPCS: string[] = [1, 2, 3, 4, 5].flatMap((a) => ['general', 'weapon', 'armor', 'smith'].map((r) => `npc_${a}_${r}`));
+/** Blender로 찍은 화면 UI (public/art/ui). 없으면 코드로 그린 UI. 만들기: tools/blender/ui.py */
+export const BLENDER_UI: string[] = ['ui_orb_frame', 'ui_orb_hp', 'ui_orb_mp', 'ui_ring', 'ui_slot', 'ui_icon_bag', 'ui_icon_stats', 'ui_icon_skills', 'ui_icon_menu'];
+/** UI 그림 안의 비율 (ui.py 카메라 기준): 테두리 고리 반지름 = 그림 폭 ÷ ringDiv, 액체 공 위·아래 여백 */
+export const UI_ART = { orbFrameDiv: 2.7, orbFillDiv: 2.04, orbFillMargin: 3 / 300, ringDiv: 2.3, slotDiv: 2.25 / 2 };
 /** Blender 그림 텍스처 키 앞에 붙는 말 */
 export const BLENDER_PREFIX = 'bl_';
 

@@ -29,6 +29,8 @@ PAL = {
     'snow': dict(flesh=(0.16, 0.2, 0.28), cloth=(0.1, 0.14, 0.26), bone=(0.45, 0.52, 0.6), fur=(0.5, 0.54, 0.6), metal=(0.35, 0.45, 0.6), eye=(0.3, 0.85, 1.0), magic=(0.4, 0.85, 1.0), blotch=(0.1, 0.14, 0.25)),
     'hell': dict(flesh=(0.25, 0.05, 0.03), cloth=(0.18, 0.03, 0.02), bone=(0.3, 0.22, 0.18), fur=(0.1, 0.03, 0.02), metal=(0.1, 0.07, 0.07), eye=(1.0, 0.6, 0.05), magic=(1.0, 0.3, 0.02), blotch=(0.6, 0.12, 0.0)),
     'rift': dict(flesh=(0.25, 0.1, 0.25), cloth=(0.16, 0.06, 0.2), bone=(0.45, 0.38, 0.5), fur=(0.15, 0.07, 0.17), metal=(0.2, 0.16, 0.25), eye=(0.9, 0.3, 1.0), magic=(0.8, 0.25, 1.0), blotch=(0.4, 0.05, 0.3)),
+    # 마을 사람: 살색 얼굴, 눈은 빛나지 않게
+    'town': dict(flesh=(0.33, 0.19, 0.12), cloth=(0.16, 0.11, 0.07), bone=(0.45, 0.4, 0.3), fur=(0.18, 0.12, 0.08), metal=(0.22, 0.22, 0.24), eye=(0.04, 0.03, 0.02), magic=(1.0, 0.45, 0.1), blotch=(0.25, 0.13, 0.09)),
     'necro': dict(flesh=(0.3, 0.33, 0.26), cloth=(0.04, 0.07, 0.05), bone=(0.55, 0.56, 0.48), fur=(0.2, 0.22, 0.18), metal=(0.15, 0.2, 0.17), eye=(0.3, 1.0, 0.55), magic=(0.25, 1.0, 0.5), blotch=(0.1, 0.2, 0.12)),
 }
 
@@ -88,6 +90,15 @@ def weapon(kind, m, hand, size=1.0):
         C.limb(h + Vector((0, 0, -0.05)) * size, h + Vector((0.1, 0, 0.55)) * size, 0.03 * size, 0.08 * size, m.wood, sub=1, verts=8)
     elif kind == 'dagger':
         C.limb(h, h + Vector((0.18, 0, 0.1)) * size, 0.02 * size, 0.004, m.metal, sub=0, verts=4)
+    elif kind == 'hammer':
+        C.limb(h + Vector((0, 0, -0.15)) * size, h + Vector((0.04, 0, 0.42)) * size, 0.02 * size, 0.02 * size, m.wood, sub=0, verts=6)
+        bpy.ops.mesh.primitive_cube_add(size=1, location=h + Vector((0.05, 0, 0.45)) * size)
+        b = bpy.context.object
+        b.scale = (0.2 * size, 0.1 * size, 0.1 * size)
+        b.data.materials.append(m.metal)
+    elif kind == 'spear':
+        C.limb(h + Vector((0, 0, -0.55)) * size, h + Vector((0.03, 0, 0.55)) * size, 0.016 * size, 0.016 * size, m.wood, sub=0, verts=6)
+        C.limb(h + Vector((0.03, 0, 0.55)) * size, h + Vector((0.05, 0, 0.75)) * size, 0.035 * size, 0.002, m.metal, sub=0, verts=4)
     elif kind == 'scythe':
         C.limb(h + Vector((0, 0, -0.5)) * size, h + Vector((0.02, 0, 0.6)) * size, 0.018 * size, 0.018 * size, m.wood, sub=0, verts=6)
         C.limb(h + Vector((0.02, 0, 0.6)) * size, h + Vector((0.35, 0, 0.45)) * size, 0.03 * size, 0.003, m.metal, sub=0, verts=4)
@@ -151,7 +162,31 @@ def humanoid(m, o):
     C.limb(chest + Vector((0.04 * s, 0, 0.1 * s)), neck, 0.065 * s * bulk, 0.055 * s, body_mat)
     # 머리
     hm = m.bone if head in ('skull',) else (m.fur if head in ('yeti', 'jackal') else (m.flesh if body_mat is m.cloth else body_mat))
-    if head == 'hood':
+    if head in ('human', 'helm', 'turban', 'furhood', 'veil'):
+        # 사람 얼굴 (턱 덜 나오게, 이빨 없이)
+        C.sculpt_head(hpos, hr, m.flesh, jaw=0.12, brow=0.15, sockets=(0.08, 0.05))
+        eyes(m, hpos + Vector((hr * 0.92, 0, hr * 0.12)), hr * 0.34, r=hr * 0.1)
+        if o.get('hair'):
+            hair = style.material('hair', o['hair'], noise_scale=30, noise_mix=0.5, dark=0.5, bump=0.8)
+            C.ball(hpos + Vector((-hr * 0.15, 0, hr * 0.25)), hr * 1.02, hair, scale=(1, 1.02, 0.95), sub=1)
+        if o.get('beard'):
+            beard = style.material('beard', o['beard'], noise_scale=30, noise_mix=0.5, dark=0.5, bump=0.8)
+            C.ball(hpos + Vector((hr * 0.65, 0, -hr * 0.65)), hr * 0.6, beard, scale=(0.7, 1.0, 1.2), sub=1)
+        if head == 'helm':
+            C.ball(hpos + Vector((0, 0, hr * 0.2)), hr * 1.1, m.metal, scale=(1.05, 1.05, 0.9), sub=1)
+            C.limb(hpos + Vector((hr * 1.0, 0, hr * 0.5)), hpos + Vector((hr * 1.1, 0, -hr * 0.2)), hr * 0.1, hr * 0.06, m.metal, sub=0, verts=4)
+        elif head == 'turban':
+            bpy.ops.mesh.primitive_torus_add(major_radius=hr * 0.85, minor_radius=hr * 0.35, location=hpos + Vector((0, 0, hr * 0.45)))
+            bpy.context.object.data.materials.append(m.cloth)
+            C.ball(hpos + Vector((0, 0, hr * 0.7)), hr * 0.8, m.cloth, scale=(1, 1, 0.7), sub=1)
+        elif head == 'furhood':
+            C.ball(hpos + Vector((-hr * 0.25, 0, hr * 0.15)), hr * 1.3, m.fur, scale=(1.0, 1.05, 1.05), sub=1)
+            bpy.ops.mesh.primitive_torus_add(major_radius=hr * 0.95, minor_radius=hr * 0.25, location=hpos + Vector((hr * 0.35, 0, 0)), rotation=(0, math.radians(90), 0))
+            bpy.context.object.data.materials.append(m.fur)
+        elif head == 'veil':
+            C.ball(hpos + Vector((-hr * 0.25, 0, hr * 0.1)), hr * 1.25, m.cloth, scale=(1.0, 1.05, 1.1), sub=1)
+            C.limb(hpos + Vector((-hr * 0.3, 0, -hr * 0.4)), chest + Vector((-0.02 * s, 0, 0.05 * s)), hr * 1.0, hr * 1.5, m.cloth, sub=1, verts=12)
+    elif head == 'hood':
         C.ball(hpos, hr * 1.15, m.cloth, scale=(1.05, 1.0, 1.05))
         C.limb(hpos + Vector((-hr * 0.2, 0, hr * 0.6)), hpos + Vector((-hr * 1.1, 0, hr * 1.7)), hr * 0.75, hr * 0.05, m.cloth, sub=1, verts=10)
         C.limb(hpos + Vector((0, 0, -hr * 0.6)), chest + Vector((0, 0, 0.1 * s)), hr * 0.9, hr * 1.6, m.cloth, sub=1, verts=12)
@@ -536,6 +571,50 @@ boss('boss_fireLord', 'hell', H, dict(head='imp', bulk=1.2, horns='straight', wi
 boss('boss_demonWitch', 'hell', H, dict(head='crone', legs='float', horns='curl', wings=0.9, aura=True, claws=True), 150, 170)
 boss('boss_fallenKing', 'hell', H, dict(head='demon', bulk=1.9, armor=True, crown='metal', horns='curl', wings=1.4, weapon='sword', wsize=1.6, tail=True, aura=True), 260, 320)
 boss('boss_riftLord', 'rift', blob, dict(size=1.3, boils=8, mouths=3, eyes_n=9, tentacles=7, head=False, seed=21), 180, 260)
+
+
+# ───────────── 마을 NPC (npc_<장>_<역할>, 크기 = 기본 NPC 44×70) ─────────────
+def npc(act, role, o, cloth, metal=None, fur=None, flesh=None):
+    over = {'cloth': cloth}
+    if metal:
+        over['metal'] = metal
+    if fur:
+        over['fur'] = fur
+    if flesh:
+        over['flesh'] = flesh
+    o = dict(o)
+    o.setdefault('claws', False)
+    o.setdefault('body', 'cloth')  # 마을 사람은 옷을 입는다 (얼굴·손만 살)
+    mob(f'npc_{act}_{role}', 'town', H, o, 44, 70, 0.92, over)
+
+
+DARK_HAIR, GREY, RED_HAIR, BLOND = (0.04, 0.03, 0.02), (0.3, 0.29, 0.27), (0.25, 0.07, 0.02), (0.45, 0.33, 0.12)
+SKIN_DARK = (0.18, 0.1, 0.06)
+# 1장 잿빛 야영지
+npc(1, 'general', dict(head='human', hair=GREY, beard=GREY, legs='robe', bulk=1.05), (0.2, 0.16, 0.12))  # 잡화상 오른
+npc(1, 'weapon', dict(head='helm', beard=DARK_HAIR, armor=True, weapon='sword'), (0.2, 0.12, 0.08))  # 무기상 브란
+npc(1, 'armor', dict(head='helm', armor=True, bulk=1.15, weapon='hammer'), (0.12, 0.15, 0.12))  # 방어구상 헤일
+npc(1, 'smith', dict(head='human', beard=RED_HAIR, bulk=1.45, belly=0.8, weapon='hammer', wsize=1.2, robe=True), (0.18, 0.1, 0.05))  # 대장장이 고르
+# 2장 썩은 나루터
+npc(2, 'general', dict(head='veil', legs='robe', bulk=0.9, weapon='staff'), (0.1, 0.16, 0.08))  # 늪지기 메라
+npc(2, 'weapon', dict(head='human', hair=DARK_HAIR, beard=DARK_HAIR, weapon='spear', bulk=1.1), (0.12, 0.14, 0.08))  # 작살장이 투르
+npc(2, 'armor', dict(head='furhood', legs='robe', bulk=0.95), (0.2, 0.13, 0.06), fur=(0.18, 0.13, 0.07))  # 가죽장이 올가
+npc(2, 'smith', dict(head='human', beard=GREY, bulk=1.5, belly=0.9, weapon='hammer', wsize=1.2, robe=True), (0.12, 0.1, 0.06), metal=(0.2, 0.12, 0.07))  # 녹슨 망치 브롬
+# 3장 모래 무덤 마을
+npc(3, 'general', dict(head='turban', beard=DARK_HAIR, legs='robe', bulk=1.15), (0.4, 0.22, 0.06), flesh=SKIN_DARK)  # 향신료 상인 아잠
+npc(3, 'weapon', dict(head='turban', armor=True, weapon='sword', weapon2='sword'), (0.45, 0.4, 0.32), metal=(0.5, 0.33, 0.08), flesh=SKIN_DARK)  # 검무사 카림
+npc(3, 'armor', dict(head='veil', legs='robe', bulk=0.9), (0.35, 0.06, 0.05), flesh=SKIN_DARK)  # 직조공 레일라
+npc(3, 'smith', dict(head='turban', beard=DARK_HAIR, bulk=1.45, weapon='hammer', wsize=1.2, robe=True), (0.3, 0.2, 0.1), metal=(0.5, 0.3, 0.08), flesh=SKIN_DARK)  # 청동장이 하산
+# 4장 눈보라 요새
+npc(4, 'general', dict(head='furhood', legs='robe', bulk=0.9, weapon='staff'), (0.18, 0.22, 0.2), fur=(0.45, 0.45, 0.42))  # 약초꾼 잉가
+npc(4, 'weapon', dict(head='furhood', beard=BLOND, weapon='bow', bulk=1.1), (0.16, 0.12, 0.08), fur=(0.3, 0.22, 0.14))  # 사냥꾼 비요른
+npc(4, 'armor', dict(head='furhood', legs='robe', bulk=1.2), (0.5, 0.5, 0.52), fur=(0.55, 0.55, 0.55))  # 모피장이 시그리드
+npc(4, 'smith', dict(head='human', beard=BLOND, hair=BLOND, bulk=1.5, weapon='hammer', wsize=1.2, robe=True), (0.12, 0.16, 0.22), metal=(0.35, 0.45, 0.6))  # 서리 대장장이 울프
+# 5장 최후의 보루
+npc(5, 'general', dict(head='veil', legs='robe', bulk=0.9, weapon='staff'), (0.05, 0.04, 0.05))  # 타락한 수녀 엘리스
+npc(5, 'weapon', dict(head='helm', armor=True, weapon='sword', wsize=1.3, bulk=1.2, crown='metal'), (0.3, 0.05, 0.04), metal=(0.4, 0.4, 0.44))  # 기사단장 발레리우스
+npc(5, 'armor', dict(head='helm', armor=True, bulk=1.15, weapon='hammer'), (0.15, 0.1, 0.06), metal=(0.55, 0.38, 0.1))  # 성갑 장인 오르만
+npc(5, 'smith', dict(head='human', beard=(0.1, 0.03, 0.02), bulk=1.55, belly=0.8, weapon='hammer', wsize=1.3, robe=True, aura=True), (0.15, 0.05, 0.03), metal=(0.2, 0.08, 0.05))  # 지옥불 대장장이 가르
 
 
 def forest_horror(m, o):

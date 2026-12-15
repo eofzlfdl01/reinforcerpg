@@ -2,6 +2,7 @@
 // 계산(피해, 드랍, 경험치, 스탯, 스킬 수치, 강화)은 src/core/ 에, 수치는 src/data/ 에 있다.
 
 import Phaser from 'phaser';
+import { BLENDER_PREFIX } from '../data/art';
 import { MinionManager, type Minion } from '../entities/Minions';
 import { MINIONS, type MinionKind } from '../data/minions';
 import { armorLookOf } from '../data/armorLooks';
@@ -447,8 +448,13 @@ export class WorldScene extends Phaser.Scene {
         else if (n.id === 'waypoint') this.addInteractable('waypoint', n.id, n.name, x, y, TEX.waypoint, { flat: true, originY: 0.5 });
         else if (n.id === 'gate') this.addInteractable('gate', n.id, n.name, x, y, TEX.gateArch);
         else {
-          const it = this.addInteractable(n.id, n.id, n.name, x, y, TEX.npc, { tint: n.tint ?? NPC_TINT[n.id] });
-          if (n.scale) it.sprite.setScale(n.scale);
+          // Blender로 찍은 마을별 NPC 그림 (2배 해상도), 없으면 기본 NPC에 색
+          const bl = BLENDER_PREFIX + `npc_${this.area.act}_${n.id}`;
+          const own = this.textures.exists(bl);
+          const it = this.addInteractable(n.id, n.id, n.name, x, y, own ? bl : TEX.npc, own ? {} : { tint: n.tint ?? NPC_TINT[n.id] });
+          it.sprite.setScale((n.scale ?? 1) * (own ? 0.5 : 1));
+          // 이름표를 줄어든 그림 머리 위로
+          it.label.setY(isoY(x, y) - it.sprite.displayHeight * 0.92 - 8);
           if (n.id === 'smith') this.add.image(isoX(x + 0.9, y), isoY(x + 0.9, y), TEX.anvil).setOrigin(0.5, 0.8).setDepth(isoY(x + 0.9, y));
         }
       }
