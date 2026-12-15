@@ -3,7 +3,8 @@
 //
 // 피해 종류
 //  - 무기 기반(damage = 무기 피해 배율): 수호기사·궁수. 강타 적용.
-//  - 마법(magMin~magMax = 스킬 자체 피해): 마법사·수호기사 일부. 지능·마법 옵션으로 강해지고 방어 무시, 강타 없음.
+//  - 마법(magMin~magMax): 아래 수치는 옛 고정 피해 기준이고, skills.ts SKILL_BALANCE.spellWeapon 이 "무기 피해의 %"로 바꾼다.
+//    지능·마법 옵션으로 강해지고, 몹 방어는 일부만(combat.ts magicDefenseWeight), 강타 없음.
 
 import type { SkillDef } from './skills';
 
@@ -480,8 +481,8 @@ export const NECRO_SKILLS: Record<string, SkillDef> = {
     params: {
       count: { base: 2, at: { 5: 1, 10: 1, 15: 1, 20: 1 } },
       hp: { base: 40, perLevel: 10 },
-      dmgMin: { base: 5.2, perLevel: 2.1 },
-      dmgMax: { base: 10.4, perLevel: 3.4 },
+      dmgMin: { base: 63, perLevel: 3 },
+      dmgMax: { base: 95, perLevel: 4.5 },
     },
     milestones: { 5: '해골 +1', 10: '해골 +1', 15: '해골 +1', 20: '해골 +1' },
   },
@@ -493,8 +494,8 @@ export const NECRO_SKILLS: Record<string, SkillDef> = {
     params: {
       count: { base: 1, at: { 5: 1, 10: 1, 15: 1, 20: 1 } },
       hp: { base: 30, perLevel: 7 },
-      dmgMin: { base: 6.5, perLevel: 2.6 },
-      dmgMax: { base: 13, perLevel: 4.2 },
+      dmgMin: { base: 75, perLevel: 3.6 },
+      dmgMax: { base: 112, perLevel: 5.4 },
       slowPct: { base: 25 },
     },
     milestones: { 5: '마법사 +1', 10: '마법사 +1', 15: '마법사 +1', 20: '마법사 +1' },
@@ -507,8 +508,8 @@ export const NECRO_SKILLS: Record<string, SkillDef> = {
     params: {
       count: { base: 1 },
       hp: { base: 260, perLevel: 60 },
-      dmgMin: { base: 15.6, perLevel: 5.2 },
-      dmgMax: { base: 28.6, perLevel: 7.8 },
+      dmgMin: { base: 148, perLevel: 7.1 },
+      dmgMax: { base: 223, perLevel: 10.6 },
       taunt: { base: 5, at: { 10: 1, 20: 1 } },
     },
     milestones: { 10: '끌어당기는 범위 증가', 20: '끌어당기는 범위 크게 증가' },

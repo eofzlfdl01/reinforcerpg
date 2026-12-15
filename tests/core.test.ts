@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeDamage, defenseMultiplier } from '../src/core/combat';
+import { armorMultiplier, computeDamage } from '../src/core/combat';
 import { levelPenaltyMul, rollMonsterDrops } from '../src/core/drops';
 import { generateFieldMap, TILE_GROUND } from '../src/core/mapgen';
 import { SeededRng } from '../src/core/rng';
@@ -10,19 +10,27 @@ const ACT1_FIELD = AREAS.act1Field as FieldAreaData;
 const fixed = (v: number) => ({ next: () => v });
 
 describe('전투 공식', () => {
-  it('방어 감쇠: 방어 0이면 1, 방어가 높을수록 감소', () => {
-    expect(defenseMultiplier(0, 1)).toBe(1);
-    expect(defenseMultiplier(50, 1)).toBeCloseTo(0.5);
+  it('방어 감쇠: 방어 0이면 1, 방어가 높을수록 감소, 한 방이 셀수록 덜 막힘', () => {
+    expect(armorMultiplier(10, 0)).toBe(1);
+    expect(armorMultiplier(50, 50)).toBeCloseTo(0.5);
+    expect(armorMultiplier(200, 50)).toBeGreaterThan(armorMultiplier(20, 50));
+  });
+
+  it('무기 강화 방어 무시: 같은 방어에 더 많이 들어간다', () => {
+    const atk = { weaponMin: 10, weaponMax: 10, enhanceMul: 1, flatBonus: 0, statBonusPct: 0, optionPct: 0, skillMul: 1, armorPen: 0, physical: true, crushingChance: 0 };
+    const a = computeDamage(atk, { defense: 20 }, fixed(0.5)).amount;
+    const b = computeDamage({ ...atk, armorPen: 0.36 }, { defense: 20 }, fixed(0.5)).amount;
+    expect(b).toBeGreaterThan(a);
   });
 
   it('강타는 마법에 발동하지 않는다', () => {
-    const atk = { weaponMin: 10, weaponMax: 10, enhanceMul: 1, flatBonus: 0, statBonusPct: 0, optionPct: 0, skillMul: 1, attackerLevel: 1, physical: false, crushingChance: 1 };
+    const atk = { weaponMin: 10, weaponMax: 10, enhanceMul: 1, flatBonus: 0, statBonusPct: 0, optionPct: 0, skillMul: 1, armorPen: 0, physical: false, crushingChance: 1 };
     expect(computeDamage(atk, { defense: 0 }, fixed(0)).crushing).toBe(false);
     expect(computeDamage({ ...atk, physical: true }, { defense: 0 }, fixed(0)).crushing).toBe(true);
   });
 
   it('강타: 피해 ×1.5', () => {
-    const atk = { weaponMin: 10, weaponMax: 10, enhanceMul: 1, flatBonus: 0, statBonusPct: 0, optionPct: 0, skillMul: 1, attackerLevel: 1, physical: true, crushingChance: 1 };
+    const atk = { weaponMin: 10, weaponMax: 10, enhanceMul: 1, flatBonus: 0, statBonusPct: 0, optionPct: 0, skillMul: 1, armorPen: 0, physical: true, crushingChance: 1 };
     expect(computeDamage(atk, { defense: 0 }, fixed(0)).amount).toBe(15);
   });
 });

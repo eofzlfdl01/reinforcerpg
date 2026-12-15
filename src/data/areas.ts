@@ -28,6 +28,10 @@ export interface FieldMapSpec {
   sideTrailLength: { min: number; max: number };
   scatterDensity: number;
   decorDensity: number;
+  /** 걸을 수 있는 곳을 입구↔출구 대각선 주변 띠로 제한 (맵 크기 비율, 0이면 제한 없음) */
+  band?: number;
+  /** 구역 사이 좁은 길목 (공터·샛길이 이 근처를 넓히지 않게) */
+  chokes?: string[];
 }
 
 export interface FieldAreaData {
@@ -94,28 +98,43 @@ export interface TownAreaData {
 
 // ───────── 필드 맵 틀 ─────────
 
+/**
+ * 필드 틀 (유저 결정: 디아블로2처럼 한 방향으로 올라가는 구조)
+ * 화면 아래 입구 → 1구역 → 준보스 길목 → [웨이포인트] 2구역 → 준보스 길목 → [웨이포인트2] 3구역 → 준보스 → 보스 제단 → 출구.
+ * 구역이 올라갈수록 몹 레벨이 오른다 (WorldScene.zoneLevel). 쿼터뷰에서 x+y가 작을수록 화면 위쪽.
+ */
 const BASE_LANDMARKS: Landmark[] = [
-  { id: 'gate', fx: 0.86, fy: 0.86, radius: 6 },
-  { id: 'waypoint', fx: 0.52, fy: 0.5, radius: 7 },
-  { id: 'lairA', fx: 0.2, fy: 0.78, radius: 9 },
-  { id: 'lairB', fx: 0.8, fy: 0.22, radius: 9 },
-  { id: 'lairC', fx: 0.86, fy: 0.55, radius: 9 },
-  { id: 'altar', fx: 0.16, fy: 0.16, radius: 12 },
-  { id: 'exit', fx: 0.07, fy: 0.07, radius: 4 },
-  { id: 'mid1', fx: 0.68, fy: 0.74, radius: 6 },
-  { id: 'mid2', fx: 0.36, fy: 0.62, radius: 6 },
-  { id: 'mid3', fx: 0.6, fy: 0.3, radius: 6 },
-  { id: 'mid4', fx: 0.3, fy: 0.34, radius: 6 },
+  { id: 'gate', fx: 0.9, fy: 0.9, radius: 6 },
+  // 1구역
+  { id: 'z1a', fx: 0.83, fy: 0.74, radius: 11 },
+  { id: 'z1b', fx: 0.73, fy: 0.83, radius: 11 },
+  { id: 'sb1', fx: 0.66, fy: 0.66, radius: 6 },
+  // 2구역
+  { id: 'waypoint', fx: 0.61, fy: 0.61, radius: 5 },
+  { id: 'z2a', fx: 0.56, fy: 0.46, radius: 11 },
+  { id: 'z2b', fx: 0.46, fy: 0.56, radius: 11 },
+  { id: 'sb2', fx: 0.4, fy: 0.4, radius: 6 },
+  // 3구역
+  { id: 'waypoint2', fx: 0.35, fy: 0.35, radius: 5 },
+  { id: 'z3a', fx: 0.3, fy: 0.2, radius: 11 },
+  { id: 'z3b', fx: 0.2, fy: 0.3, radius: 11 },
+  { id: 'sb3', fx: 0.17, fy: 0.17, radius: 6 },
+  { id: 'altar', fx: 0.12, fy: 0.12, radius: 9 },
+  { id: 'exit', fx: 0.06, fy: 0.06, radius: 4 },
 ];
 
 const BASE_ROUTES = [
-  ['gate', 'mid1', 'waypoint', 'mid4', 'altar', 'exit'],
-  ['mid1', 'lairC'],
-  ['waypoint', 'mid2', 'lairA'],
-  ['waypoint', 'mid3', 'lairB'],
-  ['lairA', 'mid4'],
-  ['lairC', 'mid3'],
+  ['gate', 'z1a', 'sb1', 'waypoint', 'z2a', 'sb2', 'waypoint2', 'z3a', 'sb3', 'altar', 'exit'],
+  ['gate', 'z1b', 'sb1'],
+  ['waypoint', 'z2b', 'sb2'],
+  ['waypoint2', 'z3b', 'sb3'],
+  ['z1a', 'z1b'],
+  ['z2a', 'z2b'],
+  ['z3a', 'z3b'],
 ];
+
+/** 구역 경계 (입구에서 몇 번째 준보스 길목을 지났는지): 몹 레벨 단계 */
+export const FIELD_ZONES = { bounds: ['sb1', 'sb2'], count: 3 };
 
 /** 액트마다 같은 틀을 뒤집어 다른 모양으로 (mirror = 좌우 반전) */
 function fieldMap(seed: number, mirror: boolean, size = 200): FieldMapSpec {
@@ -135,6 +154,8 @@ function fieldMap(seed: number, mirror: boolean, size = 200): FieldMapSpec {
     sideTrailLength: { min: 14, max: 30 },
     scatterDensity: 0.012,
     decorDensity: 0.05,
+    band: 0.15,
+    chokes: ['sb1', 'sb2'],
   };
 }
 
@@ -281,7 +302,8 @@ for (const a of ACTS) {
     map: fieldMap(a.seed, a.mirror),
     // 필드는 리젠 없음: 한 번 들어와서 잡은 몹은 다시 안 생긴다. 다시 들어오면 몹·준보스 위치가 새로 정해진다.
     spawn: { pointCount: 170, maxMonsters: 0, packWeights: a.packWeights, packMul: 1.9, respawnMul: 1e9 },
-    subbosses: a.subbosses.map((id) => ({ id, landmark: null })),
+    // 준보스는 구역 끝 길목에 하나씩 (찾으러 다닐 필요 없게)
+    subbosses: a.subbosses.map((id, i) => ({ id, landmark: `sb${i + 1}` })),
     boss: { id: a.boss, landmark: 'altar' },
     subbossRespawn: { min: 1e9, max: 1e9 },
     essence: { id: `essence${a.act}`, name: a.essence },
@@ -294,6 +316,8 @@ AREAS.rift = {
   town: 'act5Town', next: null,
   map: {
     ...fieldMap(7777, false, 150),
+    band: 0,
+    chokes: [],
     landmarks: [
       { id: 'gate', fx: 0.85, fy: 0.85, radius: 6 },
       { id: 'waypoint', fx: 0.5, fy: 0.5, radius: 10 },
@@ -323,10 +347,11 @@ AREAS.rift = {
 
 export const ACT_COUNT = ACTS.length;
 
-/** 웨이포인트 목록 (설계서: 각 마을 + 필드 중간 1개) */
-export const WAYPOINTS: { id: string; name: string; area: AreaId; act: number }[] = ACTS.flatMap((a) => [
+/** 웨이포인트 목록: 각 마을 + 필드 2구역 입구 + 3구역 입구 (landmark = 필드의 도착 지점) */
+export const WAYPOINTS: { id: string; name: string; area: AreaId; act: number; landmark?: string }[] = ACTS.flatMap((a) => [
   { id: `wp_act${a.act}Town`, name: a.townName, area: `act${a.act}Town`, act: a.act },
-  { id: `wp_act${a.act}Field`, name: `${a.fieldName} 중심부`, area: `act${a.act}Field`, act: a.act },
+  { id: `wp_act${a.act}Field`, name: `${a.fieldName} 2구역`, area: `act${a.act}Field`, act: a.act, landmark: 'waypoint' },
+  { id: `wp_act${a.act}Field_2`, name: `${a.fieldName} 3구역`, area: `act${a.act}Field`, act: a.act, landmark: 'waypoint2' },
 ]);
 
 /** 보스의 정수 5종 (균열 입장 재료) */

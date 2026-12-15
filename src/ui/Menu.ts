@@ -345,12 +345,13 @@ export class Menu {
       const parts = Object.entries(v.p)
         .map(([k, val]) => {
           if (k === 'magMax') return '';
-          if (k === 'dmgMin') return `소환수 피해 ${Math.round(val)}~${Math.round(v.p.dmgMax ?? val)} (+캐릭터 레벨)`;
+          // 마법·소환수 피해 = 무기 피해의 % → 지금 무기·지능·마법 옵션을 넣은 실제 수치 (몹 방어 전)
+          const mul = 1 + (s.magStatPct + s.magOptionPct) / 100;
+          const real = (lo: number, hi: number) => `${Math.round(((s.weaponMin + s.magFlat) * lo * mul) / 100)}~${Math.round(((s.weaponMax + s.magFlat) * hi * mul) / 100)}`;
+          if (k === 'dmgMin') return `소환수 피해 ${real(val, v.p.dmgMax ?? val)} <span class="dim">(무기의 ${Math.round(val)}~${Math.round(v.p.dmgMax ?? val)}%)</span>`;
           if (k === 'magMin') {
-            // 마법 피해: 지능·마법 옵션 보너스까지 넣은 실제 수치
-            const mul = 1 + (s.magStatPct + s.magOptionPct) / 100;
             const el = def.element && def.element !== 'physical' ? ELEMENT_NAME[def.element] ?? '' : '';
-            return `${el} 마법 피해 ${Math.round((val + s.magFlat) * mul)}~${Math.round((v.p.magMax + s.magFlat) * mul)}`;
+            return `${el} 마법 피해 ${real(val, v.p.magMax)} <span class="dim">(무기의 ${Math.round(val)}~${Math.round(v.p.magMax)}%)</span>`;
           }
           if (k === 'count') return countLabel(id, val);
           return PARAM_LABELS[k] ? PARAM_LABELS[k](val) : '';

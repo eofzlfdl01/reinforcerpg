@@ -160,11 +160,26 @@ export const MONSTERS: Record<string, MonsterData> = {
 
 /** 몹 레벨당 강해지는 비율 (1레벨 대비, 레벨-1 마다 더함) */
 export const MONSTER_SCALING = {
-  hp: 0.32,
+  /** 유저 결정: 체력은 덜 늘리고, 방어가 버티는 수단이 되게 */
+  hp: 0.18,
   damage: 0.2,
-  defense: 0.25,
+  /**
+   * 방어 = 몹 데이터 방어 × (defLin × 레벨 + defQuad × 레벨²)
+   * 플레이어 무기 한 방(무기 단계 × 스탯)이 레벨에 따라 대략 제곱으로 크니 방어도 같은 모양으로 (같은 레벨 장비면 약 60~70% 들어감)
+   */
+  defLin: 0.05,
+  defQuad: 0.1,
+  /** 이 레벨까지는 방어를 줄여서 시작 (1레벨 = 1/8) */
+  defRampLevel: 8,
   exp: 0.35,
 };
+
+/** 레벨 L 몹의 방어력 */
+export function monsterDefense(base: number, level: number): number {
+  const L = Math.max(1, level);
+  const ramp = Math.min(1, L / MONSTER_SCALING.defRampLevel);
+  return Math.round(base * (MONSTER_SCALING.defLin * L + MONSTER_SCALING.defQuad * L * L) * ramp);
+}
 
 /** 준보스·보스 패턴 수치 */
 export const BOSS_PATTERNS = {

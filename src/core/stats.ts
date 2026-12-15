@@ -8,6 +8,7 @@ import { SETS } from '../data/sets';
 import { CLASSES, type ClassId } from '../data/classes';
 import type { Character } from './character';
 import { armorEnhanceMul, enhanceMul } from './enhance';
+import { ENHANCE_ARMOR_PEN, ENHANCE_MAX } from '../data/enhance';
 import { affixDef, affixValue, itemRequirement, softDefenseMul, type Item } from './items';
 import { REQUIREMENTS } from '../data/items';
 import { skillValues, type SkillMods } from './skillcalc';
@@ -55,8 +56,8 @@ export interface DerivedStats {
   lifeStealPct: number;
   manaStealPct: number;
   resist: { fire: number; cold: number; light: number; poison: number };
-  /** 지팡이 마법 공격력 (평균 × 강화): 1당 마법 스킬 피해 +1% */
-  staffPower: number;
+  /** 몹 방어 무시 0~1 (무기 강화 단계) */
+  armorPen: number;
   /** 받는 피해 감소 % (목걸이 전용, 최대 30) */
   dmgReducePct: number;
   /** 처치 시 마나·체력 (반지 전용) */
@@ -130,11 +131,11 @@ function magEnhancePct(c: Character): number {
   return Math.round(pct);
 }
 
-/** 지팡이 마법 공격력: 지팡이 피해 평균 × 강화 배율 */
-export function staffPower(c: Character): number {
+/** 무기 강화 → 몹 방어 무시 (0~1) */
+export function weaponArmorPen(c: Character): number {
   const w = c.equipment.weapon;
-  if (!w || w.implicit?.stat !== 'magFlat' || !w.damage) return 0;
-  return Math.round(((w.damage.min + w.damage.max) / 2) * enhanceMul(w.enhance));
+  if (!w) return 0;
+  return ENHANCE_ARMOR_PEN[Math.max(0, Math.min(ENHANCE_MAX, w.enhance))] / 100;
 }
 
 export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats {
@@ -188,7 +189,7 @@ export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats
     magStatPct: int * E.intMagicPct,
     physOptionPct: g('atkPct') + g('dmgPct') + buffs.dmgPct,
     magOptionPct: g('magPct') + g('dmgPct') + buffs.dmgPct + (buffs.magPct ?? 0) + magEnhancePct(c),
-    staffPower: staffPower(c),
+    armorPen: weaponArmorPen(c),
     attacksPerSec: C.attacksPerSec * (1 + atkSpdPct / 100),
     atkSpdPct,
     moveSpeed: PLAYER_BASE.moveSpeed * (1 + (g('moveSpd') + buffs.moveSpdPct - heavyMovePct) / 100),

@@ -38,7 +38,7 @@ function ensureDamageFont(scene: Phaser.Scene): void {
   scene.cache.bitmapFont.add(DMG_FONT, data);
 }
 
-export type DamageTextKind = 'normal' | 'heavy' | 'crushing' | 'playerHurt';
+export type DamageTextKind = 'normal' | 'heavy' | 'crushing' | 'playerHurt' | 'gold';
 
 interface FloatingText {
   text: Phaser.GameObjects.BitmapText;
@@ -166,8 +166,12 @@ export class Effects {
       size = cfg.crushingSize;
     }
     if (kind === 'playerHurt') color = cfg.playerHurtColor;
+    if (kind === 'gold') {
+      color = cfg.goldColor;
+      size = cfg.normalSize * 0.8;
+    }
     const base = size / 26;
-    const pop = kind === 'normal' || kind === 'playerHurt' ? 1 : 1.4;
+    const pop = kind === 'normal' || kind === 'playerHurt' || kind === 'gold' ? 1 : 1.4;
     t.setText(kind === 'crushing' ? `${amount}!` : `${amount}`)
       .setTint(Phaser.Display.Color.HexStringToColor(color).color)
       .setPosition(sx + Phaser.Math.Between(-10, 10), sy)

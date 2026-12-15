@@ -22,6 +22,8 @@ export const FEEL = {
     normalColor: '#f2ece0',
     crushingColor: '#ff8a1f',
     playerHurtColor: '#ff3b30',
+    /** 처치 시 바로 들어온 골드 숫자 */
+    goldColor: '#e0b850',
     normalSize: 22,
     crushingSize: 32,
     heavySize: 28,

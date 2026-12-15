@@ -5,7 +5,7 @@
 import Phaser from 'phaser';
 import { CASTER_CLASSES } from '../data/classes';
 import { PLAYER_BASE } from '../data/player';
-import { BASIC_ATTACK, SKILLS, type LearnableSkillId } from '../data/skills';
+import { BASIC_ATTACK, SKILLS, type LearnableSkillId, SKILL_BALANCE } from '../data/skills';
 import { ENHANCE_GLOW, ENHANCE_GLOW_MAX_COLOR } from '../data/enhance';
 import { moveWithCollision, isWalkable, type Grid } from '../core/collision';
 import type { SkillValues } from '../core/skillcalc';
@@ -48,6 +48,8 @@ export interface PlayerWorld {
   skill(id: LearnableSkillId): SkillValues | null;
   /** 마나가 충분하면 소모하고 true */
   spendMana(amount: number): boolean;
+  /** 재사용 대기 남은 시간 (초) */
+  cooldownLeft(id: LearnableSkillId): number;
   onMeleeStrike(spec: MeleeSpec, hitIndex: number, facing: Vec2, focus: Targetable | null): void;
   onChannelTick(id: LearnableSkillId): void;
   onInstant(id: LearnableSkillId): void;
@@ -382,6 +384,7 @@ export class Player {
       const def = SKILLS[id];
       const v = w.skill(id);
       if (!v) continue;
+      if (w.cooldownLeft(id) > 0) continue;
       if (def.kind === 'melee' && (input.skillHeld[i] || input.skillPressed[i])) {
         want = this.meleeSpec(id as MeleeId, w);
         wantCost = v.mana;
@@ -432,7 +435,7 @@ export class Player {
         if (w.spendMana(def.kind === 'aura' ? 0 : v.mana)) {
           this.castPose = 'spell';
           this.state = 'cast';
-          this.castT = 0.3;
+          this.castT = SKILL_BALANCE.limits.minCast / spd;
           this.walkTo = null;
           this.approach = null;
           w.onInstant(id);
@@ -458,12 +461,12 @@ export class Player {
             this.facing = normalize(dest.x - this.x, dest.y - this.y);
             this.state = 'cast';
             this.castPose = 'spell';
-            this.castT = 0.4;
+            this.castT = SKILL_BALANCE.limits.minCast / spd;
             w.onAimCast(id, dest, { x: this.x, y: this.y });
           } else {
             this.facing = normalize(dest.x - this.x, dest.y - this.y);
             this.state = 'cast';
-            this.castT = 0.35;
+            this.castT = SKILL_BALANCE.limits.minCast / spd;
             w.onLine(id, this.facing);
           }
           this.render();

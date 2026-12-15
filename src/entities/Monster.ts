@@ -5,7 +5,7 @@
 
 import Phaser from 'phaser';
 import { FEEL } from '../data/feel';
-import { MONSTER_SCALING, RANGED_RETREAT, BOSS_PATTERNS, type BossPatternId, type Element, type MonsterData, type MonsterId } from '../data/monsters';
+import { MONSTER_SCALING, monsterDefense, RANGED_RETREAT, BOSS_PATTERNS, type BossPatternId, type Element, type MonsterData, type MonsterId } from '../data/monsters';
 import type { EliteAffix } from '../data/elites';
 import { moveWithCollision, type Grid } from '../core/collision';
 import type { FlowField } from '../core/flowfield';
@@ -159,7 +159,7 @@ export class Monster implements Targetable {
     const L = Math.max(0, level - 1);
     this.level = level;
     const dm = mods.damageMul ?? 1;
-    this.defense = Math.round(data.defense * (1 + MONSTER_SCALING.defense * L));
+    this.defense = monsterDefense(data.defense, level);
     this.damageMin = data.damage.min * (1 + MONSTER_SCALING.damage * L) * dm;
     this.damageMax = data.damage.max * (1 + MONSTER_SCALING.damage * L) * dm;
     this.speedMul = mods.speedMul ?? 1;

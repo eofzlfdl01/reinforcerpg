@@ -673,6 +673,13 @@ export class UIScene extends Phaser.Scene {
         b.sub.setText(v ? `${Math.round(v.mana)}` : '').setPosition(b.x, b.y + b.r - 8);
         // 켜둔 버프·오라는 금빛 테두리
         if (w.buffs.has(id!) || w.activeAura === id) g.lineStyle(4, 0xffd060, 0.6 + Math.sin(this.time.now / 200) * 0.3).strokeCircle(b.x, b.y, b.r + 4);
+        // 재사용 대기: 어두운 부채꼴이 시계 방향으로 걷힌다
+        const cdLeft = w.cooldownLeft(id!);
+        if (cdLeft > 0) {
+          const frac = cdLeft / Math.max(0.01, w.cooldownTotal(id!));
+          g.fillStyle(0x000000, 0.6).slice(b.x, b.y, b.r, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2, false).fillPath();
+          b.label.setText(cdLeft.toFixed(1)).setPosition(b.x, b.y).setFontSize(18).setColor('#e8dcc0');
+        }
       }
       if (b.slot >= 0 && pressed && w.input2.aim[b.slot].active) {
         const a = w.input2.aim[b.slot];

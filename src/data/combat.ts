@@ -1,8 +1,15 @@
 // 전투 공식 상수 (설계서 5장)
 
 export const COMBAT = {
-  /** 방어 감쇠 = 1 - 방어 / (방어 + defenseConstant × 공격자 레벨) */
-  defenseConstant: 50,
+  /**
+   * 몹 방어 (유저 결정: 내 레벨로 몹 방어가 약해지지 않게. 한 방이 셀수록 방어를 잘 뚫는다)
+   * 들어가는 비율 = 기준타 / (기준타 + armorK × 방어)
+   * 기준타 = 스킬 배율을 뺀 "무기 한 방" (무기 평균 × 강화 + 고정 추가) × (1 + 스탯·옵션 %)
+   * → 무기가 약하면 방어에 거의 막히고, 좋은 무기·고강은 방어를 뚫는다. 작게 여러 번 때리는 스킬도 손해 없음.
+   */
+  armorK: 1,
+  /** 마법은 몹 방어를 이만큼만 받는다 (0~1) */
+  magicDefenseWeight: 0.75,
   /** 강타(Crushing Blow): 방어력 무시 비율, 피해 배율 */
   crushingDefenseIgnore: 0.5,
   crushingDamageMul: 1.5,

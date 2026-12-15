@@ -34,6 +34,9 @@ export const ITEM_LOOKS = { gear: 3, jewel: 5 };
 /** 등급별 기본 피해·방어력 배율 (유니크·세트는 기본부터 강하게) */
 export const GRADE_BASE_MUL: Record<ItemGrade, number> = { normal: 1, rare: 1, unique: 1.3, set: 1.15 };
 
+/** 같은 기본 아이템이라도 아이템 레벨이 요구 레벨보다 높을수록 피해·방어력 +4%/레벨 (다음 단계 무기가 나오기 전까지도 조금씩 강해지게) */
+export const ITEM_LEVEL_BASE_PCT = 4;
+
 export const UNIQUE_QUALITY = { min: 0.7, max: 1.3, curve: 2, perfectFrom: 0.95 };
 
 export const GRADES: Record<ItemGrade, { name: string; color: string; colorNum: number }> = {

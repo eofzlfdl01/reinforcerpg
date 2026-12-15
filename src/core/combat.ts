@@ -16,10 +16,11 @@ export interface AttackInput {
   statBonusPct: number;
   /** 옵션 피해 증가 % */
   optionPct: number;
-  /** 스킬 배율 */
+  /** 스킬 배율 (마법은 무기 피해의 % ÷ 100) */
   skillMul: number;
-  attackerLevel: number;
-  /** 물리 공격인지 (강타는 물리만) */
+  /** 몹 방어 무시 0~1 (무기 강화) */
+  armorPen: number;
+  /** 물리 공격인지 (강타는 물리만, 마법은 몹 방어를 일부만 받음) */
   physical: boolean;
   /** 강타 확률 0~1 */
   crushingChance: number;
@@ -34,18 +35,30 @@ export interface DamageResult {
   crushing: boolean;
 }
 
-/** 방어 감쇠 = 1 - 방어 / (방어 + 상수 × 공격자 레벨) */
-export function defenseMultiplier(defense: number, attackerLevel: number): number {
+/** 몹 방어 감쇠 = 기준타 / (기준타 + armorK × 방어). 기준타가 셀수록(좋은 무기) 덜 막힌다 */
+export function armorMultiplier(refHit: number, defense: number): number {
   const d = Math.max(0, defense);
-  return 1 - d / (d + COMBAT.defenseConstant * Math.max(1, attackerLevel));
+  if (d <= 0) return 1;
+  const r = Math.max(0.01, refHit);
+  return r / (r + COMBAT.armorK * d);
+}
+
+/** 스킬 배율을 뺀 무기 한 방 (방어 판정 기준) */
+export function refHit(atk: AttackInput): number {
+  return (((atk.weaponMin + atk.weaponMax) / 2) * atk.enhanceMul + atk.flatBonus) * (1 + (atk.statBonusPct + atk.optionPct) / 100);
+}
+
+/** 이 공격이 받는 몹 방어 (강화 방어 무시·마법 감소·강타 반영 전) */
+export function effectiveDefense(atk: AttackInput, defense: number): number {
+  return defense * (1 - Math.min(0.9, atk.armorPen)) * (atk.physical ? 1 : COMBAT.magicDefenseWeight);
 }
 
 export function computeDamage(atk: AttackInput, def: DefenderInput, rng: Rng): DamageResult {
   const base = randRange(rng, atk.weaponMin, atk.weaponMax) * atk.enhanceMul + atk.flatBonus;
   const bonus = 1 + (atk.statBonusPct + atk.optionPct) / 100;
   const crushing = atk.physical && atk.crushingChance > 0 && chance(rng, atk.crushingChance);
-  const effectiveDefense = crushing ? def.defense * (1 - COMBAT.crushingDefenseIgnore) : def.defense;
-  let amount = base * bonus * atk.skillMul * defenseMultiplier(effectiveDefense, atk.attackerLevel);
+  const d = effectiveDefense(atk, def.defense) * (crushing ? 1 - COMBAT.crushingDefenseIgnore : 1);
+  let amount = base * bonus * atk.skillMul * armorMultiplier(refHit(atk), d);
   if (crushing) amount *= COMBAT.crushingDamageMul;
   return { amount: Math.max(COMBAT.minDamage, Math.round(amount)), crushing };
 }

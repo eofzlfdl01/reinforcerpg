@@ -117,9 +117,10 @@ const JEWEL_AFFIXES: AffixDef[] = [
 
 export const AFFIXES: AffixDef[] = [
   // ── 공통 ──
-  A('atkFlat', 'atkFlat', 'common', '공격력 +{v}', 1, 3, 0.35),
+  // 고정 공격력은 무기·장갑·장신구만, 작게 (유저 결정: 무기가 약하면 옵션으로 메우지 못하게)
+  { ...A('atkFlat', 'atkFlat', 'common', '공격력 +{v}', 1, 3, 0.15), slots: ['weapon', 'gloves', 'ring', 'amulet'] },
   A('atkPct', 'atkPct', 'common', '공격력 +{v}%', 5, 10, 0.2),
-  A('magFlat', 'magFlat', 'common', '마법공격력 +{v}', 1, 3, 0.35, 0, 6),
+  { ...A('magFlat', 'magFlat', 'common', '마법공격력 +{v}', 1, 3, 0.15, 0, 6), slots: ['weapon', 'offhand', 'ring', 'amulet'] },
   A('magPct', 'magPct', 'common', '마법공격력 +{v}%', 5, 10, 0.2, 0, 6),
   A('defFlat', 'defFlat', 'common', '방어력 +{v}', 3, 8, 0.8),
   A('defPct', 'defPct', 'common', '방어력 +{v}%', 5, 12, 0.2),
@@ -175,6 +176,16 @@ export const AFFIXES: AffixDef[] = [
 /** 직업 전용 옵션(직업 스킬·스킬 강화·스킬 레벨)이 붙을 때, 이 확률로 줍는 캐릭터 직업 것으로 바꾼다.
  *  나머지는 4직업 무작위라 전체로는 약 50%가 내 직업 (유저 결정: 조금만 올림, 거래 고려) */
 export const CLASS_AFFIX_FAVOR = 0.33;
+
+/**
+ * 아이템 레벨에 따른 옵션 세기 (유저 결정: 5레벨·50레벨 아이템 옵션이 같으면 초반이 너무 쉬움)
+ * 옵션 값 = 기본 무작위값 × (floor + (1-floor) × min(1, 아이템레벨/fullAt)) + 레벨당 증가 × 아이템레벨
+ * → 레벨당 증가가 있는 옵션만 적용 (스킬 레벨·스킬 강화 옵션은 그대로)
+ */
+export const AFFIX_LEVEL_SCALE = { floor: 0.25, fullAt: 45 };
+
+/** 무작위 부위 드랍 비중 (유저 결정: 반지·목걸이가 너무 자주 나옴) */
+export const SLOT_DROP_WEIGHTS = { weapon: 14, offhand: 8, helm: 10, armor: 10, gloves: 10, belt: 9, boots: 10, amulet: 3, ring: 4 } as Record<string, number>;
 
 /** 옵션 단계 */
 export const AFFIX_TIERS = {

@@ -3,6 +3,7 @@
 // [ONLINE] 파티에서는 투사체 충돌 판정을 서버(또는 호스트)가 확정해야 한다.
 
 import Phaser from 'phaser';
+import { SKILL_BALANCE } from '../data/skills';
 import type { Element } from '../data/monsters';
 import { isWalkable, type Grid } from '../core/collision';
 import type { Vec2 } from '../core/vec';
@@ -15,9 +16,11 @@ import type { Monster } from './Monster';
 export interface HitSpec {
   /** 무기 피해 배율 (없으면 무기 피해 없음) */
   weaponMul?: number;
-  /** 마법 피해 범위 */
+  /** 마법 피해 범위: 무기 피해의 % (flat이면 고정 피해) */
   magMin?: number;
   magMax?: number;
+  /** magMin~magMax가 고정 피해 (시체 폭발 등). 몹 방어 무시 */
+  flat?: boolean;
   element?: Element;
   bossMul?: number;
   slowPct?: number;
@@ -137,6 +140,10 @@ export class PlayerAttacks {
   }
 
   zone(z: Omit<Zone, 'tickT' | 'fxT'>): void {
+    // 같은 장판은 최대 수까지만: 넘으면 가장 오래된 것을 없앤다 (겹쳐 깔아 피해가 수십 배가 되던 문제)
+    const max = SKILL_BALANCE.limits.zoneMax[z.kind] ?? 99;
+    const same = this.zones.filter((o) => o.kind === z.kind && o.t > 0);
+    for (let i = 0; i <= same.length - max; i++) same[i].t = 0;
     this.zones.push({ ...z, tickT: 0, fxT: 0 });
   }
 

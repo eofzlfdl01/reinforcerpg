@@ -2,7 +2,7 @@
 // 가장 가까운 적에게 다가가 싸우고, 적이 없으면 나를 따라다닌다. 몹은 가까운 소환수를 대신 노린다 (WorldScene).
 
 import Phaser from 'phaser';
-import { MINIONS, MINION_LEASH, MINION_SEEK, type MinionKind } from '../data/minions';
+import { MINIONS, MINION_FORMATION, MINION_LEASH, MINION_SEEK, MINION_SPACING, type MinionKind } from '../data/minions';
 import { moveWithCollision, type Grid } from '../core/collision';
 import { normalize, type Vec2 } from '../core/vec';
 import { depthOf, isoX, isoY } from '../render/iso';
@@ -89,6 +89,17 @@ export class MinionManager {
     this.hooks = hooks;
     const g = this.gfx;
     g.clear();
+    // 따라올 자리: 살아 있는 순서대로 내 주변 원 위에 (여러 줄)
+    const alive = this.list.filter((m) => m.alive);
+    const F = MINION_FORMATION;
+    const slotOf = new Map<Minion, Vec2>();
+    alive.forEach((mi, k) => {
+      const ring = Math.floor(k / F.perRing);
+      const inRing = Math.min(F.perRing, alive.length - ring * F.perRing);
+      const a = ((k % F.perRing) / inRing) * Math.PI * 2 + ring * 0.5 + 0.3;
+      const r = F.radius + ring * F.ringGap;
+      slotOf.set(mi, { x: player.x + Math.cos(a) * r, y: player.y + Math.sin(a) * r });
+    });
     for (let i = this.list.length - 1; i >= 0; i--) {
       const mi = this.list[i];
       if (!mi.alive) {
@@ -131,10 +142,25 @@ export class MinionManager {
           // 공격 동작: 살짝 앞으로
           this.scene.tweens.add({ targets: mi.img, scaleY: d.scale * 0.9, duration: 70, yoyo: true });
         }
-      } else if (toP > 2.2) {
-        moveDir = normalize(player.x - mi.x, player.y - mi.y);
+      } else {
+        const slot = slotOf.get(mi);
+        if (slot && Math.hypot(slot.x - mi.x, slot.y - mi.y) > 0.4) moveDir = normalize(slot.x - mi.x, slot.y - mi.y);
       }
       if (moveDir) moveWithCollision(grid, mi, moveDir.x * d.moveSpeed * dt, moveDir.y * d.moveSpeed * dt, mi.radius);
+      // 서로 밀어내기 (겹쳐 보이지 않게)
+      for (const o of alive) {
+        if (o === mi) continue;
+        const dx = mi.x - o.x;
+        const dy = mi.y - o.y;
+        const dd = Math.hypot(dx, dy);
+        const want = (mi.radius + o.radius) * MINION_SPACING;
+        if (dd < want && dd > 1e-4) {
+          const push = Math.min(want - dd, 3 * dt) * 0.5;
+          moveWithCollision(grid, mi, (dx / dd) * push, (dy / dd) * push, mi.radius);
+        } else if (dd <= 1e-4) {
+          moveWithCollision(grid, mi, (rng() - 0.5) * 0.1, (rng() - 0.5) * 0.1, mi.radius);
+        }
+      }
       // 그리기
       const sx = isoX(mi.x, mi.y);
       const sy = isoY(mi.x, mi.y);

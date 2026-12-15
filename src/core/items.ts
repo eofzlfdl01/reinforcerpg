@@ -1,9 +1,9 @@
 // 아이템 생성과 옵션 계산 (설계서 9장). 순수 로직.
 // [ONLINE] 아이템 생성은 서버에서 해야 한다 (복제·조작 방지). uid도 서버가 발급.
 
-import { AFFIXES, AFFIX_TIERS, CLASS_AFFIX_FAVOR, type AffixDef, type StatKey } from '../data/affixes';
+import { AFFIXES, AFFIX_TIERS, CLASS_AFFIX_FAVOR, type AffixDef, type StatKey, AFFIX_LEVEL_SCALE, SLOT_DROP_WEIGHTS } from '../data/affixes';
 import { ARMOR_COLOR_COUNT, isLookPart, randomDesignCount } from '../data/armorLooks';
-import { GRADE_BASE_MUL, REQUIREMENTS, GRADE_RULES, ITEM_BASES, ITEM_LOOKS, UNIQUE_QUALITY, RARE_PREFIXES, UNIQUE_NAMES, type EquipSlot, type ItemBase, type ItemGrade } from '../data/items';
+import { ITEM_LEVEL_BASE_PCT, GRADE_BASE_MUL, REQUIREMENTS, GRADE_RULES, ITEM_BASES, ITEM_LOOKS, UNIQUE_QUALITY, RARE_PREFIXES, UNIQUE_NAMES, type EquipSlot, type ItemBase, type ItemGrade } from '../data/items';
 import { SET_AFFIX_TIER, SETS, setById } from '../data/sets';
 import type { ClassId } from '../data/classes';
 import { LEARNABLE_SKILLS, SKILLS, type LearnableSkillId } from '../data/skills';
@@ -119,7 +119,9 @@ function poolsForGrade(grade: ItemGrade): Set<string> {
 
 export function rollAffix(def: AffixDef, itemLevel: number, rng: Rng, tier?: number, favorCls?: ClassId): Affix {
   const t = tier ?? Number(weightedPick(rng, AFFIX_TIERS.dropWeights as Record<string, number>));
-  const roll = randRange(rng, def.min, def.max) + def.perLevel * itemLevel;
+  const S = AFFIX_LEVEL_SCALE;
+  const lvMul = def.perLevel > 0 ? S.floor + (1 - S.floor) * Math.min(1, itemLevel / S.fullAt) : 1;
+  const roll = randRange(rng, def.min, def.max) * lvMul + def.perLevel * itemLevel;
   const a: Affix = { id: def.id, tier: t, roll };
   if (def.stat === 'skillLevel') {
     const own = favorCls && rng.next() < CLASS_AFFIX_FAVOR ? LEARNABLE_SKILLS.filter((id) => (SKILLS[id].cls ?? 'berserker') === favorCls) : [];
@@ -130,8 +132,7 @@ export function rollAffix(def: AffixDef, itemLevel: number, rng: Rng, tier?: num
 
 /** 아이템 레벨에 맞는 기본 아이템 고르기 (가장 높은 단계 2개 중 하나) */
 export function pickBase(itemLevel: number, rng: Rng, slot?: EquipSlot): ItemBase {
-  const slots: EquipSlot[] = ['weapon', 'offhand', 'helm', 'armor', 'gloves', 'belt', 'boots', 'amulet', 'ring'];
-  const s = slot ?? pick(rng, slots);
+  const s = slot ?? (weightedPick(rng, SLOT_DROP_WEIGHTS) as EquipSlot);
   const eligible = ITEM_BASES.filter((b) => b.slot === s && b.levelReq <= Math.max(1, itemLevel) && b.levelReq < 999);
   const levels = [...new Set(eligible.map((b) => b.levelReq))].sort((x, y) => y - x).slice(0, 2);
   const chosenLevel = levels.length > 1 && rng.next() < 0.35 ? levels[1] : levels[0];
@@ -234,6 +235,7 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
     reqVit = Math.max(1, Math.round(R.armorVitByTier[t] * (R.armorSlotMul[base.slot] ?? 1) * f));
     defRoll = R.vitRoll.defLow + ((R.vitRoll.defHigh - R.vitRoll.defLow) * (f - R.vitRoll.low)) / (R.vitRoll.high - R.vitRoll.low);
   }
+  const ilvMul = 1 + (ITEM_LEVEL_BASE_PCT / 100) * Math.max(0, itemLevel - base.levelReq);
   return {
     uid: newUid(rng),
     baseId: base.id,
@@ -244,8 +246,8 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
     itemLevel,
     reqLevel,
     reqStr: base.strReq,
-    damage: base.damage ? { min: Math.round(base.damage.min * gm), max: Math.round(base.damage.max * gm) } : undefined,
-    defense: base.defense !== undefined ? Math.round(base.defense * gm * defRoll) : undefined,
+    damage: base.damage ? { min: Math.round(base.damage.min * gm * ilvMul), max: Math.round(base.damage.max * gm * ilvMul) } : undefined,
+    defense: base.defense !== undefined ? Math.round(base.defense * gm * defRoll * ilvMul) : undefined,
     reqVit,
     twoHanded: base.twoHanded,
     implicit: base.implicit ? { ...base.implicit } : undefined,

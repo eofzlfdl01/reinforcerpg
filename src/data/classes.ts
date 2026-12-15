@@ -62,6 +62,6 @@ export const CASTER_CLASSES: ClassId[] = ['mage', 'archer', 'necromancer'];
 
 /** 원거리 기본 공격 */
 export const RANGED_BASIC = {
-  magicMissile: { speed: 13, range: 9, radius: 0.3, magMin: 4, magMax: 8, perLevel: 0.8, element: 'light' as const, tint: 0xb0a0ff },
+  magicMissile: { speed: 13, range: 9, radius: 0.3, magMin: 90, magMax: 130, perLevel: 0, element: 'light' as const, tint: 0xb0a0ff },
   arrow: { speed: 16, range: 10, radius: 0.25, damageMul: 1.0, tint: 0xffffff },
 };
