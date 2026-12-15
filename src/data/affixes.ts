@@ -152,12 +152,12 @@ export const AFFIXES: AffixDef[] = [
   A('vit', 'vit', 'common', '활력 +{v}', 2, 5, 0.15),
   A('goldFind', 'goldFind', 'common', '골드 획득량 +{v}%', 10, 25, 0.3, 0, 6),
   // ── 레어 이상 ──
-  // 흡수는 무기·반지·목걸이에서만 (유저 결정: 아무 부위에나 붙으니 물약이 필요 없어짐)
+  // 체력 흡수는 무기·반지·목걸이, 마나 흡수는 반지·목걸이만 (유저 결정)
   { ...A('lifeSteal', 'lifeSteal', 'rare', '피해의 {v}% 체력 흡수', 2, 4, 0.03, 0, 6), slots: ['weapon', 'ring', 'amulet'] },
-  { ...A('manaSteal', 'manaSteal', 'rare', '피해의 {v}% 마나 흡수', 1, 3, 0.03, 0, 6), slots: ['weapon', 'ring', 'amulet'] },
-  // 근접 무기 전용 흡수 (유저 결정: 붙어서 싸우는 근접이 버티게. 일반 흡수보다 자주·크게, 일반 등급에도)
+  // 마나 흡수는 장신구만 (유저 결정: 마나 관련은 장신구로)
+  { ...A('manaSteal', 'manaSteal', 'rare', '피해의 {v}% 마나 흡수', 1, 3, 0.03, 0, 6), slots: ['ring', 'amulet'] },
+  // 근접 무기 전용 체력 흡수 (유저 결정: 붙어서 싸우는 근접이 버티게. 일반 흡수보다 자주·크게, 일반 등급에도)
   { ...A('mLifeSteal', 'lifeSteal', 'common', '피해의 {v}% 체력 흡수', 3, 5, 0.04, 0, 14), slots: ['weapon'], meleeOnly: true },
-  { ...A('mManaSteal', 'manaSteal', 'common', '피해의 {v}% 마나 흡수', 2, 4, 0.03, 0, 10), slots: ['weapon'], meleeOnly: true },
   A('crushing', 'crushing', 'rare', '강타 확률 +{v}%', 3, 6, 0.05, 0, 7),
   A('dmgPct', 'dmgPct', 'rare', '피해 +{v}%', 5, 12, 0.2, 0, 8),
   A('magicFind', 'magicFind', 'rare', '상위 등급 확률 +{v}%', 5, 15, 0.2, 0, 5),
