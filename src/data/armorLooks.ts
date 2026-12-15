@@ -66,6 +66,8 @@ export const SET_LOOKS: Record<string, Partial<Record<LookPart, [number, number]
   shroud: { armor: [4, 5], helm: [5, 5], gloves: [3, 5], boots: [2, 5] },
   bear: { armor: [7, 0], helm: [4, 1], gloves: [0, 0], boots: [3, 0] },
   pilgrim: { armor: [5, 0], helm: [6, 5], gloves: [4, 5], boots: [2, 0] },
+  // 강령술사: 뼈 갑옷·해골 가면·뼈 발톱, 검정·뼈색
+  bonelord: { armor: [4, 5], helm: [5, 1], gloves: [3, 5], boots: [4, 1] },
 };
 
 export interface ArmorLook {

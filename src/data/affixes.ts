@@ -40,6 +40,8 @@ export interface AffixDef {
   cap?: number;
   /** 이 부위에만 붙는 옵션 (장신구 전용 등) */
   slots?: string[];
+  /** 근접 무기(도끼·검·둔기·양손)에만 */
+  meleeOnly?: boolean;
 }
 
 /**
@@ -77,10 +79,17 @@ const VARIANT_LIST: V[] = [
   ['vArmorUpkeep', 'frostArmor', 'upkeepCut', '냉기 갑옷 유지비 -{v}%', 25, 40, 60],
   // 궁수
   ['vMultiPierce', 'multishot', 'pierce', '멀티샷 화살 관통 +{v}', 1, 1, 2],
-  ['vRainTime', 'arrowRain', 'duration', '화살비 지속 +{v}초', 0.8, 1.2, 2],
+  ['vRainTime', 'arrowRain', 'duration', '화살비 지속 +{v}초', 0.3, 0.5, 0.8],
   ['vExplodeRadius', 'explosiveArrow', 'explodeRadius', '폭발 화살 폭발 범위 +{v}%', 20, 35, 60],
   ['vColdSlow', 'coldArrow', 'slowPct', '냉기 화살 감속 +{v}%p', 10, 20, 30],
-  ['vTrapMore', 'trap', 'max', '덫 최대 +{v}개', 1, 2, 3],
+  ['vTrapMore', 'trap', 'max', '덫 최대 +{v}개', 1, 1, 2],
+  // 강령술사
+  ['vSkelMore', 'raiseSkeleton', 'count', '해골 최대 +{v}', 1, 1, 2],
+  ['vMageMore', 'skeletonMage', 'count', '해골 마법사 최대 +{v}', 1, 1, 2],
+  ['vSpearPierce', 'boneSpear', 'pierce', '뼈 창 관통 +{v}', 1, 2, 4],
+  ['vCorpseMore', 'corpseExplosion', 'maxCorpses', '시체 폭발 시체 +{v}', 1, 1, 2],
+  ['vWeakenRadius', 'weaken', 'radius', '쇠약 저주 범위 +{v}%', 20, 35, 60],
+  ['vBoneUpkeep', 'boneArmor', 'upkeepCut', '뼈 갑옷 유지비 -{v}%', 25, 40, 60],
   ['vTrapRadius', 'trap', 'radius', '덫 폭발 범위 +{v}%', 20, 35, 60],
   ['vFocusUpkeep', 'focus', 'upkeepCut', '집중 유지비 -{v}%', 25, 40, 60],
 ];
@@ -90,6 +99,7 @@ const DMG_VARIANT_SKILLS: [SkillId, string][] = [
   ['shieldBash', '방패치기'], ['justiceStrike', '정의의 일격'], ['holyFireAura', '신성 화염 오라'], ['judgmentHammer', '심판의 망치'], ['divineWrath', '천벌'],
   ['fireBolt', '파이어볼트'], ['fireball', '파이어볼'], ['fireWall', '화염벽'], ['meteor', '메테오'], ['frostBolt', '서리 화살'], ['iceShard', '얼음 파편'], ['blizzard', '블리자드'], ['chargedBolt', '전격'], ['chainLightning', '체인 라이트닝'], ['thunderStorm', '번개 폭풍'],
   ['aimedShot', '정조준'], ['multishot', '멀티샷'], ['pierceShot', '관통 사격'], ['arrowRain', '화살비'], ['fireArrow', '불화살'], ['coldArrow', '냉기 화살'], ['explosiveArrow', '폭발 화살'], ['trap', '덫'],
+  ['raiseSkeleton', '해골'], ['skeletonMage', '해골 마법사'], ['boneGolem', '뼈 골렘'], ['boneSpear', '뼈 창'], ['boneStorm', '뼈 폭풍'], ['corpseExplosion', '시체 폭발'],
 ];
 
 const A = (
@@ -145,6 +155,9 @@ export const AFFIXES: AffixDef[] = [
   // 흡수는 무기·반지·목걸이에서만 (유저 결정: 아무 부위에나 붙으니 물약이 필요 없어짐)
   { ...A('lifeSteal', 'lifeSteal', 'rare', '피해의 {v}% 체력 흡수', 2, 4, 0.03, 0, 6), slots: ['weapon', 'ring', 'amulet'] },
   { ...A('manaSteal', 'manaSteal', 'rare', '피해의 {v}% 마나 흡수', 1, 3, 0.03, 0, 6), slots: ['weapon', 'ring', 'amulet'] },
+  // 근접 무기 전용 흡수 (유저 결정: 붙어서 싸우는 근접이 버티게. 일반 흡수보다 자주·크게, 일반 등급에도)
+  { ...A('mLifeSteal', 'lifeSteal', 'common', '피해의 {v}% 체력 흡수', 3, 5, 0.04, 0, 14), slots: ['weapon'], meleeOnly: true },
+  { ...A('mManaSteal', 'manaSteal', 'common', '피해의 {v}% 마나 흡수', 2, 4, 0.03, 0, 10), slots: ['weapon'], meleeOnly: true },
   A('crushing', 'crushing', 'rare', '강타 확률 +{v}%', 3, 6, 0.05, 0, 7),
   A('dmgPct', 'dmgPct', 'rare', '피해 +{v}%', 5, 12, 0.2, 0, 8),
   A('magicFind', 'magicFind', 'rare', '상위 등급 확률 +{v}%', 5, 15, 0.2, 0, 5),
@@ -160,7 +173,7 @@ export const AFFIXES: AffixDef[] = [
   { ...A('smashSplash', 'skillMod', 'unique', '내려찍기 충격 범위 +{v}%', 15, 30, 0, 0, 3), skill: 'smash', param: 'splashRadius' },
   { ...A('quakeCount', 'skillMod', 'unique', '지진 폭발 수 +{v}', 1, 2.4, 0, 0, 3), skill: 'earthquake', param: 'count' },
   { ...A('slamRadius', 'skillMod', 'unique', '도약 강타 범위 +{v}%', 10, 25, 0, 0, 3), skill: 'leapSlam', param: 'radius' },
-  { ...A('multiArrows', 'skillMod', 'unique', '멀티샷 화살 +{v}', 2, 2, 0, 0, 3), skill: 'multishot', param: 'count', cap: 4 },
+  { ...A('multiArrows', 'skillMod', 'unique', '멀티샷 화살 +{v}', 1, 1, 0, 0, 3), skill: 'multishot', param: 'count', cap: 2 },
   { ...A('chainBounce', 'skillMod', 'unique', '체인 라이트닝 튕김 +{v}', 1, 1.4, 0, 0, 3), skill: 'chainLightning', param: 'bounces', cap: 2 },
   { ...A('meteorRadius', 'skillMod', 'unique', '메테오 폭발 범위 +{v}%', 15, 30, 0, 0, 3), skill: 'meteor', param: 'radius' },
   { ...A('blizzRadius', 'skillMod', 'unique', '블리자드 범위 +{v}%', 15, 30, 0, 0, 3), skill: 'blizzard', param: 'radius' },

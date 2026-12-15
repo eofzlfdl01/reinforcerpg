@@ -42,7 +42,7 @@ export function skillValues(id: LearnableSkillId, level: number, mods?: SkillMod
   let mana = scaled(def.mana, tl);
   if (m) {
     // "○○ 피해 +%" 옵션: 피해 수치 전부에 곱
-    if (m.dmgPct) for (const k of ['damage', 'magMin', 'magMax']) if (p[k] !== undefined) p[k] *= 1 + m.dmgPct / 100;
+    if (m.dmgPct) for (const k of ['damage', 'magMin', 'magMax', 'dmgMin', 'dmgMax']) if (p[k] !== undefined) p[k] *= 1 + m.dmgPct / 100;
     // "○○ 유지비 -%" 옵션: 버프 유지비·오라 마나
     if (m.upkeepCut) {
       const cut = 1 - Math.min(80, m.upkeepCut) / 100;
@@ -73,7 +73,7 @@ export function synergyPct(id: LearnableSkillId, skills: Partial<Record<string, 
 export function applySynergy(v: SkillValues, pct: number): SkillValues {
   if (!pct) return v;
   const m = 1 + pct / 100;
-  for (const k of ['damage', 'magMin', 'magMax']) if (v.p[k] !== undefined) v.p[k] *= m;
+  for (const k of ['damage', 'magMin', 'magMax', 'dmgMin', 'dmgMax']) if (v.p[k] !== undefined) v.p[k] *= m;
   return v;
 }
 

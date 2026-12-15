@@ -167,7 +167,8 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
   const rules = GRADE_RULES[grade];
   const count = randInt(rng, rules.options.min, rules.options.max);
   const pools = poolsForGrade(grade);
-  const candidates = AFFIXES.filter((d) => pools.has(d.pool) && (!d.slots || d.slots.includes(base.slot)));
+  const melee = base.slot === 'weapon' && !base.implicit && !base.id.startsWith('bow');
+  const candidates = AFFIXES.filter((d) => pools.has(d.pool) && (!d.slots || d.slots.includes(base.slot)) && (!d.meleeOnly || melee));
   const affixes: Affix[] = [];
   const used = new Set<string>();
   // 유니크는 전용 옵션을 최소 1개 보장
