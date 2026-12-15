@@ -9,7 +9,7 @@ import { FOOTSTEP_BY_THEME, FOOTSTEP_INTERVAL } from '../data/audio';
 import { music } from '../audio/music';
 import { sfx } from '../audio/sfx';
 import { ACT_COUNT, AREAS, ESSENCE_IDS, FIELD_ZONES, WAYPOINTS, type AreaId, type FieldAreaData, type NpcData, type TownAreaData } from '../data/areas';
-import { ACT_LEVELS, ACT_MUL, DIFFICULTY } from '../data/difficulty';
+import { ACT_LEVELS, ACT_MUL, DIFFICULTY, FIELD_DENSITY } from '../data/difficulty';
 import { ELITE, ELITE_AFFIXES } from '../data/elites';
 import { THEMES } from '../data/themes';
 import { CAMERA, FOG, LIGHTING, TOWN } from '../data/display';
@@ -301,7 +301,9 @@ export class WorldScene extends Phaser.Scene {
           ...(lm.exit ? [{ pos: lm.exit, dist: SPAWN.landmarkClearance }] : []),
         ]);
       }
-      this.spawner = new Spawner(this.map.monsterSpawnPoints, this.map, this.rng, area.spawn.packWeights, area.spawn.packMul ?? 1, area.spawn.respawnMul ?? 1);
+      // 무리 크기: 일반 난이도 앞쪽 장은 덜 빽빽하게 (data/difficulty.ts FIELD_DENSITY)
+      const density = area.rift ? 1 : FIELD_DENSITY[c.difficulty][Math.min(ACT_COUNT, area.act) - 1] ?? 1;
+      this.spawner = new Spawner(this.map.monsterSpawnPoints, this.map, this.rng, area.spawn.packWeights, (area.spawn.packMul ?? 1) * density, area.spawn.respawnMul ?? 1);
       const gate = this.map.landmarks.gate;
       this.maxSpawnDist = Math.max(1, ...this.map.monsterSpawnPoints.map((p) => Math.hypot(p.x - gate.x, p.y - gate.y)));
       this.spawnCheckT = 0; // 첫 프레임에 근처 무리 생성

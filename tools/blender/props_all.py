@@ -480,6 +480,56 @@ def torch():
         f.visible_shadow = False
 
 
+def altar():
+    """보스 제단: 계단 위 검은 돌 제단, 피 그릇과 해골, 희미하게 붉게 빛나는 룬"""
+    stone = M('astone', (0.17, 0.16, 0.16), noise_scale=8, noise_mix=0.55, dark=0.45, bump=0.8)
+    for i, (w, h) in enumerate([(2.2, 0.16), (1.75, 0.16), (1.35, 0.16)]):
+        st = cube((0, 0, 0.08 + i * 0.16), (w, w, h), bevel=0.03)
+        displace(st, 0.02, 0.2, seed=180 + i)
+        give(st, stone)
+    slab = cube((0, 0, 0.75), (1.1, 0.7, 0.42), bevel=0.04)
+    displace(slab, 0.025, 0.15, seed=185)
+    give(slab, stone)
+    rune = emission('rune', (0.9, 0.08, 0.03), 1.4)
+    for k in range(5):
+        r = cube((-0.36 + k * 0.18, -0.352, 0.72 + (k % 2) * 0.05), (0.025, 0.01, 0.12), rot=(0, (k - 2) * 0.35, 0))
+        give(r, rune)
+    bowl = cyl((0.18, 0, 1.0), 0.2, 0.08, r2=0.14, verts=16)
+    give(bowl, M('bronze', (0.3, 0.2, 0.1), noise_mix=0.3, rough=0.5))
+    blood = cyl((0.18, 0, 1.045), 0.17, 0.01, verts=16)
+    give(blood, M('blood', (0.25, 0.02, 0.02), noise_mix=0.3, rough=0.2))
+    sk = blob((-0.28, 0.05, 1.05), 0.13, scale=(1, 0.9, 1.05), sub=2, rough=0.02)
+    give(sk, M('skull', (0.55, 0.52, 0.45), noise_mix=0.4, dark=0.6, bump=0.3))
+    for x, y in ((-0.7, -0.7), (0.7, -0.7), (-0.7, 0.7), (0.7, 0.7)):
+        cd = cyl((x, y, 0.42), 0.05, 0.22, verts=8)
+        give(cd, M('wax', (0.5, 0.45, 0.35), noise_mix=0.2))
+        fl = cyl((x, y, 0.58), 0.03, 0.1, r2=0.0, verts=6)
+        give(fl, emission('cflame', (1.0, 0.5, 0.15), 8))
+        fl.visible_shadow = False
+    # 그림 틀에 맞게 줄이기
+    for o in bpy.context.scene.objects:
+        if o.type == 'MESH' and o.name != 'ShadowCatcher':
+            o.location = o.location * 0.76
+            o.scale = o.scale * 0.76
+
+
+def waypoint():
+    """웨이포인트: 바닥에 박힌 둥근 돌 단상, 푸르게 빛나는 룬 고리"""
+    stone = M('wstone', (0.2, 0.2, 0.21), noise_scale=8, noise_mix=0.55, dark=0.45, bump=0.6)
+    base = cyl((0, 0, 0.04), 1.0, 0.08, verts=40)
+    bev = base.modifiers.new('Bevel', 'BEVEL')
+    bev.width = 0.03
+    give(base, stone)
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.72, minor_radius=0.045, major_segments=48, minor_segments=6, location=(0, 0, 0.085))
+    give(bpy.context.object, emission('wrune', (0.3, 0.55, 1.0), 2.2))
+    for k in range(8):
+        a = k / 8 * math.pi * 2
+        g = cube((math.cos(a) * 0.86, math.sin(a) * 0.86, 0.09), (0.12, 0.05, 0.02), rot=(0, 0, a + math.pi / 2))
+        give(g, emission('wrune2', (0.3, 0.5, 1.0), 1.6))
+    core = cyl((0, 0, 0.085), 0.3, 0.01, verts=24)
+    give(core, emission('wcore', (0.2, 0.35, 0.8), 0.7))
+
+
 # 키: (만들기, 가로, 세로, 발 위치 = 게임 originY, 그림자 받는 바닥 크기)
 JOBS = {}
 for v in range(4):
@@ -500,6 +550,8 @@ JOBS['anvil'] = (anvil, 60, 44, 0.8)
 JOBS['campfire'] = (campfire, 70, 60, 0.75)
 JOBS['gate_arch'] = (gate_arch, 120, 120, 0.92)
 JOBS['torch'] = (torch, 20, 70, 0.95)
+JOBS['altar'] = (altar, 130, 100, 0.8)
+JOBS['waypoint'] = (waypoint, 110, 60, 0.5)
 
 for key, (build, w, h, origin_y) in JOBS.items():
     if ONLY and key not in ONLY:

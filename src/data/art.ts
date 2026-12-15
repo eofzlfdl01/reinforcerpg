@@ -28,7 +28,7 @@ export const ART_SHEETS: Record<string, ArtSheet> = {};
  */
 export const BLENDER_PROPS: string[] = [
   ...[0, 1, 2, 3].flatMap((v) => [`tree_${v}`, `deadtree_${v}`, `rock_${v}`, `cactus_${v}`, `pine_${v}`]),
-  'stump', 'tomb', 'spike', 'tent_0', 'tent_1', 'fence_0', 'fence_1', 'crate', 'chest', 'anvil', 'campfire', 'gate_arch', 'torch',
+  'stump', 'tomb', 'spike', 'tent_0', 'tent_1', 'fence_0', 'fence_1', 'crate', 'chest', 'anvil', 'campfire', 'gate_arch', 'torch', 'altar', 'waypoint',
 ];
 /** Blender 그림 텍스처 키 앞에 붙는 말 */
 export const BLENDER_PREFIX = 'bl_';

@@ -19,6 +19,15 @@ export const DIFFICULTY: Record<Difficulty, {
   hard: { name: '어려움', hpMul: 2.0, damageMul: 2.2, resistPenalty: 30, rareMul: 1.6, uniqueMul: 2.2, riftLevel: 50 },
 };
 
+/**
+ * 필드 몹 무리 크기 배율 (유저 결정: 일반 1장 초반부터 몹이 너무 몰림). 장별 1~5장, 균열은 따로.
+ * 일반은 갈수록 빽빽해지고, 어려움은 처음부터 빽빽하게 (몰려오는 맛).
+ */
+export const FIELD_DENSITY: Record<Difficulty, number[]> = {
+  normal: [0.55, 0.68, 0.8, 0.9, 1.0],
+  hard: [1, 1, 1, 1, 1],
+};
+
 /** 장이 뒤로 갈수록 몹 체력·피해 추가 배율 (1~5장, 균열은 5장 값) */
 export const ACT_MUL = [1, 1.05, 1.12, 1.2, 1.3];
 
