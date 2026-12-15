@@ -30,6 +30,23 @@ export const BLENDER_PROPS: string[] = [
   ...[0, 1, 2, 3].flatMap((v) => [`tree_${v}`, `deadtree_${v}`, `rock_${v}`, `cactus_${v}`, `pine_${v}`]),
   'stump', 'tomb', 'spike', 'tent_0', 'tent_1', 'fence_0', 'fence_1', 'crate', 'chest', 'anvil', 'campfire', 'gate_arch', 'torch', 'altar', 'waypoint',
 ];
+/**
+ * Blender로 찍은 몹·보스 그림 (유저 결정). public/art/mobs/<키>.png
+ * 키·크기가 코드 그림(monsterArt.ts·bossArt.ts)과 같아서 있으면 바꿔 끼운다. 새 몹(까마귀·거머리·자칼 전사·얼음 정령·지옥견)은 Blender 그림만 있다.
+ * 만들기: tools/blender/bestiary.py
+ */
+export const BLENDER_MOBS: string[] = [
+  'art_ghoul_forest', 'art_ghoul_swamp', 'art_ghoul_snow', 'art_wolf_forest', 'art_wolf_snow', 'art_skeleton_forest', 'art_skeleton_necro',
+  'art_archer_forest', 'art_archer_desert', 'art_archer_snow', 'art_archer_hell', 'art_cultist_forest', 'art_cultist_hell',
+  ...['forest', 'swamp', 'desert', 'snow', 'hell', 'rift'].map((s) => `art_bloater_${s}`),
+  'art_troll_forest', ...['forest', 'swamp', 'desert', 'snow', 'hell', 'necro'].map((s) => `art_shaman_${s}`),
+  'art_insect_swamp', 'art_toad_swamp', 'art_hag_swamp', 'art_bogbeast_swamp', 'art_mummy_desert', 'art_scarab_desert', 'art_jackal_desert',
+  'art_golem_desert', 'art_golem_necro', 'art_wraith_snow', 'art_yeti_snow', 'art_imp_hell', 'art_hound_hell', 'art_demon_hell', 'art_eye_rift',
+  'art_crow_forest', 'art_leech_swamp', 'art_jackalw_desert', 'art_spirit_snow', 'art_hellhound_hell',
+  'boss_butcher', 'boss_wolfLord', 'boss_witch', 'boss_forestHorror', 'boss_giantToad', 'boss_plagueLord', 'boss_swampQueen', 'boss_rotMother',
+  'boss_mummyKing', 'boss_giantScarab', 'boss_sandWitch', 'boss_tombLord', 'boss_yetiKing', 'boss_frostWolf', 'boss_frostQueen', 'boss_iceHeart',
+  'boss_gatekeeper', 'boss_fireLord', 'boss_demonWitch', 'boss_fallenKing', 'boss_riftLord',
+];
 /** Blender 그림 텍스처 키 앞에 붙는 말 */
 export const BLENDER_PREFIX = 'bl_';
 

@@ -697,6 +697,19 @@ export class WorldScene extends Phaser.Scene {
           this.effects.shockwave(p.sx, p.sy, m.data.heal!.radius * 0.6, 0x60ff80, 0.5);
         }
       },
+      onStage: (m, shout) => {
+        // 보스 체력 단계: 움직임·패턴이 바뀐다
+        const { sx, sy } = m.screenPos();
+        this.effects.shockwave(sx, sy, 4, 0xff3020, 0.7);
+        this.cameras.main.shake(300, 0.007);
+        sfx.bossRoar();
+        if (shout) this.toast(shout, '#ff7050');
+      },
+      onTrail: (m) => {
+        // 지옥견: 지나간 자리에 잠깐 타는 불
+        const dps = ((m.damageMin + m.damageMax) / 2) * 0.35;
+        this.hazards.addPool(m.x, m.y, 0.6, 1.6, dps, 'fire');
+      },
       alertPack: (m) => {
         sfx.growl(m.isBossLike);
         for (const o of this.monsters) {
@@ -1912,6 +1925,8 @@ export class WorldScene extends Phaser.Scene {
     sfx.monsterAttack(m.isBossLike);
     const raw = randRange(this.rng, m.damageMin, m.damageMax) * weak;
     this.damagePlayer(raw, m.element === 'physical' ? 'physical' : m.element, m.level);
+    // 거머리: 준 피해만큼 자기 체력 회복
+    if (m.data.lifeLeechPct && m.alive) m.hp = Math.min(m.maxHp, m.hp + (raw * m.data.lifeLeechPct) / 100);
     if (this.aura === 'thornsAura' && m.alive) {
       const v = this.skill('thornsAura');
       if (v) {

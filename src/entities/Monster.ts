@@ -5,7 +5,7 @@
 
 import Phaser from 'phaser';
 import { FEEL } from '../data/feel';
-import { MONSTER_SCALING, monsterDefense, RANGED_RETREAT, BOSS_PATTERNS, type BossPatternId, type Element, type MonsterData, type MonsterId } from '../data/monsters';
+import { BOSS_MOVE, type BossMovement, MONSTER_SCALING, monsterDefense, RANGED_RETREAT, BOSS_PATTERNS, type BossPatternId, type Element, type MonsterData, type MonsterId } from '../data/monsters';
 import type { EliteAffix } from '../data/elites';
 import { moveWithCollision, type Grid } from '../core/collision';
 import type { FlowField } from '../core/flowfield';
@@ -60,6 +60,10 @@ export interface MonsterWorld {
   /** 치유사가 동료를 치료 */
   onHeal(m: Monster): void;
   alertPack(m: Monster): void;
+  /** 체력 단계가 바뀜 (알림) */
+  onStage(m: Monster, shout?: string): void;
+  /** 지나간 자리에 불 (지옥견) */
+  onTrail(m: Monster): void;
 }
 
 export class Monster implements Targetable {
@@ -107,6 +111,15 @@ export class Monster implements Targetable {
   private hiddenT = 0;
   private patternMul = 1;
   enraged = false;
+  /** 지금 움직임 방식·패턴 (체력 단계로 바뀜) */
+  private moveMode: BossMovement = 'chase';
+  private curPatterns: { id: BossPatternId; weight: number }[] = [];
+  private stageIdx = 0;
+  private blinkCd = 0;
+  private burrowCd = 0;
+  private orbitSign = 1;
+  private comboLeft = 0;
+  private trailT = 0;
   /** 생긴 뒤 지난 시간 (알 부화) */
   age = 0;
   /** 알: 부화하면 나올 몹 */
@@ -187,6 +200,14 @@ export class Monster implements Targetable {
     this.hiddenT = 0;
     this.patternMul = 1;
     this.enraged = false;
+    this.moveMode = data.movement ?? 'chase';
+    this.curPatterns = data.patterns ? [...data.patterns] : [];
+    this.stageIdx = 0;
+    this.blinkCd = 2;
+    this.burrowCd = 3;
+    this.orbitSign = Math.random() < 0.5 ? 1 : -1;
+    this.comboLeft = 0;
+    this.trailT = 0;
     this.age = 0;
     this.hatchInto = null;
     this.patternT = (data.patternInterval ?? 3) * 0.6;
@@ -306,6 +327,26 @@ export class Monster implements Targetable {
       this.patternT = Math.min(this.patternT, 0.8);
       w.onEnrage(this);
     }
+    // 체력 단계: 움직임·패턴이 바뀐다
+    const stages = this.data.stages;
+    if (stages && this.stageIdx < stages.length && this.hp < this.maxHp * stages[this.stageIdx].hpPct) {
+      const st = stages[this.stageIdx++];
+      if (st.movement) this.moveMode = st.movement;
+      if (st.patterns) this.curPatterns = [...st.patterns];
+      if (st.add) this.curPatterns.push(...st.add);
+      this.patternT = Math.min(this.patternT, 0.6);
+      w.onStage(this, st.shout);
+    }
+    this.blinkCd -= dt;
+    this.burrowCd -= dt;
+    // 불 발자국
+    if (this.data.fireTrail && this.state === 'chase') {
+      this.trailT -= dt;
+      if (this.trailT <= 0) {
+        this.trailT = this.data.fireTrail;
+        w.onTrail(this);
+      }
+    }
     if (this.data.heal) {
       this.healT -= dt;
       if (this.healT <= 0 && this.state !== 'idle') {
@@ -379,9 +420,49 @@ export class Monster implements Targetable {
             break;
           }
           // 준보스·보스 패턴
-          if (d.patterns && this.patternT <= 0 && dPlayer < d.aggroRange + 4) {
+          if (this.curPatterns.length && this.patternT <= 0 && dPlayer < d.aggroRange + 4) {
             this.startPattern(w);
             break;
+          }
+          // 준보스·보스 움직임 방식
+          if (this.isBossLike && this.moveMode !== 'chase') {
+            const mv = this.moveMode;
+            if (mv === 'blink' && dPlayer < BOSS_MOVE.blink.near && this.blinkCd <= 0) {
+              this.blinkCd = BOSS_MOVE.blink.cooldown;
+              this.startPattern(w, 'blink');
+              break;
+            }
+            if (mv === 'burrow' && dPlayer > BOSS_MOVE.burrow.farDist && this.burrowCd <= 0) {
+              this.burrowCd = BOSS_MOVE.burrow.cooldown;
+              this.startPattern(w, 'burrow');
+              break;
+            }
+            if (mv === 'stationary' || mv === 'blink' || mv === 'circle') {
+              // 붙으면 때린다
+              if (dPlayer <= reach && this.attackCd <= 0) {
+                this.state = 'windup';
+                this.stateT = d.attackWindup;
+                break;
+              }
+              if (mv === 'circle') {
+                // 거리를 두고 맴돈다 (가까우면 바깥으로, 멀면 안쪽으로)
+                const C = BOSS_MOVE.circle;
+                const out = normalize(this.x - p.x, this.y - p.y);
+                const tan = { x: -out.y * this.orbitSign, y: out.x * this.orbitSign };
+                const radial = Math.max(-1, Math.min(1, (C.dist - dPlayer) * 0.6));
+                const v = normalize(tan.x + out.x * radial, tan.y + out.y * radial);
+                moveX = v.x;
+                moveY = v.y;
+                speed *= C.speedMul;
+              } else if (mv === 'blink' && dPlayer < BOSS_MOVE.blink.keep) {
+                // 순간이동형은 거리를 벌린다
+                const n = normalize(this.x - p.x, this.y - p.y);
+                moveX = n.x;
+                moveY = n.y;
+                speed *= 0.7;
+              }
+              break;
+            }
           }
           // 소환사: 졸개 소환
           if (d.summon && this.summonT <= 0) {
@@ -438,6 +519,18 @@ export class Monster implements Targetable {
             this.attackCd = d.attackInterval / this.speedMul;
             this.state = 'recover';
             this.stateT = 0.2;
+            // 두 번 베기: 곧바로 한 번 더
+            if (d.doubleHit && !this.pendingSummon) {
+              if (this.comboLeft <= 0) {
+                this.comboLeft = 1;
+                this.attackCd = 0.22;
+              } else this.comboLeft = 0;
+            }
+            // 치고 빠지기
+            if (d.hitAndRun) {
+              this.state = 'flee';
+              this.stateT = d.hitAndRun;
+            }
           }
           break;
         }
@@ -493,16 +586,18 @@ export class Monster implements Targetable {
     return normalize(tgt.x - this.x, tgt.y - this.y);
   }
 
-  private startPattern(w: MonsterWorld): void {
-    const list = this.data.patterns!;
+  private startPattern(w: MonsterWorld, forced?: BossPatternId): void {
+    const list = this.curPatterns.length ? this.curPatterns : this.data.patterns!;
     const total = list.reduce((s, p) => s + p.weight, 0);
     let r = w.rng.next() * total;
-    let id = list[0].id;
-    for (const p of list) {
-      r -= p.weight;
-      if (r < 0) {
-        id = p.id;
-        break;
+    let id = forced ?? list[0].id;
+    if (!forced) {
+      for (const p of list) {
+        r -= p.weight;
+        if (r < 0) {
+          id = p.id;
+          break;
+        }
       }
     }
     const res = w.onPattern(this, id);

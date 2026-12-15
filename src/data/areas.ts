@@ -178,27 +178,27 @@ interface ActDef {
 const ACTS: ActDef[] = [
   {
     act: 1, theme: 'forest', fieldName: '타락한 숲', townName: '잿빛 야영지', seed: 1337, mirror: false,
-    packWeights: { ghoul: 4, wolf: 3, skeleton: 2, archer: 2, cultist: 2, bloater: 1, troll: 1, shaman: 1 },
+    packWeights: { ghoul: 4, wolf: 3, skeleton: 2, archer: 2, cultist: 2, bloater: 1, troll: 1, shaman: 1, crow: 2 },
     subbosses: ['butcher', 'wolfLord', 'witch'], boss: 'forestHorror', essence: '타락한 숲의 정수',
   },
   {
     act: 2, theme: 'swamp', fieldName: '썩은 늪', townName: '썩은 나루터', seed: 2477, mirror: true,
-    packWeights: { bogGhoul: 4, plagueRat: 3, spitter: 2, bogWitch: 2, plagueCorpse: 1, bogGiant: 1, insectShaman: 1 },
+    packWeights: { bogGhoul: 4, plagueRat: 3, spitter: 2, bogWitch: 2, plagueCorpse: 1, bogGiant: 1, insectShaman: 1, leech: 2 },
     subbosses: ['giantToad', 'plagueLord', 'swampQueen'], boss: 'rotMother', essence: '썩은 늪의 정수',
   },
   {
     act: 3, theme: 'desert', fieldName: '저주받은 사막', townName: '모래 무덤 마을', seed: 3613, mirror: false,
-    packWeights: { mummy: 4, scarab: 3, sandArcher: 2, sandPriest: 2, bloatedMummy: 1, sandGolem: 1, tombShaman: 1 },
+    packWeights: { mummy: 4, scarab: 3, sandArcher: 2, sandPriest: 2, bloatedMummy: 1, sandGolem: 1, tombShaman: 1, jackalWarrior: 2 },
     subbosses: ['mummyKing', 'giantScarab', 'sandWitch'], boss: 'tombLord', essence: '저주받은 사막의 정수',
   },
   {
     act: 4, theme: 'snow', fieldName: '얼어붙은 봉우리', townName: '눈보라 요새', seed: 4789, mirror: true,
-    packWeights: { frozenGhoul: 4, snowWolf: 3, iceArcher: 2, frostWitch: 2, frozenCorpse: 1, yeti: 1, iceShaman: 1 },
+    packWeights: { frozenGhoul: 4, snowWolf: 3, iceArcher: 2, frostWitch: 2, frozenCorpse: 1, yeti: 1, iceShaman: 1, iceSpirit: 2 },
     subbosses: ['yetiKing', 'frostWolf', 'frostQueen'], boss: 'iceHeart', essence: '얼어붙은 봉우리의 정수',
   },
   {
     act: 5, theme: 'hell', fieldName: '지옥', townName: '최후의 보루', seed: 5923, mirror: false,
-    packWeights: { imp: 4, hellGhoul: 3, demonArcher: 2, flamePriest: 2, burningCorpse: 1, demon: 1, hellShaman: 1 },
+    packWeights: { imp: 4, hellGhoul: 3, demonArcher: 2, flamePriest: 2, burningCorpse: 1, demon: 1, hellShaman: 1, hellhound: 2 },
     subbosses: ['gatekeeper', 'fireLord', 'demonWitch'], boss: 'fallenKing', essence: '지옥의 정수',
   },
 ];

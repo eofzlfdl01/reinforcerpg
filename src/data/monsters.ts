@@ -51,7 +51,45 @@ export interface MonsterData {
   heal?: { interval: number; pct: number; radius: number };
   /** 알: after초 뒤 부화 (못 깨면 졸개가 나옴) */
   hatch?: { after: number; count: number };
+  /** 준보스·보스 움직임 방식 (없으면 쫓아옴) */
+  movement?: BossMovement;
+  /** 체력 단계: 체력이 hpPct 아래로 내려가면 움직임·패턴이 바뀐다 (높은 것부터) */
+  stages?: BossStage[];
+  /** 치고 빠지기: 공격 후 잠깐 물러남 (까마귀 떼) */
+  hitAndRun?: number;
+  /** 흡혈: 준 피해의 % 만큼 자기 체력 회복 (거머리) */
+  lifeLeechPct?: number;
+  /** 두 번 연달아 때림 (자칼 전사) */
+  doubleHit?: boolean;
+  /** 지나간 자리에 불 (지옥견): 간격 초 */
+  fireTrail?: number;
 }
+
+/**
+ * 보스 움직임 방식 (유저 결정: 보스마다 개성)
+ * chase 쫓아옴 · circle 거리를 두고 맴돌다 덮침 · blink 가까이 가면 순간이동 · stationary 제자리 · burrow 땅속으로 숨어 옮겨 다님
+ */
+export type BossMovement = 'chase' | 'circle' | 'blink' | 'stationary' | 'burrow';
+export interface BossStage {
+  hpPct: number;
+  movement?: BossMovement;
+  /** 패턴을 통째로 바꿈 */
+  patterns?: { id: BossPatternId; weight: number }[];
+  /** 지금 패턴에 더함 */
+  add?: { id: BossPatternId; weight: number }[];
+  /** 단계가 바뀔 때 화면 알림 */
+  shout?: string;
+}
+
+/** 움직임 수치 */
+export const BOSS_MOVE = {
+  /** 맴돌기: 유지 거리, 도는 속도 배율 */
+  circle: { dist: 4.5, speedMul: 1.1 },
+  /** 순간이동형: 이보다 가까우면 순간이동 (재사용 초), 유지 거리 */
+  blink: { near: 3.2, cooldown: 4.5, keep: 6 },
+  /** 잠수형: 멀면 땅속으로 (재사용 초, 이 거리보다 멀 때) */
+  burrow: { cooldown: 6, farDist: 3.5 },
+};
 
 const base = {
   element: 'physical' as Element,
@@ -356,6 +394,65 @@ const BOSS_TUNING: Record<MonsterId, Partial<MonsterData>> = {
   fallenKing: { hp: 1600, damage: { min: 18, max: 28 }, patternInterval: 2.6, patterns: [{ id: 'meteorRain', weight: 2 }, { id: 'charge', weight: 2 }, { id: 'ring', weight: 2 }, { id: 'rootLine', weight: 1 }, { id: 'eggs', weight: 1 }, { id: 'summon', weight: 1 }, { id: 'pull', weight: 1 }] },
 };
 for (const [id, t] of Object.entries(BOSS_TUNING)) if (MONSTERS[id]) Object.assign(MONSTERS[id], t);
+
+// ───────────────────────── 장별 새 몹 (유저 결정: 장마다 새 몹 1종) ─────────────────────────
+const NEW_MOBS: MonsterData[] = [
+  // 1장: 까마귀 떼 — 날아와 쪼고 빠진다
+  variant('wolf', 'crow', '시체 까마귀 떼', { texture: 'bl_art_crow_forest', scale: 0.5, hp: 10, damage: { min: 2, max: 3 }, moveSpeed: 5.2, packSize: { min: 5, max: 8 }, exp: 4, radius: 0.26, hitAndRun: 0.9 }),
+  // 2장: 거머리 — 달라붙어 피를 빨아 회복
+  variant('ghoul', 'leech', '늪 거머리', { texture: 'bl_art_leech_swamp', scale: 0.5, hp: 26, damage: { min: 3, max: 5 }, moveSpeed: 1.9, packSize: { min: 3, max: 5 }, exp: 9, radius: 0.32, lifeLeechPct: 60 }),
+  // 3장: 자칼 전사 — 빠른 두 번 베기
+  variant('skeleton', 'jackalWarrior', '자칼 전사', { texture: 'bl_art_jackalw_desert', scale: 0.5, hp: 24, damage: { min: 3, max: 6 }, moveSpeed: 3.4, packSize: { min: 3, max: 5 }, exp: 11, doubleHit: true }),
+  // 4장: 얼음 정령 — 떠다니며 냉기 화살, 죽으면 냉기 폭발
+  variant('archer', 'iceSpirit', '얼음 정령', { texture: 'bl_art_spirit_snow', scale: 0.5, element: 'cold', hp: 18, ranged: { preferDist: 5.5, projectile: 'iceBolt', speed: 7 }, deathBurst: { radius: 1.8, delay: 0.5, damageMul: 0.9 }, packSize: { min: 2, max: 4 }, exp: 12 }),
+  // 5장: 지옥견 — 불 발자국을 남기며 돌진
+  variant('wolf', 'hellhound', '지옥견', { texture: 'bl_art_hellhound_hell', scale: 0.5, element: 'fire', hp: 22, damage: { min: 3, max: 5 }, moveSpeed: 4.8, packSize: { min: 3, max: 5 }, exp: 10, fireTrail: 0.35 }),
+];
+for (const m of NEW_MOBS) MONSTERS[m.id] = m;
+
+// ───────────────────────── 보스 설계 (유저 결정: 움직임 방식 + 체력 50% 아래 새 패턴) ─────────────────────────
+const P = (id: BossPatternId, weight: number) => ({ id, weight });
+const BOSS_DESIGN: Record<MonsterId, { movement: BossMovement; patterns: { id: BossPatternId; weight: number }[]; stages?: BossStage[] }> = {
+  // 1장 숲
+  butcher: { movement: 'chase', patterns: [P('charge', 3), P('slam', 2), P('pull', 1)], stages: [{ hpPct: 0.5, add: [P('summon', 2)], shout: '도살자가 굶주린 구울을 부른다!' }] },
+  wolfLord: { movement: 'circle', patterns: [P('leapAt', 3), P('slam', 1)], stages: [{ hpPct: 0.5, add: [P('summon', 3)], shout: '늑대 군주가 울부짖는다!' }] },
+  witch: { movement: 'blink', patterns: [P('volley', 3), P('pools', 2)], stages: [{ hpPct: 0.5, add: [P('summon', 2)], shout: '마녀가 해골을 일으킨다!' }] },
+  forestHorror: { movement: 'stationary', patterns: [P('rootLine', 3), P('slam', 2), P('pools', 1), P('summon', 1)], stages: [{ hpPct: 0.5, movement: 'burrow', add: [P('burrow', 2)], shout: '타락자가 뿌리를 뻗어 땅속으로 파고든다!' }] },
+  // 2장 늪
+  giantToad: { movement: 'circle', patterns: [P('leapAt', 3), P('pull', 3)], stages: [{ hpPct: 0.5, add: [P('pools', 2)] }] },
+  plagueLord: { movement: 'chase', patterns: [P('charge', 2), P('pools', 2)], stages: [{ hpPct: 0.5, add: [P('eggs', 3)], shout: '역병 군주가 알을 낳는다!' }] },
+  swampQueen: { movement: 'burrow', patterns: [P('burrow', 3), P('volley', 2)], stages: [{ hpPct: 0.5, add: [P('ring', 3)] }] },
+  rotMother: { movement: 'stationary', patterns: [P('eggs', 3), P('pools', 2), P('volley', 1)], stages: [{ hpPct: 0.5, add: [P('rootLine', 3), P('meteorRain', 2)], shout: '부패의 어머니가 촉수를 뻗는다!' }] },
+  // 3장 사막
+  mummyKing: { movement: 'chase', patterns: [P('pull', 3), P('slam', 2)], stages: [{ hpPct: 0.5, add: [P('summon', 3)], shout: '미라 왕이 시종들을 깨운다!' }] },
+  giantScarab: { movement: 'burrow', patterns: [P('burrow', 3), P('leapAt', 2)], stages: [{ hpPct: 0.5, add: [P('summon', 2)] }] },
+  sandWitch: { movement: 'blink', patterns: [P('ring', 3), P('volley', 2)], stages: [{ hpPct: 0.5, add: [P('meteorRain', 2)] }] },
+  tombLord: { movement: 'chase', patterns: [P('meteorRain', 2), P('slam', 2), P('summon', 2)], stages: [{ hpPct: 0.5, add: [P('ring', 4)], shout: '무덤의 군주 주위로 모래폭풍이 몰아친다!' }] },
+  // 4장 눈
+  yetiKing: { movement: 'chase', patterns: [P('charge', 3), P('volley', 2), P('slam', 1)], stages: [{ hpPct: 0.5, add: [P('meteorRain', 2)] }] },
+  frostWolf: { movement: 'circle', patterns: [P('breath', 3), P('leapAt', 2)], stages: [{ hpPct: 0.5, add: [P('summon', 2)] }] },
+  frostQueen: { movement: 'blink', patterns: [P('ring', 3), P('volley', 2)], stages: [{ hpPct: 0.5, add: [P('breath', 2)] }] },
+  iceHeart: { movement: 'stationary', patterns: [P('rootLine', 3), P('breath', 3)], stages: [{ hpPct: 0.5, add: [P('pull', 3), P('slam', 3)], shout: '얼음 심장이 모든 것을 끌어당긴다!' }] },
+  // 5장 지옥
+  gatekeeper: { movement: 'chase', patterns: [P('charge', 3), P('slam', 2), P('pools', 2)], stages: [{ hpPct: 0.5, add: [P('pull', 2)] }] },
+  fireLord: { movement: 'circle', patterns: [P('meteorRain', 3), P('leapAt', 2)], stages: [{ hpPct: 0.5, add: [P('ring', 2)] }] },
+  demonWitch: { movement: 'blink', patterns: [P('ring', 3), P('volley', 2), P('summon', 1)], stages: [{ hpPct: 0.5, add: [P('pools', 2)] }] },
+  // 타락의 왕: 3단계 (쫓아옴 → 순간이동 → 제자리에서 모든 것)
+  fallenKing: {
+    movement: 'chase', patterns: [P('charge', 2), P('slam', 2), P('summon', 1)],
+    stages: [
+      { hpPct: 0.66, movement: 'blink', patterns: [P('blink', 2), P('ring', 2), P('volley', 2)], shout: '타락의 왕이 그림자 속으로 사라진다!' },
+      { hpPct: 0.33, movement: 'stationary', patterns: [P('meteorRain', 3), P('rootLine', 2), P('pools', 2), P('eggs', 1), P('ring', 2)], shout: '타락의 왕이 지옥의 모든 힘을 끌어올린다!' },
+    ],
+  },
+  // 균열의 군주: 땅속을 옮겨 다니다 순간이동, 모든 장의 패턴을 섞어 씀
+  riftLord: {
+    movement: 'burrow',
+    patterns: [P('ring', 2), P('rootLine', 2), P('pools', 2), P('slam', 1), P('volley', 2), P('meteorRain', 2), P('breath', 1), P('pull', 1), P('summon', 1)],
+    stages: [{ hpPct: 0.5, movement: 'blink', add: [P('blink', 2), P('eggs', 1)], shout: '균열의 군주가 차원을 찢는다!' }],
+  },
+};
+for (const [id, d] of Object.entries(BOSS_DESIGN)) if (MONSTERS[id]) Object.assign(MONSTERS[id], d);
 
 // 장별 일반 몹 특색
 if (MONSTERS.bogWitch) MONSTERS.bogWitch.heal = { interval: 4, pct: 0.12, radius: 6 }; // 2장: 동료를 치료하는 마녀 — 먼저 잡아야 함
