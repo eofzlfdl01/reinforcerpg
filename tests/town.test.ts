@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createCharacter, respecStats } from '../src/core/character';
 import { buyPrice, sellPrice } from '../src/core/economy';
-import { enhanceCost, enhanceMul, tryEnhance, tryRefine } from '../src/core/enhance';
+import { enhanceCost, enhanceMul, tryEnhance } from '../src/core/enhance';
 import { generateItem } from '../src/core/items';
 import { SeededRng } from '../src/core/rng';
 import { createEmptySave, normalizeSave } from '../src/core/save';
@@ -44,25 +44,6 @@ describe('강화', () => {
     const c9 = enhanceCost(it)!;
     expect(c9.gold).toBeGreaterThan(c1.gold);
     expect(c9.stones).toBe(8);
-  });
-});
-
-describe('재련', () => {
-  it('성공 50%, 성공·실패 관계없이 횟수 소모', () => {
-    const it = generateItem(10, 'rare', new SeededRng(4));
-    it.affixes[0].tier = 1;
-    const left = it.refineLeft;
-    expect(tryRefine(it, 0, fixed(0.6))).toBe('fail');
-    expect(it.affixes[0].tier).toBe(1);
-    expect(it.refineLeft).toBe(left - 1);
-    expect(tryRefine(it, 0, fixed(0.4))).toBe('success');
-    expect(it.affixes[0].tier).toBe(2);
-    expect(it.refineLeft).toBe(left - 2);
-    const u = generateItem(10, 'unique', new SeededRng(5));
-    u.affixes[0].tier = 4;
-    expect(tryRefine(u, 0, fixed(0.55))).toBe('fail');
-    expect(tryRefine(u, 0, fixed(0.45))).toBe('success');
-    expect(u.affixes[0].tier).toBe(5); // 최대 V
   });
 });
 

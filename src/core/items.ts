@@ -1,7 +1,7 @@
 // 아이템 생성과 옵션 계산 (설계서 9장). 순수 로직.
 // [ONLINE] 아이템 생성은 서버에서 해야 한다 (복제·조작 방지). uid도 서버가 발급.
 
-import { AFFIXES, AFFIX_TIERS, CLASS_AFFIX_FAVOR, type AffixDef, type StatKey, AFFIX_LEVEL_SCALE, SLOT_DROP_WEIGHTS } from '../data/affixes';
+import { AFFIXES, AFFIX_TIERS, CLASS_AFFIX_FAVOR, SKILL_AFFIX_STATS, SKILL_AFFIX_TIER2_CHANCE, type AffixDef, type StatKey, AFFIX_LEVEL_SCALE, SLOT_DROP_WEIGHTS } from '../data/affixes';
 import { ARMOR_COLOR_COUNT, isLookPart, randomDesignCount } from '../data/armorLooks';
 import { ITEM_LEVEL_BASE_PCT, GRADE_BASE_MUL, REQUIREMENTS, GRADE_RULES, ITEM_BASES, ITEM_LOOKS, UNIQUE_QUALITY, RARE_PREFIXES, UNIQUE_NAMES, type EquipSlot, type ItemBase, type ItemGrade } from '../data/items';
 import { SET_AFFIX_TIER, SETS, setById } from '../data/sets';
@@ -36,8 +36,6 @@ export interface Item {
   implicit?: { stat: StatKey; value: number; text: string };
   /** 강화 단계 (Phase 3) */
   enhance: number;
-  refineLeft: number;
-  refineMax: number;
   affixes: Affix[];
   /** 세트 아이템이면 세트 id */
   setId?: string;
@@ -100,6 +98,8 @@ export function affixDef(id: string): AffixDef {
 /** 단계를 반영한 실제 옵션 값 */
 export function affixValue(a: Affix): number {
   const d = affixDef(a.id);
+  // 스킬 레벨 옵션: Ⅰ = +1, Ⅱ 이상 = +2 (유저 결정)
+  if (SKILL_AFFIX_STATS.includes(d.stat)) return a.tier >= 2 ? 2 : 1;
   const v = a.roll * (1 + AFFIX_TIERS.perTierBonus * (a.tier - 1));
   const p = Math.pow(10, d.decimals);
   return Math.max(d.decimals ? 1 / p : 1, Math.round(v * p) / p);
@@ -118,7 +118,8 @@ function poolsForGrade(grade: ItemGrade): Set<string> {
 }
 
 export function rollAffix(def: AffixDef, itemLevel: number, rng: Rng, tier?: number, favorCls?: ClassId): Affix {
-  const t = tier ?? Number(weightedPick(rng, AFFIX_TIERS.dropWeights as Record<string, number>));
+  // 스킬 레벨 옵션은 단계를 따로 굴린다 (유니크 최소 Ⅱ단계 규칙과 상관없이 Ⅱ = +2는 드물게)
+  const t = SKILL_AFFIX_STATS.includes(def.stat) ? (rng.next() < SKILL_AFFIX_TIER2_CHANCE ? 2 : 1) : (tier ?? Number(weightedPick(rng, AFFIX_TIERS.dropWeights as Record<string, number>)));
   const S = AFFIX_LEVEL_SCALE;
   const lvMul = def.perLevel > 0 ? S.floor + (1 - S.floor) * Math.min(1, itemLevel / S.fullAt) : 1;
   const roll = randRange(rng, def.min, def.max) * lvMul + def.perLevel * itemLevel;
@@ -253,8 +254,6 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
     twoHanded: base.twoHanded,
     implicit: base.implicit ? { ...base.implicit } : undefined,
     enhance: 0,
-    refineLeft: rules.refines,
-    refineMax: rules.refines,
     affixes,
     setId: setPiece?.setId,
     quality,
@@ -265,7 +264,6 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
 export function makeBaseItem(baseId: string, rng: Rng): Item {
   const base = ITEM_BASES.find((b) => b.id === baseId);
   if (!base) throw new Error('unknown base ' + baseId);
-  const rules = GRADE_RULES.normal;
   return {
     uid: newUid(rng),
     baseId: base.id,
@@ -280,8 +278,6 @@ export function makeBaseItem(baseId: string, rng: Rng): Item {
     twoHanded: base.twoHanded,
     implicit: base.implicit ? { ...base.implicit } : undefined,
     enhance: 0,
-    refineLeft: rules.refines,
-    refineMax: rules.refines,
     affixes: [],
   };
 }

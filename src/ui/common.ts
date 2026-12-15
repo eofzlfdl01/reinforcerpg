@@ -69,7 +69,7 @@ export function bulkBar(c: Character, st: BulkState, verb: string, value: (idx: 
   const btn = idx.length
     ? `<button class="${st.confirm ? 'bad' : 'main'}" data-a="bulkDo">${st.confirm ? `정말 ${idx.length}개 ${verb}?` : `${idx.length}개 ${verb}`}${value(idx)}</button>`
     : `<button disabled>대상 없음</button>`;
-  return `<div class="bulk"><div class="chips">${chips}</div>${btn}<div class="dim small">🔒잠금·강화·재련한 아이템은 빠져요</div></div>`;
+  return `<div class="bulk"><div class="chips">${chips}</div>${btn}<div class="dim small">🔒잠금·강화한 아이템은 빠져요</div></div>`;
 }
 
 export function tooltip(item: Item, c: Character, s: DerivedStats, title = ''): string {
@@ -100,7 +100,6 @@ export function tooltip(item: Item, c: Character, s: DerivedStats, title = ''): 
   lines.push(`<div>${req.join(' · ')}</div>`);
   if (item.affixes.length) lines.push('<div class="sep"></div>');
   for (const a of item.affixes) lines.push(`<div class="aff ${affixClass(affixDef(a.id).stat)}">${esc(affixText(a))} <span class="tier">${AFFIX_TIERS.names[a.tier]}</span></div>`);
-  lines.push(`<div class="dim small">재련 남은 횟수 ${item.refineLeft}/${item.refineMax}</div>`);
   const set = item.setId ? setById(item.setId) : undefined;
   if (set) {
     const worn = Object.values(c.equipment).filter((e) => e?.setId === set.id);

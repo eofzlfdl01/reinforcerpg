@@ -1,6 +1,6 @@
 // 아이템 추가 옵션 풀 (설계서 9장 옵션)
 // 값 = (min~max 무작위 + perLevel × 아이템 레벨) × 단계 배율
-// 단계 배율: I=1, II=1.25, III=1.5, IV=1.75, V=2 (재련으로 단계가 오른다)
+// 옵션 단계(Ⅰ~Ⅲ) = 드랍될 때 정해지는 품질 (재련은 없앰, 유저 결정: 득템 중심). 예전 아이템의 Ⅳ·Ⅴ는 그대로 효과 있음
 
 import type { SkillId } from './skills';
 import type { ClassId } from './classes';
@@ -200,10 +200,16 @@ export const AFFIX_LEVEL_SCALE = { floor: 0.25, fullAt: 45 };
 /** 무작위 부위 드랍 비중 (유저 결정: 반지·목걸이가 너무 자주 나옴) */
 export const SLOT_DROP_WEIGHTS = { weapon: 14, offhand: 8, helm: 10, armor: 10, gloves: 10, belt: 9, boots: 10, amulet: 3, ring: 4 } as Record<string, number>;
 
+/**
+ * 스킬 레벨·직업 스킬 옵션 (유저 결정): Ⅰ단계 = +1, Ⅱ단계 = +2 가 끝. Ⅱ단계가 나올 확률
+ */
+export const SKILL_AFFIX_TIER2_CHANCE = 0.25;
+export const SKILL_AFFIX_STATS: string[] = ['skillLevel', 'classSkills'];
+
 /** 옵션 단계 */
 export const AFFIX_TIERS = {
   max: 5,
-  /** 단계가 1 오를 때마다 기본값 대비 +40% (재련 효과를 키움: Ⅴ = 2.6배) */
+  /** 단계가 1 오를 때마다 기본값 대비 +40% (Ⅲ = 1.8배) */
   perTierBonus: 0.4,
   /** 드랍 시 단계 확률 (대부분 I~II, 드물게 III) */
   dropWeights: { 1: 70, 2: 25, 3: 5 } as Record<number, number>,

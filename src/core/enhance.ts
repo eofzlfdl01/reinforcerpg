@@ -1,8 +1,7 @@
-// 강화·재련 판정 (설계서 10·11장). 순수 로직.
-// [ONLINE] 강화·재련 확률 판정과 결과 저장은 반드시 서버에서 한다 (결과 되돌리기·조작 방지).
+// 강화 판정 (설계서 10장). 순수 로직. (재련은 유저 결정으로 없앰)
+// [ONLINE] 강화 확률 판정과 결과 저장은 반드시 서버에서 한다 (결과 되돌리기·조작 방지).
 
 import { ARMOR_ENHANCE_MULTIPLIER, ENHANCE_COST, ENHANCE_MAX, ENHANCE_MULTIPLIER, ENHANCE_TABLE, ENHANCE_GRADE_GOLD } from '../data/enhance';
-import { REFINE } from '../data/refine';
 import type { Item } from './items';
 import { chance, type Rng } from './rng';
 
@@ -57,38 +56,4 @@ export function tryEnhance(item: Item, rng: Rng, useProtection: boolean): Enhanc
 /** 다음 강화가 파괴 위험이 있는지 */
 export function canDestroy(item: Item): boolean {
   return item.enhance < ENHANCE_MAX && ENHANCE_TABLE[item.enhance].destroyOnFail > 0;
-}
-
-// ───────── 재련 ─────────
-
-/** 재련 성공 확률 (이 옵션의 지금 단계 기준) */
-export function refineChance(tier: number): number {
-  return tier < REFINE.maxTier ? REFINE.success : 0;
-}
-
-export function refineCost(item: Item, affixIndex = -1): EnhanceCost | null {
-  if (item.refineLeft <= 0) return null;
-  const tier = affixIndex >= 0 ? (item.affixes[affixIndex]?.tier ?? 1) : 1;
-  const mul = REFINE.tierGoldMul[tier] ?? 1;
-  return {
-    stones: 0,
-    gold: Math.round((REFINE.goldBase + item.itemLevel * REFINE.goldPerItemLevel) * mul),
-  };
-}
-
-export type RefineOutcome = 'fail' | 'success' | 'great';
-
-/** 재련 시도. 옵션 단계를 올리고 남은 횟수를 1 줄인다 */
-/** 재련: 시도하면 횟수 -1, 성공하면 +1단계 (골드는 부르는 쪽에서 이미 소모) */
-export function tryRefine(item: Item, affixIndex: number, rng: Rng): RefineOutcome {
-  const a = item.affixes[affixIndex];
-  item.refineLeft = Math.max(0, item.refineLeft - 1);
-  if (rng.next() >= refineChance(a.tier)) return 'fail';
-  a.tier = Math.min(REFINE.maxTier, a.tier + 1);
-  return 'success';
-}
-
-export function canRefineAffix(item: Item, affixIndex: number): boolean {
-  const a = item.affixes[affixIndex];
-  return !!a && item.refineLeft > 0 && a.tier < REFINE.maxTier;
 }

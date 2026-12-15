@@ -27,9 +27,9 @@ export function sortItems(slots: (Item | null)[]): void {
   for (let i = 0; i < slots.length; i++) slots[i] = items[i] ?? null;
 }
 
-/** 일괄 처리에서 빠지는 아이템: 잠금, 강화했거나 재련한 것 */
+/** 일괄 처리에서 빠지는 아이템: 잠금, 강화한 것 */
 export function isBulkProtected(it: Item): boolean {
-  return !!it.locked || it.enhance > 0 || it.refineLeft < it.refineMax;
+  return !!it.locked || it.enhance > 0;
 }
 
 /** 고른 등급 중 일괄 처리 대상 칸 번호 */
@@ -41,7 +41,7 @@ export function bulkIndexes(c: Character, grades: readonly ItemGrade[]): number[
   return out;
 }
 
-/** 등급별 대상 수 (잠금·강화·재련 제외) */
+/** 등급별 대상 수 (잠금·강화 제외) */
 export function bulkCounts(c: Character): Record<ItemGrade, number> {
   const out: Record<ItemGrade, number> = { normal: 0, rare: 0, unique: 0, set: 0 };
   for (const it of c.inventory) if (it && !isBulkProtected(it)) out[it.grade]++;

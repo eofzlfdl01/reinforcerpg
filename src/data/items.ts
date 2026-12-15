@@ -46,12 +46,12 @@ export const GRADES: Record<ItemGrade, { name: string; color: string; colorNum: 
   set: { name: '세트', color: '#3fd16a', colorNum: 0x3fd16a },
 };
 
-/** 등급별 추가 옵션 수와 재련 가능 횟수 */
-export const GRADE_RULES: Record<ItemGrade, { options: { min: number; max: number }; refines: number }> = {
-  normal: { options: { min: 0, max: 1 }, refines: 1 },
-  rare: { options: { min: 2, max: 4 }, refines: 2 },
-  unique: { options: { min: 5, max: 6 }, refines: 3 },
-  set: { options: { min: 3, max: 4 }, refines: 3 },
+/** 등급별 추가 옵션 수 */
+export const GRADE_RULES: Record<ItemGrade, { options: { min: number; max: number } }> = {
+  normal: { options: { min: 0, max: 1 } },
+  rare: { options: { min: 2, max: 4 } },
+  unique: { options: { min: 5, max: 6 } },
+  set: { options: { min: 3, max: 4 } },
 };
 
 export const ENHANCE_STONE = {

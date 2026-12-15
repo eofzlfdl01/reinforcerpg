@@ -7,7 +7,7 @@ import { deriveStats } from '../src/core/stats';
 import { GRADE_RULES } from '../src/data/items';
 
 describe('아이템 생성', () => {
-  it('등급별 옵션 수와 재련 횟수를 지킨다', () => {
+  it('등급별 옵션 수를 지킨다', () => {
     const rng = new SeededRng(7);
     for (const grade of ['normal', 'rare', 'unique'] as const) {
       for (let i = 0; i < 200; i++) {
@@ -15,7 +15,6 @@ describe('아이템 생성', () => {
         const r = GRADE_RULES[grade];
         expect(it.affixes.length).toBeGreaterThanOrEqual(r.options.min);
         expect(it.affixes.length).toBeLessThanOrEqual(r.options.max);
-        expect(it.refineLeft).toBe(r.refines);
         expect(new Set(it.affixes.map((a) => a.id)).size).toBe(it.affixes.length);
         if (grade === 'unique') expect(it.affixes.some((a) => affixDef(a.id).pool === 'unique')).toBe(true);
         if (grade === 'normal') expect(it.affixes.every((a) => affixDef(a.id).pool === 'common')).toBe(true);
@@ -60,7 +59,7 @@ describe('성장', () => {
     const c = createCharacter();
     const ring: Item = {
       uid: 't', baseId: 'ring', name: '반지', grade: 'rare', slot: 'ring', itemLevel: 1, reqLevel: 1, reqStr: 0,
-      enhance: 0, refineLeft: 2, refineMax: 2,
+      enhance: 0,
       affixes: [{ id: 'str', tier: 1, roll: 10 }, { id: 'skillLevel', tier: 1, roll: 1, skill: 'smash' }],
     };
     const before = deriveStats(c);
@@ -69,5 +68,14 @@ describe('성장', () => {
     const after = deriveStats(c);
     expect(after.str).toBe(before.str + 10);
     expect(after.skillBonus.smash).toBe(1);
+  });
+});
+
+describe('스킬 레벨 옵션', () => {
+  it('Ⅰ단계 = +1, Ⅱ단계 이상 = +2', async () => {
+    const { affixValue } = await import('../src/core/items');
+    expect(affixValue({ id: 'skillLevel', tier: 1, roll: 2.4, skill: 'smash' })).toBe(1);
+    expect(affixValue({ id: 'skillLevel', tier: 2, roll: 1 })).toBe(2);
+    expect(affixValue({ id: 'classSkills', tier: 5, roll: 1.4 })).toBe(2);
   });
 });

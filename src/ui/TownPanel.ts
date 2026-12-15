@@ -1,8 +1,7 @@
-// 마을 시설 화면: 잡화점, 무기점, 방어구점, 창고, 대장간(강화·재련), 웨이포인트, 균열 제단.
+// 마을 시설 화면: 잡화점, 무기점, 방어구점, 창고, 대장간(강화), 웨이포인트, 균열 제단.
 // 왼쪽 = 시설, 오른쪽 = 가방. 아이템을 누르면 가운데 팝업으로 설명과 버튼이 뜬다.
 
 import { sfx } from '../audio/sfx';
-import { AFFIX_TIERS } from '../data/affixes';
 import { ACT_COUNT, ESSENCE_IDS, ESSENCE_NAMES, WAYPOINTS } from '../data/areas';
 import { DIFFICULTY } from '../data/difficulty';
 import { PRICES } from '../data/economy';
@@ -13,8 +12,8 @@ import { addToInventory, respecSkills, respecStats, slotKeyFor, wpKey } from '..
 import { buyPrice, gamble, gamblePrice, respecPrice, sellPrice, stonePrice, type GambleKind } from '../core/economy';
 import { GAMBLE } from '../data/economy';
 import { upgradeMark } from '../core/compare';
-import { canDestroy, canRefineAffix, enhanceCost, refineChance, refineCost, tryEnhance, tryRefine, type EnhanceOutcome, type RefineOutcome } from '../core/enhance';
-import { affixText, type Item } from '../core/items';
+import { canDestroy, enhanceCost, tryEnhance, type EnhanceOutcome } from '../core/enhance';
+import type { Item } from '../core/items';
 import { mathRng } from '../core/rng';
 import { Game } from '../game/state';
 import type { ItemGrade } from '../data/items';
@@ -58,8 +57,6 @@ export class TownPanel {
   private respecConfirm: 'stat' | 'skill' | null = null;
   /** 대장간에서 작업 중인 아이템 (팝업이 아니라 오른쪽 작업대에 놓인다) */
   private work: Sel = null;
-  private smithMode: 'enhance' | 'refine' = 'enhance';
-  private affixSel = -1;
   private useProtect = false;
   private busy = false;
   private openFlag = false;
@@ -88,7 +85,6 @@ export class TownPanel {
     this.npcName = npcName;
     this.sel = null;
     this.work = null;
-    this.affixSel = -1;
     this.lastResult = '';
     this.openFlag = true;
     this.w.paused = true;
@@ -268,14 +264,11 @@ export class TownPanel {
   }
 
   private renderForge(): string {
-    const tabs = `<div class="btns"><button class="${this.smithMode === 'enhance' ? 'main' : ''}" data-a="smithMode" data-v="enhance">강화</button><button class="${this.smithMode === 'refine' ? 'main' : ''}" data-a="smithMode" data-v="refine">재련</button></div>`;
     const item = this.itemAt(this.work);
     const body = !item
-      ? `<div class="hint">왼쪽에서 아이템을 고르세요.<br><br>${this.smithMode === 'enhance' ? '<b>강화</b>: 강화석과 골드로 무기 피해·방어구 방어력을 올려요. 최대 +9. +4부터 실패하면 단계가 내려가고, +7부터는 부서질 수 있어요.' : '<b>재련</b>: 추가 옵션 하나를 골라 단계(Ⅰ~Ⅴ)를 올려요. 아이템마다 재련 횟수가 정해져 있고, 실패해도 횟수가 줄어요.'}</div>`
-      : this.smithMode === 'enhance'
-        ? this.enhanceView(item)
-        : this.refineView(item);
-    return `${tabs}${body}${this.lastResult}`;
+      ? '<div class="hint">왼쪽에서 아이템을 고르세요.<br><br><b>강화</b>: 강화석과 골드로 무기 피해·방어구 방어력을 올려요. 무기는 몹 방어도 무시해요 (+9 = 36%). 최대 +9. +4부터 실패하면 단계가 내려가고, +7부터는 부서질 수 있어요.</div>'
+      : this.enhanceView(item);
+    return `${body}${this.lastResult}`;
   }
 
   private enhanceView(item: Item): string {
@@ -296,29 +289,6 @@ export class TownPanel {
       ${risk ? `<label class="chk"><input type="checkbox" data-a="protect" ${this.useProtect ? 'checked' : ''} ${c.protectScrolls ? '' : 'disabled'}> 보호 주문서 사용 (파괴만 막음 · 보유 ${c.protectScrolls})</label>` : ''}
       <div class="btns" style="justify-content:center"><button class="main big" data-a="enhance" ${enough ? '' : 'disabled'}>강화하기</button></div>
       ${enough ? '' : '<div class="bad small" style="text-align:center">재료가 부족해요</div>'}`;
-  }
-
-  private refineView(item: Item): string {
-    const c = this.c;
-    const g = GRADES[item.grade];
-    const head = `<div class="forge" id="forge"><img class="bigicon ${enhanceClass(item)}" src="${itemIconUrl(item)}"></div>
-      <div class="tt-name" style="color:${g.color};text-align:center">${esc(item.name)}</div>
-      <div class="kv"><span>재련 남은 횟수</span><span class="${item.refineLeft ? 'up' : 'bad'}">${item.refineLeft}/${item.refineMax}</span></div>`;
-    if (!item.affixes.length) return `${head}<div class="hint">추가 옵션이 없는 아이템이에요.</div>`;
-    const list = item.affixes
-      .map((a, i) => `<button class="affix ${this.affixSel === i ? 'main' : ''}" data-a="affix" data-v="${i}" ${canRefineAffix(item, i) ? '' : 'disabled'}>${esc(affixText(a))} <span class="tier">${AFFIX_TIERS.names[a.tier]}</span></button>`)
-      .join('');
-    const cost = refineCost(item, this.affixSel);
-    const enough = !!cost && c.stones >= cost.stones && c.gold >= cost.gold;
-    const sel = this.affixSel >= 0 ? item.affixes[this.affixSel] : null;
-    const chanceTxt = sel
-      ? `${AFFIX_TIERS.names[sel.tier]} → ${AFFIX_TIERS.names[sel.tier + 1] ?? ''} 성공 확률 <b>${Math.round(refineChance(sel.tier) * 100)}%</b> · 성공·실패 관계없이 횟수 1 소모`
-      : `성공 확률 ${Math.round(refineChance(1) * 100)}% (+1단계) · 성공·실패 관계없이 횟수 1 소모`;
-    return `${head}
-      <div class="h2">강화할 옵션 고르기</div><div class="affixlist">${list}</div>
-      <div class="dim small">${chanceTxt}</div>
-      ${cost ? `<div class="kv"><span>비용</span><span>${cost.stones ? `<img class="inl" src="${miscIconUrl('stone')}">${cost.stones} · ` : ''}${cost.gold} 골드</span></div>` : ''}
-      <div class="btns" style="justify-content:center"><button class="main big" data-a="refine" ${enough && this.affixSel >= 0 ? '' : 'disabled'}>재련하기</button></div>`;
   }
 
   // ───────── 웨이포인트·균열 ─────────
@@ -437,39 +407,6 @@ export class TownPanel {
     this.render();
   }
 
-  private async doRefine(): Promise<void> {
-    const item = this.itemAt(this.work);
-    if (!item || this.busy || this.affixSel < 0) return;
-    const c = this.c;
-    const cost = refineCost(item, this.affixSel);
-    if (!cost || c.stones < cost.stones || c.gold < cost.gold || !canRefineAffix(item, this.affixSel)) return;
-    this.busy = true;
-    this.setButtonsDisabled();
-    c.stones -= cost.stones;
-    c.gold -= cost.gold;
-    const before = item.affixes[this.affixSel].tier;
-    const outcome: RefineOutcome = tryRefine(item, this.affixSel, mathRng); // [ONLINE] 서버 판정
-    await Game.persist();
-    await this.animateForge(2);
-    const forge = this.root.querySelector('#forge');
-    const a = item.affixes[this.affixSel];
-    let msg = '';
-    if (outcome === 'fail') {
-      sfx.enhanceFail();
-      forge?.classList.add('fail');
-      msg = '<div class="result bad">재련 실패 (횟수 1 소모)</div>';
-    } else {
-      sfx.enhanceSuccess();
-      forge?.classList.add('success');
-      msg = `<div class="result up">재련 성공! ${esc(affixText(a))} ${AFFIX_TIERS.names[before]} → ${AFFIX_TIERS.names[a.tier]}</div>`;
-    }
-    await wait(800);
-    this.busy = false;
-    this.lastResult = msg;
-    if (!canRefineAffix(item, this.affixSel)) this.affixSel = -1;
-    this.render();
-  }
-
   private removeAt(s: Sel): void {
     const c = this.c;
     if (!s) return;
@@ -569,7 +506,6 @@ export class TownPanel {
         if (!this.itemAt(s)) break;
         if (this.kind === 'smith') {
           this.work = s;
-          this.affixSel = -1;
         } else this.sel = s;
         break;
       }
@@ -712,21 +648,11 @@ export class TownPanel {
         } else sfx.denied();
         break;
       }
-      case 'smithMode':
-        this.smithMode = v as 'enhance' | 'refine';
-        this.affixSel = -1;
-        break;
       case 'protect':
         this.useProtect = (el as HTMLInputElement).checked;
         return;
-      case 'affix':
-        this.affixSel = Number(v);
-        break;
       case 'enhance':
         void this.doEnhance();
-        return;
-      case 'refine':
-        void this.doRefine();
         return;
       case 'openRift':
         this.openFlag = false;

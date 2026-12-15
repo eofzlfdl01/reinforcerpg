@@ -18,14 +18,14 @@ describe('가방 정리', () => {
     expect(c.inventory.slice(0, 6).every(Boolean)).toBe(true);
   });
 
-  it('일괄 처리는 잠금·강화·재련한 아이템을 빼고 고른 등급만', () => {
+  it('일괄 처리는 잠금·강화한 아이템을 빼고 고른 등급만', () => {
     const c = createCharacter('t', 't');
     const rng = new SeededRng(9);
     for (let i = 0; i < 6; i++) addToInventory(c, generateItem(10, 'normal', rng));
     addToInventory(c, generateItem(10, 'rare', rng));
     c.inventory[0]!.locked = true;
     c.inventory[1]!.enhance = 3;
-    c.inventory[2]!.refineLeft = c.inventory[2]!.refineMax - 1;
+    c.inventory[2]!.locked = true;
     expect(bulkCounts(c).normal).toBe(3);
     const idx = bulkIndexes(c, ['normal']);
     expect(idx).toEqual([3, 4, 5]);
