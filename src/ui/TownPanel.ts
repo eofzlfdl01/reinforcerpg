@@ -15,6 +15,8 @@ import { upgradeMark } from '../core/compare';
 import { canDestroy, enhanceCost, tryEnhance, type EnhanceOutcome } from '../core/enhance';
 import type { Item } from '../core/items';
 import { mathRng } from '../core/rng';
+import { claimQuest, questState, questText } from '../core/quests';
+import { QUESTS } from '../data/quests';
 import { Game } from '../game/state';
 import type { ItemGrade } from '../data/items';
 import { bulkIndexes, sortInventory, sortItems, takeItems } from '../core/inventory';
@@ -204,6 +206,7 @@ export class TownPanel {
       .join('');
     const confirmTxt = (k: string, label: string) => (this.respecConfirm === k ? '정말? (한 번 더)' : label);
     return `<div class="col" style="width:min(420px,46vw)">
+      ${this.renderQuest()}
       <div class="h">물건 사기</div>${goods}
       <div class="goods"><img src="${miscIconUrl('stone')}"><div><b>강화석</b><div class="dim small">${stonePrice(c.level).toLocaleString()} 골드 · 보유 ${c.stones}</div></div>
         <button data-a="buyStone" data-v="1" ${c.gold < stonePrice(c.level) ? 'disabled' : ''}>1개</button><button data-a="buyStone" data-v="5" ${c.gold < stonePrice(c.level) * 5 ? 'disabled' : ''}>5개</button></div>
@@ -216,6 +219,20 @@ export class TownPanel {
       <div class="btns">${box}</div>
       <div class="dim small">종류만 고르면 내 레벨의 장비가 무작위로 나와요. 대부분 노말·레어지만, 가끔 유니크·세트!</div>
     </div>`;
+  }
+
+  /** 잡화상의 의뢰 (data/quests.ts) */
+  private renderQuest(): string {
+    const act = this.w.area.act;
+    const q = QUESTS[act];
+    const st = questState(this.c, act);
+    if (!q || !st) return '';
+    if (st === 'done') return `<div class="quest done"><div class="h">의뢰 · ${esc(q.title)} <span class="dim small">완료</span></div></div>`;
+    const ready = st === 'ready';
+    return `<div class="quest${ready ? ' ready' : ''}"><div class="h">의뢰 · ${esc(q.title)}</div>
+      <div class="say">“${esc(questText(act, ready ? 'thanks' : 'ask'))}”</div>
+      <div class="dim small">보상: 내 직업 무기 (레어 이상, 가끔 유니크·세트)</div>
+      ${ready ? '<button class="main" data-a="claimQuest">보상 받기</button>' : ''}</div>`;
   }
 
   // ───────── 무기점·방어구점 ─────────
@@ -578,6 +595,20 @@ export class TownPanel {
         c.gold -= price;
         c.stones += n;
         sfx.stone();
+        void Game.persist();
+        break;
+      }
+      case 'claimQuest': {
+        const item = claimQuest(c, this.w.area.act, mathRng);
+        if (!item) {
+          sfx.denied();
+          this.lastResult = '<div class="result bad">가방에 빈칸이 없어요</div>';
+          break;
+        }
+        if (item.grade === 'unique' || item.grade === 'set') sfx.rareDrop(true);
+        else sfx.gold();
+        this.lastResult = `<div class="result up">의뢰 보상: <b style="color:${GRADES[item.grade].color}">${esc(item.name)}</b></div>`;
+        this.w.refreshQuestMark();
         void Game.persist();
         break;
       }

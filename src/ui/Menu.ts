@@ -82,7 +82,7 @@ const PARAM_LABELS: Record<string, (v: number) => string> = {
   slowDur: (v) => `감속 ${v.toFixed(1)}초`,
   defPct: (v) => `방어력 +${Math.round(v)}%`,
   blockPct: (v) => `막기 확률 +${Math.round(v)}%`,
-  reflectPct: (v) => `받은 근접 피해 ${Math.round(v)}% 되돌려줌`,
+  defReflectPct: (v) => `근접 공격을 받으면 내 방어력의 ${Math.round(v)}%만큼 되돌려줌`,
   healPct: (v) => `초당 최대 체력 ${v.toFixed(1)}% 회복`,
   chillPct: (v) => `나를 때린 적 ${Math.round(v)}% 감속`,
   bounces: (v) => `${Math.round(v)}번 튕김`,

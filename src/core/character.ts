@@ -54,6 +54,8 @@ export interface Character {
   waypoints: string[];
   /** 난이도별 액트 진행 (키: "normal:1") */
   progress: Record<string, ActProgress>;
+  /** 장별 의뢰 상태 (키: "normal:1", 없으면 받은 상태) — core/quests.ts */
+  quests?: Record<string, 'ready' | 'done'>;
   difficulty: Difficulty;
   /** 일반 5액트 보스를 잡으면 어려움 해금 */
   hardUnlocked: boolean;

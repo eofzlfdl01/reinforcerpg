@@ -214,6 +214,10 @@ export const MENU_CSS = `
 /* 상점·창고·대장간 */
 .overlay .shop { display: grid; grid-template-columns: auto auto; gap: 18px; height: 100%; justify-content: center; }
 .overlay .goods { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #241a14; }
+.overlay .quest { margin: 0 0 10px; padding: 8px 10px; border: 1px solid #5a4430; border-radius: 6px; background: #17110d; }
+.overlay .quest.ready { border-color: #c09040; box-shadow: 0 0 10px #c0904033 inset; }
+.overlay .quest.done { opacity: 0.55; padding: 4px 10px; }
+.overlay .quest .say { font-style: italic; color: #d8c8a8; margin: 4px 0 6px; line-height: 1.45; }
 .overlay .goods img { width: 40px; height: 40px; }
 .overlay .goods > div { flex: 1; }
 .overlay .chk { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 15px; }

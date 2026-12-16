@@ -56,10 +56,13 @@ export const PALADIN_SKILLS: Record<string, SkillDef> = {
   thornsAura: {
     id: 'thornsAura', cls: 'paladin', name: '가시 오라', tree: 'pAura', tier: 0, prereq: null, reqLevel: 1,
     kind: 'aura', aim: false,
-    desc: '근접 공격으로 받은 피해의 일부를 공격한 적에게 되돌려준다. 오라는 하나만 켤 수 있다.',
+    desc: '근접 공격을 받으면 내 방어력에 비례한 피해를 공격한 적에게 되돌려준다. 방어력이 높을수록 강하다 (준보스·보스에게는 절반). 오라는 하나만 켤 수 있다.',
     mana: { base: 1, perLevel: 0.05 },
     params: {
-      reflectPct: { base: 120, perLevel: 25, at: { 10: 100, 20: 200 } },
+      // 유저 결정 B: 받은 피해가 아니라 내 방어력 기준 (보스가 세게 때릴수록 자해하던 문제, 방어를 올릴수록 약해지는 문제 둘 다 없앰)
+      // 방어력 ≈ 같은 레벨 일반몹 체력 × 1.3 → 10레벨 76% ≈ 일반몹 한 대에 거의 죽음, 20레벨 141%
+      defReflectPct: { base: 25, perLevel: 4, at: { 10: 15, 20: 25 } },
+      bossMul: { base: 0.5 },
       damageReducePct: { base: 5, perLevel: 0.5 },
     },
     milestones: { 10: '반사 피해 크게 증가', 20: '반사 피해 크게 증가' },

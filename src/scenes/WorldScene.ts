@@ -4,6 +4,8 @@
 import Phaser from 'phaser';
 import { BLENDER_PREFIX } from '../data/art';
 import { RIFT } from '../data/spawn';
+import { onQuestKill, questState, questTarget } from '../core/quests';
+import { QUESTS } from '../data/quests';
 import { MinionManager, type Minion } from '../entities/Minions';
 import { MINIONS, type MinionKind } from '../data/minions';
 import { armorLookOf } from '../data/armorLooks';
@@ -353,6 +355,11 @@ export class WorldScene extends Phaser.Scene {
     c.lastArea = this.areaId;
     if (this.isTown) this.activateWaypoint(`wp_${this.areaId}`, false);
     if (this.area.kind === 'field' && this.area.rift) this.toast('균열: 몹이 몰려온다!', '#d080ff');
+    // 의뢰 안내: 필드에 들어오면 한 줄
+    if (this.area.kind === 'field' && !this.area.rift && questState(c, this.area.act) === 'active') {
+      const t = questTarget(this.area.act);
+      if (t) this.time.delayedCall(2500, () => this.toast(`의뢰: ${MONSTERS[t].name} 처치 (3구역)`, '#d8c090'));
+    }
     if (this.entry === 'portal' && !this.isTown) c.fieldPortal = null;
     void Game.persist();
 
@@ -483,6 +490,7 @@ export class WorldScene extends Phaser.Scene {
           // 이름표를 줄어든 그림 머리 위로
           it.label.setY(isoY(x, y) - it.sprite.displayHeight * 0.92 - 8);
           if (own) this.townNpcs.push({ sprite: it.sprite, x, y, scale: it.sprite.scaleX, phase: this.townNpcs.length * 1.7 });
+          if (n.id === 'general') this.addQuestMark(it.label);
           if (n.id === 'smith') this.add.image(isoX(x + 0.9, y), isoY(x + 0.9, y), TEX.anvil).setOrigin(0.5, 0.8).setDepth(isoY(x + 0.9, y));
         }
       }
@@ -1788,6 +1796,8 @@ export class WorldScene extends Phaser.Scene {
         slot.monster = null;
         slot.respawnAt = this.elapsed + randRange(this.rng, this.area.subbossRespawn.min, this.area.subbossRespawn.max);
         if (!prog.subbossKills.includes(slot.id)) prog.subbossKills.push(slot.id);
+        // 의뢰 대상이면: 마을 잡화상에게 돌아가면 보상
+        if (onQuestKill(c, this.area.act, slot.id)) this.time.delayedCall(1200, () => this.toast(`의뢰 완료: ${QUESTS[this.area.act].title} — 마을 잡화상에게 돌아가자`, '#ffd070'));
         this.toast(`${m.data.name} 처치! (${prog.subbossKills.length}/${this.area.subbosses.length})`, '#ffb060');
         if (prog.subbossKills.length >= this.area.subbosses.length) this.toast('보스 제단이 깨어났다', '#ff6040');
         this.updateAltarLabel();
@@ -1965,7 +1975,8 @@ export class WorldScene extends Phaser.Scene {
     if (this.aura === 'thornsAura' && m.alive) {
       const v = this.skill('thornsAura');
       if (v) {
-        const amt = Math.max(1, Math.round((raw * v.p.reflectPct) / 100));
+        // 내 방어력 × % (준보스·보스는 bossMul)
+        const amt = Math.max(1, Math.round(((this.stats.defense * v.p.defReflectPct) / 100) * (m.isBossLike ? v.p.bossMul : 1)));
         this.scheduled.push({ t: 0, run: () => { if (m.alive) this.dealDamage(m, amt, false, 'basic', normalize(m.x - this.player.x, m.y - this.player.y), 0, undefined, true); } });
       }
     }
@@ -2784,6 +2795,26 @@ export class WorldScene extends Phaser.Scene {
         this.spawnSubboss(s);
       }
     }
+  }
+
+  /** 잡화상 머리 위 의뢰 표시: ! = 의뢰 있음, 반짝이는 ! = 보상 받을 수 있음 */
+  private questMark: Phaser.GameObjects.Text | null = null;
+
+  private addQuestMark(label: Phaser.GameObjects.Text): void {
+    this.questMark = this.add.text(label.x, label.y - 22, '!', { fontFamily: 'serif', fontSize: '30px', fontStyle: 'bold', color: '#e0b050', stroke: '#000', strokeThickness: 5 }).setOrigin(0.5, 1).setDepth(LAYER.label);
+    this.refreshQuestMark();
+  }
+
+  /** 의뢰 상태가 바뀌면 (보상 받은 뒤 등) 다시 부른다 */
+  refreshQuestMark(): void {
+    const m = this.questMark;
+    if (!m) return;
+    const st = questState(this.character, this.area.act);
+    m.setVisible(st === 'active' || st === 'ready');
+    m.setColor(st === 'ready' ? '#ffd070' : '#a08050');
+    this.tweens.killTweensOf(m);
+    m.setScale(1);
+    if (st === 'ready') this.tweens.add({ targets: m, scale: 1.25, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
   }
 
   /** 균열: 무리를 다 잡으면 균열의 군주가 차원을 찢고 나타난다 */
