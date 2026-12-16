@@ -34,6 +34,9 @@ const CAMP = {
   height: 0.36,
   /** 고르지 않은 캐릭터 색 (어둡고 잿빛) */
   dim: 0x5a5650,
+  /** 모닥불 그림이 차지하는 곳 (가운데에서 좌우 폭 반, 아래 끝) — 고르기 창이 불을 가리지 않게 */
+  fireHalfW: 0.07,
+  fireBottom: 0.71,
   idleFps: 5,
   attackTime: 0.8,
 };
@@ -67,6 +70,8 @@ export class TitleScene extends Phaser.Scene {
   private figs: Figure[] = [];
   private glow: Phaser.GameObjects.Image | null = null;
   private t = 0;
+  /** 고르기 창 자리를 다시 맞출 때까지 남은 시간 (화면 크기가 바뀌어도 따라가게) */
+  private placeT = 0;
   /** 읽는 중인 예전 초상화 그림 */
   private pendingOld = new Set<string>();
 
@@ -162,6 +167,7 @@ export class TitleScene extends Phaser.Scene {
     const chars = Game.save.characters.slice(0, CHARACTER_SLOTS);
     chars.forEach((c, i) => this.addFigure(i, c, W * CAMP.stand[i].x, H * CAMP.stand[i].y, H));
     this.applySelection(false);
+    this.placePick();
   }
 
   private addFigure(slot: number, c: Character | null, x: number, y: number, H: number): void {
@@ -252,6 +258,11 @@ export class TitleScene extends Phaser.Scene {
   update(_time: number, delta: number): void {
     const dt = delta / 1000;
     this.t += dt;
+    this.placeT -= dt;
+    if (this.placeT <= 0) {
+      this.placeT = 0.3;
+      this.placePick();
+    }
     if (this.glow) this.glow.setAlpha(0.8 + Math.sin(this.t * 9) * 0.08 + Math.sin(this.t * 23) * 0.05);
     for (const f of this.figs) {
       if (!f.hero) continue;
@@ -290,19 +301,39 @@ export class TitleScene extends Phaser.Scene {
       const i = this.sel;
       const c = slots[i];
       const del = this.confirmDelete === i;
+      // 고른 캐릭터 발밑에 작은 반투명 창 (직업·있는 곳, 난이도, 시작·삭제)
       body = c
-        ? `<div class="pick stone">
-            <div class="row"><span class="nm">${esc(c.name)}</span><span class="dim">${CLASSES[c.className ?? 'berserker'].name} · Lv ${c.level} · ${AREAS[c.lastArea as keyof typeof AREAS]?.name ?? ''}</span></div>
-            <div class="row">
-              ${c.hardUnlocked ? `<span class="diff"><button class="${c.difficulty === 'normal' ? 'on' : ''}" data-a="diff" data-v="${i}" data-d="normal">일반</button><button class="${c.difficulty === 'hard' ? 'on' : ''}" data-a="diff" data-v="${i}" data-d="hard">어려움</button></span>` : ''}
-              <button class="main start" data-a="start" data-v="${i}">시작</button><button data-a="delete" data-v="${i}" class="del ${del ? 'bad' : ''}">${del ? '정말?' : '삭제'}</button>
-            </div>
+        ? `<div class="pick">
+            <div class="dim where">${CLASSES[c.className ?? 'berserker'].name} · ${AREAS[c.lastArea as keyof typeof AREAS]?.name ?? ''}</div>
+            ${c.hardUnlocked ? `<div class="diff"><button class="${c.difficulty === 'normal' ? 'on' : ''}" data-a="diff" data-v="${i}" data-d="normal">일반</button><button class="${c.difficulty === 'hard' ? 'on' : ''}" data-a="diff" data-v="${i}" data-d="hard">어려움</button></div>` : ''}
+            <div class="row"><button class="main start" data-a="start" data-v="${i}">시작</button><button data-a="delete" data-v="${i}" class="del ${del ? 'bad' : ''}">${del ? '정말?' : '삭제'}</button></div>
           </div>`
-        : `<div class="pick stone"><div class="row"><span class="nm dim">빈 자리</span><button class="main start" data-a="create" data-v="${i}">새 캐릭터</button></div></div>`;
+        : `<div class="pick"><button class="main start" data-a="create" data-v="${i}">새 캐릭터</button></div>`;
       body += `<div class="dim small hint2">캐릭터를 눌러 고르기 · 창고는 세 캐릭터가 함께 씁니다 · 저장은 이 기기에 됩니다</div>`;
     }
     this.root.innerHTML = `<div class="logo">어둠의 강화</div><div class="sub">— 다크 판타지 핵앤슬래시 —</div><div class="grow"></div>${body}`;
     if (this.creating >= 0) (this.root.querySelector('#charname') as HTMLInputElement)?.focus();
+    this.placePick();
+  }
+
+  /** 고르기 창을 고른 캐릭터 이름표 바로 아래에 (화면 밖으로 안 나가게) */
+  private placePick(): void {
+    const el = this.root?.querySelector('.pick') as HTMLElement | null;
+    const f = this.figs.find((g) => g.slot === this.sel);
+    if (!el || !f) return;
+    const cv = this.game.canvas.getBoundingClientRect();
+    const rr = this.root.getBoundingClientRect();
+    const k = cv.width / this.scale.width;
+    const x = cv.left - rr.left + f.label.x * k;
+    const half = el.offsetWidth / 2;
+    // 가운데 캐릭터는 바로 아래가 모닥불이라 불 밑으로 내림
+    const W = this.scale.width;
+    const H = this.scale.height;
+    const overFire = Math.abs(f.label.x - W * CAMP.fire.x) < half / k + W * CAMP.fireHalfW;
+    const gy = overFire ? Math.max(f.label.y + f.label.height, H * CAMP.fireBottom) : f.label.y + f.label.height;
+    const y = cv.top - rr.top + gy * k + 4;
+    el.style.left = `${Math.round(Math.max(half + 6, Math.min(rr.width - half - 6, x)))}px`;
+    el.style.top = `${Math.round(Math.max(0, Math.min(rr.height - el.offsetHeight - 22, y)))}px`;
   }
 
   private onClick(e: Event): void {

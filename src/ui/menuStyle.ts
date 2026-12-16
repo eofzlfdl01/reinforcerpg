@@ -167,7 +167,7 @@ export const MENU_CSS = `
 /* 초상화 + 강화 반짝임 층 (모든 층이 같은 크기·같은 맞춤이라 겹쳐진다) */
 .pwrap { position: relative; overflow: hidden; }
 .pwrap > img, .pwrap > .psheen { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.pwrap > .hstrip { position: absolute; inset: 0; background-repeat: no-repeat; background-size: calc(var(--n) * 100%) auto; animation: hbreath 2.2s steps(var(--n), jump-none) infinite; }
+.pwrap > .hstrip { position: absolute; inset: 0; background-repeat: no-repeat; background-size: calc(var(--n) * 100%) auto; animation: hbreath 2.2s linear infinite; }
 @keyframes hbreath { from { background-position: 0% 100%; } to { background-position: 100% 100%; } }
 .pwrap > .pglow { mix-blend-mode: screen; opacity: 0.25; animation: pglow 2s ease-in-out infinite; }
 .pwrap > .pglow.arm { animation-name: pglowArm; }
@@ -377,14 +377,14 @@ export const MENU_CSS = `
 #title.camp .logo, #title.camp .sub, #title.camp .grow, #title.camp .hint2 { pointer-events: none; }
 #title.camp .logo { margin-top: 6px; }
 #title.camp .grow { flex: 1; }
-#title.camp .pick { width: min(560px, 94vw); padding: 0 12px; display: flex; flex-direction: column; align-items: center; gap: 2px; border-width: 12px; border-image-width: 12px; }
-#title.camp .pick .row { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
-#title.camp .pick .nm { font-size: 20px; color: #f6e2b8; }
-#title.camp .pick .diff { display: inline-flex; gap: 2px; }
-#title.camp .pick button { white-space: nowrap; min-height: 34px; padding: 0 12px; margin: 2px; }
-#title.camp .pick .start { min-width: 150px; font-size: 17px; }
-#title.camp .pick .del { color: #a09080; }
-#title.camp .hint2 { margin: 4px 0 6px; text-shadow: 0 1px 2px #000; }
+#title.camp .pick { position: absolute; transform: translateX(-50%); padding: 5px 6px; display: flex; flex-direction: column; align-items: center; gap: 3px; background: rgba(6, 5, 4, 0.6); border: 1px solid rgba(216, 192, 144, 0.22); border-radius: 4px; }
+#title.camp .pick .where { font-size: 12px; white-space: nowrap; text-shadow: 0 1px 2px #000; }
+#title.camp .pick .row, #title.camp .pick .diff { display: flex; gap: 4px; }
+#title.camp .pick button { white-space: nowrap; min-height: 28px; padding: 0 8px; margin: 0; font-size: 14px; border-width: 7px; border-image-width: 7px; }
+#title.camp .pick .diff button { min-height: 22px; padding: 0 6px; font-size: 12px; border-width: 5px; border-image-width: 5px; }
+#title.camp .pick .start { min-width: 84px; font-size: 15px; }
+#title.camp .pick .del { color: #a09080; font-size: 12px; }
+#title.camp .hint2 { margin: 4px 0 6px; font-size: 12px; text-shadow: 0 1px 2px #000; }
 #title.camp.solid { background: rgba(4, 3, 3, 0.9); pointer-events: auto; justify-content: safe center; overflow-y: auto; }
 #title.camp.solid .grow { display: none; }
 `;

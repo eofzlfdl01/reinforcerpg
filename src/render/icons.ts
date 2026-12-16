@@ -824,7 +824,7 @@ function glowLayers(layer: GlowLayer | null, kind: 'arm' | 'wpn'): string {
 export function portraitHtml(eq: Record<string, Item | null>, cls: ClassId, extraClass = ''): string {
   // 사람 모델 초상화: 숨쉬는 장면들을 CSS 로 넘김 (예전 코드 그림 모양의 강화 빛 층은 안 씀)
   const hero = heroPortrait?.(cls, heroTier(eq));
-  if (hero) return `<div class="pwrap hero ${extraClass}"><div class="hstrip" style="background-image:url(${hero.strip});--n:${hero.frames}"></div></div>`;
+  if (hero) return `<div class="pwrap hero ${extraClass}"><div class="hstrip" style="background-image:url(${hero.strip});--n:${hero.frames};animation-timing-function:steps(${hero.frames}, jump-none)"></div></div>`;
   return `<div class="pwrap ${extraClass}"><img class="pbase" src="${portraitUrl(eq, cls)}" alt="">${glowLayers(armorGlow(eq, cls), 'arm') + glowLayers(weaponGlow(eq, cls), 'wpn')}</div>`;
 }
 
