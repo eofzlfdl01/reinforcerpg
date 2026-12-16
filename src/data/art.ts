@@ -50,12 +50,17 @@ export const BLENDER_MOBS: string[] = [
 /** Blender로 찍은 마을 NPC (public/art/npcs/npc_<장>_<역할>.png). 없으면 기본 NPC 그림에 색만 입힘 */
 export const BLENDER_NPCS: string[] = [1, 2, 3, 4, 5].flatMap((a) => ['general', 'weapon', 'armor', 'smith'].map((r) => `npc_${a}_${r}`));
 /** Blender로 찍은 화면 UI (public/art/ui). 없으면 코드로 그린 UI. 만들기: tools/blender/ui.py */
-export const BLENDER_UI: string[] = ['ui_orb_frame', 'ui_orb_hp', 'ui_orb_mp', 'ui_ring', 'ui_slot', 'ui_bar', 'ui_btn_sq', 'ui_panel', 'ui_icon_bag', 'ui_icon_stats', 'ui_icon_skills', 'ui_icon_menu'];
-/** UI 그림 안의 비율 (ui.py 카메라 기준): 테두리 고리 반지름 = 그림 폭 ÷ ringDiv, 액체 공 위·아래 여백 */
+export const BLENDER_UI: string[] = ['ui_orb_frame', 'ui_orb_hp', 'ui_orb_mp', 'ui_ring', 'ui_slot', 'ui_bar', 'ui_panel', 'ui_icon_bag', 'ui_icon_stats', 'ui_icon_skills', 'ui_icon_menu'];
+/**
+ * UI 그림 안의 비율. 구슬·고리·칸·아래 띠는 유저가 AI로 만든 그림 (원본 art_src/ui, 다듬기 tools/blender/cutout.py — 구멍 크기를 출력함)
+ * orbFrameDiv = 구슬 테두리 그림 크기 ÷ 구슬 반지름 (그림 폭 ÷ 구멍 반지름 3.047 × 구멍이 액체 가장자리를 살짝 덮게 0.95)
+ * ringDiv = 스킬 고리 그림 크기 ÷ (버튼 반지름 + 3) (그림 폭 ÷ 구멍 반지름 2.786)
+ * slotFrame = 칸 그림 크기 ÷ 구멍 폭 (1.675). 액체 공 위·아래 여백은 ui.py 그대로
+ */
 export const UI_ART = {
-  orbFrameDiv: 2.7, orbFillDiv: 2.04, orbFillMargin: 3 / 300, ringDiv: 2.3, slotDiv: 2.0 / 1.96,
-  /** 9조각 그림 모서리 (그림 픽셀): 창 테두리 256px 중 44, 버튼 256×96 중 28, 아래 띠 1024×160 양 끝 160 (유저 결정 "나": 검은 돌 + 뼈) */
-  panelSlice: 44, btnSlice: 28, barCap: 160, barH: 160,
+  orbFrameDiv: 2.9, orbFillDiv: 2.04, orbFillMargin: 3 / 300, ringDiv: 2.72, slotFrame: 1.675,
+  /** 9조각 그림 모서리 (그림 픽셀): 창 테두리 256px 중 44 (Blender), 아래 띠 1400×263 양 끝 200 (AI) */
+  panelSlice: 44, btnSlice: 28, barCap: 200, barH: 263,
 };
 /** Blender 그림 텍스처 키 앞에 붙는 말 */
 export const BLENDER_PREFIX = 'bl_';

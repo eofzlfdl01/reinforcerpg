@@ -331,11 +331,11 @@ export const MENU_CSS = `
 .overlay button.mini, .overlay .stabs button, .overlay .bulk .chip, .overlay .bulk > button { border-width: 7px; border-image-width: 7px; padding: 0 6px; }
 .overlay .bulk .chip.on { box-shadow: none; color: var(--gc); filter: brightness(1.2); }
 /* 아이템 칸: 움푹 들어간 돌 + 모서리 뼈 마디. 등급은 안쪽 빛깔로 */
-.overlay .cell { border: none; border-radius: 0; background: url(${UI}ui_slot.png) center / 100% 100% no-repeat, radial-gradient(#141210, #070605); }
+.overlay .cell { border: none; border-radius: 0; background: url(${UI}ui_cell.png) center / 100% 100% no-repeat, radial-gradient(#141210, #070605); }
 .overlay .cell.g-rare { box-shadow: inset 0 0 14px rgba(220,190,60,0.35); background-color: transparent; }
 .overlay .cell.g-unique { box-shadow: inset 0 0 14px rgba(230,130,40,0.45); }
 .overlay .cell.g-set { box-shadow: inset 0 0 14px rgba(60,200,90,0.4); }
-.overlay .cell.g-rare, .overlay .cell.g-unique, .overlay .cell.g-set { background: url(${UI}ui_slot.png) center / 100% 100% no-repeat, radial-gradient(#181512, #070605); }
+.overlay .cell.g-rare, .overlay .cell.g-unique, .overlay .cell.g-set { background: url(${UI}ui_cell.png) center / 100% 100% no-repeat, radial-gradient(#181512, #070605); }
 .overlay .cell.sel { outline: 2px solid var(--bone); outline-offset: -3px; }
 .overlay .goods { border-bottom-color: #26221e; }
 .overlay .statrow, .overlay .kv { border-bottom-color: #23201c; }
@@ -352,8 +352,8 @@ export const MENU_CSS = `
 .overlay .popup-bg { background: rgba(0,0,0,0.65); }
 .overlay .popup { box-shadow: 0 8px 40px #000; }
 .overlay .popup-btns { border-top-color: #2a2622; }
-.overlay .tt-iconwrap, .overlay .forge { border-radius: 0; background: url(${UI}ui_slot.png) center / 100% 100% no-repeat, radial-gradient(#1a1410, #060505); }
-.overlay .forge { background: url(${UI}ui_slot.png) center / 100% 100% no-repeat, radial-gradient(#3a140a, #0a0605); }
+.overlay .tt-iconwrap, .overlay .forge { border-radius: 0; background: url(${UI}ui_cell.png) center / 100% 100% no-repeat, radial-gradient(#1a1410, #060505); }
+.overlay .forge { background: url(${UI}ui_cell.png) center / 100% 100% no-repeat, radial-gradient(#3a140a, #0a0605); }
 .overlay ::-webkit-scrollbar-thumb { background: #4a443c; }
 .overlay * { scrollbar-color: #4a443c transparent; }
 /* 타이틀 화면도 같은 돌 */

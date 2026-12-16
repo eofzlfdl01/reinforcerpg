@@ -255,7 +255,7 @@ def cell():
     for sx in (-1, 1):
         for sz in (-1, 1):
             stud((sx * 0.82, -0.14, sz * 0.82), 0.07, bone())
-    render('ui_slot')
+    render('ui_cell')
 
 
 # ───────────── 게임 화면 (구슬·띠·고리·바로가기) ─────────────
@@ -390,17 +390,15 @@ def icon_menu():
     render('ui_icon_menu')
 
 
+# 구슬 테두리·스킬 고리·칸 액자·아래 띠는 유저가 AI로 만든 그림으로 바뀜 (art_src/ui → tools/blender/cutout.py).
+# 아래 orb_frame·ring·bar·square_button 은 예전 Blender 판 (덮어쓰지 않게 목록에서 뺌)
 JOBS = {
     'ui_panel': panel,
     'ui_btn': lambda: button('ui_btn'),
     'ui_btn_main': lambda: button('ui_btn_main', main=True),
-    'ui_slot': cell,
-    'ui_orb_frame': orb_frame,
+    'ui_cell': cell,
     'ui_orb_hp': lambda: orb_fill('ui_orb_hp', (0.55, 0.02, 0.01), 0.35),
     'ui_orb_mp': lambda: orb_fill('ui_orb_mp', (0.03, 0.1, 0.6), 0.35),
-    'ui_ring': ring,
-    'ui_bar': bar,
-    'ui_btn_sq': square_button,
     'ui_icon_bag': icon_bag,
     'ui_icon_stats': icon_stats,
     'ui_icon_skills': icon_skills,

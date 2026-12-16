@@ -231,8 +231,8 @@ export class UIScene extends Phaser.Scene {
     this.minimapRect.setTo(x, y, mw, mh);
     if (this.mapFrame) {
       // 돌 테두리: 9조각을 절반 크기로 (모서리 해골이 너무 커지지 않게)
-      const k = 0.5;
-      const pad = 9;
+      const k = 0.4;
+      const pad = 12;
       this.mapFrame.setPosition(x + mw / 2, y + mh / 2).setSize((mw + pad * 2) / k, (mh + pad * 2) / k).setScale(k).setVisible(true);
     }
   }
@@ -285,9 +285,9 @@ export class UIScene extends Phaser.Scene {
     // 바로가기: 메뉴 버튼 아래로 세로 줄
     this.quick.forEach((q, i) => {
       q.x = this.menuBtn.x;
-      q.y = this.menuBtn.y + 78 * (i + 1);
+      q.y = this.menuBtn.y + 88 * (i + 1);
       q.icon?.setPosition(q.x, q.y).setDisplaySize(q.r * 1.5, q.r * 1.5);
-      q.label.setPosition(q.x, q.y + q.r + 9);
+      q.label.setPosition(q.x, q.y + q.r * 1.2 + 8);
     });
     this.layoutUiArt();
     this.fpsText.setPosition(SIDE_PAD, H - 18);
@@ -811,9 +811,9 @@ export class UIScene extends Phaser.Scene {
     }
     if (has('ui_icon_menu')) this.menuIcon = this.add.image(0, 0, 'ui_icon_menu').setDepth(1.2);
     // 바로가기·메뉴: 네모 돌판 (스킬 버튼만 둥근 고리)
-    if (has('ui_btn_sq')) {
-      this.menuTablet = this.add.image(0, 0, 'ui_btn_sq').setDepth(1.1);
-      for (const q of this.quick) this.tablets.set(q, this.add.image(0, 0, 'ui_btn_sq').setDepth(1.1));
+    if (has('ui_slot')) {
+      this.menuTablet = this.add.image(0, 0, 'ui_slot').setDepth(1.3);
+      for (const q of this.quick) this.tablets.set(q, this.add.image(0, 0, 'ui_slot').setDepth(1.3));
     }
     if (has('ui_ring')) {
       for (const b of this.buttons) this.rings.set(b, this.add.image(0, 0, 'ui_ring').setDepth(1.5));
@@ -823,10 +823,10 @@ export class UIScene extends Phaser.Scene {
       }
     }
     // 아래 띠: HP 구슬 · 벨트 · MP 구슬을 한 덩어리로 (양 끝 조각은 늘리지 않음)
-    if (has('ui_bar')) this.barImg = this.add.nineslice(0, 0, 'ui_bar', undefined, 1024, UI_ART.barH, UI_ART.barCap, UI_ART.barCap, 0, 0).setDepth(0.3);
-    if (has('ui_panel')) {
-      const P = UI_ART.panelSlice;
-      this.mapFrame = this.add.nineslice(0, 0, 'ui_panel', undefined, 256, 256, P, P, P, P).setDepth(6.5).setVisible(false);
+    if (has('ui_bar')) this.barImg = this.add.nineslice(0, 0, 'ui_bar', undefined, 1400, UI_ART.barH, UI_ART.barCap, UI_ART.barCap, 0, 0).setDepth(-2);
+    if (has('ui_slot')) {
+      const P = Math.round(this.textures.get('ui_slot').getSourceImage().width / 5);
+      this.mapFrame = this.add.nineslice(0, 0, 'ui_slot', undefined, 384, 384, P, P, P, P).setDepth(6.5).setVisible(false);
     }
     if (has('ui_slot')) for (let i = 0; i < this.belt.length; i++) this.slotImgs.push(this.add.image(0, 0, 'ui_slot').setDepth(0.9));
   }
@@ -845,20 +845,28 @@ export class UIScene extends Phaser.Scene {
     // 메뉴 버튼은 배치할 때마다 새 객체라 고리를 따로 둔다
     this.menuRing?.setPosition(this.menuBtn.x, this.menuBtn.y).setDisplaySize((this.menuBtn.r + 3) * A.ringDiv, (this.menuBtn.r + 3) * A.ringDiv);
     this.menuIcon?.setPosition(this.menuBtn.x, this.menuBtn.y).setDisplaySize(this.menuBtn.r * 1.5, this.menuBtn.r * 1.5);
-    const tab = (this.menuBtn.r + 4) * 2;
+    // 액자 구멍 = 버튼 지름 → 아이콘이 구멍 안에 들어가게
+    const tab = this.menuBtn.r * 1.4 * UI_ART.slotFrame;
     this.menuTablet?.setPosition(this.menuBtn.x, this.menuBtn.y).setDisplaySize(tab, tab);
-    for (const q of this.quick) this.tablets.get(q)?.setPosition(q.x, q.y).setDisplaySize((q.r + 4) * 2, (q.r + 4) * 2);
+    this.menuIcon?.setDisplaySize(this.menuBtn.r * 1.3, this.menuBtn.r * 1.3);
+    for (const q of this.quick) {
+      const s = q.r * 1.4 * UI_ART.slotFrame;
+      this.tablets.get(q)?.setPosition(q.x, q.y).setDisplaySize(s, s);
+      q.icon?.setDisplaySize(q.r * 1.3, q.r * 1.3);
+    }
     if (this.barImg) {
       // 띠 높이를 화면 크기에 맞추고, 양 끝이 구슬 밑으로 들어가게
-      const h = 104;
+      const h = 96;
       const k = h / UI_ART.barH;
-      const w = this.mpOrb.x - this.hpOrb.x + 40;
+      const w = this.mpOrb.x - this.hpOrb.x - ORB_RADIUS * 0.9;
       this.barImg.setPosition((this.hpOrb.x + this.mpOrb.x) / 2, this.belt[0].y + 4).setSize(w / k, UI_ART.barH).setScale(k);
     }
     for (const q of this.quick) this.rings.get(q)?.setPosition(q.x, q.y).setDisplaySize((q.r + 3) * A.ringDiv, (q.r + 3) * A.ringDiv);
+    const gapX = this.belt.length > 1 ? this.belt[1].x - this.belt[0].x : 96;
+    const slotSize = Math.min(92, gapX - 2);
     this.slotImgs.forEach((s, i) => {
       const b = this.belt[i];
-      if (b) s.setPosition(b.x, b.y).setDisplaySize(64 * A.slotDiv, 64 * A.slotDiv);
+      if (b) s.setPosition(b.x, b.y).setDisplaySize(slotSize, slotSize);
     });
   }
 
