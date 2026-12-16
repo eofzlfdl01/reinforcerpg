@@ -49,7 +49,8 @@ if PORTRAIT:
     FRAME_W, FRAME_H, FOOT, PXU, CAM_TILT = 200, 240, 24, 82, 78
 PORTRAIT_ANIMS = ('idle', 'attack')
 # 초상화는 차렷에 가까운 편한 서기 (유저: 정면 차렷), 도끼는 오른손에만 늘어뜨려 쥠
-PORTRAIT_OVERRIDE = {'idle': dict(act='Idle_Loop', ik=False, rest=True)}
+# 장 수를 늘려 부드럽게 (유저: 선택창·상태창 캐릭터는 12~16장). 서기는 한 바퀴 도는 동작이라 처음으로 이어짐
+PORTRAIT_OVERRIDE = {'idle': dict(act='Idle_Loop', ik=False, rest=True, n=16), 'attack': dict(n=12)}
 
 # 직업별 모습·무기·동작
 #   anims: name = 게임에서 부르는 이름, act = 동작 묶음 안 이름, n = 장 수, span = 동작의 일부만 (0~1), ik = 양손 IK 쓸지

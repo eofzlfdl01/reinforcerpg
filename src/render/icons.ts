@@ -824,7 +824,7 @@ function glowLayers(layer: GlowLayer | null, kind: 'arm' | 'wpn'): string {
 export function portraitHtml(eq: Record<string, Item | null>, cls: ClassId, extraClass = ''): string {
   // 사람 모델 초상화: 숨쉬는 장면들을 CSS 로 넘김 (예전 코드 그림 모양의 강화 빛 층은 안 씀)
   const hero = heroPortrait?.(cls, heroTier(eq));
-  if (hero) return `<div class="pwrap hero ${extraClass}"><div class="hstrip" style="background-image:url(${hero.strip});--n:${hero.frames};animation-timing-function:steps(${hero.frames}, jump-none)"></div></div>`;
+  if (hero) return `<div class="pwrap hero ${extraClass}"><div class="hstrip" style="background-image:url(${hero.strip});--n:${hero.frames};aspect-ratio:${hero.aspect.toFixed(3)};animation-duration:${hero.sec}s;animation-timing-function:steps(${hero.frames}, jump-none)"></div></div>`;
   return `<div class="pwrap ${extraClass}"><img class="pbase" src="${portraitUrl(eq, cls)}" alt="">${glowLayers(armorGlow(eq, cls), 'arm') + glowLayers(weaponGlow(eq, cls), 'wpn')}</div>`;
 }
 
@@ -832,7 +832,7 @@ export function portraitHtml(eq: Record<string, Item | null>, cls: ClassId, extr
  * 사람 모델 초상화 (data/art.ts HERO_SHEETS 가 있는 직업): 게임이 그림을 다 읽은 뒤 연결한다 (BootScene).
  * (직업, 무기 단계) → 그림 주소, 없으면 null 이면 예전 코드 그림
  */
-type HeroPortrait = { still: string; strip: string; frames: number };
+type HeroPortrait = { still: string; strip: string; frames: number; sec: number; aspect: number };
 let heroPortrait: ((cls: ClassId, tier: number) => HeroPortrait | null) | null = null;
 export function setHeroPortrait(fn: (cls: ClassId, tier: number) => HeroPortrait | null): void {
   heroPortrait = fn;

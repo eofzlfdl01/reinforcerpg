@@ -162,13 +162,14 @@ export const MENU_CSS = `
 
 /* 가방: 캐릭터 + 장비 칸 | 가방 */
 .overlay .bag { display: grid; grid-template-columns: auto auto; gap: 18px; height: 100%; justify-content: center; }
-.overlay .doll { display: grid; grid-template-columns: var(--cell) minmax(120px, 30vh) var(--cell); grid-template-rows: repeat(5, var(--cell)); gap: 6px 8px; align-items: center; }
+.overlay .doll { display: grid; grid-template-columns: var(--cell) minmax(120px, 1fr) var(--cell); grid-template-rows: repeat(5, var(--cell)); gap: 6px 8px; align-items: center; }
 .overlay .doll .portrait { grid-column: 2; grid-row: 1 / span 5; width: 100%; height: 100%; min-height: 0; }
 /* 초상화 + 강화 반짝임 층 (모든 층이 같은 크기·같은 맞춤이라 겹쳐진다) */
 .pwrap { position: relative; overflow: hidden; }
 .pwrap > img, .pwrap > .psheen { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.pwrap > .hstrip { position: absolute; inset: 0; background-repeat: no-repeat; background-size: calc(var(--n) * 100%) auto; animation: hbreath 2.2s linear infinite; }
-@keyframes hbreath { from { background-position: 0% 100%; } to { background-position: 100% 100%; } }
+/* 숨쉬기 장면 띠: 칸 높이에 맞춘 그림을 가운데 아래에 (가로세로 비율·장 수·시간·넘김은 그림마다 style 로) */
+.pwrap > .hstrip { position: absolute; bottom: 0; left: 50%; height: 100%; aspect-ratio: 3 / 4; transform: translateX(-50%); background-repeat: no-repeat; background-size: calc(var(--n) * 100%) 100%; animation: hbreath 2.5s linear infinite; }
+@keyframes hbreath { from { background-position: 0% 0; } to { background-position: 100% 0; } }
 .pwrap > .pglow { mix-blend-mode: screen; opacity: 0.25; animation: pglow 2s ease-in-out infinite; }
 .pwrap > .pglow.arm { animation-name: pglowArm; }
 .pwrap > .pglow.wpn { animation-name: pglowWpn; }
@@ -310,7 +311,7 @@ export const MENU_CSS = `
 .overlay .bag, .overlay .stats, .overlay .skills, .overlay .shop {
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; height: 100%; justify-content: stretch; overflow: hidden;
 }
-.overlay .bag > .col, .overlay .stats > .col, .overlay .skills > *, .overlay .shop > .col { height: 100%; overflow-y: auto; padding: 4px 6px 4px 8px; width: auto; }
+.overlay .bag > .col, .overlay .stats > .col, .overlay .skills > *, .overlay .shop > .col { height: 100%; overflow-y: auto; padding: 4px 8px; width: auto; }
 .overlay .smith { width: auto; }
 .overlay .col.single, .overlay .wplist { max-width: 760px; margin: 0 auto; height: 100%; padding: 4px 10px; }
 .overlay .invgrid { grid-template-columns: repeat(6, var(--cell)); max-height: none; overflow: visible; }

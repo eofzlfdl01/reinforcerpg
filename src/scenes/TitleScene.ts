@@ -37,7 +37,6 @@ const CAMP = {
   /** 모닥불 그림이 차지하는 곳 (가운데에서 좌우 폭 반, 아래 끝) — 고르기 창이 불을 가리지 않게 */
   fireHalfW: 0.07,
   fireBottom: 0.71,
-  idleFps: 5,
   attackTime: 0.8,
 };
 
@@ -275,10 +274,9 @@ export class TitleScene extends Phaser.Scene {
         if (k >= 1) f.attackT = -1;
         name = `attack_p_${Math.min(P.attack - 1, Math.floor(k * P.attack))}`;
       } else {
-        // 숨쉬기: 서 있는 장면을 천천히 앞뒤로
+        // 숨쉬기: 서기 동작을 한 바퀴씩 이어서
         const n = P.idle;
-        const i = Math.floor((this.t + f.phase) * CAMP.idleFps) % (n * 2 - 2);
-        name = `idle_p_${i < n ? i : n * 2 - 2 - i}`;
+        name = `idle_p_${Math.floor(((this.t + f.phase) / P.idleSec) * n) % n}`;
       }
       (f.body as Phaser.GameObjects.Sprite).setFrame(name);
       f.wpn?.setFrame(name);
