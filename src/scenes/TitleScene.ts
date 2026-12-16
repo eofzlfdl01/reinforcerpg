@@ -13,7 +13,7 @@ import { portraitHtml, portraitUrl } from '../render/icons';
 import { CHARACTER_SLOTS } from '../core/save';
 import { Game } from '../game/state';
 import type { Difficulty } from '../data/difficulty';
-import { esc, makeOverlay } from '../ui/common';
+import { makeOverlay } from '../ui/common';
 import { MENU_CSS } from '../ui/menuStyle';
 
 const CLASS_LIST: { id: ClassId; desc: string }[] = [
