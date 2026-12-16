@@ -330,7 +330,7 @@ export const SKILL_BALANCE = {
     /** A. 즉발·위치 지정·직선 스킬의 최소 동작 시간 (초). 공격 속도가 빠르면 줄어든다 */
     minCast: 0.45,
     /** C. 재사용 대기 (초) */
-    cooldown: { thunderStorm: 1.6, boneStorm: 1.6, divineWrath: 1.6, blizzard: 1.5, arrowRain: 1.2, earthquake: 1.5, fireWall: 1.2, judgmentHammer: 1.0 } as Partial<Record<LearnableSkillId, number>>,
+    cooldown: { meteor: 1.5, thunderStorm: 1.6, boneStorm: 1.6, divineWrath: 1.6, blizzard: 1.5, arrowRain: 1.2, earthquake: 1.5, fireWall: 1.2, judgmentHammer: 1.0 } as Partial<Record<LearnableSkillId, number>>,
     /** B. 같은 종류 바닥 장판 동시 최대 수 (넘으면 가장 오래된 것이 사라짐) */
     zoneMax: { blizzard: 2, fire: 2, arrows: 2, burn: 4 } as Record<string, number>,
     /** D. 폭풍(번개·뼈)이 한 몹에게 떨어지는 최대 비율 (나머지는 다른 몹이나 빈 땅) */
@@ -342,7 +342,7 @@ export const SKILL_BALANCE = {
    */
   spellWeapon: { pct: { mage: 1.94, necromancer: 1.94, paladin: 1.8, archer: 1.58, berserker: 1.8 } as Record<string, number>, lvBase: 0.7, lvPer: 0.033 },
   /** 직업별·스킬별 추가 피해 배율 (잘 안 쓰이던 스킬 살리기, 광전사 하향) */
-  damageMul: { meteor: 1.3, whirlwind: 0.9, frostBolt: 1.3, iceShard: 1.3, fireWall: 1.3, divineWrath: 1.4, thunderStorm: 1.4, trap: 2, pierceShot: 1.2, warRoar: 1.3, arrowRain: 0.75, justiceStrike: 1.25 } as Partial<Record<LearnableSkillId, number>>,
+  damageMul: { whirlwind: 0.9, frostBolt: 1.3, iceShard: 1.3, fireWall: 1.3, divineWrath: 1.4, thunderStorm: 1.4, trap: 2, pierceShot: 1.2, warRoar: 1.3, arrowRain: 0.75, justiceStrike: 1.25 } as Partial<Record<LearnableSkillId, number>>,
   /** 광역기가 준보스·보스·정예 대장에게 주는 피해 배율 (유저 결정: 일반 몹은 그대로, 보스 잡는 시간만 줄이게) */
   aoeBossMul: 1.4,
   aoeSkills: ['whirlwind', 'warRoar', 'leapSlam', 'earthquake', 'shieldCharge', 'holyFireAura', 'judgmentHammer', 'divineWrath', 'fireball', 'fireWall', 'meteor', 'blizzard', 'chainLightning', 'thunderStorm', 'multishot', 'pierceShot', 'arrowRain', 'explosiveArrow', 'trap', 'corpseExplosion'] as LearnableSkillId[],

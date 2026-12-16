@@ -116,9 +116,10 @@ const BASE_LANDMARKS: Landmark[] = [
   { id: 'sb2', fx: 0.4, fy: 0.4, radius: 6 },
   // 3구역
   { id: 'waypoint2', fx: 0.35, fy: 0.35, radius: 5 },
-  { id: 'z3a', fx: 0.3, fy: 0.2, radius: 11 },
-  { id: 'z3b', fx: 0.2, fy: 0.3, radius: 11 },
-  { id: 'sb3', fx: 0.17, fy: 0.17, radius: 6 },
+  { id: 'z3a', fx: 0.31, fy: 0.19, radius: 11 },
+  { id: 'z3b', fx: 0.19, fy: 0.31, radius: 11 },
+  // 3구역 준보스는 제단과 떨어뜨린다 (유저: 보스끼리 겹침) — 예전 0.17 → 제단까지 약 37칸
+  { id: 'sb3', fx: 0.25, fy: 0.25, radius: 6 },
   // 보스 제단 웨이포인트 (유저 요청): 3구역 준보스를 지나 제단 옆
   { id: 'waypoint3', fx: 0.1, fy: 0.145, radius: 4 },
   { id: 'altar', fx: 0.12, fy: 0.12, radius: 9 },
@@ -318,7 +319,7 @@ AREAS.rift = {
   id: 'rift', kind: 'field', act: 5, name: '균열', subtitle: '뒤틀린 차원', theme: 'rift',
   town: 'act5Town', next: null,
   map: {
-    ...fieldMap(7777, false, 150),
+    ...fieldMap(7777, false, 110), // 유저: 균열 맵을 조금 줄이고 몹을 많이 (예전 150)
     band: 0,
     chokes: [],
     landmarks: [
@@ -329,18 +330,19 @@ AREAS.rift = {
       { id: 'c', fx: 0.2, fy: 0.2, radius: 12 },
     ],
     routes: [['gate', 'waypoint', 'c'], ['waypoint', 'a', 'c'], ['waypoint', 'b', 'c'], ['gate', 'a'], ['gate', 'b']],
-    clearingCount: 30,
-    clearingRadius: { min: 9, max: 13 },
+    clearingCount: 22,
+    clearingRadius: { min: 8, max: 11 },
   },
   spawn: {
-    pointCount: 120,
+    // 맵은 줄이고 무리는 크게: 몹 밀도 약 1.8배. 전부 잡으면 균열의 군주 (data/spawn.ts RIFT)
+    pointCount: 90,
     maxMonsters: 0,
     packWeights: { fleshMass: 2, eyeStalk: 2, imp: 4, hellGhoul: 3, demon: 1, flamePriest: 2, burningCorpse: 1 },
-    packMul: 2,
+    packMul: 2.5,
     /** 균열은 다시 생기지 않는다 (처음에 많이) */
     respawnMul: 1e9,
   },
-  // 균열의 군주: 가장 먼 곳에 미리 서 있다. 가까이 가지 않으면 싸우지 않아도 된다
+  // 균열의 군주: 처음엔 없다. 모든 무리를 잡으면 플레이어 앞에 나타난다 (WorldScene.updateRift)
   subbosses: [{ id: 'riftLord', landmark: 'c' }],
   boss: null,
   subbossRespawn: { min: 1e9, max: 1e9 },

@@ -27,6 +27,9 @@ BODY = os.path.join(BASE, 'Base Characters', 'Godot - UE', 'Superhero_{g}_FullBo
 HAIR = os.path.join(BASE, 'Hairstyles', 'Rigged to Head Bone', 'glTF (Godot -Unreal)', '{h}.gltf')
 OUTFIT = os.path.join(Q, 'outfits', 'Modular Character Outfits - Fantasy[Standard]', 'Exports', 'glTF (Godot-Unreal)', 'Outfits', '{g}_{o}.gltf')
 
+# 돌릴 각도: 화면 오른쪽 아래를 보게 (게임 코드는 NPC 그림이 오른쪽을 본다고 가정. -90 = 등, 90 = 정면, 180 = 오른쪽 옆)
+NPC_TURN = 105
+
 # 모델은 -Y 를 본다 (돌리기 전)
 FRONT = Vector((0, -1, 0))
 
@@ -295,7 +298,8 @@ def render_all():
         relax_pose(arm, d.get('spread', 72))
         add_props(arm, d)
         # 모델은 -Y 를 본다 → 우리 몹처럼 카메라 쪽(살짝 오른쪽)을 보게
-        arm.rotation_euler.z += C.FACE + math.radians(90)
+        arm.rotation_mode = "XYZ"  # glTF 는 쿼터니언이라 그냥 두면 각도가 안 먹음
+        arm.rotation_euler.z += C.FACE + math.radians(NPC_TURN)
         bpy.context.view_layer.update()
         C.fit_camera(44, 70, 0.92)
         style.render_to(os.path.join(OUT, f'{key}.png'), final_scale=0.5)

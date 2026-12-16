@@ -77,6 +77,11 @@ export class Spawner {
     });
   }
 
+  /** 아직 전멸시키지 않은 무리 자리 (균열: 다 잡으면 보스) */
+  remaining(): Vec2[] {
+    return this.points.filter((pt) => pt.respawnAt === null).map((pt) => pt.pos);
+  }
+
   get pointCount(): number {
     return this.points.length;
   }

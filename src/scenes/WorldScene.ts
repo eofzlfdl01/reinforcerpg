@@ -3,6 +3,7 @@
 
 import Phaser from 'phaser';
 import { BLENDER_PREFIX } from '../data/art';
+import { RIFT } from '../data/spawn';
 import { MinionManager, type Minion } from '../entities/Minions';
 import { MINIONS, type MinionKind } from '../data/minions';
 import { armorLookOf } from '../data/armorLooks';
@@ -148,6 +149,10 @@ export class WorldScene extends Phaser.Scene {
   private hitstopT = 0;
   private elapsed = 0;
   private spawnCheckT = 0;
+  /** 균열: 남은 무리 수 (알림용), 군주를 불렀는지, 잡았는지 */
+  private riftLeft = -1;
+  private riftBossCalled = false;
+  private riftBossDone = false;
   private sleepCheckT = 0;
   private whirlAngle = 0;
   private noManaT = 0;
@@ -314,7 +319,10 @@ export class WorldScene extends Phaser.Scene {
         // 준보스: 자기 구역 몹 레벨 + 1
         const slot: SubbossSlot = { id: sb.id, pos: sbPos[i], level: (area.rift ? this.levelRange().max : this.zoneLevel(sbPos[i])) + 1, monster: null, respawnAt: null };
         this.subbosses.push(slot);
-        if (snap?.subbosses[i]?.dead) slot.respawnAt = Number.POSITIVE_INFINITY;
+        if (snap?.subbosses[i]?.dead) {
+          slot.respawnAt = Number.POSITIVE_INFINITY;
+          if (area.rift) this.riftBossDone = true;
+        } else if (area.rift) slot.respawnAt = Number.POSITIVE_INFINITY; // 균열의 군주는 몹을 다 잡으면 나타난다 (유저 결정)
         else this.spawnSubboss(slot);
       }
       for (let i = 0; i < (Settings.quality === 'low' ? 0 : FOG.count); i++) {
@@ -1813,6 +1821,7 @@ export class WorldScene extends Phaser.Scene {
     }
     // 균열의 군주: 최고 보상
     if (m.data.id === 'riftLord') {
+      this.riftBossDone = true;
       for (let i = 0; i < 2; i++) drops.push({ kind: 'item', item: generateItem(m.level, 'unique', this.rng) });
       drops.push({ kind: 'item', item: generateItem(m.level, 'set', this.rng) });
       for (let i = 0; i < 3; i++) drops.push({ kind: 'protect', count: 1 });
@@ -2464,7 +2473,7 @@ export class WorldScene extends Phaser.Scene {
       area: this.areaId,
       difficulty: this.character.difficulty,
       points: this.spawner.snapshot((i) => counts[i], (i) => kind[i]),
-      subbosses: this.subbosses.map((s) => ({ pos: s.pos, dead: !s.monster?.alive })),
+      subbosses: this.subbosses.map((s) => ({ pos: s.pos, dead: this.area.kind === 'field' && this.area.rift ? this.riftBossDone : !s.monster?.alive })),
     };
   }
 
@@ -2525,7 +2534,12 @@ export class WorldScene extends Phaser.Scene {
       out.push({ x: it.x, y: it.y, kind });
     }
     // 살아있는 준보스는 미니맵에 안 보인다 (찾는 재미, 유저 결정). 잡은 자리만 표시
-    for (const s of this.subbosses) if (!s.monster?.alive) out.push({ x: s.pos.x, y: s.pos.y, kind: 'subbossDead' });
+    if (this.area.kind === 'field' && this.area.rift) {
+      // 균열: 남은 무리가 몇 안 되면 미니맵에 자리를 보여준다 (넓은 맵에서 마지막 몇 무리 찾느라 헤매지 않게)
+      const left = this.spawner?.remaining() ?? [];
+      if (left.length <= RIFT.showPacksAt) for (const q of left) out.push({ x: q.x, y: q.y, kind: 'pack' });
+      for (const s of this.subbosses) if (s.monster?.alive) out.push({ x: s.monster.x, y: s.monster.y, kind: 'boss' });
+    } else for (const s of this.subbosses) if (!s.monster?.alive) out.push({ x: s.pos.x, y: s.pos.y, kind: 'subbossDead' });
     if (this.boss?.alive) out.push({ x: this.boss.x, y: this.boss.y, kind: 'boss' });
     out.push({ x: this.player.x, y: this.player.y, kind: 'player' });
     return out;
@@ -2762,6 +2776,7 @@ export class WorldScene extends Phaser.Scene {
         for (const m of this.monsters) if (m.alive && gone.has(m.pointIndex)) m.release();
       }
       for (const req of res.spawn) this.spawnPack(req.pointIndex, req.monsterId, req.positions);
+      if (this.area.kind === 'field' && this.area.rift) this.updateRift();
       // 준보스 리젠 (필드는 없음: subbossRespawn이 사실상 무한)
       for (const s of this.subbosses) {
         if (s.monster || s.respawnAt === null || this.elapsed < s.respawnAt) continue;
@@ -2769,6 +2784,49 @@ export class WorldScene extends Phaser.Scene {
         this.spawnSubboss(s);
       }
     }
+  }
+
+  /** 균열: 무리를 다 잡으면 균열의 군주가 차원을 찢고 나타난다 */
+  private updateRift(): void {
+    if (!this.spawner || this.riftBossCalled || this.riftBossDone) return;
+    const left = this.spawner.remaining().length;
+    const total = this.spawner.pointCount;
+    if (left !== this.riftLeft) {
+      const was = this.riftLeft;
+      this.riftLeft = left;
+      if (was >= 0 && left > 0 && RIFT.notifyLeft.some((k) => (k < 1 ? left === Math.ceil(total * k) : left === k))) this.toast(`균열: 남은 무리 ${left}`, '#d080ff');
+    }
+    if (left > 0) return;
+    // 무리에서 나온 몹이 아직 살아 있으면 기다린다 (소환된 몹은 제외)
+    if (this.monsters.some((m) => m.alive && m.pointIndex >= 0)) return;
+    const slot = this.subbosses.find((s) => s.id === 'riftLord');
+    if (!slot) return;
+    this.riftBossCalled = true;
+    // 플레이어 앞 몇 칸, 걸을 수 있는 곳
+    const p = this.player;
+    for (let t = 0; t < 24; t++) {
+      const a = (t / 24) * Math.PI * 2;
+      const q = { x: p.x + Math.cos(a) * RIFT.bossDist, y: p.y + Math.sin(a) * RIFT.bossDist };
+      if (isWalkable(this.map, q.x, q.y)) {
+        slot.pos = q;
+        break;
+      }
+    }
+    const { sx, sy } = { sx: isoX(slot.pos.x, slot.pos.y), sy: isoY(slot.pos.x, slot.pos.y) };
+    sfx.bossRoar();
+    this.cameras.main.flash(500, 120, 40, 160);
+    this.cameras.main.shake(900, 0.012);
+    this.effects.shockwave(sx, sy, 4, 0x8040ff, 0.8);
+    this.time.delayedCall(250, () => this.effects.shockwave(sx, sy, 6, 0x400060, 1.0));
+    this.toast('균열이 고요해졌다… 균열의 군주가 차원을 찢고 나타난다!', '#e0a0ff');
+    this.time.delayedCall(RIFT.bossDelay * 1000, () => {
+      if (!this.player.alive) {
+        this.riftBossCalled = false;
+        return;
+      }
+      this.spawnSubboss(slot);
+      slot.monster?.alert();
+    });
   }
 
   private onHazardHit(dmg: number, el: Element): void {

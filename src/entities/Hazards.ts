@@ -28,6 +28,29 @@ interface Telegraph {
   warn: number;
   color: number;
   onFire: () => void;
+  /** 금 모양 (원마다 갈래별 꺾인 점들, 0~1 비율) */
+  cracks: { a: number; pts: { r: number; o: number }[] }[][];
+}
+
+/** 색을 어둡게 (0~1 배) */
+function dim(color: number, k: number): number {
+  const r = Math.round(((color >> 16) & 255) * k);
+  const g = Math.round(((color >> 8) & 255) * k);
+  const b = Math.round((color & 255) * k);
+  return (r << 16) | (g << 8) | b;
+}
+
+/** 바닥 금: 가운데에서 바깥으로 꺾이며 뻗는 갈래 */
+function makeCracks(): { a: number; pts: { r: number; o: number }[] }[] {
+  const n = 6 + Math.floor(Math.random() * 3);
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + (Math.random() - 0.5) * 0.6;
+    const pts = [];
+    for (let k = 1; k <= 4; k++) pts.push({ r: k / 4, o: (Math.random() - 0.5) * 0.35 });
+    out.push({ a, pts });
+  }
+  return out;
 }
 
 interface Pool {
@@ -61,8 +84,9 @@ export class Hazards {
   shoot(x: number, y: number, dir: Vec2, kind: ProjectileKind, speed: number, damage: number, element: Element): void {
     const def = PROJECTILES[kind];
     const img = this.pool.pop() ?? this.scene.add.image(0, 0, def.texture);
-    img.setTexture(def.texture).setVisible(true).setBlendMode(def.glow ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL);
-    if (def.glow) img.setTint(def.glow);
+    // 유저: 형광 구슬이 분위기와 안 맞음 → 일반 섞기 + 어두운 색 (빛은 약하게)
+    img.setTexture(def.texture).setVisible(true).setBlendMode(Phaser.BlendModes.NORMAL);
+    if (def.glow) img.setTint(dim(def.glow, 0.55));
     else img.clearTint();
     const sd = { x: (dir.x - dir.y), y: (dir.x + dir.y) / 2 };
     img.setRotation(Math.atan2(sd.y, sd.x));
@@ -71,7 +95,7 @@ export class Hazards {
 
   /** 바닥 경고 영역: warn초 동안 차오른 뒤 onFire 호출 */
   telegraph(circles: { x: number; y: number; r: number }[], warn: number, onFire: () => void, color = 0xff3020): void {
-    this.telegraphs.push({ circles, t: 0, warn, color, onFire });
+    this.telegraphs.push({ circles, t: 0, warn, color, onFire, cracks: circles.map(() => makeCracks()) });
   }
 
   /** 아무 웅덩이 안의 무작위 점 (거품 연출용, 없으면 null) */
@@ -119,7 +143,7 @@ export class Hazards {
       const sx = isoX(p.x, p.y);
       const sy = isoY(p.x, p.y) - 30;
       p.img.setPosition(sx, sy).setDepth(isoY(p.x, p.y) + 2);
-      if (p.glow) lighting.addLight(sx, sy, 70, 0.6);
+      if (p.glow) lighting.addLight(sx, sy, 45, 0.22);
       if (dead) {
         p.img.setVisible(false);
         this.pool.push(p.img);
@@ -129,6 +153,17 @@ export class Hazards {
 
     const g = this.gfx;
     g.clear();
+
+    // 투사체 꼬리: 어두운 연기
+    for (const p of this.projectiles) {
+      if (!p.glow) continue;
+      const sp = Math.hypot(p.vx, p.vy) || 1;
+      for (let k = 1; k <= 3; k++) {
+        const bx = p.x - (p.vx / sp) * 0.35 * k;
+        const by = p.y - (p.vy / sp) * 0.35 * k;
+        g.fillStyle(0x0a0608, 0.35 - k * 0.08).fillCircle(isoX(bx, by), isoY(bx, by) - 30, 9 - k * 1.5);
+      }
+    }
 
     // 독 웅덩이
     for (let i = this.pools.length - 1; i >= 0; i--) {
@@ -142,27 +177,42 @@ export class Hazards {
       const w = p.r * ISO_UNIT;
       const sx = isoX(p.x, p.y);
       const sy = isoY(p.x, p.y);
-      g.fillStyle(0x50c030, 0.28 * fade).fillEllipse(sx, sy, w * 2, w);
-      g.fillStyle(0x90ff50, 0.18 * fade * (0.7 + Math.sin(this.time * 6 + i) * 0.3)).fillEllipse(sx, sy, w * 1.4, w * 0.7);
-      lighting.addLight(sx, sy, w * 1.2, 0.35 * fade);
+      g.fillStyle(0x1a2410, 0.5 * fade).fillEllipse(sx, sy, w * 2, w);
+      g.fillStyle(0x4a6a28, 0.16 * fade * (0.7 + Math.sin(this.time * 4 + i) * 0.3)).fillEllipse(sx, sy, w * 1.3, w * 0.65);
+      lighting.addLight(sx, sy, w, 0.12 * fade);
       if (target.alive && !target.invulnerable && (target.x - p.x) ** 2 + (target.y - p.y) ** 2 < p.r * p.r) {
         onHit(p.dps * dt, p.element);
       }
     }
 
-    // 경고 영역 (바닥이 붉게 차오름)
+    // 경고 영역 (유저: 밝은 원은 분위기와 안 맞음) → 땅이 어둡게 그늘지고 금이 퍼지다가, 터지기 직전 금 사이가 달아오름
     for (let i = this.telegraphs.length - 1; i >= 0; i--) {
       const tg = this.telegraphs[i];
       tg.t += dt;
       const k = Math.min(1, tg.t / tg.warn);
-      for (const c of tg.circles) {
+      const hot = Math.max(0, (k - 0.6) / 0.4); // 마지막 40% 동안 달아오름
+      const crack = dim(tg.color, 0.35 + 0.45 * hot);
+      tg.circles.forEach((c, ci) => {
         const w = c.r * ISO_UNIT;
         const sx = isoX(c.x, c.y);
         const sy = isoY(c.x, c.y);
-        g.lineStyle(2, tg.color, 0.8).strokeEllipse(sx, sy, w * 2, w);
-        g.fillStyle(tg.color, 0.12 + 0.2 * k).fillEllipse(sx, sy, w * 2 * k, w * k);
-        lighting.addLight(sx, sy, w, 0.4);
-      }
+        // 그늘: 바깥 테두리는 처음부터 희미하게, 안쪽 그늘은 점점 진하게
+        g.fillStyle(0x000000, 0.18 + 0.3 * k).fillEllipse(sx, sy, w * 2, w);
+        g.lineStyle(1.5, dim(tg.color, 0.4), 0.35 + 0.3 * k).strokeEllipse(sx, sy, w * 2, w);
+        // 금: 가운데에서 차오르는 만큼 뻗는다 (아이소라 세로는 절반)
+        g.lineStyle(2, crack, 0.55 + 0.4 * hot);
+        for (const br of tg.cracks[ci]) {
+          g.beginPath();
+          g.moveTo(sx, sy);
+          for (const pt of br.pts) {
+            if (pt.r > k + 0.001) break;
+            const a = br.a + pt.o;
+            g.lineTo(sx + Math.cos(a) * w * pt.r, sy + Math.sin(a) * w * 0.5 * pt.r);
+          }
+          g.strokePath();
+        }
+        if (hot > 0) lighting.addLight(sx, sy, w * 0.8, 0.25 * hot);
+      });
       if (tg.t >= tg.warn) {
         this.telegraphs.splice(i, 1);
         tg.onFire();

@@ -48,6 +48,7 @@ interface BeltSlot {
 
 const MARKER_STYLE: Record<MarkerKind, { color: number; r: number }> = {
   player: { color: 0xffffff, r: 3.5 },
+  pack: { color: 0xc04060, r: 3 },
   subboss: { color: 0xff3030, r: 4 },
   subbossDead: { color: 0x5a4a4a, r: 3 },
   altar: { color: 0x8a6a5a, r: 4 },

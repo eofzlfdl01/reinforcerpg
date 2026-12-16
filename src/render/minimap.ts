@@ -3,7 +3,7 @@
 import Phaser from 'phaser';
 import { TILE_GROUND, type FieldMap } from '../core/mapgen';
 
-export type MarkerKind = 'player' | 'subboss' | 'subbossDead' | 'altar' | 'altarActive' | 'boss' | 'waypoint' | 'gate' | 'exit' | 'portal' | 'npc';
+export type MarkerKind = 'player' | 'pack' | 'subboss' | 'subbossDead' | 'altar' | 'altarActive' | 'boss' | 'waypoint' | 'gate' | 'exit' | 'portal' | 'npc';
 
 export interface MapMarker {
   x: number;

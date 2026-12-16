@@ -9,7 +9,7 @@ export const COMBAT = {
    */
   armorK: 1,
   /** 마법은 몹 방어를 이만큼만 받는다 (0~1) */
-  magicDefenseWeight: 0.75,
+  magicDefenseWeight: 1, // 유저: 법사가 어려움 균열도 한두 방 → 마법도 물리처럼 방어를 다 받음 (예전 0.75)
   /** 강타(Crushing Blow): 방어력 무시 비율, 피해 배율 */
   crushingDefenseIgnore: 0.5,
   crushingDamageMul: 1.5,
