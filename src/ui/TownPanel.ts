@@ -337,7 +337,7 @@ export class TownPanel {
     const ready = ESSENCE_IDS.every((id) => (c.essences[id] ?? 0) > 0);
     return `<div class="wplist">
       <div class="h">보스의 정수 5종을 바치면 균열이 열린다</div>
-      <div class="dim">균열: 몹이 아주 많고 다시 생기지 않는다. 아이템·강화석 2배, 보호 주문서가 떨어진다. 몹 레벨 ${DIFFICULTY[c.difficulty].riftLevel}. 가장 깊은 곳에는 <b class="bad">균열의 군주</b>가 기다린다 (싸울지는 선택).</div>
+      <div class="dim">균열: 몹이 아주 많고 다시 생기지 않는다. 아이템·강화석 2배, 보호 주문서가 떨어진다. 몹 레벨 ${DIFFICULTY[c.difficulty].riftLevel}. 모든 무리를 쓰러뜨리면 <b class="bad">균열의 군주</b>가 나타난다.</div>
       ${rows}
       <div class="btns"><button class="main big" data-a="openRift" ${ready ? '' : 'disabled'}>정수를 바치고 균열 열기</button></div>
       ${ready ? '' : '<div class="bad small">각 액트 보스를 처치해 정수를 모으세요 (종류별 1개까지)</div>'}
