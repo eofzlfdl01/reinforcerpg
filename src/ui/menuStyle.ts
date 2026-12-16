@@ -1,6 +1,11 @@
 // 메뉴·상점·타이틀 화면 스타일
 // 다크 판타지 톤은 유지하되, 오래 봐도 눈이 덜 피곤하게: 글씨 크게, 대비 높게, 테두리·장식 줄이고, 여백 넉넉히.
 
+/** UI 그림 폴더 (public/art/ui) */
+const UI = import.meta.env.BASE_URL + 'art/ui/';
+/** 창 바탕: 거친 검은 돌 (이어 붙여도 이음새 없는 잡음 무늬) */
+const STONE = `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.11  0 0 0 0 0.1  0 0 0 0 0.09  0 0 0 0.6 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>"), linear-gradient(#151413, #0d0c0b)`;
+
 export const MENU_CSS = `
 .overlay {
   position: fixed; inset: 0; z-index: 5;
@@ -275,4 +280,93 @@ export const MENU_CSS = `
 #title .acts button.main { flex: 2; }
 #title .acts button.del { flex: 1; font-size: 13px; color: #a09080; }
 #title .diff button.on { border-color: #ff8060; color: #ffc0a0; background: #3a1410; }
+
+/* ═════════ 돌·뼈 테마 (유저 결정 "나": 검은 돌 + 뼈) ═════════
+   모든 창·버튼·칸이 같은 재료 (tools/blender/ui.py 의 ui_panel·ui_btn·ui_btn_main·ui_slot).
+   배치 규칙 (유저 결정): 왼쪽 = 상대 쪽 (상점·창고·화로·능력치·스킬 트리), 오른쪽 = 내 가방 — 어느 창이든 같은 자리·같은 크기. */
+.overlay {
+  background: radial-gradient(ellipse at 50% 40%, rgba(14,12,11,0.82), rgba(3,2,2,0.94));
+  color: #e2d9c6;
+  --line: #2e2a26;
+  --gold: #d9c9a3;
+  --dim: #968c7a;
+  --panel: #121110;
+  --bone: #cbbd9a;
+  --ember: #c0583a;
+  --cell: min(64px, 12.4vh, calc((50vw - 120px) / 6.4));
+}
+.overlay .stone, .overlay .bag > .col, .overlay .stats > .col, .overlay .skills > *, .overlay .shop > .col, .overlay .wplist, .overlay .col.single,
+.overlay .tt, .overlay .popup, .overlay .quest, .overlay .result, .overlay .bulk, .overlay .panel, .overlay .cmp > div, .overlay .cmp2 > div {
+  border: 18px solid transparent;
+  border-radius: 0;
+  border-image: url(${UI}ui_panel.png) 44 / 18px stretch;
+  background: ${STONE};
+  background-clip: padding-box;
+}
+.overlay .tt, .overlay .quest, .overlay .result, .overlay .bulk, .overlay .cmp > div, .overlay .cmp2 > div { border-width: 12px; border-image-width: 12px; }
+/* 두 칸 고정: 왼쪽·오른쪽 같은 너비, 위아래 꽉 */
+.overlay .bag, .overlay .stats, .overlay .skills, .overlay .shop {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; height: 100%; justify-content: stretch; overflow: hidden;
+}
+.overlay .bag > .col, .overlay .stats > .col, .overlay .skills > *, .overlay .shop > .col { height: 100%; overflow-y: auto; padding: 4px 6px 4px 8px; width: auto; }
+.overlay .smith { width: auto; }
+.overlay .col.single, .overlay .wplist { max-width: 760px; margin: 0 auto; height: 100%; padding: 4px 10px; }
+.overlay .invgrid { grid-template-columns: repeat(6, var(--cell)); max-height: none; overflow: visible; }
+.overlay .invgrid.g5 { grid-template-columns: repeat(6, var(--cell)); }
+/* 위 띠 */
+.overlay .top { border: 12px solid transparent; border-image: url(${UI}ui_panel.png) 44 / 12px stretch; background: ${STONE}; background-clip: padding-box; padding: 0 6px; margin-bottom: 4px; }
+.overlay .title, .overlay .h { color: var(--gold); letter-spacing: 1px; text-shadow: 0 1px 0 #000; }
+.overlay .h2 { color: var(--bone); }
+.overlay .gold { color: #e0b860; }
+/* 버튼: 돌판 / 주요 버튼·고른 탭 = 피가 밴 돌 */
+.overlay button {
+  border: 10px solid transparent; border-radius: 0;
+  border-image: url(${UI}ui_btn.png) 28 fill / 10px stretch;
+  background: none; color: #e6dcc6; padding: 2px 10px; text-shadow: 0 1px 1px #000;
+}
+.overlay button:active { filter: brightness(1.35); background: none; }
+.overlay button:disabled { filter: grayscale(0.8) brightness(0.55); color: #8a8070; background: none; border-color: transparent; }
+.overlay button.main, .overlay .tab.on { border-image-source: url(${UI}ui_btn_main.png); color: #fff0dc; background: none; border-color: transparent; }
+.overlay .tab { border-color: transparent; background: none; color: #b8ad98; }
+.overlay button.mini, .overlay .stabs button, .overlay .bulk .chip, .overlay .bulk > button { border-width: 7px; border-image-width: 7px; padding: 0 6px; }
+.overlay .bulk .chip.on { box-shadow: none; color: var(--gc); filter: brightness(1.2); }
+/* 아이템 칸: 움푹 들어간 돌 + 모서리 뼈 마디. 등급은 안쪽 빛깔로 */
+.overlay .cell { border: none; border-radius: 0; background: url(${UI}ui_slot.png) center / 100% 100% no-repeat, radial-gradient(#141210, #070605); }
+.overlay .cell.g-rare { box-shadow: inset 0 0 14px rgba(220,190,60,0.35); background-color: transparent; }
+.overlay .cell.g-unique { box-shadow: inset 0 0 14px rgba(230,130,40,0.45); }
+.overlay .cell.g-set { box-shadow: inset 0 0 14px rgba(60,200,90,0.4); }
+.overlay .cell.g-rare, .overlay .cell.g-unique, .overlay .cell.g-set { background: url(${UI}ui_slot.png) center / 100% 100% no-repeat, radial-gradient(#181512, #070605); }
+.overlay .cell.sel { outline: 2px solid var(--bone); outline-offset: -3px; }
+.overlay .goods { border-bottom-color: #26221e; }
+.overlay .statrow, .overlay .kv { border-bottom-color: #23201c; }
+/* 스킬 트리: 뼈 테 */
+.overlay .node { border-color: #3a342c; background: #0a0908; }
+.overlay .node.learned { border-color: var(--bone); }
+.overlay .node.can { border-color: var(--ember); box-shadow: 0 0 8px #a0402a; animation: none; }
+.overlay .link { background: #2a2622; }
+.overlay .link.on { background: var(--bone); box-shadow: none; }
+.overlay .node .lv { background: #0e0c0a; border-color: var(--bone); }
+.overlay .node .slotno, .overlay .node .pluscorner { background: var(--bone); color: #120c08; }
+.overlay .rowlabel.reached { color: var(--bone); }
+/* 팝업 */
+.overlay .popup-bg { background: rgba(0,0,0,0.65); }
+.overlay .popup { box-shadow: 0 8px 40px #000; }
+.overlay .popup-btns { border-top-color: #2a2622; }
+.overlay .tt-iconwrap, .overlay .forge { border-radius: 0; background: url(${UI}ui_slot.png) center / 100% 100% no-repeat, radial-gradient(#1a1410, #060505); }
+.overlay .forge { background: url(${UI}ui_slot.png) center / 100% 100% no-repeat, radial-gradient(#3a140a, #0a0605); }
+.overlay ::-webkit-scrollbar-thumb { background: #4a443c; }
+.overlay * { scrollbar-color: #4a443c transparent; }
+/* 타이틀 화면도 같은 돌 */
+#title { background: radial-gradient(#140c0a, #030202); }
+#title .slot, #title .cls { border: 16px solid transparent; border-radius: 0; border-image: url(${UI}ui_panel.png) 44 / 16px stretch; background: ${STONE}; background-clip: padding-box; }
+#title .cls.on { border-image-source: url(${UI}ui_panel.png); filter: brightness(1.25); }
+#title input { border-radius: 0; border-color: #4a443c; background: #0c0b0a; }
+/* 폰 가로 화면 (낮은 화면): 테두리·버튼을 얇게 해서 칸을 넓게 */
+@media (max-height: 440px) {
+  .overlay .top { border-width: 7px; border-image-width: 7px; }
+  .overlay button { min-height: 30px; border-width: 7px; border-image-width: 7px; padding: 0 8px; font-size: 14px; }
+  .overlay .tab { font-size: 14px; padding: 0 10px; }
+  .overlay .bag > .col, .overlay .stats > .col, .overlay .skills > *, .overlay .shop > .col, .overlay .wplist, .overlay .col.single, .overlay .popup { border-width: 11px; border-image-width: 11px; }
+  .overlay .body { padding-top: 2px; }
+}
 `;

@@ -189,7 +189,7 @@ export class Menu {
     else body = this.renderSettings();
     this.root.innerHTML = `
       <div class="top">${tabs}<span class="gold"><img src="${miscIconUrl('gold')}"> ${c.gold}</span><button class="close" data-a="close">닫기 ✕</button></div>
-      <div class="body">${body}${this.tab === 'bag' ? this.renderPopup() : ''}</div>`;
+      <div class="body">${body}${this.tab === 'bag' || this.tab === 'stats' ? this.renderPopup() : ''}</div>`;
   }
 
   // ───────── 가방 ─────────
@@ -204,19 +204,28 @@ export class Menu {
       ...DOLL_RIGHT.map((k, i) => slot(k, 3, i + 1)),
       portraitHtml(c.equipment, c.className, 'portrait'),
     ].join('');
-    const inv = c.inventory.map((it, i) => itemCell(it, 'inv', String(i), this.sel?.where === 'inv' && this.sel.index === i, '', it ? upgradeMark(c, it) : null)).join('');
-    const used = c.inventory.filter(Boolean).length;
-    const key = c.riftKeys?.[c.difficulty];
-    const keyDone = key ? key.filter((r) => r.have >= r.need).length : 0;
     return `
       <div class="bag">
         <div class="col">
+          <div class="h">${esc(c.name)} · Lv ${c.level} ${CLASSES[c.className].name}</div>
           <div class="doll">${doll}</div>
           <div class="quick">
             <span>체력 <b>${s.maxHp}</b></span><span>마나 <b>${s.maxMana}</b></span>
             <span>평균 피해 <b>${fmt(averageHit(s), 0)}</b></span><span>방어력 <b>${s.defense}</b></span>
           </div>
         </div>
+        ${this.bagPane()}
+      </div>`;
+  }
+
+  /** 오른쪽 칸: 내 가방 (가방·능력치 탭이 같은 자리에 똑같이) */
+  private bagPane(): string {
+    const c = this.c;
+    const inv = c.inventory.map((it, i) => itemCell(it, 'inv', String(i), this.sel?.where === 'inv' && this.sel.index === i, '', it ? upgradeMark(c, it) : null)).join('');
+    const used = c.inventory.filter(Boolean).length;
+    const key = c.riftKeys?.[c.difficulty];
+    const keyDone = key ? key.filter((r) => r.have >= r.need).length : 0;
+    return `
         <div class="col">
           <div class="h">가방 ${used}/${c.inventory.length}<span class="bagtools" style="margin-left:4px"><button class="mini ${this.loOpen ? 'main' : ''}" data-a="loToggle">장비 세트</button></span>${bagTools(this.bulk, '파괴')}</div>
           ${this.loOpen ? `<div class="bulk loadouts">${[0, 1].map((n) => `<span class="lo"><b>세트 ${n + 1}</b> <button class="mini ${c.loadouts?.[n] ? 'main' : ''}" data-a="loUse" data-v="${n}" ${c.loadouts?.[n] ? '' : 'disabled'}>착용</button><button class="mini" data-a="loSave" data-v="${n}">지금 장비 저장</button></span>`).join('')}<div class="dim small">사냥용·보스용 장비를 저장해 두고 한 번에 바꿔 껴요. 바꿀 장비는 가방에 있어야 해요.</div></div>` : ''}
@@ -228,8 +237,7 @@ export class Menu {
             <span><img src="${miscIconUrl('town')}">귀환 ${c.belt.town}</span>
             <span><img src="${miscIconUrl('essence')}">균열 열쇠 ${keyDone}/${key?.length ?? 3}</span>
           </div>
-        </div>
-      </div>`;
+        </div>`;
   }
 
   private renderPopup(): string {
@@ -276,14 +284,13 @@ export class Menu {
           <div class="dim">경험치 ${c.exp} / ${expToNext(c.level)}</div>
           <div class="h2">남은 스탯 포인트: <b class="${c.statPoints ? 'up' : ''}">${c.statPoints}</b></div>
           ${rows}
-        </div>
-        <div class="col">
-          <div class="h">전투 능력치</div>${lines}
+          <div class="h2">전투 능력치</div>${lines}
           <div class="kv"><span>저항 (화/냉/번/독)</span><span>${r.fire}/${r.cold}/${r.light}/${r.poison}%</span></div>
           <div class="kv"><span>골드 획득량</span><span>+${s.goldFindPct}%</span></div>
           <div class="kv"><span>상위 등급 확률</span><span>+${s.magicFindPct}%</span></div>
           <div class="kv"><span>처치 수</span><span>${c.kills}</span></div>
         </div>
+        ${this.bagPane()}
       </div>`;
   }
 
@@ -421,7 +428,7 @@ export class Menu {
     const grades: ItemGrade[] = ['normal', 'rare', 'unique', 'set'];
     const c = this.c;
     const progLines = [1, 2, 3, 4, 5].map((a) => `${a}장 ${c.progress[`${c.difficulty}:${a}`]?.bossKilled ? '✔' : '·'}`).join('  ');
-    return `<div class="col" style="height:100%">
+    return `<div class="col single" style="height:100%">
       <div class="h">캐릭터</div>
       <div class="btns"><button data-a="toTitle">캐릭터 선택 화면으로 (저장됨)</button></div>
       <div class="dim">현재 위치: ${AREAS[this.w.areaId].name} · 난이도 ${c.difficulty === 'hard' ? '어려움' : '일반'}${c.hardUnlocked ? '' : ' (일반 5장 보스를 잡으면 어려움 해금)'}</div>

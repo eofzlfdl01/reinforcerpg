@@ -123,7 +123,7 @@ export class TownPanel {
         body = this.twoCols(this.renderStash(), this.invCol('눌러서 창고에 넣기'));
         break;
       case 'smith':
-        body = this.twoCols(this.renderSmithPick(), `<div class="col smith">${this.renderForge()}</div>`);
+        body = this.twoCols(`<div class="col smith">${this.renderForge()}</div>`, this.renderSmithPick());
         break;
       case 'waypoint':
         body = this.renderWaypoint();
@@ -151,7 +151,7 @@ export class TownPanel {
     const tools = selling ? bagTools(this.bulk, '판매') : '<span class="bagtools"><button class="mini" data-a="sortInv">정렬</button></span>';
     const bar = selling ? bulkBar(c, this.bulk, '판매', (idx) => ` (${idx.reduce((s, i) => s + sellPrice(c.inventory[i]!), 0)} 골드)`) : '';
     return `<div class="col"><div class="h">가방 ${used}/${c.inventory.length} <span class="dim small">${title}</span>${tools}</div>${bar}
-      <div class="invgrid g5">${c.inventory.map((it, i) => itemCell(it, 'inv', String(i), this.sel?.where === 'inv' && this.sel.index === i, '', it ? upgradeMark(c, it) : null)).join('')}</div>
+      <div class="invgrid">${c.inventory.map((it, i) => itemCell(it, 'inv', String(i), this.sel?.where === 'inv' && this.sel.index === i, '', it ? upgradeMark(c, it) : null)).join('')}</div>
       ${this.lastResult}</div>`;
   }
 
@@ -206,7 +206,7 @@ export class TownPanel {
       .map((k) => `<button data-a="gamble" data-v="${k}" ${c.gold < gp ? 'disabled' : ''}>${GAMBLE.kinds[k].name}</button>`)
       .join('');
     const confirmTxt = (k: string, label: string) => (this.respecConfirm === k ? '정말? (한 번 더)' : label);
-    return `<div class="col" style="width:min(420px,46vw)">
+    return `<div class="col">
       ${this.renderQuest()}
       <div class="h">물건 사기</div>${goods}
       <div class="goods"><img src="${miscIconUrl('stone')}"><div><b>강화석</b><div class="dim small">${stonePrice(c.level).toLocaleString()} 골드 · 보유 ${c.stones}</div></div>
@@ -278,13 +278,13 @@ export class TownPanel {
     const c = this.c;
     const eq = EQUIP_SLOT_KEYS.map((k) => itemCell(c.equipment[k], 'eq', k, this.work?.where === 'eq' && this.work.key === k)).join('');
     const inv = c.inventory.map((it, i) => itemCell(it, 'inv', String(i), this.work?.where === 'inv' && this.work.index === i)).join('');
-    return `<div class="col"><div class="h">착용 중</div><div class="eqrow">${eq}</div><div class="h">가방</div><div class="invgrid g5">${inv}</div></div>`;
+    return `<div class="col"><div class="h">착용 중</div><div class="eqrow">${eq}</div><div class="h">가방</div><div class="invgrid">${inv}</div></div>`;
   }
 
   private renderForge(): string {
     const item = this.itemAt(this.work);
     const body = !item
-      ? '<div class="hint">왼쪽에서 아이템을 고르세요.<br><br><b>강화</b>: 강화석과 골드로 무기 피해·방어구 방어력을 올려요. 무기는 몹 방어도 무시해요 (+9 = 36%). 최대 +9. +4부터 실패하면 단계가 내려가고, +7부터는 부서질 수 있어요.</div>'
+      ? '<div class="hint">오른쪽 가방·장비에서 아이템을 고르세요.<br><br><b>강화</b>: 강화석과 골드로 무기 피해·방어구 방어력을 올려요. 무기는 몹 방어도 무시해요 (+9 = 36%). 최대 +9. +4부터 실패하면 단계가 내려가고, +7부터는 부서질 수 있어요.</div>'
       : this.enhanceView(item);
     return `${body}${this.lastResult}`;
   }
