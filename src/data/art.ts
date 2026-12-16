@@ -69,7 +69,8 @@ export const UI_ART = {
  * 장면 이름 = <동작>_<방향>_<번호>, 방향 f = 오른쪽 아래 앞모습, b = 오른쪽 위 뒷모습 (왼쪽은 좌우 뒤집기). 회전베기는 spin_f_<번호> (한 바퀴).
  * 2배 해상도 그림을 절반 크기로 표시. 빈 곳은 아틀라스에서 잘라냈지만 원래 칸 크기(frameW×frameH)·발 위치는 그대로
  */
-export type HeroAnim = 'idle' | 'walk' | 'attack' | 'smash' | 'leap' | 'hit' | 'death' | 'spin';
+/** 장면 묶음. idle·walk·attack·hit·death 는 모든 직업, 나머지는 있는 직업만 (없으면 attack 으로) — cast = 주문·함성 (없으면 attack) */
+export type HeroAnim = 'idle' | 'walk' | 'attack' | 'smash' | 'leap' | 'hit' | 'death' | 'spin' | 'cast';
 export interface HeroSheet {
   atlas: string;
   frameW: number;
@@ -78,7 +79,9 @@ export interface HeroSheet {
   foot: number;
   /** 무기 단계 수 (아이템 기본 단계 1~5와 같음) */
   tiers: number;
-  anims: Record<HeroAnim, { n: number; fps?: number }>;
+  anims: Record<'idle' | 'walk' | 'attack' | 'hit' | 'death', { n: number; fps?: number }> & Partial<Record<HeroAnim, { n: number; fps?: number }>>;
+  /** 보조(방패·구슬·해골·화살통) 그림 층 <atlas>_off (직업마다 한 가지 모습, 끼고 있을 때만 보임) */
+  offhand?: boolean;
   /** 정면 초상화 (캐릭터 선택·상태창): <atlas>_p_body / _p_w<t>, 장면 idle_p_<n> (도끼에 기대 서서 숨쉬기)·attack_p_<n> */
   /** 정면 초상화 (선택창·상태창): idle = 서기 장 수 (한 바퀴 이어지는 동작), idleSec = 서기 한 바퀴 초 */
   portrait?: { frameW: number; frameH: number; foot: number; idle: number; idleSec: number; attack: number };

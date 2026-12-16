@@ -53,6 +53,8 @@ interface Figure {
   slot: number;
   body: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image;
   wpn: Phaser.GameObjects.Sprite | null;
+  /** 보조 (방패·구슬·해골·화살통) */
+  off: Phaser.GameObjects.Sprite | null;
   label: Phaser.GameObjects.Text;
   hero: boolean;
   /** 공격 동작 진행 (초, -1 = 안 함) */
@@ -127,6 +129,7 @@ export class TitleScene extends Phaser.Scene {
     for (const f of this.figs) {
       f.body.destroy();
       f.wpn?.destroy();
+      f.off?.destroy();
       f.label.destroy();
     }
     this.figs = [];
@@ -174,6 +177,7 @@ export class TitleScene extends Phaser.Scene {
     const depth = (y / H) * 10 + 1;
     let body: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image;
     let wpn: Phaser.GameObjects.Sprite | null = null;
+    let off: Phaser.GameObjects.Sprite | null = null;
     let hero = false;
     if (!c) {
       // 빈 자리: 흐릿한 그림자 사람
@@ -197,6 +201,7 @@ export class TitleScene extends Phaser.Scene {
         body = this.add.sprite(x, y, pkey, 'idle_p_0').setOrigin(0.5, 1 - P.foot / P.frameH).setScale(scale);
         const t = c.equipment.weapon ? weaponTierOf(c.equipment.weapon.baseId) : 0;
         if (t && this.textures.exists(`hero_${cls}_p_w${t}`)) wpn = this.add.sprite(x, y, `hero_${cls}_p_w${t}`, 'idle_p_0').setOrigin(0.5, 1 - P.foot / P.frameH).setScale(scale);
+        if (c.equipment.offhand && hs.offhand && this.textures.exists(`hero_${cls}_p_off`)) off = this.add.sprite(x, y, `hero_${cls}_p_off`, 'idle_p_0').setOrigin(0.5, 1 - P.foot / P.frameH).setScale(scale);
       } else {
         // 예전 초상화 그림으로 세움
         const key = `title_old_${slot}_${cls}`;
@@ -218,9 +223,10 @@ export class TitleScene extends Phaser.Scene {
     body.setDepth(depth).setInteractive({ useHandCursor: true });
     body.on('pointerdown', () => this.select(slot));
     wpn?.setDepth(depth + 0.01);
+    off?.setDepth(depth + 0.005);
     const name = c ? `${c.name} · Lv ${c.level}` : '빈 자리';
     const label = this.add.text(x, y + 12, name, { fontFamily: 'serif', fontSize: `${Math.round(16 * (H / 720))}px`, color: '#d8c8a8', stroke: '#000', strokeThickness: 4 }).setOrigin(0.5, 0).setDepth(30);
-    this.figs.push({ slot, body, wpn, label, hero, attackT: -1, phase: slot * 1.3 });
+    this.figs.push({ slot, body, wpn, off, label, hero, attackT: -1, phase: slot * 1.3 });
   }
 
   private select(slot: number): void {
@@ -249,6 +255,7 @@ export class TitleScene extends Phaser.Scene {
       const col = on ? 0xffffff : CAMP.dim;
       (f.body as Phaser.GameObjects.Sprite).setTint(col);
       f.wpn?.setTint(col);
+      f.off?.setTint(col);
       f.label.setColor(on ? '#ffe8b8' : '#7a6e60');
       f.attackT = on && attack && f.hero ? 0 : -1;
     }
@@ -280,6 +287,7 @@ export class TitleScene extends Phaser.Scene {
       }
       (f.body as Phaser.GameObjects.Sprite).setFrame(name);
       f.wpn?.setFrame(name);
+      f.off?.setFrame(name);
     }
   }
 

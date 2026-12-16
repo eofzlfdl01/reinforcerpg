@@ -24,9 +24,11 @@ export class BootScene extends Phaser.Scene {
       if (!h) continue;
       this.load.atlas(`hero_${cls}_body`, base + h.atlas + '_body.png', base + h.atlas + '_body.json');
       for (let t = 1; t <= h.tiers; t++) this.load.atlas(`hero_${cls}_w${t}`, base + h.atlas + `_w${t}.png`, base + h.atlas + `_w${t}.json`);
+      if (h.offhand) this.load.atlas(`hero_${cls}_off`, base + h.atlas + '_off.png', base + h.atlas + '_off.json');
       if (h.portrait) {
         this.load.atlas(`hero_${cls}_p_body`, base + h.atlas + '_p_body.png', base + h.atlas + '_p_body.json');
         for (let t = 1; t <= h.tiers; t++) this.load.atlas(`hero_${cls}_p_w${t}`, base + h.atlas + `_p_w${t}.png`, base + h.atlas + `_p_w${t}.json`);
+        if (h.offhand) this.load.atlas(`hero_${cls}_p_off`, base + h.atlas + '_p_off.png', base + h.atlas + '_p_off.json');
       }
     }
   }
@@ -36,8 +38,8 @@ export class BootScene extends Phaser.Scene {
     // 사람 모델 초상화 (상태창·캐릭터 만들기): 정면 초상화가 있으면 도끼에 기대 서서 숨쉬는 장면들, 없으면 옆모습 서기 장면.
     // 몸 + 무기 단계 층을 겹쳐 3:4 로 잘라 한 줄로 이어 붙임 (CSS 로 장면을 넘겨 숨쉬기)
     const cache = new Map<string, { still: string; strip: string; frames: number; sec: number; aspect: number }>();
-    setHeroPortrait((cls, tier) => {
-      const key = cls + tier;
+    setHeroPortrait((cls, tier, off) => {
+      const key = cls + tier + (off ? 'o' : '');
       const hit = cache.get(key);
       if (hit) return hit;
       const H = HERO_SHEETS[cls];
@@ -51,7 +53,7 @@ export class BootScene extends Phaser.Scene {
       const n = front ? H.portrait!.idle : 1;
       // 숨쉬기: 서기 동작이 한 바퀴 이어지므로 처음부터 끝까지 차례로 (끝나면 처음으로)
       const order = [...Array(n).keys()];
-      const layers = [pre + 'body', pre + `w${tier}`].filter((tk) => this.textures.exists(tk));
+      const layers = [pre + 'body', ...(off ? [pre + 'off'] : []), pre + `w${tier}`].filter((tk) => this.textures.exists(tk));
       const frameName = (fi: number) => (front ? `idle_p_${fi}` : 'idle_f_0');
       type Sss = { x: number; y: number; w: number; h: number };
       const sssOf = (fr: Phaser.Textures.Frame): Sss => (fr.customData as { spriteSourceSize?: Sss }).spriteSourceSize ?? { x: 0, y: 0, w: fr.cutWidth, h: fr.cutHeight };

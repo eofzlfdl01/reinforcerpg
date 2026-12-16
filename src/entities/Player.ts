@@ -104,6 +104,11 @@ export class Player {
   private heroSheet: HeroSheet | null = null;
   /** 손에 든 무기 단계 (0 = 맨손) */
   private heroTier = 0;
+  /** 사람 모델 보조 그림 (방패·구슬·해골·화살통) */
+  private heroOff: Phaser.GameObjects.Sprite | null = null;
+  /** 주문 동작 진행 계산용: 이번 주문의 처음 남은 시간 */
+  private heroCastMax = 0;
+  private heroPrevState = '';
   /** 쓰러진 순간의 animT (쓰러지는 장면 진행) */
   private deathAt = 0;
   private hurtT = 0;
@@ -142,6 +147,7 @@ export class Player {
       this.hero = scene.add.sprite(0, 0, `hero_${cls}_body`, 'idle_f_0').setOrigin(0.5, oy).setScale(0.5);
       // 무기 층 (단계별 그림). 몸에 가려지는 부분은 그림에서 이미 빠져 있음
       this.heroWeapon = scene.add.sprite(0, 0, `hero_${cls}_w1`, 'idle_f_0').setOrigin(0.5, oy).setScale(0.5).setVisible(false);
+      if (hs.offhand && scene.textures.exists(`hero_${cls}_off`)) this.heroOff = scene.add.sprite(0, 0, `hero_${cls}_off`, 'idle_f_0').setOrigin(0.5, oy).setScale(0.5).setVisible(false);
     }
   }
 
@@ -161,6 +167,12 @@ export class Player {
     this.heroTier = tier > 0 && this.heroWeapon.scene.textures.exists(key) ? tier : 0;
     if (this.heroTier) this.heroWeapon.setTexture(key, this.hero!.frame.name);
   }
+
+  /** 사람 모델 그림: 보조(방패 등)를 끼고 있는지 */
+  setHeroOffhand(on: boolean): void {
+    this.heroOffOn = on && !!this.heroOff;
+  }
+  private heroOffOn = false;
 
   /** 입은 방어구 단계에 따라 몸 그림을 바꾼다 */
   setArmorLook(looks: Partial<Record<ArmorPart, ArmorLook | null>>): void {
@@ -696,8 +708,10 @@ export class Player {
       anim = 'leap';
       k = Math.min(0.999, t);
     } else if (this.state === 'cast') {
-      anim = 'attack';
-      k = 0; // 무기를 치켜든 장면 (함성·버프)
+      // 주문·활쏘기·함성: 주문 동작이 있으면 그걸로, 없으면 공격 동작을 주문 시간에 맞춰 한 번
+      anim = S.anims.cast ? 'cast' : 'attack';
+      if (this.castT > this.heroCastMax || this.heroPrevState !== 'cast') this.heroCastMax = Math.max(0.01, this.castT);
+      k = Math.min(0.999, Math.max(0, 1 - this.castT / this.heroCastMax));
     } else if (this.moving || this.state === 'dash') {
       anim = 'walk';
       k = ((this.animT * (S.anims.walk.fps ?? 12)) / S.anims.walk.n) % 1;
@@ -707,13 +721,20 @@ export class Player {
     } else {
       k = ((this.animT * (S.anims.idle.fps ?? 6)) / S.anims.idle.n) % 1;
     }
-    const n = S.anims[anim].n;
+    this.heroPrevState = this.state;
+    // 이 직업에 없는 동작 (도약·회전베기·내려찍기 등) → 공격 동작
+    if (!S.anims[anim]) anim = 'attack';
+    const n = S.anims[anim]!.n;
     const name = `${anim}_${dir}_${Math.min(n - 1, Math.floor(k * n))}`;
     h.setFrame(name).setPosition(sx, sy - lift).setDepth(depth).setFlipX(flip).setRotation(0);
     if (this.hurtT > 0 || this.state === 'dead') h.setTint(this.state === 'dead' ? 0x806060 : 0xff6060);
     else h.clearTint();
     wpn.setVisible(this.heroTier > 0);
     if (this.heroTier > 0) wpn.setFrame(name).setPosition(sx, sy - lift).setDepth(depth + 0.01).setFlipX(flip);
+    if (this.heroOff) {
+      this.heroOff.setVisible(this.heroOffOn);
+      if (this.heroOffOn) this.heroOff.setFrame(name).setPosition(sx, sy - lift).setDepth(depth + 0.005).setFlipX(flip);
+    }
   }
 
   private renderParts() {

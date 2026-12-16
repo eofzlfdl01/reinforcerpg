@@ -18,6 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import creatures as C  # noqa: E402
 import style  # noqa: E402
 from human import bone_pos, build_person, set_root  # noqa: E402
+import hero_kit as K  # noqa: E402  성기사·강령술사·마법사·궁수 장비·무기
 
 argv = sys.argv[sys.argv.index('--') + 1:]
 OUT, Q, ANIM1, ANIM2, CLS = argv[:5]
@@ -54,6 +55,9 @@ PORTRAIT_OVERRIDE = {'idle': dict(act='Idle_Loop', ik=False, rest=True, n=16), '
 
 # 직업별 모습·무기·동작
 #   anims: name = 게임에서 부르는 이름, act = 동작 묶음 안 이름, n = 장 수, span = 동작의 일부만 (0~1), ik = 양손 IK 쓸지
+#   offhand: 보조 (방패·구슬·해골·화살통) — 한 가지 모습, 따로 'off' 층으로 찍음 (가지고 있을 때만 게임에서 보임)
+#   portrait: 정면 초상화에서 바꿀 동작 (서기는 한 바퀴 이어지는 동작으로)
+#   draw: 활 당기기 (궁수 공격) — 기본 자세 위에 왼손을 시위에서 턱까지 당기고 놓음
 #   spin: 회전베기 — 한 자세로 몸을 한 바퀴 돌려 찍음 (방향 구분 없음)
 CLASSES = {
     'berserker': dict(
@@ -73,6 +77,60 @@ CLASSES = {
             dict(name='death', act='Death01', n=6, ik=False),  # 쓰러질 땐 손을 놓음
         ],
         spin=dict(act='Sword_Regular_A', at=0.55, n=8),
+    ),
+    'paladin': dict(
+        # 캐릭터 특징 (유저: 남자, 철퇴 + 방패): 낡은 판금 기사 — 통투구, 겹친 어깨 갑옷, 붉은 겉옷. 묵직하고 단단하게
+        person=dict(g='Male', outfit='Ranger', drop=('Hood',), hair=None, beard=False, cloth=(0.32, 0.3, 0.3), skin=(0.8, 0.66, 0.56)),
+        gear='plate', weapon='mace', offhand='shield',
+        anims=[
+            dict(name='idle', act='Sword_Idle', n=6),
+            dict(name='walk', act='Jog_Fwd_Loop', n=8),
+            dict(name='attack', act='Sword_Attack', n=8, span=(0.15, 0.75)),
+            dict(name='cast', act='Spell_Simple_Shoot', n=6),
+            dict(name='hit', act='Hit_Chest', n=3),
+            dict(name='death', act='Death01', n=6),
+        ],
+        portrait={'idle': dict(act='Idle_Loop', n=16), 'attack': dict(n=12)},
+    ),
+    'necromancer': dict(
+        # 캐릭터 특징 (유저: 여자, 뼈 단검 + 해골): 두건 쓴 검은 옷, 어깨에 해골, 손가락뼈 목걸이, 해골 허리띠
+        person=dict(g='Female', outfit='Ranger', hair='Hair_Long', hair_col=(0.05, 0.04, 0.05), cloth=(0.24, 0.2, 0.26), skin=(0.72, 0.66, 0.64)),
+        gear='necro', weapon='bonedagger', offhand='skull',
+        anims=[
+            dict(name='idle', act='Idle_Loop', n=6),
+            dict(name='walk', act='Walk_Loop', n=8),
+            dict(name='attack', act='Melee_Hook', n=6),
+            dict(name='cast', act='Spell_Simple_Shoot', n=6),
+            dict(name='hit', act='Hit_Chest', n=3),
+            dict(name='death', act='Death01', n=6),
+        ],
+        portrait={'idle': dict(n=16), 'attack': dict(act='Spell_Simple_Shoot', n=12)},
+    ),
+    'mage': dict(
+        # 캐릭터 특징 (유저: 여자, 지팡이 + 구슬): 긴 옷에 높은 깃 망토, 은 머리띠에 보랏빛 보석, 검은 긴 머리
+        person=dict(g='Female', outfit='Peasant', hair='Hair_Long', hair_col=(0.1, 0.08, 0.09), cloth=(0.3, 0.22, 0.42), skin=(0.82, 0.7, 0.62)),
+        gear='mage', weapon='staff', offhand='orb', upright=True,
+        anims=[
+            dict(name='idle', act='Idle_Loop', n=6),
+            dict(name='walk', act='Walk_Loop', n=8),
+            dict(name='attack', act='Spell_Simple_Shoot', n=6),
+            dict(name='hit', act='Hit_Chest', n=3),
+            dict(name='death', act='Death01', n=6),
+        ],
+        portrait={'idle': dict(n=16), 'attack': dict(n=12)},
+    ),
+    'archer': dict(
+        # 캐릭터 특징 (유저: 여자, 활 + 화살통): 두건 쓴 사냥꾼, 가죽 보호대, 등에 화살통. 활은 오른손 (왼손이 시위를 당김)
+        person=dict(g='Female', outfit='Ranger', hair='Hair_Buns', hair_col=(0.3, 0.12, 0.05), cloth=(0.32, 0.34, 0.22), skin=(0.8, 0.66, 0.56)),
+        gear='archer', weapon='bow', offhand='quiver',
+        anims=[
+            dict(name='idle', act='Idle_Loop', n=6),
+            dict(name='walk', act='Jog_Fwd_Loop', n=8),
+            dict(name='attack', act='Pistol_Aim_Neutral', n=6, draw=True),
+            dict(name='hit', act='Hit_Chest', n=3),
+            dict(name='death', act='Death01', n=6),
+        ],
+        portrait={'idle': dict(n=16), 'attack': dict(n=12)},
     ),
 }
 TIERS = [1, 2, 3, 4, 5]
@@ -118,10 +176,125 @@ def slab(points, thick, m, name, y=0.0):
     return o
 
 
+# 날 깎기: 자루에서 날 끝까지 거리 비율(t)이 BEVEL_FROM 을 넘으면 점점 얇아져 날 끝은 두께의 15%
+BEVEL_FROM = 0.55
+EDGE_FROM = 0.82  # 여기부터는 갈아낸 날 끝 (밝은 쇠)
+
+
+def blade_taper(t):
+    return 1.0 if t < BEVEL_FROM else 1.0 - 0.85 * ((t - BEVEL_FROM) / (1 - BEVEL_FROM)) ** 1.2
+
+
 def blade(points, thick, m, edge_m, name):
-    """도끼날 + 날 끝의 밝은 테두리 (조금 크고 얇은 판을 겹쳐 바깥 가장자리만 드러나게 — 어두운 바닥에서도 날 모양이 보이게)"""
-    rim = [(x * 1.07, z) for x, z in points]
-    return [slab(points, thick, m, name), slab(rim, thick * 0.45, edge_m, name + 'e')]
+    """도끼날 (유저: 찰흙 같지 않고 진짜 날처럼): 판을 잘게 나눈 뒤 등 쪽은 두껍게, 날 끝으로 갈수록 얇게 깎고
+    날 끝 띠는 갈아낸 밝은 쇠로. 깎인 면이 빛을 다르게 받아 날이 서 보인다"""
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    vs = [bm.verts.new((x, 0, z)) for x, z in points]
+    face = bm.faces.new(vs)
+    bmesh.ops.triangulate(bm, faces=[face])
+    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=5, use_grid_fill=True)
+    bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=thick)
+    xmax = max(abs(x) for x, _ in points)
+    mid = sum(v.co.y for v in bm.verts) / len(bm.verts)
+    for v in bm.verts:
+        v.co.y = mid + (v.co.y - mid) * blade_taper(abs(v.co.x) / xmax)
+    for fc in bm.faces:
+        t = sum(abs(v.co.x) for v in fc.verts) / len(fc.verts) / xmax
+        fc.material_index = 1 if t > EDGE_FROM else 0
+        fc.smooth = True
+    bm.to_mesh(me)
+    bm.free()
+    try:
+        me.set_sharp_from_angle(angle=math.radians(35))  # 깎인 곳만 각지게
+    except AttributeError:
+        pass
+    o = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(o)
+    o.location.y = -mid
+    me.materials.append(m)
+    me.materials.append(edge_m)
+    return [o]
+
+
+def rivets(pts, thick, m, r=0.014):
+    """날을 자루에 박은 징 (양면)"""
+    return [C.ball(Vector((x, sy * thick * 0.52, z)), r, m, scale=(1, 0.5, 1), sub=1) for x, z in pts for sy in (-1, 1)]
+
+
+def wrap(z0, z1, r, m, n):
+    """자루에 감은 가죽 끈 (도톰한 고리를 촘촘히)"""
+    step = (z1 - z0) / n
+    return [C.limb(Vector((0, 0, z0 + i * step)), Vector((0, 0, z0 + (i + 0.8) * step)), r, r * 0.94, m, sub=0, verts=10) for i in range(n)]
+
+
+def metal(name, tint, sheen, rough=0.38, scratch=0.25):
+    """쇠 재질 (유저: 찰흙 같음 → 진짜 쇠처럼). 빠른 그리기(EEVEE)는 배경이 검어서 쇠에 비칠 게 없으므로
+    면이 향한 방향으로 '위는 밝은 하늘, 아래는 어두운 땅'이 비친 것처럼 직접 그려 넣는다 (그림 배경은 그대로 투명).
+    + 비스듬한 가장자리는 더 밝게(프레넬), 망치 자국(울퉁불퉁), 결 따라 난 긁힘"""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    N, L = nt.nodes, nt.links
+    b = N['Principled BSDF']
+    b.inputs['Base Color'].default_value = (*tint, 1)
+    b.inputs['Metallic'].default_value = 0.6
+    b.inputs['Roughness'].default_value = rough
+    tc = N.new('ShaderNodeTexCoord')
+    # 망치 자국: 잔물결 울퉁불퉁
+    ham = N.new('ShaderNodeTexNoise')
+    ham.inputs['Scale'].default_value = 34
+    ham.inputs['Detail'].default_value = 4
+    L.new(tc.outputs['Object'], ham.inputs['Vector'])
+    bump = N.new('ShaderNodeBump')
+    bump.inputs['Strength'].default_value = 0.18
+    L.new(ham.outputs['Fac'], bump.inputs['Height'])
+    L.new(bump.outputs['Normal'], b.inputs['Normal'])
+    # 비친 하늘: (울퉁불퉁한) 면 방향의 위아래 → 밝기
+    sep = N.new('ShaderNodeSeparateXYZ')
+    L.new(bump.outputs['Normal'], sep.inputs[0])
+    mr = N.new('ShaderNodeMapRange')
+    mr.inputs['From Min'].default_value = -1.0
+    L.new(sep.outputs['Z'], mr.inputs['Value'])
+    ramp = N.new('ShaderNodeValToRGB')
+    el = ramp.color_ramp.elements
+    el[0].position, el[0].color = 0.2, (0.02, 0.02, 0.02, 1)
+    el[1].position, el[1].color = 0.85, (0.75, 0.75, 0.75, 1)
+    el.new(0.5).color = (0.14, 0.14, 0.14, 1)
+    L.new(mr.outputs['Result'], ramp.inputs['Fac'])
+    # 가장자리 빛 (비스듬히 보이는 면)
+    lw = N.new('ShaderNodeLayerWeight')
+    lw.inputs['Blend'].default_value = 0.2
+    L.new(bump.outputs['Normal'], lw.inputs['Normal'])
+    env = N.new('ShaderNodeVectorMath')
+    env.operation = 'ADD'
+    L.new(ramp.outputs['Color'], env.inputs[0])
+    L.new(lw.outputs['Fresnel'], env.inputs[1])
+    # 긁힘: 한쪽으로 길게 늘인 무늬에서 가는 줄만
+    mp = N.new('ShaderNodeMapping')
+    mp.inputs['Scale'].default_value = (90, 90, 4)
+    L.new(tc.outputs['Object'], mp.inputs['Vector'])
+    sc = N.new('ShaderNodeTexNoise')
+    sc.inputs['Scale'].default_value = 6
+    sc.inputs['Detail'].default_value = 2
+    L.new(mp.outputs['Vector'], sc.inputs['Vector'])
+    sr = N.new('ShaderNodeMapRange')
+    sr.inputs['From Min'].default_value = 0.62
+    sr.inputs['From Max'].default_value = 0.7
+    sr.inputs['To Min'].default_value = 1.0
+    sr.inputs['To Max'].default_value = 1.0 + scratch * 4
+    L.new(sc.outputs['Fac'], sr.inputs['Value'])
+    sc2 = N.new('ShaderNodeVectorMath')
+    sc2.operation = 'SCALE'
+    L.new(env.outputs[0], sc2.inputs[0])
+    L.new(sr.outputs['Result'], sc2.inputs['Scale'])
+    col = N.new('ShaderNodeVectorMath')
+    col.operation = 'MULTIPLY'
+    L.new(sc2.outputs[0], col.inputs[0])
+    col.inputs[1].default_value = tuple(c * sheen for c in tint)
+    L.new(col.outputs[0], b.inputs['Emission Color'])
+    b.inputs['Emission Strength'].default_value = 1.0
+    return m
 
 
 def join(parts, name):
@@ -146,32 +319,36 @@ def build_greataxe(tier):
     색 (유저: 너무 까매서 게임에서 날이 안 보임 → 밝히고 단계마다 확실히 다르게): 1~2 닳은 쇠 · 3 푸르스름한 강철 · 4 은빛 · 5 검은 쇠.
     빠른 그리기(EEVEE)는 비출 배경이 없어 쇠 반짝임이 거의 안 보이므로 쇠 느낌을 약하게(metal 0.3) 하고 색 자체를 밝게"""
     wood = mat(f'axewood{tier}', (0.14, 0.08, 0.04) if tier < 3 else (0.07, 0.045, 0.03))
-    iron_col = {1: (0.3, 0.29, 0.28), 2: (0.34, 0.33, 0.31), 3: (0.26, 0.31, 0.38), 4: (0.5, 0.5, 0.48), 5: (0.07, 0.06, 0.06)}[tier]
-    edge_col = {1: (0.55, 0.53, 0.5), 2: (0.6, 0.58, 0.55), 3: (0.55, 0.62, 0.7), 4: (0.78, 0.78, 0.75), 5: (0.42, 0.38, 0.36)}[tier]
-    iron = mat(f'axeiron{tier}', iron_col, rough=0.5, metal=0.3, noise=18)
-    edge = mat(f'axeedge{tier}', edge_col, rough=0.35, metal=0.3, noise=30)
+    iron_col = {1: (0.42, 0.4, 0.37), 2: (0.46, 0.44, 0.41), 3: (0.36, 0.43, 0.52), 4: (0.6, 0.6, 0.58), 5: (0.11, 0.095, 0.09)}[tier]
+    edge_col = {1: (0.68, 0.66, 0.62), 2: (0.72, 0.7, 0.66), 3: (0.66, 0.75, 0.86), 4: (0.88, 0.88, 0.85), 5: (0.5, 0.46, 0.44)}[tier]
+    iron = metal(f'axeiron{tier}', iron_col, 0.4 if tier < 5 else 0.8)
+    edge = metal(f'axeedge{tier}', edge_col, 0.85, rough=0.25, scratch=0.5)
+    dark_iron = metal(f'axecollar{tier}', (0.16, 0.15, 0.14), 0.9, rough=0.45)  # 날 잡는 쇠고리·징
     leather = mat(f'axeleather{tier}', (0.1, 0.05, 0.025), noise=16)
     bone = mat(f'axebone{tier}', (0.4, 0.35, 0.26), noise=20)
     P = []
     if tier == 1:
         P.append(C.limb(Vector((0, 0, -0.32)), Vector((0, 0, 0.86)), 0.022, 0.02, wood, sub=0, verts=8))
         P += blade([(0.015, 0.62), (0.2, 0.56), (0.3, 0.66), (0.31, 0.82), (0.22, 0.9), (0.015, 0.8)], 0.025, iron, edge, 'b1')
-        P.append(C.limb(Vector((0, 0, 0.6)), Vector((0, 0, 0.82)), 0.032, 0.032, iron, sub=0, verts=8))
+        P.append(C.limb(Vector((0, 0, 0.6)), Vector((0, 0, 0.82)), 0.032, 0.032, dark_iron, sub=0, verts=8))
+        P += rivets([(0.06, 0.7)], 0.025, dark_iron)
     elif tier == 2:
         P.append(C.limb(Vector((0, 0, -0.34)), Vector((0, 0, 0.95)), 0.024, 0.022, wood, sub=0, verts=8))
-        P.append(C.limb(Vector((0, 0, -0.12)), Vector((0, 0, 0.16)), 0.029, 0.029, leather, sub=0, verts=8))
+        P += wrap(-0.12, 0.16, 0.029, leather, 8)
         for z in (0.32, 0.52):
-            P.append(C.limb(Vector((0, 0, z)), Vector((0, 0, z + 0.03)), 0.03, 0.03, iron, sub=0, verts=8))
+            P.append(C.limb(Vector((0, 0, z)), Vector((0, 0, z + 0.03)), 0.03, 0.03, dark_iron, sub=0, verts=8))
         P += blade([(0.02, 0.62), (0.26, 0.52), (0.38, 0.66), (0.39, 0.86), (0.28, 0.97), (0.02, 0.86)], 0.03, iron, edge, 'b2')
-        P.append(C.limb(Vector((0, 0, 0.6)), Vector((0, 0, 0.9)), 0.036, 0.036, iron, sub=0, verts=8))
+        P.append(C.limb(Vector((0, 0, 0.6)), Vector((0, 0, 0.9)), 0.036, 0.036, dark_iron, sub=0, verts=8))
+        P += rivets([(0.07, 0.66), (0.07, 0.82)], 0.03, dark_iron)
     elif tier == 3:
         P.append(C.limb(Vector((0, 0, -0.36)), Vector((0, 0, 1.02)), 0.025, 0.023, wood, sub=0, verts=8))
-        P.append(C.limb(Vector((0, 0, -0.12)), Vector((0, 0, 0.16)), 0.03, 0.03, leather, sub=0, verts=8))
+        P += wrap(-0.12, 0.16, 0.03, leather, 8)
         b3 = [(0.02, 0.64), (0.3, 0.56), (0.42, 0.72), (0.42, 0.9), (0.3, 1.0), (0.02, 0.92)]
         P += blade(b3, 0.03, iron, edge, 'b3r')
         P += blade(mirror(b3), 0.03, iron, edge, 'b3l')
-        P.append(C.limb(Vector((0, 0, 0.62)), Vector((0, 0, 0.98)), 0.04, 0.04, iron, sub=0, verts=8))
+        P.append(C.limb(Vector((0, 0, 0.62)), Vector((0, 0, 0.98)), 0.04, 0.04, dark_iron, sub=0, verts=8))
         P.append(C.limb(Vector((0, 0, 1.0)), Vector((0, 0, 1.16)), 0.035, 0.002, iron, sub=0, verts=6))  # 위 가시
+        P += rivets([(sx * 0.08, z) for sx in (-1, 1) for z in (0.7, 0.86)], 0.03, dark_iron)
     elif tier == 4:
         P.append(C.limb(Vector((0, 0, -0.38)), Vector((0, 0, 1.08)), 0.027, 0.024, wood, sub=0, verts=8))
         for z in (-0.3, 0.2, 0.4):  # 뼈 고리
@@ -180,18 +357,21 @@ def build_greataxe(tier):
         crescent = [(0.02, 0.58), (0.18, 0.5), (0.38, 0.46), (0.52, 0.6), (0.56, 0.84), (0.48, 1.06), (0.28, 1.08), (0.14, 0.99), (0.02, 0.95)]
         P += blade(crescent, 0.032, iron, edge, 'b4')
         P += blade([(-0.02, 0.7), (-0.28, 0.78), (-0.02, 0.88)], 0.03, iron, edge, 'b4s')  # 뒤 가시
-        P.append(C.limb(Vector((0, 0, 0.56)), Vector((0, 0, 1.0)), 0.042, 0.042, iron, sub=0, verts=8))
+        P.append(C.limb(Vector((0, 0, 0.56)), Vector((0, 0, 1.0)), 0.042, 0.042, dark_iron, sub=0, verts=8))
+        P += rivets([(0.09, 0.64), (0.09, 0.8), (0.09, 0.96)], 0.032, dark_iron)
+        P += wrap(-0.1, 0.12, 0.03, leather, 7)
     else:
         dark = mat('axeblack5', (0.03, 0.025, 0.025), rough=0.6, noise=16)
         rune = glow('axerune5', (0.5, 0.04, 0.02), 1.1)  # 유저: 번쩍이면 촌스러움 → 가늘게 (어두워서 안 보이던 것만큼만 또렷하게)
         P.append(C.limb(Vector((0, 0, -0.4)), Vector((0, 0, 1.12)), 0.028, 0.025, dark, sub=0, verts=8))
-        P.append(C.limb(Vector((0, 0, -0.14)), Vector((0, 0, 0.18)), 0.033, 0.033, mat('axered5', (0.16, 0.02, 0.015), noise=14), sub=0, verts=8))
+        P += wrap(-0.14, 0.18, 0.033, mat('axered5', (0.16, 0.02, 0.015), noise=14), 9)
+        P += rivets([(sx * 0.09, z) for sx in (-1, 1) for z in (0.62, 0.8, 0.98)], 0.034, dark_iron, r=0.016)
         jag = [(0.02, 0.56), (0.2, 0.44), (0.34, 0.5), (0.5, 0.42), (0.6, 0.62), (0.56, 0.78), (0.64, 0.94), (0.5, 1.1), (0.34, 1.04), (0.2, 1.12), (0.02, 0.98)]
         P += blade(jag, 0.034, iron, edge, 'b5r')
         P += blade(mirror(jag), 0.034, iron, edge, 'b5l')
         # 날에 새긴 가는 붉은 금 두 줄 (양면)
-        for crack in ([(0.14, 0.7), (0.42, 0.62), (0.43, 0.65), (0.15, 0.73)], [(0.16, 0.86), (0.44, 0.92), (0.43, 0.95), (0.15, 0.89)]):
-            for sy in (-0.02, 0.02):
+        for crack in ([(0.14, 0.7), (0.34, 0.64), (0.35, 0.67), (0.15, 0.73)], [(0.16, 0.86), (0.35, 0.91), (0.34, 0.94), (0.15, 0.89)]):
+            for sy in (-0.0175, 0.0175):
                 P.append(slab(crack, 0.004, rune, 'r5r', y=sy))
                 P.append(slab(mirror(crack), 0.004, rune, 'r5l', y=sy))
         P.append(C.limb(Vector((0, 0, 0.54)), Vector((0, 0, 1.06)), 0.046, 0.046, dark, sub=0, verts=8))
@@ -200,7 +380,7 @@ def build_greataxe(tier):
     return join(P, f'weapon{tier}')
 
 
-WEAPONS = {'greataxe': build_greataxe}
+WEAPONS = {'greataxe': build_greataxe, **K.WEAPONS}
 
 
 def to_bone(o, arm, bone):
@@ -257,10 +437,11 @@ def gear_wild(arm):
         to_bone(o, arm, 'spine_03')
 
 
-GEAR = {'wild': gear_wild}
+GEAR = {'wild': gear_wild, **K.GEAR}
+K.setup(dict(mat=mat, metal=metal, glow=glow, blade=blade, slab=slab, rivets=rivets, wrap=wrap, join=join, mirror=mirror, bone_pos=bone_pos, to_bone=to_bone))
 
 
-def attach_weapons(arm, ws, twohand):
+def attach_weapons(arm, ws, twohand, upright=False):
     """오른손 뼈에 붙임 (단계별 무기 모두 같은 자리): 자루가 주먹을 가로지르게. 양손이면 왼손을 자루 아래쪽으로 끌어당김"""
     pb = arm.pose.bones['hand_r']
     bm = arm.matrix_world @ pb.matrix
@@ -269,6 +450,10 @@ def attach_weapons(arm, ws, twohand):
     grip = bm.translation + y * 0.08 + x * 0.0
     shaft = z  # 자루 방향 (손 로컬 Z = 주먹을 가로지름)
     fwd = y
+    if upright:
+        # 지팡이·활: 서 있을 때 똑바로 세워 쥐게 (손을 편히 내린 서기 자세에선 주먹 방향이 앞을 향해 옆으로 눕기 때문)
+        shaft = Vector((0, 0, 1))
+        fwd = Vector((0, -1, 0))
     side = shaft.cross(fwd).normalized()
     rot = Matrix((side, fwd, shaft)).transposed()  # 무기 로컬 X·Y·Z → 세상
     for w in ws:
@@ -281,6 +466,11 @@ def attach_weapons(arm, ws, twohand):
     w = ws[0]
     if not twohand:
         return None
+    return left_ik(arm, w)
+
+
+def left_ik(arm, w):
+    """왼손을 빈 물체(목표)로 끌어당기는 IK — (무기, 목표, IK)"""
     e = bpy.data.objects.new('grip_l', None)
     bpy.context.scene.collection.objects.link(e)
     ik = arm.pose.bones['lowerarm_l'].constraints.new('IK')
@@ -313,12 +503,52 @@ def rest_weapon(arm):
 LEFT_GRIP = Vector((0, 0, -0.24))
 
 
-def pose_frame(arm, act, frame, grip):
+NOCKS = []  # 활 단계별 시위 가운데 (빈 물체)
+
+
+def draw_bow(arm, grip, k):
+    """활 당기기 (0~1): 0~0.6 시위를 턱까지 당김 → 0.75 까지 버팀 → 놓으면 손이 뒤로 튀고 시위는 제자리"""
+    w, e, ik = grip
+    bow = w.matrix_world.translation
+    head = bone_pos(arm, 'Head') + Vector((0, 0, 0.06))
+    sh = bone_pos(arm, 'upperarm_l')
+    chin = head + (sh - head) * 0.25  # 왼쪽 볼 옆
+    rest = w.matrix_world @ Vector(NOCKS[0]['rest']) if NOCKS else bow
+    if k < 0.6:
+        t = k / 0.6
+        t = t * t * (3 - 2 * t)
+        hand = rest.lerp(chin, t)
+    elif k < 0.75:
+        hand = chin
+    else:
+        hand = chin + (chin - bow).normalized() * 0.08 * min(1, (k - 0.75) / 0.1)
+    e.location = hand
+    ik.mute = False
+    bpy.context.view_layer.update()
+    pulled = k < 0.75
+    for nk in NOCKS:
+        if pulled:
+            nk.matrix_world = Matrix.Translation(hand)
+        else:
+            nk.location = Vector(nk['rest'])
+    bpy.context.view_layer.update()
+
+
+def rest_strings():
+    for nk in NOCKS:
+        nk.location = Vector(nk['rest'])
+
+
+def pose_frame(arm, act, frame, grip, draw=None):
     """장면 하나 맞추기: 왼손 IK 를 끈 채 자세를 잡고 → 무기 위 잡을 곳을 계산 → IK 켜서 왼손을 붙인다"""
     if grip:
         grip[2].mute = True
     play(arm, act, frame)
     bpy.context.view_layer.update()
+    if draw is not None:
+        draw_bow(arm, grip, draw)
+        return
+    rest_strings()
     if grip:
         w, e, ik = grip
         e.location = w.matrix_world @ LEFT_GRIP
@@ -369,10 +599,16 @@ def camera():
     sc.camera = cam
 
 
-def set_layer(layer, body, weapons, catcher):
-    """찍을 층: 'body' = 몸(무기 숨김, 그림자 있음) / 단계 번호 = 그 무기만 (몸은 가림막 = 앞에 있으면 무기를 가리지만 찍히지 않음)"""
+def set_layer(layer, body, weapons, catcher, off=None):
+    """찍을 층: 'body' = 몸(무기 숨김, 그림자 있음) / 단계 번호 = 그 무기만 / 'off' = 보조만
+    (몸은 가림막 = 앞에 있으면 무기를 가리지만 찍히지 않음. 무기 층에선 보조도 가림막)"""
     for t, w in weapons.items():
         w.hide_render = layer != t
+        for ch in w.children:  # 활 시위
+            ch.hide_render = layer != t
+    if off:
+        off.hide_render = layer not in ('off',) + tuple(TIERS)
+        off.is_holdout = layer != 'off'
     for o in body:
         o.is_holdout = layer != 'body'
     if catcher:
@@ -409,7 +645,15 @@ def render_class(key):
     play(arm, first, first.frame_range[0])
     bpy.context.view_layer.update()
     weapons = {t: WEAPONS[d['weapon']](t) for t in TIERS}
-    grip = attach_weapons(arm, list(weapons.values()), d.get('twohand', False))
+    NOCKS[:] = []
+    if d['weapon'] == 'bow':
+        for t, w in weapons.items():
+            NOCKS.append(K.add_string(w, t)[0])
+    grip = attach_weapons(arm, list(weapons.values()), d.get('twohand', False), d.get('upright', False))
+    if any(an.get('draw') for an in d['anims']):
+        grip = left_ik(arm, weapons[TIERS[0]])
+        grip[2].mute = True
+    off = K.OFFHANDS[d['offhand']](arm) if d.get('offhand') else None
     WEAPON_OBJS[:] = list(weapons.values())
     rest_mw = {t: w.matrix_basis.copy() for t, w in weapons.items()}  # 손에 쥔 기본 자리 (기대 서기 뒤 되돌림)
     camera()
@@ -421,12 +665,12 @@ def render_class(key):
             if (ONLY_ANIM and an['name'] != ONLY_ANIM) or (PORTRAIT and an['name'] not in PORTRAIT_ANIMS):
                 continue
             if PORTRAIT:
-                an = {**an, **PORTRAIT_OVERRIDE.get(an['name'], {})}
+                an = {**an, **d.get('portrait', PORTRAIT_OVERRIDE).get(an['name'], {})}
             act = find_action(an['act'])
             f0, f1 = act.frame_range
             s0, s1 = an.get('span', (0.0, 1.0))
             n = an['n']
-            use_grip = grip if an.get('ik', True) else None
+            use_grip = grip if an.get('ik', True) and (d.get('twohand') or an.get('draw')) else None
             if grip and not use_grip:
                 grip[2].mute = True
             for dk, turn in DIRS.items():
@@ -437,7 +681,7 @@ def render_class(key):
                     if not an.get('rest'):
                         for t, w in weapons.items():
                             w.matrix_basis = rest_mw[t]  # 다시 손에 쥔 자리로
-                    pose_frame(arm, act, f0 + (f1 - f0) * k, use_grip)
+                    pose_frame(arm, act, f0 + (f1 - f0) * (0.5 if an.get('draw') else k), use_grip, draw=i / max(1, n - 1) if an.get('draw') else None)
                     if an.get('rest'):
                         rest_weapon(arm)
                     yield an['name'], dk, i
@@ -452,9 +696,9 @@ def render_class(key):
                 yield 'spin', 'f', i
 
     # 층을 바꾸면(가림막 켜고 끄기) Blender 가 장면을 통째로 다시 읽어서 느림 → 층마다 한 번만 바꾸고 그 층의 장면을 다 찍음
-    for layer in ['body'] + TIERS:
-        set_layer(layer, body, weapons, catcher)
-        tag = 'body' if layer == 'body' else f'w{layer}'
+    for layer in ['body'] + TIERS + (['off'] if off else []):
+        set_layer(layer, body, weapons, catcher, off)
+        tag = layer if layer in ('body', 'off') else f'w{layer}'
         for name, dk, i in poses():
             path = os.path.join(OUT, 'frames', tag, f'{name}_{dk}_{i}.png')
             style.render_to(path, final_scale=1.0)
@@ -518,6 +762,7 @@ def sheet(key, d, frames):
         with open(os.path.join(OUT, base + '.json'), 'w') as f:
             json.dump({'frames': meta, 'meta': {'image': base + '.png', 'size': {'w': int(W), 'h': int(H)}, 'scale': '1'}}, f)
         print('ATLAS', base, W, H, len(meta))
+    print('OFFHAND', bool(d.get('offhand')))
     print('ANIMS', [(an['name'], an['n']) for an in d['anims']] + ([('spin', d['spin']['n'])] if d.get('spin') else []))
 
 
