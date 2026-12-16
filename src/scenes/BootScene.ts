@@ -24,42 +24,64 @@ export class BootScene extends Phaser.Scene {
       if (!h) continue;
       this.load.atlas(`hero_${cls}_body`, base + h.atlas + '_body.png', base + h.atlas + '_body.json');
       for (let t = 1; t <= h.tiers; t++) this.load.atlas(`hero_${cls}_w${t}`, base + h.atlas + `_w${t}.png`, base + h.atlas + `_w${t}.json`);
+      if (h.portrait) {
+        this.load.atlas(`hero_${cls}_p_body`, base + h.atlas + '_p_body.png', base + h.atlas + '_p_body.json');
+        for (let t = 1; t <= h.tiers; t++) this.load.atlas(`hero_${cls}_p_w${t}`, base + h.atlas + `_p_w${t}.png`, base + h.atlas + `_p_w${t}.json`);
+      }
     }
   }
 
   create(): void {
     generateAllTextures(this);
-    // 사람 모델 초상화: 서 있는 앞모습 첫 장면 (몸 + 무기 단계), 빈 곳을 잘라 확대
-    const cache = new Map<string, string>();
+    // 사람 모델 초상화 (상태창·캐릭터 만들기): 정면 초상화가 있으면 도끼에 기대 서서 숨쉬는 장면들, 없으면 옆모습 서기 장면.
+    // 몸 + 무기 단계 층을 겹쳐 3:4 로 잘라 한 줄로 이어 붙임 (CSS 로 장면을 넘겨 숨쉬기)
+    const cache = new Map<string, { still: string; strip: string; frames: number }>();
     setHeroPortrait((cls, tier) => {
       const key = cls + tier;
       const hit = cache.get(key);
       if (hit) return hit;
-      const body = `hero_${cls}_body`;
-      if (!this.textures.exists(body)) return null;
-      const H = HERO_SHEETS[cls]!;
-      const c = document.createElement('canvas');
-      c.width = H.frameW;
-      c.height = H.frameH;
-      const g = c.getContext('2d')!;
-      for (const k of [body, `hero_${cls}_w${tier}`]) {
-        if (!this.textures.exists(k)) continue;
-        const fr = this.textures.getFrame(k, 'idle_f_0');
-        if (!fr) continue;
-        const sss = (fr.customData as { spriteSourceSize?: { x: number; y: number } }).spriteSourceSize ?? { x: 0, y: 0 };
-        g.drawImage(fr.source.image as CanvasImageSource, fr.cutX, fr.cutY, fr.cutWidth, fr.cutHeight, sss.x, sss.y, fr.cutWidth, fr.cutHeight);
-      }
-      // 초상화 틀(3:4)에 맞게: 캐릭터가 있는 위쪽을 잘라 씀
-      const out = document.createElement('canvas');
-      out.width = 180;
-      out.height = 240;
-      const o = out.getContext('2d')!;
-      const sw = H.frameW * 0.44; // 캐릭터 키(약 130px) + 머리 위 여유
-      const sh = sw * (240 / 180);
-      o.drawImage(c, (H.frameW - sw) / 2, Math.max(0, H.frameH - H.foot - sh + 24), sw, sh, 0, 0, 180, 240);
-      const url = out.toDataURL();
-      cache.set(key, url);
-      return url;
+      const H = HERO_SHEETS[cls];
+      if (!H) return null;
+      const front = !!H.portrait && this.textures.exists(`hero_${cls}_p_body`);
+      const pre = front ? `hero_${cls}_p_` : `hero_${cls}_`;
+      if (!this.textures.exists(pre + 'body')) return null;
+      const fw = front ? H.portrait!.frameW : H.frameW;
+      const fh = front ? H.portrait!.frameH : H.frameH;
+      const foot = front ? H.portrait!.foot : H.foot;
+      const n = front ? H.portrait!.idle : 1;
+      // 숨쉬기: 0 → 끝 → 1 (왕복)
+      const order = n > 1 ? [...Array(n).keys(), ...Array.from({ length: n - 2 }, (_, i) => n - 2 - i)] : [0];
+      const OW = 180;
+      const OH = 240;
+      const strip = document.createElement('canvas');
+      strip.width = OW * order.length;
+      strip.height = OH;
+      const so = strip.getContext('2d')!;
+      // 잘라낼 곳: 캐릭터 키 + 머리 위 여유 (정면 초상화는 칸 높이의 약 62% 가 사람 키)
+      const sh = front ? fh * 0.84 : fw * 0.44 * (OH / OW); // 정면: 땅에 댄 도끼날까지 들어오게 넉넉히
+      const sw = sh * (OW / OH);
+      const sy = Math.max(0, fh - foot - sh + (front ? 36 : 24));
+      order.forEach((fi, k) => {
+        const c = document.createElement('canvas');
+        c.width = fw;
+        c.height = fh;
+        const g = c.getContext('2d')!;
+        for (const tk of [pre + 'body', pre + `w${tier}`]) {
+          if (!this.textures.exists(tk)) continue;
+          const fr = this.textures.getFrame(tk, front ? `idle_p_${fi}` : 'idle_f_0');
+          if (!fr) continue;
+          const sss = (fr.customData as { spriteSourceSize?: { x: number; y: number } }).spriteSourceSize ?? { x: 0, y: 0 };
+          g.drawImage(fr.source.image as CanvasImageSource, fr.cutX, fr.cutY, fr.cutWidth, fr.cutHeight, sss.x, sss.y, fr.cutWidth, fr.cutHeight);
+        }
+        so.drawImage(c, (fw - sw) / 2, sy, sw, sh, OW * k, 0, OW, OH);
+      });
+      const still = document.createElement('canvas');
+      still.width = OW;
+      still.height = OH;
+      still.getContext('2d')!.drawImage(strip, 0, 0, OW, OH, 0, 0, OW, OH);
+      const out = { still: still.toDataURL(), strip: strip.toDataURL(), frames: order.length };
+      cache.set(key, out);
+      return out;
     });
     void Game.load().then(() => this.scene.start('Title'));
   }

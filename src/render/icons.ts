@@ -822,24 +822,31 @@ function glowLayers(layer: GlowLayer | null, kind: 'arm' | 'wpn'): string {
 
 /** 초상화 + 강화 반짝임 (HTML). 방어구 빛은 은은하게, 무기 빛은 진하게 */
 export function portraitHtml(eq: Record<string, Item | null>, cls: ClassId, extraClass = ''): string {
-  // 사람 모델 초상화는 예전 코드 그림 모양의 강화 빛 층을 쓰지 않음 (모양이 안 맞음)
-  const hero = !!heroPortrait?.(cls, 1);
-  return `<div class="pwrap ${extraClass}"><img class="pbase" src="${portraitUrl(eq, cls)}" alt="">${hero ? '' : glowLayers(armorGlow(eq, cls), 'arm') + glowLayers(weaponGlow(eq, cls), 'wpn')}</div>`;
+  // 사람 모델 초상화: 숨쉬는 장면들을 CSS 로 넘김 (예전 코드 그림 모양의 강화 빛 층은 안 씀)
+  const hero = heroPortrait?.(cls, heroTier(eq));
+  if (hero) return `<div class="pwrap hero ${extraClass}"><div class="hstrip" style="background-image:url(${hero.strip});--n:${hero.frames}"></div></div>`;
+  return `<div class="pwrap ${extraClass}"><img class="pbase" src="${portraitUrl(eq, cls)}" alt="">${glowLayers(armorGlow(eq, cls), 'arm') + glowLayers(weaponGlow(eq, cls), 'wpn')}</div>`;
 }
 
 /**
  * 사람 모델 초상화 (data/art.ts HERO_SHEETS 가 있는 직업): 게임이 그림을 다 읽은 뒤 연결한다 (BootScene).
  * (직업, 무기 단계) → 그림 주소, 없으면 null 이면 예전 코드 그림
  */
-let heroPortrait: ((cls: ClassId, tier: number) => string | null) | null = null;
-export function setHeroPortrait(fn: (cls: ClassId, tier: number) => string | null): void {
+type HeroPortrait = { still: string; strip: string; frames: number };
+let heroPortrait: ((cls: ClassId, tier: number) => HeroPortrait | null) | null = null;
+export function setHeroPortrait(fn: (cls: ClassId, tier: number) => HeroPortrait | null): void {
   heroPortrait = fn;
   portraitCache.clear();
 }
 
+/** 손에 든 무기 단계 (없으면 0 = 맨손) */
+function heroTier(eq: Record<string, Item | null>): number {
+  return eq.weapon ? Math.max(1, Math.min(5, Number(/(\d)$/.exec(eq.weapon.baseId)?.[1] ?? 1))) : 0;
+}
+
 export function portraitUrl(eq: Record<string, Item | null>, cls: ClassId = 'berserker'): string {
-  const hero = heroPortrait?.(cls, eq.weapon ? Math.max(1, Math.min(5, Number(/(\d)$/.exec(eq.weapon.baseId)?.[1] ?? 1))) : 1);
-  if (hero) return hero;
+  const hero = heroPortrait?.(cls, heroTier(eq));
+  if (hero) return hero.still;
   const key = cls + '#' + ['weapon', 'offhand', 'helm', 'armor', 'gloves', 'belt', 'boots']
     .map((k) => `${eq[k]?.baseId ?? '-'}:${eq[k]?.look ?? 0}:${eq[k]?.enhance ?? 0}:${eq[k]?.grade ?? ''}:${eq[k]?.setId ?? ''}`)
     .join('|');

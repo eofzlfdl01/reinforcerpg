@@ -79,11 +79,14 @@ export interface HeroSheet {
   /** 무기 단계 수 (아이템 기본 단계 1~5와 같음) */
   tiers: number;
   anims: Record<HeroAnim, { n: number; fps?: number }>;
+  /** 정면 초상화 (캐릭터 선택·상태창): <atlas>_p_body / _p_w<t>, 장면 idle_p_<n> (도끼에 기대 서서 숨쉬기)·attack_p_<n> */
+  portrait?: { frameW: number; frameH: number; foot: number; idle: number; attack: number };
 }
 export const HERO_SHEETS: Partial<Record<string, HeroSheet>> = {
   berserker: {
     atlas: 'heroes/hero_berserker', frameW: 320, frameH: 340, foot: 92, tiers: 5,
     anims: { idle: { n: 6, fps: 6 }, walk: { n: 8, fps: 14 }, attack: { n: 8 }, smash: { n: 8 }, leap: { n: 8 }, hit: { n: 3 }, death: { n: 6 }, spin: { n: 8 } },
+    portrait: { frameW: 400, frameH: 480, foot: 48, idle: 6, attack: 8 },
   },
 };
 /** 무기 기본 아이템 → 그림 단계 (기본 아이템 id 끝 숫자 = 단계 1~5) */

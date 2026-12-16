@@ -274,7 +274,7 @@ export const CLASS_GEAR: Record<string, { weapon: string[]; offhand: string[] }>
   necromancer: { weapon: ['bonedagger'], offhand: ['skull'] },
 };
 /** 무기·보조가 떨어질 때 내 직업 것일 확률 (나머지는 다른 직업 것 = 창고에 모아 부캐에게) */
-export const CLASS_GEAR_DROP_FAVOR = 0.75;
+export const CLASS_GEAR_DROP_FAVOR = 0.5; // 유저: 75%면 내 무기가 너무 많이 떨어짐
 export function baseKind(baseId: string): string {
   return baseId.replace(/\d$/, '');
 }

@@ -38,6 +38,16 @@ for a in argv[5:]:
     if a.startswith('dirs='):  # 각도 시험: dirs=45,315
         DIRS = {f'a{v}': int(v) for v in a[5:].split(',')}
 ONLY_ANIM = next((a[5:] for a in argv[5:] if a.startswith('anim=')), None)
+# portrait: 캐릭터 선택·상태창용 정면 큰 그림 (유저: 정면, 더 크게, 숨쉬기 + 고르면 공격 동작). 서기·공격만, 3배 크기
+PORTRAIT = 'portrait' in argv[5:]
+# 정면 초상화: 카메라를 눈높이 가까이(위에서 12°) 낮추고, 캐릭터가 칸을 꽉 채우게 크게
+CAM_TILT = 60
+if PORTRAIT:
+    DIRS = {'p': 90}
+    FRAME_W, FRAME_H, FOOT, PXU, CAM_TILT = 200, 240, 24, 82, 78
+PORTRAIT_ANIMS = ('idle', 'attack')
+# 초상화는 차렷에 가까운 편한 서기 (유저: 정면 차렷), 도끼는 오른손에만 늘어뜨려 쥠
+PORTRAIT_OVERRIDE = {'idle': dict(act='Idle_Loop', ik=False, rest=True)}
 
 # 직업별 모습·무기·동작
 #   anims: name = 게임에서 부르는 이름, act = 동작 묶음 안 이름, n = 장 수, span = 동작의 일부만 (0~1), ik = 양손 IK 쓸지
@@ -266,6 +276,25 @@ def attach_weapons(arm, ws, twohand):
     return (w, e, ik)
 
 
+WEAPON_OBJS = []  # 단계별 무기 (자세에 맞춰 같이 옮김)
+
+
+def rest_weapon(arm):
+    """도끼에 기대 서기: 오른손이 자루 끝을 쥐고 도끼날은 몸 옆 바닥에 (초상화 서기 자세)"""
+    hand = bone_pos(arm, 'hand_r') + (bone_pos(arm, 'hand_r', tail=True) - bone_pos(arm, 'hand_r')) * 0.5
+    out = hand - bone_pos(arm, 'pelvis')
+    out.z = 0
+    out.normalize()
+    shaft = (out * 0.22 + Vector((0, 0, -1))).normalized()  # 아래로, 살짝 바깥쪽
+    side = out - shaft * out.dot(shaft)
+    side.normalize()
+    fwd = shaft.cross(side).normalized()
+    rot = Matrix((side, fwd, shaft)).transposed()
+    for w in WEAPON_OBJS:
+        w.matrix_world = Matrix.Translation(hand) @ rot.to_4x4()
+    bpy.context.view_layer.update()
+
+
 # 왼손이 잡는 곳: 오른손에서 자루 아래쪽으로 (무기 로컬)
 LEFT_GRIP = Vector((0, 0, -0.24))
 
@@ -314,7 +343,7 @@ def camera():
     s = sc.get('res_scale', 1.0)
     sc.render.resolution_x = int(FRAME_W * s)
     sc.render.resolution_y = int(FRAME_H * s)
-    bpy.ops.object.camera_add(rotation=(math.radians(60), 0, math.radians(45)))
+    bpy.ops.object.camera_add(rotation=(math.radians(CAM_TILT), 0, math.radians(45)))
     cam = bpy.context.object
     cam.data.type = 'ORTHO'
     cam.data.ortho_scale = max(FRAME_W, FRAME_H) / PXU
@@ -340,7 +369,7 @@ def render_class(key):
     d = CLASSES[key]
     style.reset()
     # 최종: 2배 크기로 바로 찍음 (4배로 찍어 줄이면 한 장에 2분 — 너무 느림)
-    style.setup_render(3.0 if PEEK else 1.0 if TEST else 2.0, samples=12 if TEST or PEEK else 16, outline=True)
+    style.setup_render(3.0 if PEEK else 2.0 if PORTRAIT else 1.0 if TEST else 2.0, samples=12 if TEST or PEEK else 16, outline=True)
     sc = bpy.context.scene
     sc.view_settings.view_transform = 'Standard'
     sc.view_settings.exposure = 0.45  # 플레이어는 배경보다 밝게
@@ -360,14 +389,18 @@ def render_class(key):
     bpy.context.view_layer.update()
     weapons = {t: WEAPONS[d['weapon']](t) for t in TIERS}
     grip = attach_weapons(arm, list(weapons.values()), d.get('twohand', False))
+    WEAPON_OBJS[:] = list(weapons.values())
+    rest_mw = {t: w.matrix_basis.copy() for t, w in weapons.items()}  # 손에 쥔 기본 자리 (기대 서기 뒤 되돌림)
     camera()
     frames = {}  # (층, 동작, 방향) → 그림 경로들
 
     def poses():
         """찍을 장면을 차례로 (자세를 잡고 (동작, 방향, 번호)를 돌려줌)"""
         for an in d['anims']:
-            if ONLY_ANIM and an['name'] != ONLY_ANIM:
+            if (ONLY_ANIM and an['name'] != ONLY_ANIM) or (PORTRAIT and an['name'] not in PORTRAIT_ANIMS):
                 continue
+            if PORTRAIT:
+                an = {**an, **PORTRAIT_OVERRIDE.get(an['name'], {})}
             act = find_action(an['act'])
             f0, f1 = act.frame_range
             s0, s1 = an.get('span', (0.0, 1.0))
@@ -380,10 +413,15 @@ def render_class(key):
                 for i in (range(0, n, max(1, n // 2)) if PEEK else range(n)):
                     # 마지막 장면이 동작 끝에 오게 (죽음·내려찍기가 끝까지 가도록)
                     k = s0 + (s1 - s0) * (i / max(1, n - 1) if an['name'] in ('death', 'smash', 'leap', 'hit') else i / n)
+                    if not an.get('rest'):
+                        for t, w in weapons.items():
+                            w.matrix_basis = rest_mw[t]  # 다시 손에 쥔 자리로
                     pose_frame(arm, act, f0 + (f1 - f0) * k, use_grip)
+                    if an.get('rest'):
+                        rest_weapon(arm)
                     yield an['name'], dk, i
         sp = d.get('spin')
-        if sp and (not ONLY_ANIM or ONLY_ANIM == 'spin'):
+        if sp and not PORTRAIT and (not ONLY_ANIM or ONLY_ANIM == 'spin'):
             act = find_action(sp['act'])
             f0, f1 = act.frame_range
             turn0 = next(iter(DIRS.values()))
@@ -450,7 +488,7 @@ def sheet(key, d, frames):
             px_, py_, ox, oy, w, h, fw, fh = (int(v) for v in (px_, py_, ox, oy, w, h, fw, fh))  # numpy 정수 → JSON 용
             meta[name] = {'frame': {'x': px_, 'y': py_, 'w': w, 'h': h}, 'rotated': False, 'trimmed': True,
                           'spriteSourceSize': {'x': ox, 'y': oy, 'w': w, 'h': h}, 'sourceSize': {'w': fw, 'h': fh}}
-        base = f'hero_{key}_{tag}'
+        base = f'hero_{key}_p_{tag}' if PORTRAIT else f'hero_{key}_{tag}'
         out = bpy.data.images.new('atlas', W, H, alpha=True)
         out.pixels = canvas[::-1].ravel()
         out.filepath_raw = os.path.join(OUT, base + '.png')

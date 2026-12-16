@@ -167,6 +167,8 @@ export const MENU_CSS = `
 /* 초상화 + 강화 반짝임 층 (모든 층이 같은 크기·같은 맞춤이라 겹쳐진다) */
 .pwrap { position: relative; overflow: hidden; }
 .pwrap > img, .pwrap > .psheen { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.pwrap > .hstrip { position: absolute; inset: 0; background-repeat: no-repeat; background-size: calc(var(--n) * 100%) 100%; animation: hbreath 2.2s steps(9, jump-none) infinite; }
+@keyframes hbreath { from { background-position: 0% 0; } to { background-position: 100% 0; } }
 .pwrap > .pglow { mix-blend-mode: screen; opacity: 0.25; animation: pglow 2s ease-in-out infinite; }
 .pwrap > .pglow.arm { animation-name: pglowArm; }
 .pwrap > .pglow.wpn { animation-name: pglowWpn; }
@@ -369,4 +371,20 @@ export const MENU_CSS = `
   .overlay .bag > .col, .overlay .stats > .col, .overlay .skills > *, .overlay .shop > .col, .overlay .wplist, .overlay .col.single, .overlay .popup { border-width: 11px; border-image-width: 11px; }
   .overlay .body { padding-top: 2px; }
 }
+/* 캐릭터 선택: 밤의 야영지 장면(Phaser) 위에 글씨·정보창만 띄움 (유저 결정: 디아블로2처럼 캐릭터들이 모닥불 앞에 서 있음) */
+#title.camp { background: transparent; justify-content: flex-start; pointer-events: none; overflow: hidden; }
+#title.camp > * { pointer-events: auto; }
+#title.camp .logo, #title.camp .sub, #title.camp .grow, #title.camp .hint2 { pointer-events: none; }
+#title.camp .logo { margin-top: 6px; }
+#title.camp .grow { flex: 1; }
+#title.camp .pick { width: min(560px, 94vw); padding: 0 12px; display: flex; flex-direction: column; align-items: center; gap: 2px; border-width: 12px; border-image-width: 12px; }
+#title.camp .pick .row { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
+#title.camp .pick .nm { font-size: 20px; color: #f6e2b8; }
+#title.camp .pick .diff { display: inline-flex; gap: 2px; }
+#title.camp .pick button { white-space: nowrap; min-height: 34px; padding: 0 12px; margin: 2px; }
+#title.camp .pick .start { min-width: 150px; font-size: 17px; }
+#title.camp .pick .del { color: #a09080; }
+#title.camp .hint2 { margin: 4px 0 6px; text-shadow: 0 1px 2px #000; }
+#title.camp.solid { background: rgba(4, 3, 3, 0.9); pointer-events: auto; justify-content: safe center; overflow-y: auto; }
+#title.camp.solid .grow { display: none; }
 `;

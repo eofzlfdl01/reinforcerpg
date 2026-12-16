@@ -21,7 +21,7 @@ describe('직업당 무기 한 종류', () => {
     }
   });
 
-  it('예전 무기는 떨어지지 않고, 무기는 대개 내 직업 것으로 떨어진다', () => {
+  it('예전 무기는 떨어지지 않고, 무기는 절반 넘게 내 직업 것으로 떨어진다 (50% + 나머지 중 일부)', () => {
     const rng = new SeededRng(5);
     let own = 0;
     for (let i = 0; i < 300; i++) {
@@ -29,7 +29,7 @@ describe('직업당 무기 한 종류', () => {
       expect(ITEM_BASES.find((b) => b.id === it.baseId)?.legacy).toBeFalsy();
       if (baseKind(it.baseId) === 'mace') own++;
     }
-    expect(own / 300).toBeGreaterThan(0.65);
+    expect(own / 300).toBeGreaterThan(0.4);
   });
 
   it('불러올 때 예전 무기는 같은 단계 새 무기로 바뀌고 (한손 → 철퇴, 양손 → 양손 도끼), 못 쓰는 무기는 가방으로', () => {

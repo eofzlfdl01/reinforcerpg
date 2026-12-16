@@ -1,12 +1,15 @@
 // 타이틀: 캐릭터 3슬롯 선택·생성·삭제 (설계서 4장, 16장)
+// 유저 결정: 밤의 모닥불 야영지에 내 캐릭터들이 서 있고, 고른 캐릭터만 밝아지며 공격 동작을 한 번 → 숨쉬며 서 있음.
+// 사람 모델 그림(정면 초상화)이 없는 직업은 예전 초상화 그림으로 세운다.
 
 import Phaser from 'phaser';
 import { sfx } from '../audio/sfx';
 import { music } from '../audio/music';
 import { AREAS } from '../data/areas';
-import { createCharacter } from '../core/character';
+import { HERO_SHEETS, weaponTierOf } from '../data/art';
+import { createCharacter, type Character } from '../core/character';
 import { CLASSES, type ClassId } from '../data/classes';
-import { portraitHtml } from '../render/icons';
+import { portraitHtml, portraitUrl } from '../render/icons';
 import { CHARACTER_SLOTS } from '../core/save';
 import { Game } from '../game/state';
 import type { Difficulty } from '../data/difficulty';
@@ -21,6 +24,20 @@ const CLASS_LIST: { id: ClassId; desc: string }[] = [
   { id: 'necromancer', desc: '해골 군단 소환 · 저주 · 시체 폭발' },
 ];
 
+/** 야영지 장면 숫자 (화면 크기 비율) */
+const CAMP = {
+  /** 모닥불 자리 */
+  fire: { x: 0.5, y: 0.65 },
+  /** 캐릭터 자리 (불 뒤로 둥글게) */
+  stand: [{ x: 0.3, y: 0.6 }, { x: 0.5, y: 0.52 }, { x: 0.7, y: 0.6 }],
+  /** 캐릭터 키 = 화면 높이 × */
+  height: 0.36,
+  /** 고르지 않은 캐릭터 색 (어둡고 잿빛) */
+  dim: 0x5a5650,
+  idleFps: 5,
+  attackTime: 0.8,
+};
+
 let styleAdded = false;
 export function ensureMenuStyle(): void {
   if (styleAdded) return;
@@ -30,11 +47,28 @@ export function ensureMenuStyle(): void {
   document.head.appendChild(style);
 }
 
+interface Figure {
+  slot: number;
+  body: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image;
+  wpn: Phaser.GameObjects.Sprite | null;
+  label: Phaser.GameObjects.Text;
+  hero: boolean;
+  /** 공격 동작 진행 (초, -1 = 안 함) */
+  attackT: number;
+  phase: number;
+}
+
 export class TitleScene extends Phaser.Scene {
   private root!: HTMLDivElement;
   private pickCls: ClassId = 'berserker';
   private creating = -1;
   private confirmDelete = -1;
+  private sel = 0;
+  private figs: Figure[] = [];
+  private glow: Phaser.GameObjects.Image | null = null;
+  private t = 0;
+  /** 읽는 중인 예전 초상화 그림 */
+  private pendingOld = new Set<string>();
 
   constructor() {
     super('Title');
@@ -44,16 +78,208 @@ export class TitleScene extends Phaser.Scene {
     ensureMenuStyle();
     this.root = (document.getElementById('title') as HTMLDivElement) ?? makeOverlay('title');
     this.root.style.display = 'flex';
+    this.root.classList.add('camp');
     this.root.onclick = (e) => this.onClick(e);
+    const chars = Game.save.characters;
+    this.sel = chars[Game.save.lastSlot] ? Game.save.lastSlot : Math.max(0, chars.findIndex(Boolean));
+    this.buildCamp();
     this.render();
+    this.scale.on('resize', this.layout, this);
     this.events.once('shutdown', () => {
       this.root.style.display = 'none';
+      this.root.classList.remove('camp');
+      this.scale.off('resize', this.layout, this);
     });
   }
+
+  // ───────────── 야영지 장면 ─────────────
+
+  private buildCamp(): void {
+    const tex = this.textures;
+    if (!tex.exists('camp_glow')) {
+      const c = tex.createCanvas('camp_glow', 512, 512)!;
+      const g = c.getContext();
+      const grad = g.createRadialGradient(256, 256, 10, 256, 256, 256);
+      grad.addColorStop(0, 'rgba(255,150,60,0.55)');
+      grad.addColorStop(0.35, 'rgba(200,80,25,0.22)');
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 512, 512);
+      c.refresh();
+      const s = tex.createCanvas('camp_spark', 6, 6)!;
+      const sg = s.getContext();
+      sg.fillStyle = '#ffb060';
+      sg.beginPath();
+      sg.arc(3, 3, 2.5, 0, Math.PI * 2);
+      sg.fill();
+      s.refresh();
+    }
+    this.cameras.main.setBackgroundColor('#060404');
+    this.layout();
+  }
+
+  /** 화면 크기에 맞춰 장면을 다시 놓는다 */
+  private layout(): void {
+    for (const f of this.figs) {
+      f.body.destroy();
+      f.wpn?.destroy();
+      f.label.destroy();
+    }
+    this.figs = [];
+    this.children.removeAll(true);
+    const W = this.scale.width;
+    const H = this.scale.height;
+    const pk = (k: string) => (this.textures.exists('bl_' + k) ? 'bl_' + k : k);
+    // 땅: 불빛이 닿는 둥근 흙바닥
+    const g = this.add.graphics().setDepth(0);
+    for (let i = 10; i > 0; i--) g.fillStyle(0x1a120c, 0.09).fillEllipse(W * CAMP.fire.x, H * CAMP.fire.y, W * 0.1 * i, H * 0.06 * i);
+    // 뒤 배경: 천막·마른 나무·바위 (어둡게)
+    const back: [string, number, number, number][] = [
+      ['deadtree_0', 0.03, 0.42, 1.6], ['deadtree_3', 0.97, 0.4, 1.7], ['pine_1', 0.2, 0.3, 1.5], ['pine_2', 0.82, 0.28, 1.5], ['deadtree_1', 0.62, 0.26, 1.3],
+      ['tent_0', 0.12, 0.48, 1.5], ['tent_1', 0.88, 0.5, 1.5], ['fence_0', 0.38, 0.3, 1.2], ['fence_1', 0.47, 0.3, 1.2],
+      ['rock_1', 0.2, 0.78, 1.1], ['rock_2', 0.84, 0.8, 1.1], ['crate', 0.7, 0.76, 1.1], ['stump', 0.33, 0.8, 1.1], ['torch', 0.4, 0.42, 1.2], ['torch', 0.6, 0.42, 1.2],
+    ];
+    for (const [k, x, y, s] of back) {
+      if (!this.textures.exists(pk(k))) continue;
+      // 불에서 멀수록 어둡게
+      const far = Math.min(1, Math.hypot(x - CAMP.fire.x, (y - CAMP.fire.y) * 1.6) / 0.5);
+      const v = Math.round(0x70 - far * 0x48);
+      this.add.image(W * x, H * y, pk(k)).setOrigin(0.5, 0.95).setScale(s * (H / 720)).setTint((v << 16) | (Math.round(v * 0.78) << 8) | Math.round(v * 0.62)).setDepth(y * 10);
+    }
+    // 모닥불 + 빛 + 불똥
+    const fx = W * CAMP.fire.x;
+    const fy = H * CAMP.fire.y;
+    if (this.textures.exists(pk('campfire'))) this.add.image(fx, fy, pk('campfire')).setOrigin(0.5, 0.8).setScale(2.2 * (H / 720)).setDepth(fy / H * 10 + 0.5);
+    this.glow = this.add.image(fx, fy - 30, 'camp_glow').setBlendMode(Phaser.BlendModes.ADD).setScale((W * 0.95) / 512, (H * 0.9) / 512).setDepth(20);
+    // 위쪽은 밤하늘처럼 어둡게 녹아들게
+    const sky = this.add.graphics().setDepth(19);
+    for (let i = 0; i < 12; i++) sky.fillStyle(0x030202, 0.09).fillRect(0, 0, W, H * (0.34 - i * 0.022));
+    this.add.particles(fx, fy - 30, 'camp_spark', {
+      speedY: { min: -60, max: -25 }, speedX: { min: -12, max: 12 }, lifespan: { min: 900, max: 1800 },
+      alpha: { start: 1, end: 0 }, scale: { start: 1, end: 0.3 }, frequency: 90, blendMode: 'ADD',
+    }).setDepth(21);
+    // 캐릭터들
+    const chars = Game.save.characters.slice(0, CHARACTER_SLOTS);
+    chars.forEach((c, i) => this.addFigure(i, c, W * CAMP.stand[i].x, H * CAMP.stand[i].y, H));
+    this.applySelection(false);
+  }
+
+  private addFigure(slot: number, c: Character | null, x: number, y: number, H: number): void {
+    const height = H * CAMP.height;
+    const depth = (y / H) * 10 + 1;
+    let body: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image;
+    let wpn: Phaser.GameObjects.Sprite | null = null;
+    let hero = false;
+    if (!c) {
+      // 빈 자리: 흐릿한 그림자 사람
+      const gr = this.add.graphics();
+      gr.fillStyle(0x2a2420, 0.55).fillEllipse(0, -height * 0.86, height * 0.16, height * 0.18).fillRoundedRect(-height * 0.13, -height * 0.76, height * 0.26, height * 0.46, 14).fillRect(-height * 0.1, -height * 0.32, height * 0.08, height * 0.3).fillRect(height * 0.02, -height * 0.32, height * 0.08, height * 0.3);
+      const key = `title_empty_${Math.round(height)}`;
+      if (!this.textures.exists(key)) {
+        gr.setPosition(height * 0.3, height);
+        gr.generateTexture(key, height * 0.6, height * 1.02);
+      }
+      gr.destroy();
+      body = this.add.image(x, y, key).setOrigin(0.5, 0.98);
+    } else {
+      const cls = c.className ?? 'berserker';
+      const hs = HERO_SHEETS[cls];
+      const pkey = `hero_${cls}_p_body`;
+      if (hs?.portrait && this.textures.exists(pkey)) {
+        hero = true;
+        const P = hs.portrait;
+        const scale = height / (P.frameH * 0.62); // 칸 높이의 약 62% 가 사람 키
+        body = this.add.sprite(x, y, pkey, 'idle_p_0').setOrigin(0.5, 1 - P.foot / P.frameH).setScale(scale);
+        const t = c.equipment.weapon ? weaponTierOf(c.equipment.weapon.baseId) : 0;
+        if (t && this.textures.exists(`hero_${cls}_p_w${t}`)) wpn = this.add.sprite(x, y, `hero_${cls}_p_w${t}`, 'idle_p_0').setOrigin(0.5, 1 - P.foot / P.frameH).setScale(scale);
+      } else {
+        // 예전 초상화 그림으로 세움
+        const key = `title_old_${slot}_${cls}`;
+        const url = portraitUrl(c.equipment, cls);
+        if (!this.textures.exists(key)) {
+          // 그림을 한 번만 읽게 (읽는 중에 다시 그리면 또 읽으러 가서 끝없이 늘어남)
+          if (!this.pendingOld.has(key)) {
+            this.pendingOld.add(key);
+            this.textures.once(`addtexture-${key}`, () => {
+              this.pendingOld.delete(key);
+              if (!this.pendingOld.size) this.layout();
+            });
+            this.textures.addBase64(key, url);
+          }
+          body = this.add.image(x, y, '__DEFAULT').setVisible(false);
+        } else body = this.add.image(x, y, key).setOrigin(0.5, 0.92).setScale(height / 220);
+      }
+    }
+    body.setDepth(depth).setInteractive({ useHandCursor: true });
+    body.on('pointerdown', () => this.select(slot));
+    wpn?.setDepth(depth + 0.01);
+    const name = c ? `${c.name} · Lv ${c.level}` : '빈 자리';
+    const label = this.add.text(x, y + 12, name, { fontFamily: 'serif', fontSize: `${Math.round(16 * (H / 720))}px`, color: '#d8c8a8', stroke: '#000', strokeThickness: 4 }).setOrigin(0.5, 0).setDepth(30);
+    this.figs.push({ slot, body, wpn, label, hero, attackT: -1, phase: slot * 1.3 });
+  }
+
+  private select(slot: number): void {
+    if (this.creating >= 0) return;
+    sfx.unlock();
+    music.playTitle();
+    if (this.sel === slot) {
+      // 빈 자리를 다시 누르면 바로 만들기
+      if (!Game.save.characters[slot]) {
+        this.creating = slot;
+        this.render();
+      }
+      return;
+    }
+    this.sel = slot;
+    this.confirmDelete = -1;
+    sfx.swing();
+    this.applySelection(true);
+    this.render();
+  }
+
+  /** 고른 캐릭터만 밝게 (+ 공격 동작 한 번) */
+  private applySelection(attack: boolean): void {
+    for (const f of this.figs) {
+      const on = f.slot === this.sel;
+      const col = on ? 0xffffff : CAMP.dim;
+      (f.body as Phaser.GameObjects.Sprite).setTint(col);
+      f.wpn?.setTint(col);
+      f.label.setColor(on ? '#ffe8b8' : '#7a6e60');
+      f.attackT = on && attack && f.hero ? 0 : -1;
+    }
+  }
+
+  update(_time: number, delta: number): void {
+    const dt = delta / 1000;
+    this.t += dt;
+    if (this.glow) this.glow.setAlpha(0.8 + Math.sin(this.t * 9) * 0.08 + Math.sin(this.t * 23) * 0.05);
+    for (const f of this.figs) {
+      if (!f.hero) continue;
+      const cls = Game.save.characters[f.slot]?.className ?? 'berserker';
+      const P = HERO_SHEETS[cls]!.portrait!;
+      let name: string;
+      if (f.attackT >= 0) {
+        f.attackT += dt;
+        const k = f.attackT / CAMP.attackTime;
+        if (k >= 1) f.attackT = -1;
+        name = `attack_p_${Math.min(P.attack - 1, Math.floor(k * P.attack))}`;
+      } else {
+        // 숨쉬기: 서 있는 장면을 천천히 앞뒤로
+        const n = P.idle;
+        const i = Math.floor((this.t + f.phase) * CAMP.idleFps) % (n * 2 - 2);
+        name = `idle_p_${i < n ? i : n * 2 - 2 - i}`;
+      }
+      (f.body as Phaser.GameObjects.Sprite).setFrame(name);
+      f.wpn?.setFrame(name);
+    }
+  }
+
+  // ───────────── 아래 정보창 (HTML) ─────────────
 
   private render(): void {
     const slots = Game.save.characters;
     let body: string;
+    this.root.classList.toggle('solid', this.creating >= 0);
     if (this.creating >= 0) {
       body = `
         <div class="h">새 캐릭터</div>
@@ -61,32 +287,21 @@ export class TitleScene extends Phaser.Scene {
         <input id="charname" maxlength="12" placeholder="이름 (최대 12자)" autocomplete="off">
         <div class="btns"><button class="main big" data-a="doCreate">생성</button><button data-a="cancel">취소</button></div>`;
     } else {
-      body = `<div class="slots">${slots
-        .slice(0, CHARACTER_SLOTS)
-        .map((c, i) => {
-          if (!c) return `<div class="slot empty"><div>빈 슬롯</div><button class="main" data-a="create" data-v="${i}">새 캐릭터</button></div>`;
-          const del = this.confirmDelete === i;
-          return `<div class="slot">
-            <div class="who">
-              ${portraitHtml(c.equipment, c.className ?? 'berserker', 'pt')}
-              <div class="info">
-                <div class="nm">${esc(c.name)}</div>
-                <div>${CLASSES[c.className ?? 'berserker'].name}</div>
-                <div>Lv ${c.level}${c.difficulty === 'hard' ? ' · <span class="bad">어려움</span>' : ''}</div>
-                <div class="dim small">${AREAS[c.lastArea as keyof typeof AREAS]?.name ?? ''}</div>
-              </div>
+      const i = this.sel;
+      const c = slots[i];
+      const del = this.confirmDelete === i;
+      body = c
+        ? `<div class="pick stone">
+            <div class="row"><span class="nm">${esc(c.name)}</span><span class="dim">${CLASSES[c.className ?? 'berserker'].name} · Lv ${c.level} · ${AREAS[c.lastArea as keyof typeof AREAS]?.name ?? ''}</span></div>
+            <div class="row">
+              ${c.hardUnlocked ? `<span class="diff"><button class="${c.difficulty === 'normal' ? 'on' : ''}" data-a="diff" data-v="${i}" data-d="normal">일반</button><button class="${c.difficulty === 'hard' ? 'on' : ''}" data-a="diff" data-v="${i}" data-d="hard">어려움</button></span>` : ''}
+              <button class="main start" data-a="start" data-v="${i}">시작</button><button data-a="delete" data-v="${i}" class="del ${del ? 'bad' : ''}">${del ? '정말?' : '삭제'}</button>
             </div>
-            ${c.hardUnlocked ? `<div class="diff"><button class="${c.difficulty === 'normal' ? 'on' : ''}" data-a="diff" data-v="${i}" data-d="normal">일반</button><button class="${c.difficulty === 'hard' ? 'on' : ''}" data-a="diff" data-v="${i}" data-d="hard">어려움</button></div>` : ''}
-            <div class="acts">
-              <button class="main" data-a="start" data-v="${i}">시작</button>
-              <button data-a="delete" data-v="${i}" class="del ${del ? 'bad' : ''}">${del ? '정말?' : '삭제'}</button>
-            </div>
-          </div>`;
-        })
-        .join('')}</div>
-        <div class="dim small" style="margin-top:14px">창고는 세 캐릭터가 함께 씁니다 · 저장은 이 기기에 됩니다</div>`;
+          </div>`
+        : `<div class="pick stone"><div class="row"><span class="nm dim">빈 자리</span><button class="main start" data-a="create" data-v="${i}">새 캐릭터</button></div></div>`;
+      body += `<div class="dim small hint2">캐릭터를 눌러 고르기 · 창고는 세 캐릭터가 함께 씁니다 · 저장은 이 기기에 됩니다</div>`;
     }
-    this.root.innerHTML = `<div class="logo">어둠의 강화</div><div class="sub">— 다크 판타지 핵앤슬래시 —</div>${body}`;
+    this.root.innerHTML = `<div class="logo">어둠의 강화</div><div class="sub">— 다크 판타지 핵앤슬래시 —</div><div class="grow"></div>${body}`;
     if (this.creating >= 0) (this.root.querySelector('#charname') as HTMLInputElement)?.focus();
   }
 
@@ -143,6 +358,7 @@ export class TitleScene extends Phaser.Scene {
           Game.save.characters[i] = null;
           this.confirmDelete = -1;
           void Game.persist();
+          this.layout();
         } else this.confirmDelete = i;
         break;
     }
