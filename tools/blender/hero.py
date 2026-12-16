@@ -118,6 +118,12 @@ def slab(points, thick, m, name, y=0.0):
     return o
 
 
+def blade(points, thick, m, edge_m, name):
+    """도끼날 + 날 끝의 밝은 테두리 (조금 크고 얇은 판을 겹쳐 바깥 가장자리만 드러나게 — 어두운 바닥에서도 날 모양이 보이게)"""
+    rim = [(x * 1.07, z) for x, z in points]
+    return [slab(points, thick, m, name), slab(rim, thick * 0.45, edge_m, name + 'e')]
+
+
 def join(parts, name):
     bpy.ops.object.select_all(action='DESELECT')
     for o in parts:
@@ -136,29 +142,34 @@ def mirror(points):
 
 def build_greataxe(tier):
     """양손 도끼 5단계 (자루 = +Z, 원점 = 오른손 잡는 곳, 날 = +X). 단계가 오를수록 크고·어둡고·무섭게.
-    1 벌목 도끼 → 2 거대 도끼 → 3 학살자의 도끼(양날) → 4 거인 살해자(초승달 + 뼈) → 5 종말의 도끼(검은 쇠 + 붉은 룬)"""
+    1 벌목 도끼 → 2 거대 도끼 → 3 학살자의 도끼(양날) → 4 거인 살해자(초승달 + 뼈) → 5 종말의 도끼(검은 쇠 + 붉은 룬)
+    색 (유저: 너무 까매서 게임에서 날이 안 보임 → 밝히고 단계마다 확실히 다르게): 1~2 닳은 쇠 · 3 푸르스름한 강철 · 4 은빛 · 5 검은 쇠.
+    빠른 그리기(EEVEE)는 비출 배경이 없어 쇠 반짝임이 거의 안 보이므로 쇠 느낌을 약하게(metal 0.3) 하고 색 자체를 밝게"""
     wood = mat(f'axewood{tier}', (0.14, 0.08, 0.04) if tier < 3 else (0.07, 0.045, 0.03))
-    iron = mat(f'axeiron{tier}', (0.13, 0.13, 0.14) if tier < 3 else (0.08, 0.075, 0.075) if tier < 5 else (0.04, 0.035, 0.035), rough=0.55, metal=0.6, noise=18)
+    iron_col = {1: (0.3, 0.29, 0.28), 2: (0.34, 0.33, 0.31), 3: (0.26, 0.31, 0.38), 4: (0.5, 0.5, 0.48), 5: (0.07, 0.06, 0.06)}[tier]
+    edge_col = {1: (0.55, 0.53, 0.5), 2: (0.6, 0.58, 0.55), 3: (0.55, 0.62, 0.7), 4: (0.78, 0.78, 0.75), 5: (0.42, 0.38, 0.36)}[tier]
+    iron = mat(f'axeiron{tier}', iron_col, rough=0.5, metal=0.3, noise=18)
+    edge = mat(f'axeedge{tier}', edge_col, rough=0.35, metal=0.3, noise=30)
     leather = mat(f'axeleather{tier}', (0.1, 0.05, 0.025), noise=16)
     bone = mat(f'axebone{tier}', (0.4, 0.35, 0.26), noise=20)
     P = []
     if tier == 1:
         P.append(C.limb(Vector((0, 0, -0.32)), Vector((0, 0, 0.86)), 0.022, 0.02, wood, sub=0, verts=8))
-        P.append(slab([(0.015, 0.62), (0.2, 0.56), (0.3, 0.66), (0.31, 0.82), (0.22, 0.9), (0.015, 0.8)], 0.025, iron, 'b1'))
+        P += blade([(0.015, 0.62), (0.2, 0.56), (0.3, 0.66), (0.31, 0.82), (0.22, 0.9), (0.015, 0.8)], 0.025, iron, edge, 'b1')
         P.append(C.limb(Vector((0, 0, 0.6)), Vector((0, 0, 0.82)), 0.032, 0.032, iron, sub=0, verts=8))
     elif tier == 2:
         P.append(C.limb(Vector((0, 0, -0.34)), Vector((0, 0, 0.95)), 0.024, 0.022, wood, sub=0, verts=8))
         P.append(C.limb(Vector((0, 0, -0.12)), Vector((0, 0, 0.16)), 0.029, 0.029, leather, sub=0, verts=8))
         for z in (0.32, 0.52):
             P.append(C.limb(Vector((0, 0, z)), Vector((0, 0, z + 0.03)), 0.03, 0.03, iron, sub=0, verts=8))
-        P.append(slab([(0.02, 0.62), (0.26, 0.52), (0.38, 0.66), (0.39, 0.86), (0.28, 0.97), (0.02, 0.86)], 0.03, iron, 'b2'))
+        P += blade([(0.02, 0.62), (0.26, 0.52), (0.38, 0.66), (0.39, 0.86), (0.28, 0.97), (0.02, 0.86)], 0.03, iron, edge, 'b2')
         P.append(C.limb(Vector((0, 0, 0.6)), Vector((0, 0, 0.9)), 0.036, 0.036, iron, sub=0, verts=8))
     elif tier == 3:
         P.append(C.limb(Vector((0, 0, -0.36)), Vector((0, 0, 1.02)), 0.025, 0.023, wood, sub=0, verts=8))
         P.append(C.limb(Vector((0, 0, -0.12)), Vector((0, 0, 0.16)), 0.03, 0.03, leather, sub=0, verts=8))
-        blade = [(0.02, 0.64), (0.3, 0.56), (0.42, 0.72), (0.42, 0.9), (0.3, 1.0), (0.02, 0.92)]
-        P.append(slab(blade, 0.03, iron, 'b3r'))
-        P.append(slab(mirror(blade), 0.03, iron, 'b3l'))
+        b3 = [(0.02, 0.64), (0.3, 0.56), (0.42, 0.72), (0.42, 0.9), (0.3, 1.0), (0.02, 0.92)]
+        P += blade(b3, 0.03, iron, edge, 'b3r')
+        P += blade(mirror(b3), 0.03, iron, edge, 'b3l')
         P.append(C.limb(Vector((0, 0, 0.62)), Vector((0, 0, 0.98)), 0.04, 0.04, iron, sub=0, verts=8))
         P.append(C.limb(Vector((0, 0, 1.0)), Vector((0, 0, 1.16)), 0.035, 0.002, iron, sub=0, verts=6))  # 위 가시
     elif tier == 4:
@@ -167,17 +178,17 @@ def build_greataxe(tier):
             P.append(C.limb(Vector((0, 0, z)), Vector((0, 0, z + 0.05)), 0.034, 0.034, bone, sub=0, verts=8))
         P.append(C.ball(Vector((0, 0, -0.42)), 0.045, bone, sub=1))  # 뼈 마개
         crescent = [(0.02, 0.58), (0.18, 0.5), (0.38, 0.46), (0.52, 0.6), (0.56, 0.84), (0.48, 1.06), (0.28, 1.08), (0.14, 0.99), (0.02, 0.95)]
-        P.append(slab(crescent, 0.032, iron, 'b4'))
-        P.append(slab([(-0.02, 0.7), (-0.28, 0.78), (-0.02, 0.88)], 0.03, iron, 'b4s'))  # 뒤 가시
+        P += blade(crescent, 0.032, iron, edge, 'b4')
+        P += blade([(-0.02, 0.7), (-0.28, 0.78), (-0.02, 0.88)], 0.03, iron, edge, 'b4s')  # 뒤 가시
         P.append(C.limb(Vector((0, 0, 0.56)), Vector((0, 0, 1.0)), 0.042, 0.042, iron, sub=0, verts=8))
     else:
         dark = mat('axeblack5', (0.03, 0.025, 0.025), rough=0.6, noise=16)
-        rune = glow('axerune5', (0.35, 0.03, 0.015), 0.7)  # 유저: 번쩍이면 촌스러움 → 가늘고 어둡게
+        rune = glow('axerune5', (0.5, 0.04, 0.02), 1.1)  # 유저: 번쩍이면 촌스러움 → 가늘게 (어두워서 안 보이던 것만큼만 또렷하게)
         P.append(C.limb(Vector((0, 0, -0.4)), Vector((0, 0, 1.12)), 0.028, 0.025, dark, sub=0, verts=8))
         P.append(C.limb(Vector((0, 0, -0.14)), Vector((0, 0, 0.18)), 0.033, 0.033, mat('axered5', (0.16, 0.02, 0.015), noise=14), sub=0, verts=8))
         jag = [(0.02, 0.56), (0.2, 0.44), (0.34, 0.5), (0.5, 0.42), (0.6, 0.62), (0.56, 0.78), (0.64, 0.94), (0.5, 1.1), (0.34, 1.04), (0.2, 1.12), (0.02, 0.98)]
-        P.append(slab(jag, 0.034, iron, 'b5r'))
-        P.append(slab(mirror(jag), 0.034, iron, 'b5l'))
+        P += blade(jag, 0.034, iron, edge, 'b5r')
+        P += blade(mirror(jag), 0.034, iron, edge, 'b5l')
         # 날에 새긴 가는 붉은 금 두 줄 (양면)
         for crack in ([(0.14, 0.7), (0.42, 0.62), (0.43, 0.65), (0.15, 0.73)], [(0.16, 0.86), (0.44, 0.92), (0.43, 0.95), (0.15, 0.89)]):
             for sy in (-0.02, 0.02):
