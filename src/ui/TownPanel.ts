@@ -24,7 +24,7 @@ import { bulkIndexes, sortInventory, sortItems, takeItems } from '../core/invent
 import { STASH_GOLD_STEPS, STASH_TAB_SIZE } from '../data/economy';
 import { itemIconUrl, miscIconUrl, type MiscIcon } from '../render/icons';
 import type { WorldScene } from '../scenes/WorldScene';
-import { compareHtml, compareSummaryHtml, sideBySide, enhanceClass, esc, itemCell, makeOverlay, popup, tooltip, bagTools, bulkBar, newBulkState } from './common';
+import { compareHtml, compareSummaryHtml, sideBySide, enhanceClass, esc, itemCell, makeOverlay, popup, tooltip, bagTools, bulkBar, newBulkState, renderKeepScroll } from './common';
 
 export type PanelKind = 'general' | 'weapon' | 'armor' | 'stash' | 'smith' | 'waypoint' | 'rift';
 
@@ -133,11 +133,12 @@ export class TownPanel {
         break;
     }
     const c = this.c;
-    this.root.innerHTML = `
+    // 다시 그려도 스크롤 위치는 그대로
+    renderKeepScroll(this.root, `
       <div class="top"><span class="title">${TITLES[this.kind]}${this.npcName ? ` · <span class="dim">${esc(this.npcName)}</span>` : ''}</span>
         <span class="gold"><img src="${miscIconUrl('gold')}"> ${c.gold} &nbsp; <img src="${miscIconUrl('stone')}"> ${c.stones} &nbsp; <img src="${miscIconUrl('protect')}"> ${c.protectScrolls}</span>
         <button class="close" data-a="close">닫기 ✕</button></div>
-      <div class="body">${body}${this.renderPopup()}</div>`;
+      <div class="body">${body}${this.renderPopup()}</div>`, `town:${this.kind}`);
   }
 
   private twoCols(left: string, right: string): string {

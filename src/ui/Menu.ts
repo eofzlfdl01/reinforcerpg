@@ -21,7 +21,7 @@ import { CLASSES } from '../data/classes';
 import { Settings, saveSettings } from '../game/settings';
 import { miscIconUrl, portraitHtml, skillIconUrl } from '../render/icons';
 import type { WorldScene } from '../scenes/WorldScene';
-import { compareHtml, compareSummaryHtml, sideBySide, esc, fmt, itemCell, makeOverlay, popup, tooltip, bagTools, bulkBar, newBulkState } from './common';
+import { compareHtml, compareSummaryHtml, sideBySide, esc, fmt, itemCell, makeOverlay, popup, tooltip, bagTools, bulkBar, newBulkState, renderKeepScroll } from './common';
 
 type Tab = 'bag' | 'stats' | 'skills' | 'settings';
 type Selection = { where: 'inv'; index: number } | { where: 'eq'; key: EquipSlotKey } | null;
@@ -187,9 +187,10 @@ export class Menu {
     else if (this.tab === 'stats') body = this.renderStats();
     else if (this.tab === 'skills') body = this.renderSkills();
     else body = this.renderSettings();
-    this.root.innerHTML = `
+    // 다시 그려도 스크롤 위치는 그대로
+    renderKeepScroll(this.root, `
       <div class="top">${tabs}<span class="gold"><img src="${miscIconUrl('gold')}"> ${c.gold}</span><button class="close" data-a="close">닫기 ✕</button></div>
-      <div class="body">${body}${this.tab === 'bag' || this.tab === 'stats' ? this.renderPopup() : ''}</div>`;
+      <div class="body">${body}${this.tab === 'bag' || this.tab === 'stats' ? this.renderPopup() : ''}</div>`, `menu:${this.tab}`);
   }
 
   // ───────── 가방 ─────────

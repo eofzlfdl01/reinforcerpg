@@ -188,3 +188,35 @@ export function makeOverlay(id: string): HTMLDivElement {
   }
   return root;
 }
+
+/**
+ * 창 내용을 다시 그리되 스크롤 위치는 그대로 (유저: 아이템을 보고 닫거나 설정을 누르면 맨 위로 올라가서 불편).
+ * 같은 화면(scope: 탭·가게 종류)일 때만 되살린다. 스크롤 상자는 클래스 이름 + 같은 이름 중 몇 번째로 찾는다
+ */
+export function renderKeepScroll(root: HTMLElement, html: string, scope: string): void {
+  const keep = root.dataset.scrollScope === scope;
+  const saved: [string, number, number][] = [];
+  if (keep) {
+    const seen = new Map<string, number>();
+    for (const el of Array.from(root.querySelectorAll<HTMLElement>('*'))) {
+      const k = el.className || el.tagName;
+      const n = seen.get(k) ?? 0;
+      seen.set(k, n + 1);
+      if (el.scrollTop > 0) saved.push([k, n, el.scrollTop]);
+    }
+  }
+  const rootTop = keep ? root.scrollTop : 0;
+  root.innerHTML = html;
+  root.dataset.scrollScope = scope;
+  root.scrollTop = rootTop;
+  if (!saved.length) return;
+  const seen = new Map<string, number>();
+  const want = new Map(saved.map(([k, n, top]) => [`${k}#${n}`, top]));
+  for (const el of Array.from(root.querySelectorAll<HTMLElement>('*'))) {
+    const k = el.className || el.tagName;
+    const n = seen.get(k) ?? 0;
+    seen.set(k, n + 1);
+    const top = want.get(`${k}#${n}`);
+    if (top !== undefined) el.scrollTop = top;
+  }
+}
