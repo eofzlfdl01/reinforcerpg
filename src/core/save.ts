@@ -7,6 +7,7 @@ import { AFFIXES } from '../data/affixes';
 import { SKILLS, isToggleSkill } from '../data/skills';
 import { createCharacter, respecSkills, type Character } from './character';
 import type { Item } from './items';
+import { CLASS_GEAR, ITEM_BASES, LEGACY_TO, baseKind } from '../data/items';
 
 export const SAVE_VERSION = 1;
 export const CHARACTER_SLOTS = 3;
@@ -55,7 +56,42 @@ function cleanItem(it: Item | null): Item | null {
   // 망가진 아이템(옵션 목록이 없음)은 버린다
   if (!Array.isArray(it.affixes) || !it.baseId) return null;
   it.affixes = it.affixes.filter((a) => AFFIX_IDS.has(a.id));
+  convertLegacyWeapon(it);
+  // 양손 여부는 지금 기본 아이템을 따름 (활·지팡이가 양손 → 한손으로 바뀜)
+  const base = ITEM_BASES.find((b) => b.id === it.baseId);
+  if (base && base.slot === 'weapon') it.twoHanded = base.twoHanded;
   return it;
+}
+
+/** 예전 무기 (한손 도끼·검·양손 망치) → 같은 단계 새 무기. 옵션·강화·등급은 그대로, 피해는 기본 아이템 비율만큼 */
+function convertLegacyWeapon(it: Item): void {
+  const kind = baseKind(it.baseId);
+  const to = LEGACY_TO[kind];
+  if (!to) return;
+  const tier = it.baseId.slice(kind.length);
+  const oldB = ITEM_BASES.find((b) => b.id === it.baseId);
+  const newB = ITEM_BASES.find((b) => b.id === to + tier);
+  if (!oldB || !newB) return;
+  if (it.damage && oldB.damage && newB.damage) {
+    const k = (newB.damage.min + newB.damage.max) / Math.max(1, oldB.damage.min + oldB.damage.max);
+    it.damage = { min: Math.max(1, Math.round(it.damage.min * k)), max: Math.max(1, Math.round(it.damage.max * k)) };
+  }
+  if (it.name.includes(oldB.name)) it.name = it.name.replace(oldB.name, newB.name);
+  it.baseId = newB.id;
+  it.reqStr = newB.strReq;
+  it.twoHanded = newB.twoHanded;
+}
+
+/** 직업이 쓸 수 없는 무기·보조를 끼고 있으면 가방으로 (빈칸이 있을 때) */
+function unequipForeignGear(c: Character): void {
+  for (const k of ['weapon', 'offhand'] as const) {
+    const it = c.equipment[k];
+    if (!it || CLASS_GEAR[c.className]?.[k].includes(baseKind(it.baseId))) continue;
+    const free = c.inventory.indexOf(null);
+    if (free < 0) continue;
+    c.inventory[free] = it;
+    c.equipment[k] = null;
+  }
 }
 const AFFIX_IDS = new Set(AFFIXES.map((a) => a.id));
 
@@ -88,5 +124,6 @@ function normalizeCharacter(c: Character): Character {
   // 켜두기 스킬(버프·오라)은 이제 스킬 칸 대신 버프 버튼에 나온다
   merged.slots = (merged.slots ?? [null, null, null, null]).map((id) => (id && SKILLS[id] && !isToggleSkill(id) ? id : null));
   for (const k of Object.keys(merged.equipment) as (keyof Character['equipment'])[]) merged.equipment[k] = cleanItem(merged.equipment[k]);
+  unequipForeignGear(merged);
   return merged;
 }

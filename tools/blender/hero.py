@@ -28,7 +28,8 @@ os.makedirs(OUT, exist_ok=True)
 set_root(Q)
 
 # 그림 한 칸 (게임 1배 픽셀). 2배로 저장 → 게임에서 절반 크기로
-FRAME_W, FRAME_H, FOOT = 112, 124, 16
+# 쓰러지기(옆으로 눕기)·5단계 도끼 내려찍기(머리 위)가 잘리지 않게 넉넉히. 빈 곳은 아틀라스에서 잘라냄
+FRAME_W, FRAME_H, FOOT = 160, 170, 46  # 앞으로 쓰러지면 발보다 아래로 넘어감
 # 1 단위(미터)당 픽셀: 사람 키가 마을 NPC와 비슷하게 (약 64px)
 PXU = 41
 # 방향: 오른쪽 아래(앞모습 3/4), 오른쪽 위(뒷모습 3/4). 오른손 무기는 앞모습일 때 화면 왼쪽에 보임
@@ -38,7 +39,9 @@ for a in argv[5:]:
         DIRS = {f'a{v}': int(v) for v in a[5:].split(',')}
 ONLY_ANIM = next((a[5:] for a in argv[5:] if a.startswith('anim=')), None)
 
-# 직업별 모습·무기·동작 (동작 이름: 동작 묶음 안 이름, 몇 장)
+# 직업별 모습·무기·동작
+#   anims: name = 게임에서 부르는 이름, act = 동작 묶음 안 이름, n = 장 수, span = 동작의 일부만 (0~1), ik = 양손 IK 쓸지
+#   spin: 회전베기 — 한 자세로 몸을 한 바퀴 돌려 찍음 (방향 구분 없음)
 CLASSES = {
     'berserker': dict(
         # 캐릭터 특징 (유저: 우락부락한 근육질, 방어구를 걸쳐도 야생 느낌): 웃통 벗은 맨 팔·가슴, 긴 머리·수염,
@@ -46,11 +49,23 @@ CLASSES = {
         person=dict(g='Male', outfit='Peasant', drop=('Body', 'Arms'), bare=('spine', 'clavicle', 'upperarm', 'lowerarm'),
                     hair='Hair_Long', beard=True, hair_col=(0.2, 0.1, 0.05), cloth=(0.5, 0.4, 0.32), skin=(0.78, 0.58, 0.45)),
         gear='wild',
-        weapon='greataxe', tier=1, twohand=True,
-        # 나중에: smash = Sword_Heavy_Combo 끝 내려찍기, leapSlam = Sword_Regular_C (UAL2)
-        anims=[('idle', 'Sword_Idle', 6), ('walk', 'Jog_Fwd_Loop', 8), ('attack', 'TreeChopping_Loop', 8)],
+        weapon='greataxe', twohand=True,
+        anims=[
+            dict(name='idle', act='Sword_Idle', n=6),
+            dict(name='walk', act='Jog_Fwd_Loop', n=8),
+            dict(name='attack', act='TreeChopping_Loop', n=8),
+            dict(name='smash', act='Sword_Heavy_Combo', n=8, span=(0.62, 1.0)),  # 끝의 땅 내려찍기
+            dict(name='leap', act='Sword_Regular_C', n=8, span=(0.0, 0.75)),  # 뛰어들며 내려찍기 (도약·도약 강타)
+            dict(name='hit', act='Hit_Chest', n=3),
+            dict(name='death', act='Death01', n=6, ik=False),  # 쓰러질 땐 손을 놓음
+        ],
+        spin=dict(act='Sword_Regular_A', at=0.55, n=8),
     ),
 }
+TIERS = [1, 2, 3, 4, 5]
+for a in argv[5:]:
+    if a.startswith('tiers='):  # 시험: tiers=1,5
+        TIERS = [int(v) for v in a[6:].split(',')]
 
 
 # ───────────── 무기 ─────────────
@@ -63,7 +78,18 @@ def mat(name, color, rough=0.7, metal=0.0, noise=12):
     return m
 
 
-def slab(points, thick, m, name):
+def glow(name, color, strength):
+    """은은하게 빛나는 룬 (형광처럼 번쩍이지 않게 약하게)"""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    b = m.node_tree.nodes['Principled BSDF']
+    b.inputs['Base Color'].default_value = (*color, 1)
+    b.inputs['Emission Color'].default_value = (*color, 1)
+    b.inputs['Emission Strength'].default_value = strength
+    return m
+
+
+def slab(points, thick, m, name, y=0.0):
     """XZ 평면 다각형을 두께만큼 세운 판 (도끼날 등)"""
     me = bpy.data.meshes.new(name)
     bm = bmesh.new()
@@ -74,25 +100,12 @@ def slab(points, thick, m, name):
     bm.free()
     o = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(o)
-    o.location.y = thick / 2
+    o.location.y = thick / 2 + y
     o.data.materials.append(m)
     return o
 
 
-def build_greataxe(tier):
-    """양손 도끼: 자루는 +Z 방향, 원점 = 오른손 잡는 곳. 단계가 오를수록 크고 무섭게 (지금은 1단계 벌목 도끼)"""
-    wood = mat('axewood', (0.14, 0.08, 0.04))
-    iron = mat('axeiron', (0.12, 0.12, 0.13), rough=0.55, metal=0.6, noise=18)
-    parts = []
-    parts.append(C.limb(Vector((0, 0, -0.32)), Vector((0, 0, 0.86)), 0.022, 0.02, wood, sub=0, verts=8))
-    # 날: 자루 끝쪽 한쪽 날
-    blade = [(0.015, 0.62), (0.2, 0.56), (0.3, 0.66), (0.31, 0.82), (0.22, 0.9), (0.015, 0.8)]
-    parts.append(slab(blade, 0.025, iron, 'blade'))
-    # 쇠 고리 (날 고정)
-    parts.append(C.limb(Vector((0, 0, 0.6)), Vector((0, 0, 0.82)), 0.032, 0.032, iron, sub=0, verts=8))
-    for o in parts:
-        o.select_set(True)
-    bpy.context.view_layer.objects.active = parts[0]
+def join(parts, name):
     bpy.ops.object.select_all(action='DESELECT')
     for o in parts:
         o.select_set(True)
@@ -100,8 +113,67 @@ def build_greataxe(tier):
     bpy.ops.object.convert(target='MESH')
     bpy.ops.object.join()
     w = bpy.context.object
-    w.name = 'weapon'
+    w.name = name
     return w
+
+
+def mirror(points):
+    return [(-x, z) for x, z in points]
+
+
+def build_greataxe(tier):
+    """양손 도끼 5단계 (자루 = +Z, 원점 = 오른손 잡는 곳, 날 = +X). 단계가 오를수록 크고·어둡고·무섭게.
+    1 벌목 도끼 → 2 거대 도끼 → 3 학살자의 도끼(양날) → 4 거인 살해자(초승달 + 뼈) → 5 종말의 도끼(검은 쇠 + 붉은 룬)"""
+    wood = mat(f'axewood{tier}', (0.14, 0.08, 0.04) if tier < 3 else (0.07, 0.045, 0.03))
+    iron = mat(f'axeiron{tier}', (0.13, 0.13, 0.14) if tier < 3 else (0.08, 0.075, 0.075) if tier < 5 else (0.04, 0.035, 0.035), rough=0.55, metal=0.6, noise=18)
+    leather = mat(f'axeleather{tier}', (0.1, 0.05, 0.025), noise=16)
+    bone = mat(f'axebone{tier}', (0.4, 0.35, 0.26), noise=20)
+    P = []
+    if tier == 1:
+        P.append(C.limb(Vector((0, 0, -0.32)), Vector((0, 0, 0.86)), 0.022, 0.02, wood, sub=0, verts=8))
+        P.append(slab([(0.015, 0.62), (0.2, 0.56), (0.3, 0.66), (0.31, 0.82), (0.22, 0.9), (0.015, 0.8)], 0.025, iron, 'b1'))
+        P.append(C.limb(Vector((0, 0, 0.6)), Vector((0, 0, 0.82)), 0.032, 0.032, iron, sub=0, verts=8))
+    elif tier == 2:
+        P.append(C.limb(Vector((0, 0, -0.34)), Vector((0, 0, 0.95)), 0.024, 0.022, wood, sub=0, verts=8))
+        P.append(C.limb(Vector((0, 0, -0.12)), Vector((0, 0, 0.16)), 0.029, 0.029, leather, sub=0, verts=8))
+        for z in (0.32, 0.52):
+            P.append(C.limb(Vector((0, 0, z)), Vector((0, 0, z + 0.03)), 0.03, 0.03, iron, sub=0, verts=8))
+        P.append(slab([(0.02, 0.62), (0.26, 0.52), (0.38, 0.66), (0.39, 0.86), (0.28, 0.97), (0.02, 0.86)], 0.03, iron, 'b2'))
+        P.append(C.limb(Vector((0, 0, 0.6)), Vector((0, 0, 0.9)), 0.036, 0.036, iron, sub=0, verts=8))
+    elif tier == 3:
+        P.append(C.limb(Vector((0, 0, -0.36)), Vector((0, 0, 1.02)), 0.025, 0.023, wood, sub=0, verts=8))
+        P.append(C.limb(Vector((0, 0, -0.12)), Vector((0, 0, 0.16)), 0.03, 0.03, leather, sub=0, verts=8))
+        blade = [(0.02, 0.64), (0.3, 0.56), (0.42, 0.72), (0.42, 0.9), (0.3, 1.0), (0.02, 0.92)]
+        P.append(slab(blade, 0.03, iron, 'b3r'))
+        P.append(slab(mirror(blade), 0.03, iron, 'b3l'))
+        P.append(C.limb(Vector((0, 0, 0.62)), Vector((0, 0, 0.98)), 0.04, 0.04, iron, sub=0, verts=8))
+        P.append(C.limb(Vector((0, 0, 1.0)), Vector((0, 0, 1.16)), 0.035, 0.002, iron, sub=0, verts=6))  # 위 가시
+    elif tier == 4:
+        P.append(C.limb(Vector((0, 0, -0.38)), Vector((0, 0, 1.08)), 0.027, 0.024, wood, sub=0, verts=8))
+        for z in (-0.3, 0.2, 0.4):  # 뼈 고리
+            P.append(C.limb(Vector((0, 0, z)), Vector((0, 0, z + 0.05)), 0.034, 0.034, bone, sub=0, verts=8))
+        P.append(C.ball(Vector((0, 0, -0.42)), 0.045, bone, sub=1))  # 뼈 마개
+        crescent = [(0.02, 0.58), (0.18, 0.5), (0.38, 0.46), (0.52, 0.6), (0.56, 0.84), (0.48, 1.06), (0.28, 1.08), (0.14, 0.99), (0.02, 0.95)]
+        P.append(slab(crescent, 0.032, iron, 'b4'))
+        P.append(slab([(-0.02, 0.7), (-0.28, 0.78), (-0.02, 0.88)], 0.03, iron, 'b4s'))  # 뒤 가시
+        P.append(C.limb(Vector((0, 0, 0.56)), Vector((0, 0, 1.0)), 0.042, 0.042, iron, sub=0, verts=8))
+    else:
+        dark = mat('axeblack5', (0.03, 0.025, 0.025), rough=0.6, noise=16)
+        rune = glow('axerune5', (0.35, 0.03, 0.015), 0.7)  # 유저: 번쩍이면 촌스러움 → 가늘고 어둡게
+        P.append(C.limb(Vector((0, 0, -0.4)), Vector((0, 0, 1.12)), 0.028, 0.025, dark, sub=0, verts=8))
+        P.append(C.limb(Vector((0, 0, -0.14)), Vector((0, 0, 0.18)), 0.033, 0.033, mat('axered5', (0.16, 0.02, 0.015), noise=14), sub=0, verts=8))
+        jag = [(0.02, 0.56), (0.2, 0.44), (0.34, 0.5), (0.5, 0.42), (0.6, 0.62), (0.56, 0.78), (0.64, 0.94), (0.5, 1.1), (0.34, 1.04), (0.2, 1.12), (0.02, 0.98)]
+        P.append(slab(jag, 0.034, iron, 'b5r'))
+        P.append(slab(mirror(jag), 0.034, iron, 'b5l'))
+        # 날에 새긴 가는 붉은 금 두 줄 (양면)
+        for crack in ([(0.14, 0.7), (0.42, 0.62), (0.43, 0.65), (0.15, 0.73)], [(0.16, 0.86), (0.44, 0.92), (0.43, 0.95), (0.15, 0.89)]):
+            for sy in (-0.02, 0.02):
+                P.append(slab(crack, 0.004, rune, 'r5r', y=sy))
+                P.append(slab(mirror(crack), 0.004, rune, 'r5l', y=sy))
+        P.append(C.limb(Vector((0, 0, 0.54)), Vector((0, 0, 1.06)), 0.046, 0.046, dark, sub=0, verts=8))
+        for sx in (-1, 1):  # 위 뿔
+            P.append(C.limb(Vector((sx * 0.03, 0, 1.04)), Vector((sx * 0.12, 0, 1.24)), 0.03, 0.004, bone, sub=0, verts=6))
+    return join(P, f'weapon{tier}')
 
 
 WEAPONS = {'greataxe': build_greataxe}
@@ -164,8 +236,8 @@ def gear_wild(arm):
 GEAR = {'wild': gear_wild}
 
 
-def attach_weapon(arm, w, twohand):
-    """오른손 뼈에 붙임: 자루가 주먹을 가로지르게. 양손이면 왼손을 자루 아래쪽으로 끌어당김"""
+def attach_weapons(arm, ws, twohand):
+    """오른손 뼈에 붙임 (단계별 무기 모두 같은 자리): 자루가 주먹을 가로지르게. 양손이면 왼손을 자루 아래쪽으로 끌어당김"""
     pb = arm.pose.bones['hand_r']
     bm = arm.matrix_world @ pb.matrix
     x, y, z = (bm.to_3x3() @ Vector((1, 0, 0))).normalized(), (bm.to_3x3() @ Vector((0, 1, 0))).normalized(), (bm.to_3x3() @ Vector((0, 0, 1))).normalized()
@@ -175,12 +247,14 @@ def attach_weapon(arm, w, twohand):
     fwd = y
     side = shaft.cross(fwd).normalized()
     rot = Matrix((side, fwd, shaft)).transposed()  # 무기 로컬 X·Y·Z → 세상
-    w.matrix_world = Matrix.Translation(grip) @ rot.to_4x4()
-    mw = w.matrix_world.copy()
-    w.parent = arm
-    w.parent_type = 'BONE'
-    w.parent_bone = 'hand_r'
-    w.matrix_world = mw
+    for w in ws:
+        w.matrix_world = Matrix.Translation(grip) @ rot.to_4x4()
+        mw = w.matrix_world.copy()
+        w.parent = arm
+        w.parent_type = 'BONE'
+        w.parent_bone = 'hand_r'
+        w.matrix_world = mw
+    w = ws[0]
     if not twohand:
         return None
     e = bpy.data.objects.new('grip_l', None)
@@ -252,6 +326,16 @@ def camera():
     sc.camera = cam
 
 
+def set_layer(layer, body, weapons, catcher):
+    """찍을 층: 'body' = 몸(무기 숨김, 그림자 있음) / 단계 번호 = 그 무기만 (몸은 가림막 = 앞에 있으면 무기를 가리지만 찍히지 않음)"""
+    for t, w in weapons.items():
+        w.hide_render = layer != t
+    for o in body:
+        o.is_holdout = layer != 'body'
+    if catcher:
+        catcher.hide_render = layer != 'body'
+
+
 def render_class(key):
     d = CLASSES[key]
     style.reset()
@@ -262,56 +346,120 @@ def render_class(key):
     sc.view_settings.exposure = 0.45  # 플레이어는 배경보다 밝게
     style.add_lights()
     style.add_shadow_catcher(8)
+    catcher = bpy.data.objects.get('ShadowCatcher')
     load_actions()
+    before = set(bpy.data.objects)
     arm = build_person(d['person'])
     if d.get('gear'):
         GEAR[d['gear']](arm)
     arm.rotation_mode = 'XYZ'
-    # 무기를 붙일 때는 기본 서기 자세에서
-    play(arm, find_action(d['anims'][0][1]), find_action(d['anims'][0][1]).frame_range[0])
+    body = [o for o in bpy.data.objects if o not in before and o.type == 'MESH']
+    # 무기를 붙일 때는 기본 서기 자세에서 (단계마다 같은 자리 = 게임에서 겹쳐 그리면 손에 맞음)
+    first = find_action(d['anims'][0]['act'])
+    play(arm, first, first.frame_range[0])
     bpy.context.view_layer.update()
-    w = WEAPONS[d['weapon']](d['tier'])
-    grip = attach_weapon(arm, w, d.get('twohand', False))
+    weapons = {t: WEAPONS[d['weapon']](t) for t in TIERS}
+    grip = attach_weapons(arm, list(weapons.values()), d.get('twohand', False))
     camera()
-    frames = {}
-    for name, act_name, n in d['anims']:
-        if ONLY_ANIM and name != ONLY_ANIM:
-            continue
-        act = find_action(act_name)
-        f0, f1 = act.frame_range
-        for dk, turn in DIRS.items():
-            arm.rotation_euler.z = C.FACE + math.radians(turn)
-            row = []
-            for i in (range(0, n, max(1, n // 2)) if PEEK else range(n)):
-                pose_frame(arm, act, f0 + (f1 - f0) * i / n, grip)
-                path = os.path.join(OUT, 'frames', f'{key}_{name}_{dk}_{i}.png')
-                style.render_to(path, final_scale=1.0)
-                row.append(path)
-            frames[(name, dk)] = row
+    frames = {}  # (층, 동작, 방향) → 그림 경로들
+
+    def poses():
+        """찍을 장면을 차례로 (자세를 잡고 (동작, 방향, 번호)를 돌려줌)"""
+        for an in d['anims']:
+            if ONLY_ANIM and an['name'] != ONLY_ANIM:
+                continue
+            act = find_action(an['act'])
+            f0, f1 = act.frame_range
+            s0, s1 = an.get('span', (0.0, 1.0))
+            n = an['n']
+            use_grip = grip if an.get('ik', True) else None
+            if grip and not use_grip:
+                grip[2].mute = True
+            for dk, turn in DIRS.items():
+                arm.rotation_euler.z = C.FACE + math.radians(turn)
+                for i in (range(0, n, max(1, n // 2)) if PEEK else range(n)):
+                    # 마지막 장면이 동작 끝에 오게 (죽음·내려찍기가 끝까지 가도록)
+                    k = s0 + (s1 - s0) * (i / max(1, n - 1) if an['name'] in ('death', 'smash', 'leap', 'hit') else i / n)
+                    pose_frame(arm, act, f0 + (f1 - f0) * k, use_grip)
+                    yield an['name'], dk, i
+        sp = d.get('spin')
+        if sp and (not ONLY_ANIM or ONLY_ANIM == 'spin'):
+            act = find_action(sp['act'])
+            f0, f1 = act.frame_range
+            turn0 = next(iter(DIRS.values()))
+            for i in range(sp['n']):
+                arm.rotation_euler.z = C.FACE + math.radians(turn0 + 360 * i / sp['n'])
+                pose_frame(arm, act, f0 + (f1 - f0) * sp['at'], grip)
+                yield 'spin', 'f', i
+
+    # 층을 바꾸면(가림막 켜고 끄기) Blender 가 장면을 통째로 다시 읽어서 느림 → 층마다 한 번만 바꾸고 그 층의 장면을 다 찍음
+    for layer in ['body'] + TIERS:
+        set_layer(layer, body, weapons, catcher)
+        tag = 'body' if layer == 'body' else f'w{layer}'
+        for name, dk, i in poses():
+            path = os.path.join(OUT, 'frames', tag, f'{name}_{dk}_{i}.png')
+            style.render_to(path, final_scale=1.0)
+            frames.setdefault((tag, name, dk), []).append(path)
     return d, frames
 
 
 def sheet(key, d, frames):
-    """한 장으로 모으기: 줄 = 동작×방향 (idle 앞, idle 뒤, walk 앞 …), 칸 = 장면"""
-    rows = [(name, dk) for name, _, _ in d['anims'] for dk in DIRS]
-    cols = max(len(v) for v in frames.values())
-    first = bpy.data.images.load(frames[rows[0]][0])
-    fw, fh = first.size
-    canvas = np.zeros((fh * len(rows), fw * cols, 4), np.float32)
-    for r, rk in enumerate(rows):
-        for c, p in enumerate(frames[rk]):
-            im = bpy.data.images.load(p)
-            px = np.array(im.pixels[:], dtype=np.float32).reshape(fh, fw, 4)[::-1]
-            canvas[r * fh:(r + 1) * fh, c * fw:(c + 1) * fw] = px
-            a = px[..., 3]
-            if max(a[0].max(), a[-1].max(), a[:, 0].max(), a[:, -1].max()) > 0.2:
-                print('CLIP', rk, c)  # 그림이 칸 밖으로 잘림
-    out = bpy.data.images.new('sheet', canvas.shape[1], canvas.shape[0], alpha=True)
-    out.pixels = canvas[::-1].ravel()
-    out.filepath_raw = os.path.join(OUT, f'hero_{key}.png')
-    out.file_format = 'PNG'
-    out.save()
-    print('SHEET', out.filepath_raw, fw, fh, 'rows', [f'{a}_{b}:{len(frames[(a, b)])}' for a, b in rows])
+    """층마다 한 장 (빈 곳을 잘라낸 장면들을 빽빽이 모음 = 아틀라스 PNG + Phaser JSON).
+    장면 이름 = <동작>_<방향>_<번호> (예: attack_f_3). 원래 칸 크기·발 위치는 JSON 의 sourceSize 로 그대로 살아 있음.
+    무기 층은 대부분 빈 칸이라 잘라내면 아주 작아짐 (폰 메모리 아낌)"""
+    import json
+    tags = sorted({t for t, _, _ in frames})
+    MAXW = 2048
+    for tag in tags:
+        items = []
+        for (t, nm, dk), paths in frames.items():
+            if t != tag:
+                continue
+            for i, p in enumerate(paths):
+                im = bpy.data.images.load(p)
+                fw, fh = im.size
+                px = np.array(im.pixels[:], dtype=np.float32).reshape(fh, fw, 4)[::-1].copy()  # 위가 0번 줄
+                bpy.data.images.remove(im)
+                a = px[..., 3]
+                if max(a[0].max(), a[-1].max(), a[:, 0].max(), a[:, -1].max()) > 0.2:
+                    print('CLIP', tag, nm, dk, i)  # 그림이 칸 밖으로 잘림
+                ys, xs = np.where(a > 0.01)
+                if len(ys):
+                    y0, y1, x0, x1 = max(0, ys.min() - 1), min(fh, ys.max() + 2), max(0, xs.min() - 1), min(fw, xs.max() + 2)
+                else:
+                    y0, y1, x0, x1 = 0, 1, 0, 1
+                items.append((f'{nm}_{dk}_{i}', px[y0:y1, x0:x1], x0, y0, fw, fh))
+        # 선반 쌓기: 키 큰 것부터 왼→오, 넘치면 다음 줄
+        items.sort(key=lambda it: -it[1].shape[0])
+        x = y = shelf = 0
+        place = []
+        for it in items:
+            h, w = it[1].shape[:2]
+            if x + w > MAXW:
+                y += shelf
+                x = shelf = 0
+            place.append((it, x, y))
+            x += w
+            shelf = max(shelf, h)
+        W, H = MAXW, y + shelf
+        canvas = np.zeros((H, W, 4), np.float32)
+        meta = {}
+        for (name, crop, ox, oy, fw, fh), px_, py_ in place:
+            h, w = crop.shape[:2]
+            canvas[py_:py_ + h, px_:px_ + w] = crop
+            px_, py_, ox, oy, w, h, fw, fh = (int(v) for v in (px_, py_, ox, oy, w, h, fw, fh))  # numpy 정수 → JSON 용
+            meta[name] = {'frame': {'x': px_, 'y': py_, 'w': w, 'h': h}, 'rotated': False, 'trimmed': True,
+                          'spriteSourceSize': {'x': ox, 'y': oy, 'w': w, 'h': h}, 'sourceSize': {'w': fw, 'h': fh}}
+        base = f'hero_{key}_{tag}'
+        out = bpy.data.images.new('atlas', W, H, alpha=True)
+        out.pixels = canvas[::-1].ravel()
+        out.filepath_raw = os.path.join(OUT, base + '.png')
+        out.file_format = 'PNG'
+        out.save()
+        with open(os.path.join(OUT, base + '.json'), 'w') as f:
+            json.dump({'frames': meta, 'meta': {'image': base + '.png', 'size': {'w': int(W), 'h': int(H)}, 'scale': '1'}}, f)
+        print('ATLAS', base, W, H, len(meta))
+    print('ANIMS', [(an['name'], an['n']) for an in d['anims']] + ([('spin', d['spin']['n'])] if d.get('spin') else []))
 
 
 d, frames = render_class(CLS)

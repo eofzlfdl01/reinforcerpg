@@ -63,24 +63,33 @@ export const UI_ART = {
   panelSlice: 44, btnSlice: 28, barCap: 200, barH: 263,
 };
 /**
- * 플레이어 캐릭터 그림 묶음 (유저 결정: 캐릭터도 사람 모델로, 무기를 손에 쥔 채 움직이게). public/art/heroes/hero_<직업>.png
- * 만들기: tools/blender/hero.py (Quaternius CC0 몸 + Universal Animation Library 1·2 동작). 없으면 예전 코드 그림.
- * 줄 = 동작 × 방향(f = 오른쪽 아래 앞모습, b = 오른쪽 위 뒷모습), 왼쪽은 좌우 뒤집기. 2배 해상도로 찍어서 절반 크기로 표시
+ * 플레이어 캐릭터 그림 (유저 결정: 캐릭터도 사람 모델로, 무기를 손에 쥔 채 움직이게). 만들기: tools/blender/hero.py
+ * (Quaternius CC0 몸 + Universal Animation Library 1·2 동작). 없으면 예전 코드 그림.
+ * 층: 몸 = <atlas>_body, 무기 단계 t = <atlas>_w<t> (몸에 가려지는 부분은 이미 빠져 있어서 몸 위에 그대로 겹침).
+ * 장면 이름 = <동작>_<방향>_<번호>, 방향 f = 오른쪽 아래 앞모습, b = 오른쪽 위 뒷모습 (왼쪽은 좌우 뒤집기). 회전베기는 spin_f_<번호> (한 바퀴).
+ * 2배 해상도 그림을 절반 크기로 표시. 빈 곳은 아틀라스에서 잘라냈지만 원래 칸 크기(frameW×frameH)·발 위치는 그대로
  */
+export type HeroAnim = 'idle' | 'walk' | 'attack' | 'smash' | 'leap' | 'hit' | 'death' | 'spin';
 export interface HeroSheet {
-  file: string;
+  atlas: string;
   frameW: number;
   frameH: number;
-  /** 발 위치: 프레임 아래에서 몇 px 위 (2배 그림 기준) */
+  /** 발 위치: 칸 아래에서 몇 px 위 (2배 그림 기준) */
   foot: number;
-  rows: Record<'idle' | 'walk' | 'attack', { f: number; b: number; n: number; fps: number }>;
+  /** 무기 단계 수 (아이템 기본 단계 1~5와 같음) */
+  tiers: number;
+  anims: Record<HeroAnim, { n: number; fps?: number }>;
 }
 export const HERO_SHEETS: Partial<Record<string, HeroSheet>> = {
   berserker: {
-    file: 'heroes/hero_berserker.png', frameW: 224, frameH: 248, foot: 32,
-    rows: { idle: { f: 0, b: 1, n: 6, fps: 6 }, walk: { f: 2, b: 3, n: 8, fps: 14 }, attack: { f: 4, b: 5, n: 8, fps: 0 } },
+    atlas: 'heroes/hero_berserker', frameW: 320, frameH: 340, foot: 92, tiers: 5,
+    anims: { idle: { n: 6, fps: 6 }, walk: { n: 8, fps: 14 }, attack: { n: 8 }, smash: { n: 8 }, leap: { n: 8 }, hit: { n: 3 }, death: { n: 6 }, spin: { n: 8 } },
   },
 };
+/** 무기 기본 아이템 → 그림 단계 (기본 아이템 id 끝 숫자 = 단계 1~5) */
+export function weaponTierOf(baseId: string): number {
+  return Math.max(1, Math.min(5, Number(/(\d)$/.exec(baseId)?.[1] ?? 1)));
+}
 /** Blender 그림 텍스처 키 앞에 붙는 말 */
 export const BLENDER_PREFIX = 'bl_';
 

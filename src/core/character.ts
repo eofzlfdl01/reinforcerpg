@@ -1,7 +1,7 @@
 // 캐릭터 상태: 레벨·경험치·스탯·스킬·인벤토리·장비·벨트. 순수 로직.
 // [ONLINE] 캐릭터 데이터는 서버 DB에 저장하고, 장착·스킬 배우기 같은 변경은 서버가 검증한다.
 
-import { EQUIP_SLOT_KEYS, type EquipSlotKey } from '../data/items';
+import { CLASS_GEAR, EQUIP_SLOT_KEYS, baseKind, type EquipSlotKey } from '../data/items';
 import { INVENTORY, PROGRESSION } from '../data/player';
 import { SKILL_MAX_LEVEL, SKILLS, isToggleSkill, skillClass, type LearnableSkillId } from '../data/skills';
 import type { Difficulty } from '../data/difficulty';
@@ -251,6 +251,10 @@ export interface StatTotals {
 
 /** 착용 요구치 확인. s = 장비 보너스를 포함한 현재 스탯 (레벨·무기 스탯은 필수, 방어구 활력은 부족해도 착용) */
 export function canEquip(c: Character, item: Item, s: StatTotals): EquipCheck {
+  // 직업당 무기 한 종류 (data/items.ts CLASS_GEAR)
+  if ((item.slot === 'weapon' || item.slot === 'offhand') && !CLASS_GEAR[c.className]?.[item.slot].includes(baseKind(item.baseId))) {
+    return { ok: false, reason: `${CLASSES[c.className].name}은(는) 쓸 수 없어요` };
+  }
   if (item.slot === 'offhand' && c.equipment.weapon?.twoHanded) return { ok: false, reason: '양손 무기를 들고 있어요' };
   if (item.twoHanded && c.equipment.offhand && !c.inventory.includes(null)) return { ok: false, reason: '방패를 뺄 가방 칸이 없어요' };
   if (c.level < item.reqLevel) return { ok: false, reason: `레벨 ${item.reqLevel} 필요` };

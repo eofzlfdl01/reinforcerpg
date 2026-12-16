@@ -28,7 +28,7 @@ export const CLASSES: Record<ClassId, ClassData> = {
     id: 'berserker', name: '광전사', desc: '근접 광역 최강',
     stats: { str: 25, dex: 15, int: 10, vit: 20 },
     baseHp: 60, hpPerLevel: 2, baseMana: 30, manaPerLevel: 1, manaRegenPerSec: 1.2,
-    basic: 'melee', attacksPerSec: 1.7, shieldBlockPct: 8, defaultWeapon: 'axe1',
+    basic: 'melee', attacksPerSec: 1.7, shieldBlockPct: 8, defaultWeapon: 'greataxe1',
   },
   paladin: {
     id: 'paladin', name: '수호기사', desc: '생존 최강 · 오라',
@@ -52,7 +52,7 @@ export const CLASSES: Record<ClassId, ClassData> = {
     id: 'necromancer', name: '강령술사', desc: '소환수 · 저주 · 시체 폭발',
     stats: { str: 12, dex: 15, int: 30, vit: 20 },
     baseHp: 48, hpPerLevel: 1.8, baseMana: 44, manaPerLevel: 1.8, manaRegenPerSec: 1.8,
-    basic: 'magicMissile', attacksPerSec: 1.5, shieldBlockPct: 5, defaultWeapon: 'staff1',
+    basic: 'magicMissile', attacksPerSec: 1.5, shieldBlockPct: 5, defaultWeapon: 'bonedagger1',
   },
 };
 

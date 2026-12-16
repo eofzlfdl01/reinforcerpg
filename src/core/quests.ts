@@ -6,7 +6,7 @@ import { ACT_LEVELS } from '../data/difficulty';
 import { MONSTERS, type MonsterId } from '../data/monsters';
 import { QUESTS, QUEST_REWARD, QUEST_TARGET_INDEX } from '../data/quests';
 import type { ClassId } from '../data/classes';
-import type { ItemGrade } from '../data/items';
+import { CLASS_GEAR, baseKind, type ItemGrade } from '../data/items';
 import { addToInventory, type Character } from './character';
 import { generateItem, type Item } from './items';
 import { weightedPick, type Rng } from './rng';
@@ -41,15 +41,11 @@ export function onQuestKill(c: Character, act: number, id: MonsterId): boolean {
   return true;
 }
 
-/** 내 직업이 쓰는 무기 (마법사·강령술사 = 지팡이, 궁수 = 활, 나머지 = 근접 무기) */
+/** 내 직업이 쓰는 무기 (data/items.ts CLASS_GEAR: 직업당 한 종류) */
 export function classWeapon(level: number, grade: ItemGrade, rng: Rng, cls: ClassId): Item {
-  const want = cls === 'mage' || cls === 'necromancer' ? 'staff' : cls === 'archer' ? 'bow' : null;
+  const kinds = CLASS_GEAR[cls]?.weapon ?? [];
   let it = generateItem(level, grade, rng, 'weapon', cls);
-  for (let t = 0; t < 60; t++) {
-    const kind = it.baseId.replace(/\d$/, '');
-    if (want ? kind === want : kind !== 'staff' && kind !== 'bow') break;
-    it = generateItem(level, grade, rng, 'weapon', cls);
-  }
+  for (let t = 0; t < 60 && kinds.length && !kinds.includes(baseKind(it.baseId)); t++) it = generateItem(level, grade, rng, 'weapon', cls);
   return it;
 }
 

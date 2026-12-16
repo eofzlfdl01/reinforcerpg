@@ -3,7 +3,7 @@
 
 import { AFFIXES, AFFIX_TIERS, CLASS_AFFIX_FAVOR, SKILL_AFFIX_STATS, SKILL_AFFIX_TIER2_CHANCE, type AffixDef, type StatKey, AFFIX_LEVEL_SCALE, SLOT_DROP_WEIGHTS } from '../data/affixes';
 import { ARMOR_COLOR_COUNT, isLookPart, randomDesignCount } from '../data/armorLooks';
-import { ITEM_LEVEL_BASE_PCT, GRADE_BASE_MUL, REQUIREMENTS, GRADE_RULES, ITEM_BASES, ITEM_LOOKS, UNIQUE_QUALITY, RARE_PREFIXES, UNIQUE_NAMES, type EquipSlot, type ItemBase, type ItemGrade } from '../data/items';
+import { ITEM_LEVEL_BASE_PCT, GRADE_BASE_MUL, REQUIREMENTS, GRADE_RULES, ITEM_BASES, ITEM_LOOKS, UNIQUE_QUALITY, RARE_PREFIXES, UNIQUE_NAMES, type EquipSlot, type ItemBase, type ItemGrade, CLASS_GEAR, CLASS_GEAR_DROP_FAVOR, baseKind } from '../data/items';
 import { SET_AFFIX_TIER, SETS, setById } from '../data/sets';
 import type { ClassId } from '../data/classes';
 import { LEARNABLE_SKILLS, SKILLS, type LearnableSkillId } from '../data/skills';
@@ -76,7 +76,7 @@ export function itemRequirement(item: Pick<Item, 'baseId' | 'slot' | 'reqStr'> &
   if (item.slot === 'amulet' || item.slot === 'ring') return null;
   if (kind === 'bow') return { stat: 'dex', value: item.reqStr || R.casterByTier[tier], soft: false };
   if (kind === 'quiver') return { stat: 'dex', value: R.casterByTier[tier], soft: false };
-  if (kind === 'staff' || kind === 'orb') return { stat: 'int', value: R.casterByTier[tier], soft: false };
+  if (kind === 'staff' || kind === 'orb' || kind === 'bonedagger' || kind === 'skull') return { stat: 'int', value: R.casterByTier[tier], soft: false };
   if (item.slot === 'weapon') return item.reqStr ? { stat: 'str', value: item.reqStr, soft: false } : null;
   const mul = R.armorSlotMul[item.slot] ?? 1;
   return { stat: 'vit', value: item.reqVit ?? Math.round(R.armorVitByTier[tier] * mul), soft: true };
@@ -132,9 +132,12 @@ export function rollAffix(def: AffixDef, itemLevel: number, rng: Rng, tier?: num
 }
 
 /** 아이템 레벨에 맞는 기본 아이템 고르기 (가장 높은 단계 2개 중 하나) */
-export function pickBase(itemLevel: number, rng: Rng, slot?: EquipSlot): ItemBase {
+export function pickBase(itemLevel: number, rng: Rng, slot?: EquipSlot, favorCls?: ClassId): ItemBase {
   const s = slot ?? (weightedPick(rng, SLOT_DROP_WEIGHTS) as EquipSlot);
-  const eligible = ITEM_BASES.filter((b) => b.slot === s && b.levelReq <= Math.max(1, itemLevel) && b.levelReq < 999);
+  // 무기·보조: 대개 내 직업 종류 (CLASS_GEAR_DROP_FAVOR), 아니면 아무 직업 종류
+  const own = favorCls && (s === 'weapon' || s === 'offhand') ? CLASS_GEAR[favorCls]?.[s] ?? [] : [];
+  const kinds = own.length && rng.next() < CLASS_GEAR_DROP_FAVOR ? own : null;
+  const eligible = ITEM_BASES.filter((b) => b.slot === s && !b.legacy && b.levelReq <= Math.max(1, itemLevel) && b.levelReq < 999 && (!kinds || kinds.includes(baseKind(b.id))));
   const levels = [...new Set(eligible.map((b) => b.levelReq))].sort((x, y) => y - x).slice(0, 2);
   const chosenLevel = levels.length > 1 && rng.next() < 0.35 ? levels[1] : levels[0];
   return pick(rng, eligible.filter((b) => b.levelReq === chosenLevel));
@@ -164,7 +167,7 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
     if (pieces.length) setPiece = pick(rng, pieces);
     else grade = 'rare';
   }
-  const base = pickBase(itemLevel, rng, setPiece?.slot ?? slot);
+  const base = pickBase(itemLevel, rng, setPiece?.slot ?? slot, favorCls);
   const rules = GRADE_RULES[grade];
   const count = randInt(rng, rules.options.min, rules.options.max);
   const pools = poolsForGrade(grade);

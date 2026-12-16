@@ -4,7 +4,7 @@
 
 import Phaser from 'phaser';
 import { CASTER_CLASSES } from '../data/classes';
-import { HERO_SHEETS, type HeroSheet } from '../data/art';
+import { HERO_SHEETS, type HeroAnim, type HeroSheet } from '../data/art';
 import { PLAYER_BASE } from '../data/player';
 import { BASIC_ATTACK, SKILLS, type LearnableSkillId, SKILL_BALANCE } from '../data/skills';
 import { ENHANCE_GLOW, ENHANCE_GLOW_MAX_COLOR } from '../data/enhance';
@@ -100,7 +100,12 @@ export class Player {
   private animT = 0;
   /** 사람 모델 그림 (data/art.ts HERO_SHEETS) */
   private hero: Phaser.GameObjects.Sprite | null = null;
+  private heroWeapon: Phaser.GameObjects.Sprite | null = null;
   private heroSheet: HeroSheet | null = null;
+  /** 손에 든 무기 단계 (0 = 맨손) */
+  private heroTier = 0;
+  /** 쓰러진 순간의 animT (쓰러지는 장면 진행) */
+  private deathAt = 0;
   private hurtT = 0;
   private respawnT = 0;
   private moving = false;
@@ -131,9 +136,12 @@ export class Player {
     this.shield = scene.add.image(0, 0, TEX.axe).setVisible(false);
     // 사람 모델 그림 묶음이 있으면 그걸로 (몸·무기·방패 코드 그림은 숨김)
     const hs = HERO_SHEETS[cls];
-    if (hs && scene.textures.exists('hero_' + cls)) {
+    if (hs && scene.textures.exists(`hero_${cls}_body`)) {
       this.heroSheet = hs;
-      this.hero = scene.add.sprite(0, 0, 'hero_' + cls, 0).setOrigin(0.5, 1 - hs.foot / hs.frameH).setScale(0.5);
+      const oy = 1 - hs.foot / hs.frameH;
+      this.hero = scene.add.sprite(0, 0, `hero_${cls}_body`, 'idle_f_0').setOrigin(0.5, oy).setScale(0.5);
+      // 무기 층 (단계별 그림). 몸에 가려지는 부분은 그림에서 이미 빠져 있음
+      this.heroWeapon = scene.add.sprite(0, 0, `hero_${cls}_w1`, 'idle_f_0').setOrigin(0.5, oy).setScale(0.5).setVisible(false);
     }
   }
 
@@ -146,6 +154,14 @@ export class Player {
     else this.shield.setVisible(false);
   }
 
+  /** 사람 모델 그림: 손에 든 무기 단계 (0 = 맨손) */
+  setHeroWeapon(tier: number): void {
+    if (!this.heroWeapon) return;
+    const key = `hero_${this.cls}_w${tier}`;
+    this.heroTier = tier > 0 && this.heroWeapon.scene.textures.exists(key) ? tier : 0;
+    if (this.heroTier) this.heroWeapon.setTexture(key, this.hero!.frame.name);
+  }
+
   /** 입은 방어구 단계에 따라 몸 그림을 바꾼다 */
   setArmorLook(looks: Partial<Record<ArmorPart, ArmorLook | null>>): void {
     this.body.setLook(looks);
@@ -156,7 +172,8 @@ export class Player {
    */
   setEnhanceVisuals(weaponEnh: number, parts: Record<ArmorPart, number>, shieldEnh: number): void {
     this.weaponEnh = weaponEnh;
-    const wfx = this.weapon.preFX;
+    // 사람 모델이면 무기 층에 빛을 입힌다
+    const wfx = (this.heroWeapon ?? this.weapon).preFX;
     // 방어구: 부위마다 따로, 강화 단계별 색으로 빛이 스친다
     this.body.setEnhance(parts);
     // 방패: 같은 색으로 주기적으로 번쩍
@@ -224,6 +241,7 @@ export class Player {
       this.dash = null;
       this.respawnT = PLAYER_BASE.respawnDelay;
       this.body.setTint(0x502020).setRotation(1.4).setOrigin(0.5, 0.6);
+      this.deathAt = this.animT;
       this.weapon.setVisible(false);
       this.shield.setVisible(false);
       return true;
@@ -642,52 +660,60 @@ export class Player {
   /** 사람 모델 그림: 상태·방향에 맞는 줄과 장면을 고른다 (무기는 그림 안 손에 쥐어져 있음) */
   private renderHero() {
     const h = this.hero!;
+    const wpn = this.heroWeapon!;
     const S = this.heroSheet!;
     this.body.container.setVisible(false);
     this.weapon.setVisible(false);
     this.shield.setVisible(false);
     const sx = isoX(this.x, this.y);
     const sy = isoY(this.x, this.y);
-    if (this.state === 'dead') {
-      h.setPosition(sx, sy).setDepth(LAYER.corpse + 1).setRotation(1.4).setTint(0x502020);
-      return;
-    }
     const fs = worldDirToScreen(this.facing.x, this.facing.y);
-    const dir = fs.y < -0.1 ? 'b' : 'f';
-    let anim: 'idle' | 'walk' | 'attack' = 'idle';
+    let dir: 'f' | 'b' = fs.y < -0.1 ? 'b' : 'f';
+    let anim: HeroAnim = 'idle';
     let k = 0; // 0~1 진행
     let lift = 0;
     let flip = fs.x < 0;
-    if (this.state === 'attack' && this.action) {
+    let depth = depthOf(this.x, this.y);
+    if (this.state === 'dead') {
+      anim = 'death';
+      k = Math.min(0.999, (this.animT - this.deathAt) / 0.9);
+      depth = LAYER.corpse + 1;
+    } else if (this.state === 'attack' && this.action) {
       const a = this.action;
-      anim = 'attack';
+      anim = a.spec.id === 'smash' ? 'smash' : 'attack';
       k = a.spec.hits > 1 ? ((a.t / a.spec.duration) * a.spec.hits) % 1 : Math.min(0.999, a.t / a.spec.duration);
     } else if (this.state === 'channel') {
-      // 회전베기: 휘두르는 장면으로 빙글빙글 (좌우를 번갈아)
-      anim = 'attack';
-      const ang = this.channelT * (this.channelId ? SKILLS[this.channelId].params.spinsPerSec?.base ?? 3 : 3) * Math.PI * 2;
-      flip = Math.cos(ang) < 0;
-      k = 0.45;
+      // 회전베기: 한 바퀴 돌아가는 장면을 회전 속도에 맞춰
+      anim = 'spin';
+      dir = 'f';
+      flip = false;
+      const turns = this.channelT * (this.channelId ? SKILLS[this.channelId].params.spinsPerSec?.base ?? 3 : 3);
+      k = turns - Math.floor(turns);
     } else if (this.state === 'leap' && this.leap) {
+      // 도약·도약 강타: 뛰어들며 내려찍기
       const t = Math.min(1, this.leap.t / this.leap.dur);
-      lift = Math.sin(t * Math.PI) * 70;
-      anim = 'attack';
-      k = t * 0.6;
+      lift = Math.sin(t * Math.PI) * 40;
+      anim = 'leap';
+      k = Math.min(0.999, t);
     } else if (this.state === 'cast') {
       anim = 'attack';
-      k = 0; // 무기를 치켜든 장면
+      k = 0; // 무기를 치켜든 장면 (함성·버프)
     } else if (this.moving || this.state === 'dash') {
       anim = 'walk';
-      k = ((this.animT * S.rows.walk.fps) / S.rows.walk.n) % 1;
+      k = ((this.animT * (S.anims.walk.fps ?? 12)) / S.anims.walk.n) % 1;
+    } else if (this.hurtT > 0) {
+      anim = 'hit';
+      k = Math.min(0.999, 1 - this.hurtT / PLAYER_BASE.hurtFlash);
     } else {
-      k = ((this.animT * S.rows.idle.fps) / S.rows.idle.n) % 1;
+      k = ((this.animT * (S.anims.idle.fps ?? 6)) / S.anims.idle.n) % 1;
     }
-    const row = S.rows[anim];
-    const cols = Math.max(...Object.values(S.rows).map((r) => r.n));
-    const frame = row[dir] * cols + Math.min(row.n - 1, Math.floor(k * row.n));
-    h.setFrame(frame).setPosition(sx, sy - lift).setDepth(depthOf(this.x, this.y)).setFlipX(flip).setRotation(0);
-    if (this.hurtT > 0) h.setTint(0xff6060);
+    const n = S.anims[anim].n;
+    const name = `${anim}_${dir}_${Math.min(n - 1, Math.floor(k * n))}`;
+    h.setFrame(name).setPosition(sx, sy - lift).setDepth(depth).setFlipX(flip).setRotation(0);
+    if (this.hurtT > 0 || this.state === 'dead') h.setTint(this.state === 'dead' ? 0x806060 : 0xff6060);
     else h.clearTint();
+    wpn.setVisible(this.heroTier > 0);
+    if (this.heroTier > 0) wpn.setFrame(name).setPosition(sx, sy - lift).setDepth(depth + 0.01).setFlipX(flip);
   }
 
   private renderParts() {

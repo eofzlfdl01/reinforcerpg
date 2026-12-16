@@ -4,6 +4,7 @@ import { claimQuest, classWeapon, onQuestKill, questState, questTarget } from '.
 import { newRiftKey, riftKey, riftKeyOnKill, riftKeyReady, useRiftKey } from '../src/core/riftKey';
 import { SeededRng } from '../src/core/rng';
 import { CLASS_IDS } from '../src/data/classes';
+import { CLASS_GEAR, baseKind } from '../src/data/items';
 
 describe('잡화상 의뢰', () => {
   it('3구역 준보스를 잡으면 ready, 보상을 받으면 done, 다시는 못 받음', () => {
@@ -25,10 +26,8 @@ describe('잡화상 의뢰', () => {
     const rng = new SeededRng(7);
     for (const cls of CLASS_IDS) {
       for (let i = 0; i < 5; i++) {
-        const kind = classWeapon(20, 'rare', rng, cls).baseId.replace(/\d$/, '');
-        if (cls === 'mage' || cls === 'necromancer') expect(kind).toBe('staff');
-        else if (cls === 'archer') expect(kind).toBe('bow');
-        else expect(['staff', 'bow']).not.toContain(kind);
+        const kind = baseKind(classWeapon(20, 'rare', rng, cls).baseId);
+        expect(CLASS_GEAR[cls].weapon).toContain(kind);
       }
     }
   });

@@ -96,6 +96,8 @@ export interface ItemBase {
   twoHanded?: boolean;
   /** 기본으로 붙어 있는 능력 (지팡이 = 마법공격력 등) */
   implicit?: { stat: StatKey; value: number; text: string };
+  /** 예전 무기 (직업당 한 종류로 정리하면서 빠짐): 더 이상 떨어지지 않고, 불러올 때 같은 단계 새 무기로 바뀜 */
+  legacy?: boolean;
 }
 
 const w = (id: string, name: string, levelReq: number, min: number, max: number, strReq: number): ItemBase => ({
@@ -106,13 +108,23 @@ const w2 = (id: string, name: string, levelReq: number, min: number, max: number
 });
 /** 활 기본 피해 배율 (유저 결정: 궁수 한 방이 약해서 방어에 많이 막힘 → 활 자체를 강하게) */
 export const BOW_DAMAGE_MUL = 1.3;
+// 활·지팡이는 보조 손에 화살통·구슬을 낄 수 있게 양손이 아님 (유저 결정: 직업당 무기 + 보조 한 짝)
 const bow = (id: string, name: string, levelReq: number, min: number, max: number, strReq: number): ItemBase => ({
-  id, name, slot: 'weapon', levelReq, strReq, damage: { min: Math.round(min * BOW_DAMAGE_MUL), max: Math.round(max * BOW_DAMAGE_MUL) }, twoHanded: true,
+  id, name, slot: 'weapon', levelReq, strReq, damage: { min: Math.round(min * BOW_DAMAGE_MUL), max: Math.round(max * BOW_DAMAGE_MUL) },
 });
 const staff = (id: string, name: string, levelReq: number, min: number, max: number, mag: number): ItemBase => ({
-  id, name, slot: 'weapon', levelReq, strReq: 0, damage: { min, max }, twoHanded: true,
+  id, name, slot: 'weapon', levelReq, strReq: 0, damage: { min, max },
   implicit: { stat: 'magFlat', value: mag, text: `마법공격력 +${mag}` },
 });
+/** 강령술사 뼈 단검: 지팡이처럼 마법공격력이 붙지만, 보조 손 해골이 있으니 피해·마법공격력은 지팡이의 80% */
+const DAGGER_OF_STAFF = 0.8;
+const dagger = (id: string, name: string, levelReq: number, min: number, max: number, mag: number): ItemBase => {
+  const v = Math.round(mag * DAGGER_OF_STAFF);
+  return {
+    id, name, slot: 'weapon', levelReq, strReq: 0, damage: { min: Math.round(min * DAGGER_OF_STAFF), max: Math.round(max * DAGGER_OF_STAFF) },
+    implicit: { stat: 'magFlat', value: v, text: `마법공격력 +${v}` },
+  };
+};
 const offImp = (id: string, name: string, levelReq: number, stat: StatKey, value: number, text: string): ItemBase => ({
   id, name, slot: 'offhand', levelReq, strReq: 0, implicit: { stat, value, text },
 });
@@ -165,6 +177,18 @@ export const ITEM_BASES: ItemBase[] = [
   staff('staff3', '룬 지팡이', 18, 18, 36, 16),
   staff('staff4', '별의 지팡이', 30, 30, 58, 28),
   staff('staff5', '공허의 지팡이', 42, 45, 95, 42),
+  // 뼈 단검 (강령술사)
+  dagger('bonedagger1', '뼈 단검', 1, 4, 10, 3),
+  dagger('bonedagger2', '갈비뼈 단검', 8, 10, 20, 8),
+  dagger('bonedagger3', '저주받은 비수', 18, 18, 36, 16),
+  dagger('bonedagger4', '영혼 도려내개', 30, 30, 58, 28),
+  dagger('bonedagger5', '죽음의 송곳니', 42, 45, 95, 42),
+  // 해골 (강령술사 보조): 마법·소환수 피해
+  offImp('skull1', '마른 해골', 1, 'magPct', 8, '마법공격력 +8%'),
+  offImp('skull2', '그을린 해골', 8, 'magPct', 15, '마법공격력 +15%'),
+  offImp('skull3', '속삭이는 해골', 18, 'magPct', 22, '마법공격력 +22%'),
+  offImp('skull4', '왕의 해골', 30, 'magPct', 30, '마법공격력 +30%'),
+  offImp('skull5', '공허의 두개골', 42, 'magPct', 40, '마법공격력 +40%'),
   // 구슬 (마법사 보조)
   offImp('orb1', '흐린 구슬', 1, 'magPct', 8, '마법공격력 +8%'),
   offImp('orb2', '수정 구슬', 8, 'magPct', 15, '마법공격력 +15%'),
@@ -232,6 +256,28 @@ export const ITEM_BASES: ItemBase[] = [
 
 /** 무기 없이 맨손일 때 피해 */
 export const FIST_DAMAGE = { min: 1, max: 3 };
+
+// 예전 무기 (한손 도끼·검·양손 망치): 떨어지지 않음. 불러올 때 LEGACY_TO 로 바뀜
+for (const b of ITEM_BASES) if (/^(axe|sword|maul)\d$/.test(b.id)) b.legacy = true;
+/** 예전 무기 종류 → 새 종류 (같은 단계): 한손 → 철퇴(수호기사), 양손 → 양손 도끼(광전사) */
+export const LEGACY_TO: Record<string, string> = { axe: 'mace', sword: 'mace', maul: 'greataxe' };
+
+/**
+ * 직업별로 쓸 수 있는 무기·보조 종류 (유저 결정: 직업당 무기 한 종류, 나중에 장궁·단궁처럼 하나씩 늘림).
+ * 종류 = 기본 아이템 id 에서 끝 숫자(단계)를 뺀 것. 광전사는 양손 도끼라 보조 없음
+ */
+export const CLASS_GEAR: Record<string, { weapon: string[]; offhand: string[] }> = {
+  berserker: { weapon: ['greataxe'], offhand: [] },
+  paladin: { weapon: ['mace'], offhand: ['shield'] },
+  mage: { weapon: ['staff'], offhand: ['orb'] },
+  archer: { weapon: ['bow'], offhand: ['quiver'] },
+  necromancer: { weapon: ['bonedagger'], offhand: ['skull'] },
+};
+/** 무기·보조가 떨어질 때 내 직업 것일 확률 (나머지는 다른 직업 것 = 창고에 모아 부캐에게) */
+export const CLASS_GEAR_DROP_FAVOR = 0.75;
+export function baseKind(baseId: string): string {
+  return baseId.replace(/\d$/, '');
+}
 
 /** 레어 아이템 이름 앞말 */
 export const RARE_PREFIXES = ['피에 굶주린', '잿빛', '저주받은', '뒤틀린', '망자의', '썩어가는', '울부짖는', '그림자', '부서진', '검게 탄', '굶주린', '창백한'];

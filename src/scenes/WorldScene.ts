@@ -2,7 +2,7 @@
 // 계산(피해, 드랍, 경험치, 스탯, 스킬 수치, 강화)은 src/core/ 에, 수치는 src/data/ 에 있다.
 
 import Phaser from 'phaser';
-import { BLENDER_PREFIX } from '../data/art';
+import { BLENDER_PREFIX, weaponTierOf } from '../data/art';
 import { RIFT } from '../data/spawn';
 import { onQuestKill, questState, questTarget } from '../core/quests';
 import { riftCondText, riftKey, riftKeyOnKill, riftKeyReady, useRiftKey } from '../core/riftKey';
@@ -594,6 +594,8 @@ export class WorldScene extends Phaser.Scene {
       }
       const twoH = eq.weapon ? !!eq.weapon.twoHanded : CASTER_CLASSES.includes(this.character.className);
       this.player.setGear(wKey, twoH, sKey);
+      // 사람 모델 그림: 무기 단계 (아이템 기본 단계 1~5)
+      this.player.setHeroWeapon(eq.weapon ? weaponTierOf(eq.weapon.baseId) : 0);
       // 입은 방어구 단계 → 몸 그림
       // 입은 방어구 디자인 → 몸 그림 (무작위 디자인, 세트는 세트 디자인)
       this.player.setArmorLook({ helm: armorLookOf(eq.helm, 'helm'), armor: armorLookOf(eq.armor, 'armor'), gloves: armorLookOf(eq.gloves, 'gloves'), boots: armorLookOf(eq.boots, 'boots') });
