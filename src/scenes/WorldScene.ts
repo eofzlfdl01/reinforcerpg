@@ -5,6 +5,7 @@ import Phaser from 'phaser';
 import { BLENDER_PREFIX } from '../data/art';
 import { RIFT } from '../data/spawn';
 import { onQuestKill, questState, questTarget } from '../core/quests';
+import { riftCondText, riftKey, riftKeyOnKill, riftKeyReady, useRiftKey } from '../core/riftKey';
 import { QUESTS } from '../data/quests';
 import { MinionManager, type Minion } from '../entities/Minions';
 import { MINIONS, type MinionKind } from '../data/minions';
@@ -12,7 +13,7 @@ import { armorLookOf } from '../data/armorLooks';
 import { FOOTSTEP_BY_THEME, FOOTSTEP_INTERVAL } from '../data/audio';
 import { music } from '../audio/music';
 import { sfx } from '../audio/sfx';
-import { ACT_COUNT, AREAS, ESSENCE_IDS, FIELD_ZONES, WAYPOINTS, type AreaId, type FieldAreaData, type NpcData, type TownAreaData } from '../data/areas';
+import { ACT_COUNT, AREAS, FIELD_ZONES, WAYPOINTS, type AreaId, type FieldAreaData, type NpcData, type TownAreaData } from '../data/areas';
 import { ACT_LEVELS, ACT_MUL, DIFFICULTY, FIELD_DENSITY } from '../data/difficulty';
 import { ELITE, ELITE_AFFIXES } from '../data/elites';
 import { THEMES } from '../data/themes';
@@ -1788,6 +1789,17 @@ export class WorldScene extends Phaser.Scene {
     const levels = addExp(c, exp);
     if (levels > 0) this.onLevelUp(levels);
 
+    // 균열 열쇠 진행 (준보스·보스·정예 대장)
+    if (this.area.kind === 'field' && !this.area.rift) {
+      const act = this.area.act;
+      const ev = m === this.boss ? { kind: 'boss' as const, id: m.data.id } : m.tag ? { kind: 'subboss' as const, id: m.data.id } : m.elite?.leader ? { kind: 'elite' as const } : null;
+      const r = ev ? riftKeyOnKill(c, act, ev) : null;
+      if (r) {
+        const done = riftKeyReady(c);
+        this.time.delayedCall(900, () => this.toast(done ? '균열 열쇠가 완성됐다 — 최후의 보루 균열 제단으로' : `균열 열쇠: ${riftCondText(r)} (${r.have}/${r.need})`, '#d8a0ff'));
+      }
+    }
+
     // 준보스·보스 진행
     if (m.tag && this.area.kind === 'field' && !this.area.rift) {
       const prog = actProgress(c, this.area.act);
@@ -1825,10 +1837,7 @@ export class WorldScene extends Phaser.Scene {
       },
       this.rng,
     );
-    // 보스의 정수: 종류별 최대 1개 (이미 있으면 떨어뜨리지 않음)
-    if (m.rank === 'boss' && this.area.kind === 'field' && this.area.essence && !(c.essences[this.area.essence.id] > 0)) {
-      drops.push({ kind: 'essence', id: this.area.essence.id, name: this.area.essence.name });
-    }
+    // (보스의 정수는 균열 열쇠 조건으로 바뀌어 더 이상 떨어지지 않음 — 유저 결정 C)
     // 균열의 군주: 최고 보상
     if (m.data.id === 'riftLord') {
       this.riftBossDone = true;
@@ -2431,11 +2440,10 @@ export class WorldScene extends Phaser.Scene {
     this.goTo(wp.area, 'waypoint');
   }
 
-  /** 균열 열기: 보스의 정수 5종을 1개씩 바친다 */
+  /** 균열 열기: 열쇠 조건을 다 채웠으면 쓰고 (다음 조건이 새로 나옴) 들어간다 */
   openRift(): boolean {
     const c = this.character;
-    if (!ESSENCE_IDS.every((id) => (c.essences[id] ?? 0) > 0)) return false;
-    for (const id of ESSENCE_IDS) c.essences[id]--;
+    if (!useRiftKey(c, this.rng)) return false;
     void Game.persist();
     sfx.bossRoar();
     this.goTo('rift', 'gate');
@@ -2618,10 +2626,10 @@ export class WorldScene extends Phaser.Scene {
       p.bossKills = Math.max(1, p.bossKills);
     }
     for (const w of WAYPOINTS) if (!c.waypoints.includes(wpKey(c, w.id))) c.waypoints.push(wpKey(c, w.id));
-    for (const id of ESSENCE_IDS) c.essences[id] = (c.essences[id] ?? 0) + 1;
+    for (const r of riftKey(c, this.rng)) r.have = r.need;
     if (c.difficulty === 'normal') c.hardUnlocked = true;
     this.updateAltarLabel();
-    this.toast('모든 액트 보스 처치 + 웨이포인트 + 정수 (테스트)', '#ffd890');
+    this.toast('모든 액트 보스 처치 + 웨이포인트 + 균열 열쇠 (테스트)', '#ffd890');
     void Game.persist();
   }
 

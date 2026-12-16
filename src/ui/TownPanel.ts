@@ -2,7 +2,7 @@
 // 왼쪽 = 시설, 오른쪽 = 가방. 아이템을 누르면 가운데 팝업으로 설명과 버튼이 뜬다.
 
 import { sfx } from '../audio/sfx';
-import { ACT_COUNT, ESSENCE_IDS, ESSENCE_NAMES, WAYPOINTS } from '../data/areas';
+import { ACT_COUNT, WAYPOINTS } from '../data/areas';
 import { DIFFICULTY } from '../data/difficulty';
 import { PRICES } from '../data/economy';
 import { ENHANCE_FX, ENHANCE_MAX, ENHANCE_TABLE } from '../data/enhance';
@@ -16,6 +16,7 @@ import { canDestroy, enhanceCost, tryEnhance, type EnhanceOutcome } from '../cor
 import type { Item } from '../core/items';
 import { mathRng } from '../core/rng';
 import { claimQuest, questState, questText } from '../core/quests';
+import { riftCondText, riftKey, riftKeyReady } from '../core/riftKey';
 import { QUESTS } from '../data/quests';
 import { Game } from '../game/state';
 import type { ItemGrade } from '../data/items';
@@ -330,17 +331,18 @@ export class TownPanel {
 
   private renderRift(): string {
     const c = this.c;
-    const rows = ESSENCE_IDS.map((id) => {
-      const n = c.essences[id] ?? 0;
-      return `<div class="goods"><img src="${miscIconUrl('essence')}" style="${n ? '' : 'filter:grayscale(1) brightness(0.4)'}"><div><b>${ESSENCE_NAMES[id]}</b><div class="${n ? 'up' : 'dim'} small">${n ? '있음' : '없음'}</div></div></div>`;
+    // 균열 열쇠: 매번 다른 장의 조건 (core/riftKey.ts)
+    const rows = riftKey(c, mathRng).map((r) => {
+      const ok = r.have >= r.need;
+      return `<div class="goods"><img src="${miscIconUrl('essence')}" style="${ok ? '' : 'filter:grayscale(1) brightness(0.4)'}"><div><b>${esc(riftCondText(r))}</b><div class="${ok ? 'up' : 'dim'} small">${ok ? '완료' : `${r.have}/${r.need}`}</div></div></div>`;
     }).join('');
-    const ready = ESSENCE_IDS.every((id) => (c.essences[id] ?? 0) > 0);
+    const ready = riftKeyReady(c);
     return `<div class="wplist">
-      <div class="h">보스의 정수 5종을 바치면 균열이 열린다</div>
+      <div class="h">균열 열쇠: 아래 조건을 모두 채우면 균열이 열린다</div>
       <div class="dim">균열: 몹이 아주 많고 다시 생기지 않는다. 아이템·강화석 2배, 보호 주문서가 떨어진다. 몹 레벨 ${DIFFICULTY[c.difficulty].riftLevel}. 모든 무리를 쓰러뜨리면 <b class="bad">균열의 군주</b>가 나타난다.</div>
       ${rows}
-      <div class="btns"><button class="main big" data-a="openRift" ${ready ? '' : 'disabled'}>정수를 바치고 균열 열기</button></div>
-      ${ready ? '' : '<div class="bad small">각 액트 보스를 처치해 정수를 모으세요 (종류별 1개까지)</div>'}
+      <div class="btns"><button class="main big" data-a="openRift" ${ready ? '' : 'disabled'}>균열 열기</button></div>
+      <div class="dim small">${ready ? '균열을 열면 다음 열쇠 조건이 새로 나온다.' : '조건은 난이도마다 따로이고, 균열을 열 때마다 바뀐다.'}</div>
     </div>`;
   }
 

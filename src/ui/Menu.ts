@@ -206,7 +206,8 @@ export class Menu {
     ].join('');
     const inv = c.inventory.map((it, i) => itemCell(it, 'inv', String(i), this.sel?.where === 'inv' && this.sel.index === i, '', it ? upgradeMark(c, it) : null)).join('');
     const used = c.inventory.filter(Boolean).length;
-    const essences = Object.entries(c.essences).filter(([, n]) => n > 0).length;
+    const key = c.riftKeys?.[c.difficulty];
+    const keyDone = key ? key.filter((r) => r.have >= r.need).length : 0;
     return `
       <div class="bag">
         <div class="col">
@@ -225,7 +226,7 @@ export class Menu {
             <span><img src="${miscIconUrl('stone')}">강화석 ${c.stones}</span>
             <span><img src="${miscIconUrl('protect')}">보호 ${c.protectScrolls}</span>
             <span><img src="${miscIconUrl('town')}">귀환 ${c.belt.town}</span>
-            <span><img src="${miscIconUrl('essence')}">정수 ${essences}/5</span>
+            <span><img src="${miscIconUrl('essence')}">균열 열쇠 ${keyDone}/${key?.length ?? 3}</span>
           </div>
         </div>
       </div>`;
