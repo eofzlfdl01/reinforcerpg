@@ -40,6 +40,8 @@ for a in argv[5:]:
 ONLY_ANIM = next((a[5:] for a in argv[5:] if a.startswith('anim=')), None)
 # portrait: 캐릭터 선택·상태창용 정면 큰 그림 (유저: 정면, 더 크게, 숨쉬기 + 고르면 공격 동작). 서기·공격만, 3배 크기
 PORTRAIT = 'portrait' in argv[5:]
+# eevee: 빠른 그리기 (이 컴퓨터는 그래픽카드가 없어 Cycles 가 한 장에 8~14초). 바닥 그림자는 못 그려서 그림자 받이를 숨김 (게임이 발밑 그림자를 따로 그림)
+EEVEE = 'eevee' in argv[5:]
 # 정면 초상화: 카메라를 눈높이 가까이(위에서 12°) 낮추고, 캐릭터가 칸을 꽉 채우게 크게
 CAM_TILT = 60
 if PORTRAIT:
@@ -54,10 +56,10 @@ PORTRAIT_OVERRIDE = {'idle': dict(act='Idle_Loop', ik=False, rest=True)}
 #   spin: 회전베기 — 한 자세로 몸을 한 바퀴 돌려 찍음 (방향 구분 없음)
 CLASSES = {
     'berserker': dict(
-        # 캐릭터 특징 (유저: 우락부락한 근육질, 방어구를 걸쳐도 야생 느낌): 웃통 벗은 맨 팔·가슴, 긴 머리·수염,
+        # 캐릭터 특징 (유저: 우락부락한 근육질, 방어구를 걸쳐도 야생 느낌): 웃통 벗은 맨 팔·가슴, 대머리·수염 (긴 머리 모델은 정수리가 비어 보여서 — 유저 결정),
         # 짐승 털 어깨걸이, 가슴을 가로지르는 가죽 띠, 두꺼운 허리띠, 가죽 팔 보호대, 이빨 목걸이
         person=dict(g='Male', outfit='Peasant', drop=('Body', 'Arms'), bare=('spine', 'clavicle', 'upperarm', 'lowerarm'),
-                    hair='Hair_Long', beard=True, hair_col=(0.2, 0.1, 0.05), cloth=(0.5, 0.4, 0.32), skin=(0.78, 0.58, 0.45)),
+                    hair=None, beard=True, hair_col=(0.2, 0.1, 0.05), cloth=(0.5, 0.4, 0.32), skin=(0.78, 0.58, 0.45)),
         gear='wild',
         weapon='greataxe', twohand=True,
         anims=[
@@ -376,6 +378,13 @@ def render_class(key):
     style.add_lights()
     style.add_shadow_catcher(8)
     catcher = bpy.data.objects.get('ShadowCatcher')
+    if EEVEE:
+        sc.render.engine = 'BLENDER_EEVEE'
+        sc.eevee.taa_render_samples = 16
+        sc.render.film_transparent = True
+        if catcher:
+            bpy.data.objects.remove(catcher)
+            catcher = None
     load_actions()
     before = set(bpy.data.objects)
     arm = build_person(d['person'])

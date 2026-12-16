@@ -167,8 +167,8 @@ export const MENU_CSS = `
 /* 초상화 + 강화 반짝임 층 (모든 층이 같은 크기·같은 맞춤이라 겹쳐진다) */
 .pwrap { position: relative; overflow: hidden; }
 .pwrap > img, .pwrap > .psheen { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.pwrap > .hstrip { position: absolute; inset: 0; background-repeat: no-repeat; background-size: calc(var(--n) * 100%) 100%; animation: hbreath 2.2s steps(9, jump-none) infinite; }
-@keyframes hbreath { from { background-position: 0% 0; } to { background-position: 100% 0; } }
+.pwrap > .hstrip { position: absolute; inset: 0; background-repeat: no-repeat; background-size: calc(var(--n) * 100%) auto; animation: hbreath 2.2s steps(var(--n), jump-none) infinite; }
+@keyframes hbreath { from { background-position: 0% 100%; } to { background-position: 100% 100%; } }
 .pwrap > .pglow { mix-blend-mode: screen; opacity: 0.25; animation: pglow 2s ease-in-out infinite; }
 .pwrap > .pglow.arm { animation-name: pglowArm; }
 .pwrap > .pglow.wpn { animation-name: pglowWpn; }
