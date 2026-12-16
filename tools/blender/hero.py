@@ -17,7 +17,7 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import creatures as C  # noqa: E402
 import style  # noqa: E402
-from human import build_person, set_root  # noqa: E402
+from human import bone_pos, build_person, set_root  # noqa: E402
 
 argv = sys.argv[sys.argv.index('--') + 1:]
 OUT, Q, ANIM1, ANIM2, CLS = argv[:5]
@@ -28,7 +28,7 @@ os.makedirs(OUT, exist_ok=True)
 set_root(Q)
 
 # 그림 한 칸 (게임 1배 픽셀). 2배로 저장 → 게임에서 절반 크기로
-FRAME_W, FRAME_H, FOOT = 100, 112, 16
+FRAME_W, FRAME_H, FOOT = 112, 124, 16
 # 1 단위(미터)당 픽셀: 사람 키가 마을 NPC와 비슷하게 (약 64px)
 PXU = 41
 # 방향: 오른쪽 아래(앞모습 3/4), 오른쪽 위(뒷모습 3/4). 오른손 무기는 앞모습일 때 화면 왼쪽에 보임
@@ -41,7 +41,11 @@ ONLY_ANIM = next((a[5:] for a in argv[5:] if a.startswith('anim=')), None)
 # 직업별 모습·무기·동작 (동작 이름: 동작 묶음 안 이름, 몇 장)
 CLASSES = {
     'berserker': dict(
-        person=dict(g='Male', outfit='Peasant', hair='Hair_Buzzed', beard=True, hair_col=(0.08, 0.05, 0.03), cloth=(0.66, 0.53, 0.42), skin=(0.85, 0.7, 0.6)),
+        # 캐릭터 특징 (유저: 우락부락한 근육질, 방어구를 걸쳐도 야생 느낌): 웃통 벗은 맨 팔·가슴, 긴 머리·수염,
+        # 짐승 털 어깨걸이, 가슴을 가로지르는 가죽 띠, 두꺼운 허리띠, 가죽 팔 보호대, 이빨 목걸이
+        person=dict(g='Male', outfit='Peasant', drop=('Body', 'Arms'), bare=('spine', 'clavicle', 'upperarm', 'lowerarm'),
+                    hair='Hair_Long', beard=True, hair_col=(0.2, 0.1, 0.05), cloth=(0.5, 0.4, 0.32), skin=(0.78, 0.58, 0.45)),
+        gear='wild',
         weapon='greataxe', tier=1, twohand=True,
         # 나중에: smash = Sword_Heavy_Combo 끝 내려찍기, leapSlam = Sword_Regular_C (UAL2)
         anims=[('idle', 'Sword_Idle', 6), ('walk', 'Jog_Fwd_Loop', 8), ('attack', 'TreeChopping_Loop', 8)],
@@ -52,7 +56,10 @@ CLASSES = {
 # ───────────── 무기 ─────────────
 def mat(name, color, rough=0.7, metal=0.0, noise=12):
     m = style.material(name, color, rough=rough, noise_scale=noise, noise_mix=0.5, bump=0.8)
-    m.node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value = metal
+    b = m.node_tree.nodes['Principled BSDF']
+    b.inputs['Metallic'].default_value = metal
+    if 'Specular IOR Level' in b.inputs:
+        b.inputs['Specular IOR Level'].default_value = 0.35 if metal else 0.08  # 가죽·털은 번들거리지 않게 (회색으로 떠 보임)
     return m
 
 
@@ -98,6 +105,63 @@ def build_greataxe(tier):
 
 
 WEAPONS = {'greataxe': build_greataxe}
+
+
+def to_bone(o, arm, bone):
+    """지금 자리 그대로 뼈에 붙임 (동작을 따라 움직임)"""
+    bpy.context.view_layer.update()
+    mw = o.matrix_world.copy()
+    o.parent = arm
+    o.parent_type = 'BONE'
+    o.parent_bone = bone
+    o.matrix_world = mw
+
+
+def gear_wild(arm):
+    """광전사 야생 장비 (차렷 T자 자세에서 만들고 뼈에 붙임). 앞 = -Y"""
+    fur = mat('g_fur', (0.17, 0.1, 0.05), rough=0.95, noise=45)
+    leather = mat('g_leather', (0.12, 0.065, 0.03), noise=16)
+    iron = mat('g_iron', (0.1, 0.1, 0.11), rough=0.6, metal=0.5)
+    tooth = mat('g_tooth', (0.42, 0.37, 0.28), noise=20)
+    neck = bone_pos(arm, 'neck_01')
+    chest = bone_pos(arm, 'spine_03')
+    pelvis = bone_pos(arm, 'pelvis')
+    for side in ('l', 'r'):
+        sh = bone_pos(arm, f'upperarm_{side}')
+        # 어깨 털 (둥글게 부푼 털가죽)
+        o = C.ball(sh + Vector((0, 0.01, 0.06)), 0.1, fur, scale=(1.35, 1.15, 0.75), sub=2)
+        C.displace(o, 0.035, 0.035)
+        to_bone(o, arm, f'clavicle_{side}')
+        # 가죽 팔 보호대 + 쇠 띠
+        a, b = bone_pos(arm, f'lowerarm_{side}'), bone_pos(arm, f'lowerarm_{side}', tail=True)
+        p0, p1 = a + (b - a) * 0.35, a + (b - a) * 0.9
+        o = C.limb(p0, p1, 0.048, 0.042, leather, sub=0, verts=10)
+        to_bone(o, arm, f'lowerarm_{side}')
+        o = C.limb(p0 + (p1 - p0) * 0.45, p0 + (p1 - p0) * 0.55, 0.052, 0.052, iron, sub=0, verts=10)
+        to_bone(o, arm, f'lowerarm_{side}')
+    # 등에 늘어진 털가죽
+    o = C.ball(neck + Vector((0, 0.11, -0.1)), 0.13, fur, scale=(1.45, 0.45, 0.9), sub=2)
+    C.displace(o, 0.035, 0.035)
+    to_bone(o, arm, 'spine_03')
+    # 가슴을 가로지르는 가죽 띠 (왼 어깨 → 오른 허리)
+    o = C.limb(chest + Vector((0.13, -0.14, 0.12)), pelvis + Vector((-0.12, -0.15, 0.14)), 0.03, 0.03, leather, sub=0, verts=6)
+    o.scale = (1.0, 0.45, 1.0)
+    to_bone(o, arm, 'spine_02')
+    # 두꺼운 허리띠 (바지와 맨몸 사이를 덮음)
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.16, minor_radius=0.045, location=pelvis + Vector((0, 0, 0.1)))
+    o = bpy.context.object
+    o.scale = (1.05, 0.85, 1.4)
+    o.data.materials.append(leather)
+    to_bone(o, arm, 'pelvis')
+    # 이빨 목걸이
+    for k in range(-3, 4):
+        a = math.radians(k * 16)
+        p = neck + Vector((math.sin(a) * 0.11, -math.cos(a) * 0.11 - 0.02, -0.1 - abs(k) * 0.008))
+        o = C.limb(p, p + Vector((0, -0.01, -0.05)), 0.012, 0.002, tooth, sub=0, verts=6)
+        to_bone(o, arm, 'spine_03')
+
+
+GEAR = {'wild': gear_wild}
 
 
 def attach_weapon(arm, w, twohand):
@@ -200,6 +264,8 @@ def render_class(key):
     style.add_shadow_catcher(8)
     load_actions()
     arm = build_person(d['person'])
+    if d.get('gear'):
+        GEAR[d['gear']](arm)
     arm.rotation_mode = 'XYZ'
     # 무기를 붙일 때는 기본 서기 자세에서
     play(arm, find_action(d['anims'][0][1]), find_action(d['anims'][0][1]).frame_range[0])
@@ -237,6 +303,9 @@ def sheet(key, d, frames):
             im = bpy.data.images.load(p)
             px = np.array(im.pixels[:], dtype=np.float32).reshape(fh, fw, 4)[::-1]
             canvas[r * fh:(r + 1) * fh, c * fw:(c + 1) * fw] = px
+            a = px[..., 3]
+            if max(a[0].max(), a[-1].max(), a[:, 0].max(), a[:, -1].max()) > 0.2:
+                print('CLIP', rk, c)  # 그림이 칸 밖으로 잘림
     out = bpy.data.images.new('sheet', canvas.shape[1], canvas.shape[0], alpha=True)
     out.pixels = canvas[::-1].ravel()
     out.filepath_raw = os.path.join(OUT, f'hero_{key}.png')

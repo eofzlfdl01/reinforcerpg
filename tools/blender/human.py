@@ -121,7 +121,8 @@ def build_person(d):
                 md.object = arm
         o.parent = arm
     extra_meshes = [o for o in extra if o.type == 'MESH']
-    keep_bare([o for o in parts if o.name.lower().startswith('superhero')])
+    # 몸은 머리·목·손만 남기고 지운다. 맨살을 보일 부위는 d['bare'] 로 더 남김 (예: 광전사 = 맨 팔·가슴)
+    keep_bare([o for o in parts if o.name.lower().startswith('superhero')], KEEP_BONES + tuple(d.get('bare', ())))
     for o in extra:
         if o.type == 'ARMATURE':
             bpy.data.objects.remove(o)

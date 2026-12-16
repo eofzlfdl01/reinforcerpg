@@ -77,7 +77,7 @@ export interface HeroSheet {
 }
 export const HERO_SHEETS: Partial<Record<string, HeroSheet>> = {
   berserker: {
-    file: 'heroes/hero_berserker.png', frameW: 200, frameH: 224, foot: 32,
+    file: 'heroes/hero_berserker.png', frameW: 224, frameH: 248, foot: 32,
     rows: { idle: { f: 0, b: 1, n: 6, fps: 6 }, walk: { f: 2, b: 3, n: 8, fps: 14 }, attack: { f: 4, b: 5, n: 8, fps: 0 } },
   },
 };

@@ -249,7 +249,8 @@ const BERSERKER_SKILLS: Record<string, SkillDef> = {
     params: {
       range: { base: 5, perLevel: 0.1 },
       airTime: { base: 0.5 },
-      damage: { base: 1.8, perLevel: 0.16 },
+      // 유저: 이동기인데 피해도 커서 사기 → 피해 약 16% 낮춤 (base 1.8→1.6, perLevel 0.16→0.13) + 재사용 2.5초 (SKILL_BALANCE.limits.cooldown)
+      damage: { base: 1.6, perLevel: 0.13 },
       radius: { base: 2, perLevel: 0.04, at: { 10: 0.6, 20: 0.6 } },
     },
     milestones: { 10: '충격 범위 확대', 20: '충격 범위 크게 확대' },
@@ -330,7 +331,8 @@ export const SKILL_BALANCE = {
     /** A. 즉발·위치 지정·직선 스킬의 최소 동작 시간 (초). 공격 속도가 빠르면 줄어든다 */
     minCast: 0.45,
     /** C. 재사용 대기 (초) */
-    cooldown: { meteor: 1.5, thunderStorm: 1.6, boneStorm: 1.6, divineWrath: 1.6, blizzard: 1.5, arrowRain: 1.2, earthquake: 1.5, fireWall: 1.2, judgmentHammer: 1.0 } as Partial<Record<LearnableSkillId, number>>,
+    // 도약·도약 강타: 공중에서는 안 맞아서, 연달아 쓰면 사실상 무적 + 이동기 (유저: 사기) → 재사용 대기
+    cooldown: { leap: 1.5, leapSlam: 2.5, meteor: 1.5, thunderStorm: 1.6, boneStorm: 1.6, divineWrath: 1.6, blizzard: 1.5, arrowRain: 1.2, earthquake: 1.5, fireWall: 1.2, judgmentHammer: 1.0 } as Partial<Record<LearnableSkillId, number>>,
     /** B. 같은 종류 바닥 장판 동시 최대 수 (넘으면 가장 오래된 것이 사라짐) */
     zoneMax: { blizzard: 2, fire: 2, arrows: 2, burn: 4 } as Record<string, number>,
     /** D. 폭풍(번개·뼈)이 한 몹에게 떨어지는 최대 비율 (나머지는 다른 몹이나 빈 땅) */
