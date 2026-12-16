@@ -62,6 +62,25 @@ export const UI_ART = {
   /** 9조각 그림 모서리 (그림 픽셀): 창 테두리 256px 중 44 (Blender), 아래 띠 1400×263 양 끝 200 (AI) */
   panelSlice: 44, btnSlice: 28, barCap: 200, barH: 263,
 };
+/**
+ * 플레이어 캐릭터 그림 묶음 (유저 결정: 캐릭터도 사람 모델로, 무기를 손에 쥔 채 움직이게). public/art/heroes/hero_<직업>.png
+ * 만들기: tools/blender/hero.py (Quaternius CC0 몸 + Universal Animation Library 1·2 동작). 없으면 예전 코드 그림.
+ * 줄 = 동작 × 방향(f = 오른쪽 아래 앞모습, b = 오른쪽 위 뒷모습), 왼쪽은 좌우 뒤집기. 2배 해상도로 찍어서 절반 크기로 표시
+ */
+export interface HeroSheet {
+  file: string;
+  frameW: number;
+  frameH: number;
+  /** 발 위치: 프레임 아래에서 몇 px 위 (2배 그림 기준) */
+  foot: number;
+  rows: Record<'idle' | 'walk' | 'attack', { f: number; b: number; n: number; fps: number }>;
+}
+export const HERO_SHEETS: Partial<Record<string, HeroSheet>> = {
+  berserker: {
+    file: 'heroes/hero_berserker.png', frameW: 200, frameH: 224, foot: 32,
+    rows: { idle: { f: 0, b: 1, n: 6, fps: 6 }, walk: { f: 2, b: 3, n: 8, fps: 14 }, attack: { f: 4, b: 5, n: 8, fps: 0 } },
+  },
+};
 /** Blender 그림 텍스처 키 앞에 붙는 말 */
 export const BLENDER_PREFIX = 'bl_';
 

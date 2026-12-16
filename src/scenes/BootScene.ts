@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { Game } from '../game/state';
 import { generateAllTextures } from '../render/textures';
-import { ART_SHEETS, BLENDER_MOBS, BLENDER_NPCS, BLENDER_PREFIX, BLENDER_PROPS, BLENDER_UI } from '../data/art';
+import { ART_SHEETS, BLENDER_MOBS, BLENDER_NPCS, BLENDER_PREFIX, BLENDER_PROPS, BLENDER_UI, HERO_SHEETS } from '../data/art';
 
 /** 텍스처를 만들고 저장을 불러온 뒤 캐릭터 선택 화면으로 */
 export class BootScene extends Phaser.Scene {
@@ -18,6 +18,8 @@ export class BootScene extends Phaser.Scene {
     for (const k of BLENDER_MOBS) this.load.image(BLENDER_PREFIX + k, base + 'mobs/' + k + '.png');
     for (const k of BLENDER_UI) this.load.image(k, base + 'ui/' + k + '.png');
     for (const k of BLENDER_NPCS) this.load.image(BLENDER_PREFIX + k, base + 'npcs/' + k + '.png');
+    // 플레이어 사람 모델 그림 묶음 (있는 직업만)
+    for (const [cls, h] of Object.entries(HERO_SHEETS)) if (h) this.load.spritesheet('hero_' + cls, base + h.file, { frameWidth: h.frameW, frameHeight: h.frameH });
   }
 
   create(): void {

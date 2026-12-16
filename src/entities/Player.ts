@@ -4,6 +4,7 @@
 
 import Phaser from 'phaser';
 import { CASTER_CLASSES } from '../data/classes';
+import { HERO_SHEETS, type HeroSheet } from '../data/art';
 import { PLAYER_BASE } from '../data/player';
 import { BASIC_ATTACK, SKILLS, type LearnableSkillId, SKILL_BALANCE } from '../data/skills';
 import { ENHANCE_GLOW, ENHANCE_GLOW_MAX_COLOR } from '../data/enhance';
@@ -97,6 +98,9 @@ export class Player {
   private castPose: 'shoot' | 'spell' = 'spell';
   private leap: { id: LearnableSkillId; fx: number; fy: number; tx: number; ty: number; t: number; dur: number } | null = null;
   private animT = 0;
+  /** 사람 모델 그림 (data/art.ts HERO_SHEETS) */
+  private hero: Phaser.GameObjects.Sprite | null = null;
+  private heroSheet: HeroSheet | null = null;
   private hurtT = 0;
   private respawnT = 0;
   private moving = false;
@@ -125,6 +129,12 @@ export class Player {
     this.body = new PlayerBody(scene, cls);
     this.weapon = scene.add.image(0, 0, TEX.axe).setOrigin(0.5, 0.92);
     this.shield = scene.add.image(0, 0, TEX.axe).setVisible(false);
+    // 사람 모델 그림 묶음이 있으면 그걸로 (몸·무기·방패 코드 그림은 숨김)
+    const hs = HERO_SHEETS[cls];
+    if (hs && scene.textures.exists('hero_' + cls)) {
+      this.heroSheet = hs;
+      this.hero = scene.add.sprite(0, 0, 'hero_' + cls, 0).setOrigin(0.5, 1 - hs.foot / hs.frameH).setScale(0.5);
+    }
   }
 
   /** 장비에 따라 손에 든 무기·방패 그림을 바꾼다 (텍스처 키는 장면이 만들어 둔다) */
@@ -625,6 +635,62 @@ export class Player {
   }
 
   private render() {
+    this.renderParts();
+    if (this.hero) this.renderHero();
+  }
+
+  /** 사람 모델 그림: 상태·방향에 맞는 줄과 장면을 고른다 (무기는 그림 안 손에 쥐어져 있음) */
+  private renderHero() {
+    const h = this.hero!;
+    const S = this.heroSheet!;
+    this.body.container.setVisible(false);
+    this.weapon.setVisible(false);
+    this.shield.setVisible(false);
+    const sx = isoX(this.x, this.y);
+    const sy = isoY(this.x, this.y);
+    if (this.state === 'dead') {
+      h.setPosition(sx, sy).setDepth(LAYER.corpse + 1).setRotation(1.4).setTint(0x502020);
+      return;
+    }
+    const fs = worldDirToScreen(this.facing.x, this.facing.y);
+    const dir = fs.y < -0.1 ? 'b' : 'f';
+    let anim: 'idle' | 'walk' | 'attack' = 'idle';
+    let k = 0; // 0~1 진행
+    let lift = 0;
+    let flip = fs.x < 0;
+    if (this.state === 'attack' && this.action) {
+      const a = this.action;
+      anim = 'attack';
+      k = a.spec.hits > 1 ? ((a.t / a.spec.duration) * a.spec.hits) % 1 : Math.min(0.999, a.t / a.spec.duration);
+    } else if (this.state === 'channel') {
+      // 회전베기: 휘두르는 장면으로 빙글빙글 (좌우를 번갈아)
+      anim = 'attack';
+      const ang = this.channelT * (this.channelId ? SKILLS[this.channelId].params.spinsPerSec?.base ?? 3 : 3) * Math.PI * 2;
+      flip = Math.cos(ang) < 0;
+      k = 0.45;
+    } else if (this.state === 'leap' && this.leap) {
+      const t = Math.min(1, this.leap.t / this.leap.dur);
+      lift = Math.sin(t * Math.PI) * 70;
+      anim = 'attack';
+      k = t * 0.6;
+    } else if (this.state === 'cast') {
+      anim = 'attack';
+      k = 0; // 무기를 치켜든 장면
+    } else if (this.moving || this.state === 'dash') {
+      anim = 'walk';
+      k = ((this.animT * S.rows.walk.fps) / S.rows.walk.n) % 1;
+    } else {
+      k = ((this.animT * S.rows.idle.fps) / S.rows.idle.n) % 1;
+    }
+    const row = S.rows[anim];
+    const cols = Math.max(...Object.values(S.rows).map((r) => r.n));
+    const frame = row[dir] * cols + Math.min(row.n - 1, Math.floor(k * row.n));
+    h.setFrame(frame).setPosition(sx, sy - lift).setDepth(depthOf(this.x, this.y)).setFlipX(flip).setRotation(0);
+    if (this.hurtT > 0) h.setTint(0xff6060);
+    else h.clearTint();
+  }
+
+  private renderParts() {
     const sx = isoX(this.x, this.y);
     const sy = isoY(this.x, this.y);
     const depth = depthOf(this.x, this.y);
