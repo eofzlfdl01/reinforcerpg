@@ -85,9 +85,8 @@ export class UIScene extends Phaser.Scene {
   private slotImgs: Phaser.GameObjects.Image[] = [];
   private menuIcon: Phaser.GameObjects.Image | null = null;
   private menuRing: Phaser.GameObjects.Image | null = null;
-  /** 돌·뼈 UI (유저 결정 "나"): 아래 띠 한 덩어리, 미니맵 돌 테두리, 바로가기 돌판 */
+  /** 돌·뼈 UI (유저 결정 "나"): 아래 띠 한 덩어리, 바로가기 해골 액자 */
   private barImg: Phaser.GameObjects.NineSlice | null = null;
-  private mapFrame: Phaser.GameObjects.NineSlice | null = null;
   private tablets = new Map<object, Phaser.GameObjects.Image>();
   private menuTablet: Phaser.GameObjects.Image | null = null;
   /** 바로가기 버튼 (유저 요청: 메뉴를 거치지 않고 가방·상태·스킬 바로 열기) */
@@ -229,12 +228,6 @@ export class UIScene extends Phaser.Scene {
     const y = this.minimapBig ? (H - mh) / 2 : 10;
     this.minimapImg.setPosition(x, y).setScale(scale).setAlpha(this.minimapBig ? 0.95 : 0.85);
     this.minimapRect.setTo(x, y, mw, mh);
-    if (this.mapFrame) {
-      // 돌 테두리: 9조각을 절반 크기로 (모서리 해골이 너무 커지지 않게)
-      const k = 0.4;
-      const pad = 12;
-      this.mapFrame.setPosition(x + mw / 2, y + mh / 2).setSize((mw + pad * 2) / k, (mh + pad * 2) / k).setScale(k).setVisible(true);
-    }
   }
 
   private layout(): void {
@@ -567,7 +560,7 @@ export class UIScene extends Phaser.Scene {
         g.fillStyle(st.color, 1).fillCircle(x, y, r);
       }
     }
-    if (!this.minimapBig && !this.mapFrame) g.lineStyle(2, 0x5a4430, 0.9).strokeRect(this.minimapRect.x, this.minimapRect.y, this.minimapRect.width, this.minimapRect.height);
+    // 미니맵 테두리 없음 (유저: 부산스러움)
     // 준보스 기척: 그쪽 화면 가장자리에 붉은 기운이 맥동
     const hint = this.minimapBig ? null : w.subbossHint();
     if (hint) {
@@ -824,10 +817,6 @@ export class UIScene extends Phaser.Scene {
     }
     // 아래 띠: HP 구슬 · 벨트 · MP 구슬을 한 덩어리로 (양 끝 조각은 늘리지 않음)
     if (has('ui_bar')) this.barImg = this.add.nineslice(0, 0, 'ui_bar', undefined, 1400, UI_ART.barH, UI_ART.barCap, UI_ART.barCap, 0, 0).setDepth(-2);
-    if (has('ui_slot')) {
-      const P = Math.round(this.textures.get('ui_slot').getSourceImage().width / 5);
-      this.mapFrame = this.add.nineslice(0, 0, 'ui_slot', undefined, 384, 384, P, P, P, P).setDepth(6.5).setVisible(false);
-    }
     if (has('ui_slot')) for (let i = 0; i < this.belt.length; i++) this.slotImgs.push(this.add.image(0, 0, 'ui_slot').setDepth(0.9));
   }
 
