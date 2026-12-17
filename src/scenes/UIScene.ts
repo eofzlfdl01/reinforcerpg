@@ -54,6 +54,8 @@ interface BeltSlot {
   kind: 'hp' | 'mp' | 'town' | null;
   count: Phaser.GameObjects.Text;
   icon: Phaser.GameObjects.Image | null;
+  /** 재사용 대기 남은 초 (아이콘 위) */
+  cd: Phaser.GameObjects.Text;
 }
 
 const MARKER_STYLE: Record<MarkerKind, { color: number; r: number }> = {
@@ -85,6 +87,10 @@ export class UIScene extends Phaser.Scene {
   private hpText!: Phaser.GameObjects.Text;
   private mpText!: Phaser.GameObjects.Text;
   private infoText!: Phaser.GameObjects.Text;
+  private hpPend!: Phaser.GameObjects.Text;
+  private mpPend!: Phaser.GameObjects.Text;
+  private orbOver!: Phaser.GameObjects.Graphics;
+  private beltOver!: Phaser.GameObjects.Graphics;
   /** 설정 버튼 아래 글씨 */
   private menuLabel!: Phaser.GameObjects.Text;
   private levelText!: Phaser.GameObjects.Text;
@@ -157,6 +163,12 @@ export class UIScene extends Phaser.Scene {
       this.add.text(0, 0, '', { fontFamily: FONT, fontSize: `${size}px`, color, stroke: '#000', strokeThickness: 4 }).setOrigin(0.5).setDepth(3);
     this.hpText = txt(17);
     this.mpText = txt(17);
+    // 물약으로 차오를 양 (+숫자) — 구슬 글씨 아래 초록·하늘색
+    this.hpPend = txt(14, '#9fe08a');
+    this.mpPend = txt(14, '#9fd0ff');
+    // 물약 표시 (매 프레임 다시 그림): 구슬 안 차오를 자리 / 벨트 칸 재사용 대기
+    this.orbOver = this.add.graphics().setDepth(0.6);
+    this.beltOver = this.add.graphics().setDepth(1.15);
     this.levelText = txt(16, '#b8a888');
     this.menuText = txt(15, '#e8dcc0');
     this.menuLabel = txt(13, '#c8b898').setText('설정');
@@ -178,7 +190,7 @@ export class UIScene extends Phaser.Scene {
     const kinds: BeltSlot['kind'][] = ['hp', 'mp', 'town', null];
     for (const k of kinds) {
       const icon = k ? this.add.image(0, 0, `misc_${k}`).setDepth(1).setDisplaySize(50, 50) : null;
-      this.belt.push({ x: 0, y: 0, kind: k, count: txt(15, '#ffffff'), icon });
+      this.belt.push({ x: 0, y: 0, kind: k, count: txt(15, '#ffffff'), icon, cd: txt(24, '#ffffff').setDepth(1.25) });
     }
 
     this.makeUiArt(txt);
@@ -284,6 +296,8 @@ export class UIScene extends Phaser.Scene {
     }
     this.hpText.setPosition(this.hpOrb.x, this.hpOrb.y);
     this.mpText.setPosition(this.mpOrb.x, this.mpOrb.y);
+    this.hpPend.setPosition(this.hpOrb.x, this.hpOrb.y + 22);
+    this.mpPend.setPosition(this.mpOrb.x, this.mpOrb.y + 22);
     this.levelText.setPosition(W / 2, 30);
     this.bossText.setPosition(W / 2, 58);
     // 골드·강화석 줄은 지움 (유저: 필요 없음 — 가방·상점에서 보임)
@@ -612,6 +626,7 @@ export class UIScene extends Phaser.Scene {
       this.fpsText.setText(`${Math.round(this.game.loop.actualFps)} fps`);
     }
     const boss = w.engagedBoss();
+    this.drawPotionFeedback(w);
     const key = this.drawKey(w, boss ? Math.round((boss.hp / boss.maxHp) * 200) : -1);
     if (key === this.lastDrawKey) return;
     this.lastDrawKey = key;
@@ -638,11 +653,6 @@ export class UIScene extends Phaser.Scene {
         const n = c.belt[b.kind];
         b.icon?.setAlpha(n > 0 ? 1 : 0.3);
         b.count.setText(String(n));
-        const cd = b.kind === 'hp' || b.kind === 'mp' ? w.potionCooldown[b.kind] : 0;
-        if (cd > 0) {
-          const k = cd / (POTION_COOLDOWN[b.kind as 'hp' | 'mp'] || 1);
-          g.fillStyle(0x000000, 0.6).fillRect(b.x - 30, b.y + 30 - 60 * k, 60, 60 * k);
-        }
       } else b.count.setText('');
     }
 
@@ -883,6 +893,53 @@ export class UIScene extends Phaser.Scene {
   }
 
   /** 구슬 액체를 남은 양만큼 위에서 잘라 보여준다 */
+  /**
+   * 물약 표시 (유저: 재사용 대기가 안 보이고, 얼마나 차는지·회복 중인지 알 수 없음)
+   * - 구슬: 지금 높이 위로 물약이 앞으로 채울 만큼을 밝은 띠로 (숨 쉬듯 깜빡) + 글씨 아래 "+남은 회복량"
+   * - 벨트 칸: 아이콘 위를 어둡게 덮고 남은 초 (아래에서부터 걷힘)
+   */
+  private drawPotionFeedback(w: WorldScene): void {
+    const p = w.player;
+    const go = this.orbOver;
+    const gb = this.beltOver;
+    go.clear();
+    gb.clear();
+    const pulse = 0.55 + 0.25 * Math.sin(this.time.now / 180);
+    const orbs = [
+      { kind: 'hp' as const, cx: this.hpOrb.x, cy: this.hpOrb.y, cur: p.hp, max: p.maxHp, color: 0xff8070, text: this.hpPend },
+      { kind: 'mp' as const, cx: this.mpOrb.x, cy: this.mpOrb.y, cur: p.mana, max: p.maxMana, color: 0x80b0ff, text: this.mpPend },
+    ];
+    for (const o of orbs) {
+      const e = w.potionEffects.get(o.kind);
+      const pend = e ? Math.min(o.max - o.cur, e.perSec * e.t) : 0;
+      o.text.setText(pend >= 1 ? `+${Math.round(pend)}` : '');
+      if (pend < 1) continue;
+      const r = ORB_RADIUS * 0.94;
+      const from = Phaser.Math.Clamp(o.cur / o.max, 0, 1);
+      const to = Phaser.Math.Clamp((o.cur + pend) / o.max, 0, 1);
+      const y0 = o.cy + r - 2 * r * to;
+      const y1 = o.cy + r - 2 * r * from;
+      go.fillStyle(o.color, 0.32 * pulse);
+      for (let y = y0; y < y1; y += 2) {
+        const dy = y + 1 - o.cy;
+        const hw = Math.sqrt(Math.max(0, r * r - dy * dy));
+        go.fillRect(o.cx - hw, y, hw * 2, Math.min(2, y1 - y));
+      }
+      // 차오를 끝 높이에 가는 선
+      const dyt = y0 - o.cy;
+      const hwt = Math.sqrt(Math.max(0, r * r - dyt * dyt));
+      go.lineStyle(2, o.color, 0.8 * pulse).lineBetween(o.cx - hwt, y0, o.cx + hwt, y0);
+    }
+    for (const b of this.belt) {
+      const cd = b.kind === 'hp' || b.kind === 'mp' ? w.potionCooldown[b.kind] : 0;
+      if (cd > 0) {
+        const k = cd / (POTION_COOLDOWN[b.kind as 'hp' | 'mp'] || 1);
+        gb.fillStyle(0x000000, 0.65).fillRect(b.x - 28, b.y + 28 - 56 * k, 56, 56 * k);
+        b.cd.setPosition(b.x, b.y).setText(String(Math.ceil(cd)));
+      } else b.cd.setText('');
+    }
+  }
+
   private fillOrb(img: Phaser.GameObjects.Image, ratio: number): void {
     const r = Phaser.Math.Clamp(ratio, 0, 1);
     const H = img.height;
