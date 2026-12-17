@@ -332,6 +332,8 @@ export const MENU_CSS = `
 .overlay button.main, .overlay .tab.on { border-image-source: url(${UI}ui_btn_main.png); color: #fff0dc; background: none; border-color: transparent; }
 .overlay .tab { border-color: transparent; background: none; color: #b8ad98; }
 .overlay button.mini, .overlay .stabs button, .overlay .bulk .chip, .overlay .bulk > button { border-width: 7px; border-image-width: 7px; padding: 0 6px; }
+/* 웨이포인트 줄: 세로로 쌓인 목록에서 버튼이 눌려 줄어들면 글씨가 아래로 삐져나옴 → 줄어들지 않게, 글씨는 가운데 */
+.overlay .wplist .wp { flex: none; display: flex; align-items: center; min-height: 42px; padding: 0 14px; line-height: 1.2; }
 .overlay .bulk .chip.on { box-shadow: none; color: var(--gc); filter: brightness(1.2); }
 /* 아이템 칸: 움푹 들어간 돌 + 모서리 뼈 마디. 등급은 안쪽 빛깔로 */
 .overlay .cell { border: none; border-radius: 0; background: url(${UI}ui_cell.png) center / 100% 100% no-repeat, radial-gradient(#141210, #070605); }
