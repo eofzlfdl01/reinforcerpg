@@ -13,6 +13,19 @@ function logicalSize(): { width: number; height: number } {
   return { width: Math.round(DISPLAY.logicalHeight * aspect), height: DISPLAY.logicalHeight };
 }
 
+// 새 버전 확인 (웹만): 홈 화면 바로가기는 첫 페이지를 오래 붙잡아서 새로 올린 게임·그림이 안 보일 수 있음 (유저: 껐다 켜도 안 바뀜)
+// → 시작할 때 version.json 을 캐시 없이 읽어 다르면 주소에 버전을 붙여 새로 불러온다 (주소가 다르면 캐시를 안 씀)
+if (import.meta.env.PROD && location.protocol.startsWith('http')) {
+  fetch(import.meta.env.BASE_URL + 'version.json?t=' + Date.now(), { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((j: { v?: string } | null) => {
+      if (j?.v && j.v !== __ASSET_V__ && new URLSearchParams(location.search).get('r') !== j.v) {
+        location.replace(location.pathname + '?r=' + j.v);
+      }
+    })
+    .catch(() => undefined);
+}
+
 const size = logicalSize();
 
 const game = new Phaser.Game({
