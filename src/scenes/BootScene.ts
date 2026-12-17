@@ -13,22 +13,24 @@ export class BootScene extends Phaser.Scene {
   /** 그림 파일 불러오기 (못 불러와도 코드 그림으로 대신하니 게임은 돌아간다) */
   preload(): void {
     const base = import.meta.env.BASE_URL + 'art/';
-    for (const a of Object.values(ART_SHEETS)) this.load.spritesheet(a.key, base + a.file, { frameWidth: a.frameW, frameHeight: a.frameH });
+    // 새로 올린 그림이 바로 보이게 (예전 그림 캐시 무시)
+    const V = '?v=' + __ASSET_V__;
+    for (const a of Object.values(ART_SHEETS)) this.load.spritesheet(a.key, base + a.file + V, { frameWidth: a.frameW, frameHeight: a.frameH });
     // Blender 배경 물체 (없으면 코드 그림 그대로)
-    for (const k of BLENDER_PROPS) this.load.image(BLENDER_PREFIX + k, base + 'props/' + k + '.png');
-    for (const k of BLENDER_MOBS) this.load.image(BLENDER_PREFIX + k, base + 'mobs/' + k + '.png');
-    for (const k of BLENDER_UI) this.load.image(k, base + 'ui/' + k + '.png');
-    for (const k of BLENDER_NPCS) this.load.image(BLENDER_PREFIX + k, base + 'npcs/' + k + '.png');
+    for (const k of BLENDER_PROPS) this.load.image(BLENDER_PREFIX + k, base + 'props/' + k + '.png' + V);
+    for (const k of BLENDER_MOBS) this.load.image(BLENDER_PREFIX + k, base + 'mobs/' + k + '.png' + V);
+    for (const k of BLENDER_UI) this.load.image(k, base + 'ui/' + k + '.png' + V);
+    for (const k of BLENDER_NPCS) this.load.image(BLENDER_PREFIX + k, base + 'npcs/' + k + '.png' + V);
     // 플레이어 사람 모델 그림 묶음 (있는 직업만)
     for (const [cls, h] of Object.entries(HERO_SHEETS)) {
       if (!h) continue;
-      this.load.atlas(`hero_${cls}_body`, base + h.atlas + '_body.png', base + h.atlas + '_body.json');
-      for (let t = 1; t <= h.tiers; t++) this.load.atlas(`hero_${cls}_w${t}`, base + h.atlas + `_w${t}.png`, base + h.atlas + `_w${t}.json`);
-      if (h.offhand) this.load.atlas(`hero_${cls}_off`, base + h.atlas + '_off.png', base + h.atlas + '_off.json');
+      this.load.atlas(`hero_${cls}_body`, base + h.atlas + '_body.png' + V, base + h.atlas + '_body.json' + V);
+      for (let t = 1; t <= h.tiers; t++) this.load.atlas(`hero_${cls}_w${t}`, base + h.atlas + `_w${t}.png` + V, base + h.atlas + `_w${t}.json` + V);
+      if (h.offhand) this.load.atlas(`hero_${cls}_off`, base + h.atlas + '_off.png' + V, base + h.atlas + '_off.json' + V);
       if (h.portrait) {
-        this.load.atlas(`hero_${cls}_p_body`, base + h.atlas + '_p_body.png', base + h.atlas + '_p_body.json');
-        for (let t = 1; t <= h.tiers; t++) this.load.atlas(`hero_${cls}_p_w${t}`, base + h.atlas + `_p_w${t}.png`, base + h.atlas + `_p_w${t}.json`);
-        if (h.offhand) this.load.atlas(`hero_${cls}_p_off`, base + h.atlas + '_p_off.png', base + h.atlas + '_p_off.json');
+        this.load.atlas(`hero_${cls}_p_body`, base + h.atlas + '_p_body.png' + V, base + h.atlas + '_p_body.json' + V);
+        for (let t = 1; t <= h.tiers; t++) this.load.atlas(`hero_${cls}_p_w${t}`, base + h.atlas + `_p_w${t}.png` + V, base + h.atlas + `_p_w${t}.json` + V);
+        if (h.offhand) this.load.atlas(`hero_${cls}_p_off`, base + h.atlas + '_p_off.png' + V, base + h.atlas + '_p_off.json' + V);
       }
     }
   }

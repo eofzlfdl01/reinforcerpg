@@ -3,6 +3,8 @@
 
 /** UI 그림 폴더 (public/art/ui) */
 const UI = import.meta.env.BASE_URL + 'art/ui/';
+/** 그림 버전 (새로 올린 그림이 폰 캐시에 막히지 않게) */
+const V = '?v=' + __ASSET_V__;
 /** 창 바탕: 거친 검은 돌 (이어 붙여도 이음새 없는 잡음 무늬) */
 const STONE = `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.11  0 0 0 0 0.1  0 0 0 0 0.09  0 0 0 0.6 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>"), linear-gradient(#151413, #0d0c0b)`;
 
@@ -302,7 +304,7 @@ export const MENU_CSS = `
 .overlay .tt, .overlay .popup, .overlay .quest, .overlay .result, .overlay .bulk, .overlay .panel, .overlay .cmp > div, .overlay .cmp2 > div {
   border: 9px solid transparent;
   border-radius: 0;
-  border-image: url(${UI}ui_panel.png) 64 / 21px stretch;
+  border-image: url(${UI}ui_panel.png${V}) 64 / 21px stretch;
   background: ${STONE};
   background-clip: padding-box;
 }
@@ -317,30 +319,30 @@ export const MENU_CSS = `
 .overlay .invgrid { grid-template-columns: repeat(6, var(--cell)); max-height: none; overflow: visible; }
 .overlay .invgrid.g5 { grid-template-columns: repeat(6, var(--cell)); }
 /* 위 띠 */
-.overlay .top { border: 6px solid transparent; border-image: url(${UI}ui_panel.png) 64 / 15px stretch; background: ${STONE}; background-clip: padding-box; padding: 0 6px; margin-bottom: 4px; }
+.overlay .top { border: 6px solid transparent; border-image: url(${UI}ui_panel.png${V}) 64 / 15px stretch; background: ${STONE}; background-clip: padding-box; padding: 0 6px; margin-bottom: 4px; }
 .overlay .title, .overlay .h { color: var(--gold); letter-spacing: 1px; text-shadow: 0 1px 0 #000; }
 .overlay .h2 { color: var(--bone); }
 .overlay .gold { color: #e0b860; }
 /* 버튼: 돌판 / 주요 버튼·고른 탭 = 피가 밴 돌 */
 .overlay button {
   border: solid transparent; border-width: 8px 18px; border-radius: 0;
-  border-image: url(${UI}ui_btn.png) 30 80 fill / 8px 18px stretch;
+  border-image: url(${UI}ui_btn.png${V}) 30 80 fill / 8px 18px stretch;
   background: none; color: #e6dcc6; padding: 2px 4px; text-shadow: 0 1px 1px #000;
 }
 .overlay button:active { filter: brightness(1.35); background: none; }
 .overlay button:disabled { filter: grayscale(0.8) brightness(0.55); color: #8a8070; background: none; border-color: transparent; }
-.overlay button.main, .overlay .tab.on { border-image-source: url(${UI}ui_btn_main.png); color: #fff0dc; background: none; border-color: transparent; }
+.overlay button.main, .overlay .tab.on { border-image-source: url(${UI}ui_btn_main.png${V}); color: #fff0dc; background: none; border-color: transparent; }
 .overlay .tab { border-color: transparent; background: none; color: #b8ad98; }
 .overlay button.mini, .overlay .stabs button, .overlay .bulk .chip, .overlay .bulk > button { border-width: 6px 13px; border-image-width: 6px 13px; padding: 0 2px; }
 /* 웨이포인트 줄: 세로로 쌓인 목록에서 버튼이 눌려 줄어들면 글씨가 아래로 삐져나옴 → 줄어들지 않게, 글씨는 가운데 */
 .overlay .wplist .wp { flex: none; display: flex; align-items: center; min-height: 42px; padding: 0 14px; line-height: 1.2; }
 .overlay .bulk .chip.on { box-shadow: none; color: var(--gc); filter: brightness(1.2); }
 /* 아이템 칸: 움푹 들어간 돌 + 모서리 뼈 마디. 등급은 안쪽 빛깔로 */
-.overlay .cell { border: none; border-radius: 0; background: url(${UI}ui_cell.png) center / 100% 100% no-repeat, radial-gradient(#141210, #070605); }
+.overlay .cell { border: none; border-radius: 0; background: url(${UI}ui_cell.png${V}) center / 100% 100% no-repeat, radial-gradient(#141210, #070605); }
 .overlay .cell.g-rare { box-shadow: inset 0 0 14px rgba(220,190,60,0.35); background-color: transparent; }
 .overlay .cell.g-unique { box-shadow: inset 0 0 14px rgba(230,130,40,0.45); }
 .overlay .cell.g-set { box-shadow: inset 0 0 14px rgba(60,200,90,0.4); }
-.overlay .cell.g-rare, .overlay .cell.g-unique, .overlay .cell.g-set { background: url(${UI}ui_cell.png) center / 100% 100% no-repeat, radial-gradient(#181512, #070605); }
+.overlay .cell.g-rare, .overlay .cell.g-unique, .overlay .cell.g-set { background: url(${UI}ui_cell.png${V}) center / 100% 100% no-repeat, radial-gradient(#181512, #070605); }
 .overlay .cell.sel { outline: 2px solid var(--bone); outline-offset: -3px; }
 .overlay .goods { border-bottom-color: #26221e; }
 .overlay .statrow, .overlay .kv { border-bottom-color: #23201c; }
@@ -357,14 +359,14 @@ export const MENU_CSS = `
 .overlay .popup-bg { background: rgba(0,0,0,0.65); }
 .overlay .popup { box-shadow: 0 8px 40px #000; }
 .overlay .popup-btns { border-top-color: #2a2622; }
-.overlay .tt-iconwrap, .overlay .forge { border-radius: 0; background: url(${UI}ui_cell.png) center / 100% 100% no-repeat, radial-gradient(#1a1410, #060505); }
-.overlay .forge { background: url(${UI}ui_cell.png) center / 100% 100% no-repeat, radial-gradient(#3a140a, #0a0605); }
+.overlay .tt-iconwrap, .overlay .forge { border-radius: 0; background: url(${UI}ui_cell.png${V}) center / 100% 100% no-repeat, radial-gradient(#1a1410, #060505); }
+.overlay .forge { background: url(${UI}ui_cell.png${V}) center / 100% 100% no-repeat, radial-gradient(#3a140a, #0a0605); }
 .overlay ::-webkit-scrollbar-thumb { background: #4a443c; }
 .overlay * { scrollbar-color: #4a443c transparent; }
 /* 타이틀 화면도 같은 돌 */
 #title { background: radial-gradient(#140c0a, #030202); }
-#title .slot, #title .cls { border: 9px solid transparent; border-radius: 0; border-image: url(${UI}ui_panel.png) 64 / 21px stretch; background: ${STONE}; background-clip: padding-box; }
-#title .cls.on { border-image-source: url(${UI}ui_panel.png); filter: brightness(1.25); }
+#title .slot, #title .cls { border: 9px solid transparent; border-radius: 0; border-image: url(${UI}ui_panel.png${V}) 64 / 21px stretch; background: ${STONE}; background-clip: padding-box; }
+#title .cls.on { border-image-source: url(${UI}ui_panel.png${V}); filter: brightness(1.25); }
 #title input { border-radius: 0; border-color: #4a443c; background: #0c0b0a; }
 /* 폰 가로 화면 (낮은 화면): 테두리·버튼을 얇게 해서 칸을 넓게 */
 @media (max-height: 440px) {
