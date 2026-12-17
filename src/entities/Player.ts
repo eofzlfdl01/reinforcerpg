@@ -75,6 +75,9 @@ interface Action {
   focus: Targetable | null;
 }
 
+/** 방어구 강화 빛 띠가 부위를 한 번 스쳐 지나가는 시간 (초) */
+const SHINE_SWEEP = 0.6;
+
 export class Player {
   x = 0;
   y = 0;
@@ -186,6 +189,8 @@ export class Player {
   /** 사람 모델: 부위별 강화 빛 그림과 빛 모양 (색·간격·엇갈림) */
   private partGlow: Partial<Record<ArmorPart, Phaser.GameObjects.Sprite>> = {};
   private partStyle: Partial<Record<ArmorPart, { color: number; every: number; phase: number } | null>> = {};
+  /** 부위별 빛 띠 모양 가림막 */
+  private partBand: Partial<Record<ArmorPart, Phaser.GameObjects.Graphics>> = {};
 
   /** 사람 모델: 갑옷 모습 (1~3) + 투구 모습 (0 = 없음) */
   setHeroArmor(look: number, helm: number): void {
@@ -793,18 +798,28 @@ export class Player {
         else this.heroHelm.clearTint();
       }
     }
-    // 부위별 강화 빛: 간격마다 0.45초 동안 부드럽게 번쩍
+    // 부위별 강화 빛 (예전 코드 그림처럼): 간격마다 0.45초 동안 비스듬한 빛 띠가 그 부위를 왼쪽 위 → 오른쪽 아래로 스쳐 지나감.
+    // 부위 전체를 물들이면 몸이 색 덩어리처럼 보여서 (유저: 분홍 바지) 띠 모양 가림막으로 빛을 띠 안에만
     for (const p of Object.keys(this.partGlow) as ArmorPart[]) {
       const gs = this.partGlow[p]!;
       const st = this.partStyle[p];
       const on = !!st && this.state !== 'dead' && (p !== 'helm' || this.heroHelmLook > 0) && gs.texture.key !== '__WHITE';
       const t = st ? (this.animT + st.phase) % st.every : 1;
-      const a = on && t < 0.45 ? Math.sin((t / 0.45) * Math.PI) : 0;
-      gs.setVisible(a > 0.02);
-      if (a > 0.02) {
-        gs.setFrame(name).setPosition(sx, sy - lift).setDepth(depth + (p === 'helm' ? 0.004 : 0.002)).setFlipX(flip).setAlpha(a * 0.38); // 은은하게 (진하면 몸 전체가 색 덩어리처럼 보임)
+      const k = t / SHINE_SWEEP;
+      gs.setVisible(on && k < 1);
+      if (on && k < 1) {
+        gs.setFrame(name).setPosition(sx, sy - lift).setDepth(depth + (p === 'helm' ? 0.004 : 0.002)).setFlipX(flip).setAlpha(0.85 * Math.sin(k * Math.PI) ** 0.5);
         if (p === 'helm') gs.setTintFill(st!.color);
         else gs.setTint(st!.color);
+        let band = this.partBand[p];
+        if (!band) {
+          band = this.partBand[p] = gs.scene.make.graphics({}, false);
+          gs.setMask(band.createGeometryMask());
+        }
+        const top = sy - lift - 160;
+        const bot = sy - lift + 20;
+        const bx = sx - 90 + k * 180;
+        band.clear().fillStyle(0xffffff).fillPoints([{ x: bx - 15 + 40, y: top }, { x: bx + 15 + 40, y: top }, { x: bx + 15 - 40, y: bot }, { x: bx - 15 - 40, y: bot }], true);
       }
     }
     if (this.heroOff) {
