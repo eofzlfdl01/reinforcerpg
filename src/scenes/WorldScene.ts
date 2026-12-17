@@ -619,6 +619,8 @@ export class WorldScene extends Phaser.Scene {
           boots: eq.boots?.enhance ?? 0,
         },
         eq.offhand?.enhance ?? 0,
+        // 장비 전부 +9 (무기·투구·갑옷·장갑·신발) → 발밑 붉은 기운
+        [eq.weapon, eq.helm, eq.armor, eq.gloves, eq.boots].every((it) => (it?.enhance ?? 0) >= 9),
       );
     }
   }

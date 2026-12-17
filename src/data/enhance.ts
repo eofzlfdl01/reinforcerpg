@@ -78,6 +78,25 @@ export const ENHANCE_BONUS: Partial<Record<EquipSlot, { stat: StatKey; at8: numb
   belt: { stat: 'hpPct', at8: 2, at9: 5, text: '최대 체력 +{v}%' },
   offhand: { stat: 'dmgReduce', at8: 2, at9: 5, text: '받는 피해 -{v}%' },
 };
+/**
+ * +9 자랑 효과 (유저 결정: 안 촌스럽게 — 작고, 어둡고, 가끔만).
+ * 무기 +9 = 무기 쪽에서 작은 불씨가 가끔 떠올라 사라짐 (모닥불 불티처럼)
+ * 장비 전부 +9 (무기·투구·갑옷·장갑·신발) = 발밑에 옅은 붉은 기운이 숨 쉬듯 밝아졌다 어두워짐 (또렷한 원·문양 없음)
+ */
+export const NINE_FX = {
+  emberEveryMs: 380,
+  emberLifeMs: { min: 800, max: 1300 },
+  emberRise: { min: 10, max: 22 },
+  emberSize: 0.8,
+  emberColors: [0xff6a2a, 0xd84018, 0xffa040],
+  /** 불씨가 나오는 곳: 캐릭터 발 기준 (화면 픽셀) */
+  emberZone: { x: -32, y: -70, w: 64, h: 50 },
+  auraColor: 0xc02010,
+  auraAlpha: { min: 0.18, max: 0.45 },
+  auraPeriod: 2.6,
+  auraW: 140,
+  auraH: 52,
+};
 /** +9 는 붉은빛 */
 export const ENHANCE_GLOW_MAX_COLOR = 0xff3050;
 

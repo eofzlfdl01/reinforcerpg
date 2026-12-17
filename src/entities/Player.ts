@@ -8,7 +8,7 @@ import { CASTER_CLASSES } from '../data/classes';
 import { HERO_SHEETS, type HeroAnim, type HeroSheet, heroBodyKey } from '../data/art';
 import { PLAYER_BASE } from '../data/player';
 import { BASIC_ATTACK, SKILLS, type LearnableSkillId, SKILL_BALANCE } from '../data/skills';
-import { ENHANCE_GLOW, ENHANCE_GLOW_MAX_COLOR, ARMOR_SHINE } from '../data/enhance';
+import { ENHANCE_GLOW, ENHANCE_GLOW_MAX_COLOR, ARMOR_SHINE, NINE_FX } from '../data/enhance';
 import { moveWithCollision, isWalkable, type Grid } from '../core/collision';
 import type { SkillValues } from '../core/skillcalc';
 import { pickSoftTarget, type Targetable } from '../core/targeting';
@@ -179,6 +179,54 @@ export class Player {
     if (this.heroTier) this.heroWeapon.setTexture(key, this.hero!.frame.name);
   }
 
+  /** +9 자랑 효과: 무기 불씨 · 장비 전부 +9 발밑 붉은 기운 */
+  private embers: Phaser.GameObjects.Particles.ParticleEmitter | null = null;
+  private nineAura: Phaser.GameObjects.Image | null = null;
+
+  private setNineFx(weapon9: boolean, all9: boolean): void {
+    const scene = this.shadow.scene;
+    if (!scene.textures.exists('fx_nine_ember')) {
+      const c = scene.textures.createCanvas('fx_nine_ember', 8, 8)!;
+      const g = c.getContext();
+      const gr = g.createRadialGradient(4, 4, 0, 4, 4, 4);
+      gr.addColorStop(0, 'rgba(255,255,255,1)');
+      gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr;
+      g.fillRect(0, 0, 8, 8);
+      c.refresh();
+    }
+    // (불씨 그림은 다른 곳에서 먼저 만들 수 있어서 따로 확인)
+    if (!scene.textures.exists('fx_nine_aura')) {
+      const a = scene.textures.createCanvas('fx_nine_aura', 128, 128)!;
+      const ag = a.getContext();
+      const ar = ag.createRadialGradient(64, 64, 0, 64, 64, 64);
+      ar.addColorStop(0, 'rgba(255,255,255,0.9)');
+      ar.addColorStop(0.5, 'rgba(255,255,255,0.35)');
+      ar.addColorStop(1, 'rgba(255,255,255,0)');
+      ag.fillStyle = ar;
+      ag.fillRect(0, 0, 128, 128);
+      a.refresh();
+    }
+    if (weapon9 && !this.embers) {
+      const z = NINE_FX.emberZone;
+      this.embers = scene.add.particles(0, 0, 'fx_nine_ember', {
+        frequency: NINE_FX.emberEveryMs, quantity: 1, lifespan: NINE_FX.emberLifeMs,
+        speedY: { min: -NINE_FX.emberRise.max, max: -NINE_FX.emberRise.min }, speedX: { min: -6, max: 6 },
+        scale: { start: NINE_FX.emberSize, end: 0 }, alpha: { start: 0.9, end: 0 }, tint: NINE_FX.emberColors, blendMode: 'ADD',
+        emitZone: { type: 'random', source: new Phaser.Geom.Rectangle(z.x, z.y, z.w, z.h) } as Phaser.Types.GameObjects.Particles.EmitZoneData,
+      });
+    }
+    if (!weapon9 && this.embers) {
+      this.embers.destroy();
+      this.embers = null;
+    }
+    if (all9 && !this.nineAura) this.nineAura = scene.add.image(0, 0, 'fx_nine_aura').setBlendMode(Phaser.BlendModes.ADD).setTint(NINE_FX.auraColor).setDepth(LAYER.shadow + 1);
+    if (!all9 && this.nineAura) {
+      this.nineAura.destroy();
+      this.nineAura = null;
+    }
+  }
+
   /** 사람 모델: 투구 그림 */
   private heroHelm: Phaser.GameObjects.Sprite | null = null;
   private heroHelmLook = 0;
@@ -226,8 +274,9 @@ export class Player {
   /**
    * 강화 빛 효과 (설계서 10장): 무기는 실루엣 외곽선 발광, 방어구는 표면에 빛이 스쳐 지나감
    */
-  setEnhanceVisuals(weaponEnh: number, parts: Record<ArmorPart, number>, shieldEnh: number): void {
+  setEnhanceVisuals(weaponEnh: number, parts: Record<ArmorPart, number>, shieldEnh: number, allNine = false): void {
     this.weaponEnh = weaponEnh;
+    this.setNineFx(weaponEnh >= 9, allNine);
     // 사람 모델이면 무기 층에 빛을 입힌다
     const wfx = (this.heroWeapon ?? this.weapon).preFX;
     // 방어구: 부위마다 따로, 강화 단계별 색으로 빛이 스친다
@@ -941,6 +990,16 @@ export class Player {
     if (this.shieldGlow && this.shieldShine) {
       const t = (this.animT + 0.5) % this.shieldShine.every;
       this.shieldGlow.outerStrength = t < 0.45 ? Math.sin((t / 0.45) * Math.PI) * 5 : 0;
+    }
+    // +9 자랑 효과: 캐릭터를 따라다님 (쓰러지면 끔)
+    if (this.embers) {
+      this.embers.setPosition(isoX(this.x, this.y), isoY(this.x, this.y)).setDepth(depthOf(this.x, this.y) + 0.02);
+      this.embers.emitting = this.state !== 'dead';
+    }
+    if (this.nineAura) {
+      const k = 0.5 + 0.5 * Math.sin((this.animT / NINE_FX.auraPeriod) * Math.PI * 2);
+      this.nineAura.setPosition(isoX(this.x, this.y), isoY(this.x, this.y)).setDisplaySize(NINE_FX.auraW, NINE_FX.auraH)
+        .setAlpha(this.state === 'dead' ? 0 : NINE_FX.auraAlpha.min + (NINE_FX.auraAlpha.max - NINE_FX.auraAlpha.min) * k);
     }
     if (this.glowFx && this.glowPulse) {
       const amp = this.weaponEnh >= 8 ? 0.6 : 0.3;
