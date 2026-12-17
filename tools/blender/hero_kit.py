@@ -581,7 +581,7 @@ def open_cone(loc, r_bottom, r_top, depth, m, thick, open_front=True, tilt=0.0, 
 
 def gear_mage(arm):
     """마법사 (유저: 여자, 지팡이·구슬 / 목의 동글동글한 것 → 뻣뻣하게 선 깃 + 은테): 앞이 트인 높은 깃,
-    어깨를 덮어 늘어진 짧은 망토, 은 머리띠 보석, 주머니 허리띠"""
+    몸에 맞춘 어깨 숄, 은 머리띠 보석, 주머니 허리띠"""
     mat, metal, to_bone, bone_pos = H['mat'], H['metal'], H['to_bone'], H['bone_pos']
     velvet = mat('mg_velvet', (0.14, 0.08, 0.2), rough=0.95, noise=14)
     silver = metal('mg_silver', (0.6, 0.6, 0.62), 0.6, rough=0.3)
@@ -590,11 +590,10 @@ def gear_mage(arm):
     top = head + Vector((0, 0, 0.13))
     neck = bone_pos(arm, 'neck_01')
     # 뻣뻣하게 선 깃: 목 뒤로 위로 벌어진 천 (앞은 트임) + 위 가장자리 은테
-    to_bone(open_cone(neck + Vector((0, 0.025, 0.05)), 0.095, 0.15, 0.17, velvet, 0.008, tilt=-12), arm, 'spine_03')
-    to_bone(open_cone(neck + Vector((0, 0.025 + 0.018, 0.05 + 0.085)), 0.149, 0.153, 0.012, silver, 0.006, tilt=-12), arm, 'spine_03')
-    # 어깨 망토: 어깨를 덮고 위팔 중간까지 늘어진 짧은 천 (안감은 검붉게)
-    to_bone(open_cone(neck + Vector((0, -0.005, -0.13)), 0.225, 0.1, 0.19, velvet, 0.01, open_front=False, verts=28), arm, 'spine_03')
-    to_bone(open_cone(neck + Vector((0, -0.005, -0.222)), 0.227, 0.225, 0.008, silver, 0.004, open_front=False, verts=28), arm, 'spine_03')
+    to_bone(open_cone(neck + Vector((0, 0.025, 0.045)), 0.09, 0.13, 0.14, velvet, 0.007, tilt=-12), arm, 'spine_03')
+    to_bone(open_cone(neck + Vector((0, 0.025 + 0.015, 0.045 + 0.07)), 0.129, 0.132, 0.008, silver, 0.005, tilt=-12), arm, 'spine_03')
+    # 어깨 숄 (유저: 원뿔 망토는 목에 끼운 접시 같음 → 몸에 맞추기): 옷의 어깨·윗가슴 겉면을 부풀려 어깨를 감싼 천, 가장자리는 가는 은테
+    fitted(arm, ('clavicle', 'spine_03'), 0.022, 0.008, velvet, silver, 'shawl')
     to_bone(C.ball(neck + Vector((0, -0.12, -0.07)), 0.022, H['glow']('mg_clasp', (0.4, 0.15, 0.85), 1.2), sub=1), arm, 'spine_03')
     # 은 머리띠 + 이마 보석
     bpy.ops.mesh.primitive_torus_add(major_radius=0.105, minor_radius=0.007, location=top + Vector((0, 0.005, 0.02)))
