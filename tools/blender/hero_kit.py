@@ -325,10 +325,10 @@ def place(P, arm, bone, at, xa, za):
 
 
 def off_shield(arm):
-    """성기사 방패: 왼팔 바깥에 찬 카이트 방패 (쇠 테두리 + 붉은 바탕 + 쇠 십자)"""
+    """성기사 방패: 왼팔 바깥에 찬 카이트 방패 (쇠 테두리 + 붉은 바탕 + 빛바랜 금빛 십자)"""
     mat, metal = H['mat'], H['metal']
     face = mat('sh_face', (0.22, 0.05, 0.04), rough=0.8, noise=14)
-    steel = metal('sh_steel', (0.4, 0.39, 0.37), 0.5, rough=0.4)
+    steel = metal('sh_gold', (0.5, 0.38, 0.16), 0.6, rough=0.35)
     rim = metal('sh_rim', (0.62, 0.6, 0.56), 0.8, rough=0.3, scratch=0.5)
     kite = [(0.0, 0.3), (0.17, 0.24), (0.19, 0.05), (0.1, -0.2), (0.0, -0.34), (-0.1, -0.2), (-0.19, 0.05), (-0.17, 0.24)]
     P = [H['slab']([(x * 1.08, z * 1.06) for x, z in kite], 0.03, rim, 'shrim'), H['slab'](kite, 0.045, face, 'shface')]
@@ -396,48 +396,137 @@ OFFHANDS = {'shield': off_shield, 'orb': off_orb, 'skull': off_skull, 'quiver': 
 
 
 # ───────────── 몸 장비 (차렷 자세에서 만들고 뼈에 붙임, 앞 = -Y) ─────────────
+def bev(o, w=0.006):
+    """모서리만 살짝 깎기 (각지되 칼같이 날카롭지 않게)"""
+    b = o.modifiers.new('B', 'BEVEL')
+    b.width = w
+    b.segments = 2
+    return o
+
+
+def tilted_box(center, size, m, rx=0.0, ry=0.0, rz=0.0, w=0.005):
+    o = box(center, size, m, bevel=w)
+    o.rotation_euler = (math.radians(rx), math.radians(ry), math.radians(rz))
+    return o
+
+
+def fitted(arm, groups, push, thick, m, rim=None, name='plate', skip=('hair', 'eye', 'brow', 'head', 'beard')):
+    """몸에 맞춘 판 (유저: 둥글둥글·레고 말고): 입은 옷 겉면 중 groups 뼈에 붙은 곳만 복사해 바깥으로 push 만큼 부풀리고
+    두께를 줌. 옷과 같은 뼈 무게를 그대로 가져서 동작을 따라 자연스럽게 휨. rim 이 있으면 판 가장자리를 그 재질로 (금빛 테)"""
+    out = []
+    for src in [o for o in bpy.data.objects if o.type == 'MESH' and o.parent == arm and any(md.type == 'ARMATURE' for md in o.modifiers)]:
+        if any(k in src.name.lower() for k in skip):
+            continue
+        names = {g.index: g.name for g in src.vertex_groups}
+        bm = bmesh.new()
+        bm.from_mesh(src.data)
+        dl = bm.verts.layers.deform.active
+        if dl is None:
+            bm.free()
+            continue
+
+        def dom(v):
+            d = v[dl]
+            return names.get(max(d.items(), key=lambda kv: kv[1])[0], '') if d else ''
+        keep = {v for v in bm.verts if dom(v).startswith(groups)}
+        bad = [fc for fc in bm.faces if not all(v in keep for v in fc.verts)]
+        bmesh.ops.delete(bm, geom=bad, context='FACES')
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+        if not bm.faces:
+            bm.free()
+            continue
+        bm.normal_update()
+        for v in bm.verts:
+            v.co += v.normal * push
+        me = bpy.data.meshes.new(name)
+        bm.to_mesh(me)
+        bm.free()
+        me.materials.clear()
+        me.materials.append(m)
+        if rim:
+            me.materials.append(rim)
+        for p in me.polygons:
+            p.material_index = 0
+            p.use_smooth = True
+        o = bpy.data.objects.new(name, me)
+        bpy.context.scene.collection.objects.link(o)
+        o.matrix_world = src.matrix_world.copy()
+        for g in src.vertex_groups:
+            if g.name not in o.vertex_groups:
+                o.vertex_groups.new(name=g.name)
+        o.parent = arm
+        o.matrix_parent_inverse = src.matrix_parent_inverse.copy()
+        sol = o.modifiers.new('S', 'SOLIDIFY')
+        sol.thickness = thick
+        sol.offset = 1.0
+        sol.use_rim = True
+        if rim:
+            sol.material_offset_rim = 1
+        a = o.modifiers.new('A', 'ARMATURE')
+        a.object = arm
+        # 껍데기를 먼저 두껍게 → 뼈 따라 휨 (순서: 두께, 뼈)
+        out.append(o)
+    return out
+
+
 def gear_plate(arm):
-    """성기사 (유저: 철퇴·방패, 남자): 낡은 판금 — 투구, 겹친 어깨 갑옷, 가슴판, 붉은 겉옷, 팔·다리 갑옷"""
+    """성기사 (유저: 남자, 철퇴·방패 / 둥글둥글 말고 각지게 / 성기사답게): 낡고 지친 성기사 —
+    8각 통투구(뾰족한 콧날·눈구멍·숨구멍·금빛 십자) + 몸에 맞춘 판금(옷 겉면을 부풀려 만든 가슴·등·어깨·팔·다리 판, 빛바랜 금빛 테),
+    빛바랜 금빛 십자 붉은 겉옷, 허리의 묵주"""
     mat, metal, to_bone, bone_pos = H['mat'], H['metal'], H['to_bone'], H['bone_pos']
-    steel = metal('pl_steel', (0.26, 0.25, 0.24), 0.32, rough=0.5)
-    trim = metal('pl_trim', (0.45, 0.35, 0.18), 0.6, rough=0.35)
-    cloth = mat('pl_tabard', (0.24, 0.05, 0.04), rough=0.9, noise=14)
+    steel = metal('pl_steel', (0.22, 0.21, 0.2), 0.3, rough=0.5)
+    gold = metal('pl_gold', (0.5, 0.38, 0.16), 0.6, rough=0.35)
+    cloth = mat('pl_tabard', (0.26, 0.05, 0.04), rough=0.9, noise=14)
     leather = mat('pl_leather', (0.1, 0.06, 0.035), noise=16)
     dark = mat('pl_dark', (0.008, 0.008, 0.008))
+    bead = mat('pl_bead', (0.12, 0.07, 0.04), noise=10)
     head = bone_pos(arm, 'Head')
     top = head + Vector((0, 0, 0.13))
-    # 통투구: 원통 + 둥근 위 + 눈구멍 + 앞 십자 장식
-    for o in (C.limb(top + Vector((0, 0.005, -0.15)), top + Vector((0, 0.005, 0.07)), 0.142, 0.132, steel, sub=0, verts=18),
-              C.ball(top + Vector((0, 0.005, 0.07)), 0.132, steel, scale=(1, 1, 0.55), sub=2),
-              C.limb(top + Vector((-0.1, -0.128, 0.0)), top + Vector((0.1, -0.128, 0.0)), 0.013, 0.013, dark, sub=0, verts=6),
-              C.limb(top + Vector((0, -0.14, 0.09)), top + Vector((0, -0.14, -0.13)), 0.011, 0.011, trim, sub=0, verts=6),
-              C.limb(top + Vector((-0.07, -0.135, -0.05)), top + Vector((0.07, -0.135, -0.05)), 0.009, 0.009, trim, sub=0, verts=6)):
+    # ── 통투구: 8각 기둥 (앞이 모서리 = 콧날) + 평평한 윗면 ──
+    helm = [bev(C.limb(top + Vector((0, 0.005, -0.15)), top + Vector((0, 0.005, 0.07)), 0.142, 0.135, steel, sub=0, verts=8)),
+            bev(C.limb(top + Vector((0, 0.005, 0.07)), top + Vector((0, 0.005, 0.1)), 0.135, 0.105, steel, sub=0, verts=8)),
+            tilted_box(top + Vector((0, -0.13, 0.0)), (0.2, 0.03, 0.018), dark, w=0.002),  # 눈구멍
+            tilted_box(top + Vector((0, -0.145, 0.06)), (0.016, 0.012, 0.1), gold, w=0.002),  # 금빛 십자 (세로)
+            tilted_box(top + Vector((0, -0.145, 0.04)), (0.07, 0.012, 0.014), gold, w=0.002)]  # (가로)
+    for k in range(4):  # 숨구멍
+        helm.append(C.ball(top + Vector((0.04 + 0.022 * (k % 2), -0.128, -0.06 - 0.025 * (k // 2))), 0.007, dark, sub=0))
+    for o in helm:
         to_bone(o, arm, 'Head')
-    for side in ('l', 'r'):
+    for side, sx in (('l', 1), ('r', -1)):
         sh = bone_pos(arm, f'upperarm_{side}')
-        for o in (C.ball(sh + Vector((0, 0, 0.05)), 0.095, steel, scale=(1.25, 1.15, 0.55), sub=2),
-                  C.ball(sh + Vector((0, 0, -0.01)), 0.09, steel, scale=(1.35, 1.2, 0.4), sub=2)):
-            to_bone(o, arm, f'clavicle_{side}')
+        # ── 팔·다리 갑옷: 8각 판 + 각진 팔꿈치·무릎 보호대 ──
         a, b = bone_pos(arm, f'lowerarm_{side}'), bone_pos(arm, f'lowerarm_{side}', tail=True)
-        to_bone(C.limb(a + (b - a) * 0.3, a + (b - a) * 0.95, 0.05, 0.045, steel, sub=0, verts=12), arm, f'lowerarm_{side}')
-        to_bone(C.ball(a, 0.04, steel, scale=(1, 1, 0.7), sub=1), arm, f'lowerarm_{side}')  # 팔꿈치
+        to_bone(bev(C.limb(a - (b - a) * 0.05, a + (b - a) * 0.15, 0.05, 0.03, steel, sub=0, verts=6)), arm, f'lowerarm_{side}')
         c0, c1 = bone_pos(arm, f'calf_{side}'), bone_pos(arm, f'calf_{side}', tail=True)
-        to_bone(C.limb(c0 + (c1 - c0) * 0.12, c0 + (c1 - c0) * 0.85, 0.062, 0.05, steel, sub=0, verts=12), arm, f'calf_{side}')
-        to_bone(C.ball(c0 + Vector((0, -0.025, 0)), 0.05, steel, scale=(1, 0.8, 0.8), sub=1), arm, f'calf_{side}')  # 무릎
+        to_bone(tilted_box(c0 + Vector((0, -0.055, 0.01)), (0.09, 0.03, 0.1), steel, rx=-8, w=0.008), arm, f'calf_{side}')  # 무릎판
     chest = bone_pos(arm, 'spine_03')
-    to_bone(C.ball(chest + Vector((0, -0.06, 0.0)), 0.16, steel, scale=(1.1, 0.62, 1.05), sub=2), arm, 'spine_03')
-    to_bone(C.limb(chest + Vector((0, -0.17, 0.12)), chest + Vector((0, -0.17, -0.12)), 0.012, 0.012, trim, sub=0, verts=6), arm, 'spine_03')
+    # ── 몸에 맞춘 판: 가슴·등판, 배 보호판, 팔뚝·정강이·허벅지 (옷 겉면을 부풀려 만듦, 가장자리는 빛바랜 금빛 테) ──
+    fitted(arm, ('spine_02', 'spine_03'), 0.018, 0.012, steel, gold, 'cuirass')
+    fitted(arm, ('clavicle', 'upperarm'), 0.03, 0.012, steel, gold, 'pauldron')  # 어깨·위팔: 더 크게 부풀려 어깨 갑옷
+    fitted(arm, ('spine_01',), 0.012, 0.01, steel, gold, 'fauld')
+    fitted(arm, ('lowerarm',), 0.012, 0.009, steel, gold, 'vambrace')
+    fitted(arm, ('calf',), 0.012, 0.01, steel, gold, 'greave')
+    fitted(arm, ('thigh',), 0.008, 0.008, steel, None, 'cuisse')
     pelvis = bone_pos(arm, 'pelvis')
-    # 붉은 겉옷 (앞뒤로 늘어뜨림, 허벅지 중간까지) + 허리띠
-    for sy, nm in ((-1, 'front'), (1, 'back')):
-        o = box(pelvis + Vector((0, sy * 0.13, -0.1)), (0.24, 0.02, 0.36), cloth, bevel=0.004)
-        to_bone(o, arm, 'pelvis')
+    # ── 붉은 겉옷 (앞뒤로 늘어뜨림) + 빛바랜 금빛 십자 + 허리띠 ──
+    for sy in (-1, 1):
+        to_bone(box(pelvis + Vector((0, sy * 0.13, -0.1)), (0.24, 0.02, 0.36), cloth, bevel=0.004), arm, 'pelvis')
+    to_bone(box(pelvis + Vector((0, -0.142, -0.08)), (0.03, 0.008, 0.22), gold, bevel=0.002), arm, 'pelvis')
+    to_bone(box(pelvis + Vector((0, -0.142, -0.03)), (0.14, 0.008, 0.03), gold, bevel=0.002), arm, 'pelvis')
     bpy.ops.mesh.primitive_torus_add(major_radius=0.165, minor_radius=0.035, location=pelvis + Vector((0, 0, 0.1)))
     o = bpy.context.object
     o.scale = (1.05, 0.85, 1.2)
     o.data.materials.append(leather)
     to_bone(o, arm, 'pelvis')
-    to_bone(C.ball(pelvis + Vector((0, -0.15, 0.1)), 0.03, trim, scale=(1.2, 0.5, 1), sub=1), arm, 'pelvis')  # 허리띠 버클
+    to_bone(tilted_box(pelvis + Vector((0, -0.155, 0.1)), (0.06, 0.02, 0.05), gold, w=0.004), arm, 'pelvis')  # 버클
+    # ── 묵주: 허리 왼쪽에 늘어진 구슬 줄 + 작은 금빛 십자 ──
+    for k in range(9):
+        t = k / 8
+        p = pelvis + Vector((0.13 + 0.02 * math.sin(t * 3), -0.11, 0.06 - 0.2 * t))
+        to_bone(C.ball(p, 0.011, bead, sub=0), arm, 'pelvis')
+    cp = pelvis + Vector((0.15, -0.11, -0.17))
+    to_bone(box(cp, (0.012, 0.008, 0.05), gold, bevel=0.001), arm, 'pelvis')
+    to_bone(box(cp + Vector((0, 0, 0.01)), (0.032, 0.008, 0.012), gold, bevel=0.001), arm, 'pelvis')
 
 
 def gear_necro(arm):
@@ -471,25 +560,42 @@ def gear_necro(arm):
             to_bone(o, arm, 'pelvis')
 
 
+def open_cone(loc, r_bottom, r_top, depth, m, thick, open_front=True, tilt=0.0, verts=24):
+    """속이 빈 원뿔 천 (깃·어깨 망토). open_front 면 앞쪽을 터서 목·가슴이 보이게"""
+    bpy.ops.mesh.primitive_cone_add(vertices=verts, radius1=r_bottom, radius2=r_top, depth=depth, end_fill_type='NOTHING', location=loc)
+    o = bpy.context.object
+    if open_front:
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_center_median().y < -r_top * 0.35], context='FACES')
+        bm.to_mesh(o.data)
+        bm.free()
+    so = o.modifiers.new('S', 'SOLIDIFY')
+    so.thickness = thick
+    o.rotation_euler.x = math.radians(tilt)
+    o.data.materials.append(m)
+    for p in o.data.polygons:
+        p.use_smooth = True
+    return o
+
+
 def gear_mage(arm):
-    """마법사 (유저: 여자, 지팡이·구슬): 긴 옷 + 높은 깃 망토 + 보석 머리띠 + 주머니 허리띠"""
+    """마법사 (유저: 여자, 지팡이·구슬 / 목의 동글동글한 것 → 뻣뻣하게 선 깃 + 은테): 앞이 트인 높은 깃,
+    어깨를 덮어 늘어진 짧은 망토, 은 머리띠 보석, 주머니 허리띠"""
     mat, metal, to_bone, bone_pos = H['mat'], H['metal'], H['to_bone'], H['bone_pos']
-    velvet = mat('mg_velvet', (0.1, 0.06, 0.15), rough=0.95, noise=14)
+    velvet = mat('mg_velvet', (0.14, 0.08, 0.2), rough=0.95, noise=14)
     silver = metal('mg_silver', (0.6, 0.6, 0.62), 0.6, rough=0.3)
     leather = mat('mg_leather', (0.09, 0.05, 0.03), noise=16)
     head = bone_pos(arm, 'Head')
     top = head + Vector((0, 0, 0.13))
     neck = bone_pos(arm, 'neck_01')
-    # 높은 깃 (목 뒤로 둘러 선 망토 깃) + 어깨 덮개
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.13, minor_radius=0.045, location=neck + Vector((0, 0.01, -0.02)))
-    o = bpy.context.object
-    o.scale = (1.3, 1.05, 1.3)
-    o.data.materials.append(velvet)
-    to_bone(o, arm, 'spine_03')
-    for side in ('l', 'r'):
-        sh = bone_pos(arm, f'upperarm_{side}')
-        to_bone(C.ball(sh + Vector((0, 0.01, 0.04)), 0.1, velvet, scale=(1.25, 1.2, 0.7), sub=2), arm, f'clavicle_{side}')
-    to_bone(C.ball(neck + Vector((0, -0.11, -0.06)), 0.022, H['glow']('mg_clasp', (0.4, 0.15, 0.85), 1.2), sub=1), arm, 'spine_03')
+    # 뻣뻣하게 선 깃: 목 뒤로 위로 벌어진 천 (앞은 트임) + 위 가장자리 은테
+    to_bone(open_cone(neck + Vector((0, 0.025, 0.05)), 0.095, 0.15, 0.17, velvet, 0.008, tilt=-12), arm, 'spine_03')
+    to_bone(open_cone(neck + Vector((0, 0.025 + 0.018, 0.05 + 0.085)), 0.149, 0.153, 0.012, silver, 0.006, tilt=-12), arm, 'spine_03')
+    # 어깨 망토: 어깨를 덮고 위팔 중간까지 늘어진 짧은 천 (안감은 검붉게)
+    to_bone(open_cone(neck + Vector((0, -0.005, -0.13)), 0.225, 0.1, 0.19, velvet, 0.01, open_front=False, verts=28), arm, 'spine_03')
+    to_bone(open_cone(neck + Vector((0, -0.005, -0.222)), 0.227, 0.225, 0.008, silver, 0.004, open_front=False, verts=28), arm, 'spine_03')
+    to_bone(C.ball(neck + Vector((0, -0.12, -0.07)), 0.022, H['glow']('mg_clasp', (0.4, 0.15, 0.85), 1.2), sub=1), arm, 'spine_03')
     # 은 머리띠 + 이마 보석
     bpy.ops.mesh.primitive_torus_add(major_radius=0.105, minor_radius=0.007, location=top + Vector((0, 0.005, 0.02)))
     o = bpy.context.object
