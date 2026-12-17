@@ -338,6 +338,7 @@ export class Player {
     // ── 시전 동작 (함성·버프) ──
     if (this.state === 'cast') {
       this.castT -= dt;
+      this.moving = false;
       // 원거리 직업은 쏘는 동안에도 걸을 수 있다 (느리게)
       if (CASTER_CLASSES.includes(this.cls) && hasMove) this.move(w.grid, normalize(mv.x, mv.y), w.moveSpeed * RANGED_CAST_MOVE, dt);
       if (this.castT <= 0) this.state = 'normal';
@@ -707,6 +708,10 @@ export class Player {
       lift = Math.sin(t * Math.PI) * 40;
       anim = 'leap';
       k = Math.min(0.999, t);
+    } else if (this.state === 'cast' && this.moving) {
+      // 쏘면서 걷는 중: 서서 쏘는 자세로 미끄러지지 않게 걷는 동작으로 (유저: 궁수가 활 쏘는 자세로 미끄러짐)
+      anim = 'walk';
+      k = ((this.animT * (S.anims.walk.fps ?? 12)) / S.anims.walk.n) % 1;
     } else if (this.state === 'cast') {
       // 주문·활쏘기·함성: 주문 동작이 있으면 그걸로, 없으면 공격 동작을 주문 시간에 맞춰 한 번
       anim = S.anims.cast ? 'cast' : 'attack';
