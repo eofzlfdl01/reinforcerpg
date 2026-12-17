@@ -33,7 +33,9 @@ const SKILL_R = 38;
 const SKILL_ARC = 175;
 const SKILL_ANGLES = [180, 220, 260, 300];
 /** 왼쪽 위 바로가기 (가방·상태·스킬·설정) 간격 */
-const QUICK_GAP = 84;
+const QUICK_GAP = 100;
+/** 왼쪽 위 바로가기 버튼 반지름 */
+const QUICK_R = 38;
 
 interface Button {
   x: number;
@@ -83,6 +85,8 @@ export class UIScene extends Phaser.Scene {
   private hpText!: Phaser.GameObjects.Text;
   private mpText!: Phaser.GameObjects.Text;
   private infoText!: Phaser.GameObjects.Text;
+  /** 설정 버튼 아래 글씨 */
+  private menuLabel!: Phaser.GameObjects.Text;
   private levelText!: Phaser.GameObjects.Text;
   private buffText!: Phaser.GameObjects.Text;
   private fpsText!: Phaser.GameObjects.Text;
@@ -155,6 +159,7 @@ export class UIScene extends Phaser.Scene {
     this.mpText = txt(17);
     this.levelText = txt(16, '#b8a888');
     this.menuText = txt(15, '#e8dcc0');
+    this.menuLabel = txt(13, '#c8b898').setText('설정');
     this.bossText = txt(18, '#ffb090').setVisible(false);
     this.infoText = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '17px', color: '#c8b898', stroke: '#000', strokeThickness: 4 }).setDepth(3);
     this.buffText = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '16px', color: '#ff9070', stroke: '#000', strokeThickness: 4 }).setDepth(3);
@@ -284,10 +289,11 @@ export class UIScene extends Phaser.Scene {
     // 골드·강화석 줄은 지움 (유저: 필요 없음 — 가방·상점에서 보임)
     this.infoText.setVisible(false);
     // 바로가기: 왼쪽 위 가로 줄 (가방 · 상태 · 스킬 · 설정) (유저)
-    const qx0 = SIDE_PAD + 34; // 폰 노치·둥근 모서리에 안 가리게 (예전 골드 글씨 시작 자리)
-    const qy = 44;
-    this.menuBtn = { x: qx0 + QUICK_GAP * this.quick.length, y: qy, r: 30 };
+    const qx0 = SIDE_PAD + 40; // 폰 노치·둥근 모서리에 안 가리게 (예전 골드 글씨 시작 자리)
+    const qy = 50;
+    this.menuBtn = { x: qx0 + QUICK_GAP * this.quick.length, y: qy, r: QUICK_R };
     this.menuText.setPosition(this.menuBtn.x, this.menuBtn.y);
+    this.menuLabel.setPosition(this.menuBtn.x, this.menuBtn.y + QUICK_R * 1.15 + 6);
     this.buffText.setPosition(SIDE_PAD - 26, qy + 62);
     this.quick.forEach((q, i) => {
       q.x = qx0 + QUICK_GAP * i;
@@ -335,7 +341,7 @@ export class UIScene extends Phaser.Scene {
       this.layoutMinimap();
     }
     if ((p.x - this.menuBtn.x) ** 2 + (p.y - this.menuBtn.y) ** 2 <= (this.menuBtn.r + 8) ** 2) {
-      this.openMenu();
+      this.openMenu('settings');
       return;
     }
     const qb = this.quick.find((q) => (p.x - q.x) ** 2 + (p.y - q.y) ** 2 <= (q.r + 8) ** 2);
@@ -813,7 +819,7 @@ export class UIScene extends Phaser.Scene {
     ];
     for (const t of tabs) {
       const label = txt(13, '#c8b898').setText(t.name);
-      this.quick.push({ tab: t.tab, x: 0, y: 0, r: 30, icon: has(t.icon) ? this.add.image(0, 0, t.icon).setDepth(1.2) : null, label });
+      this.quick.push({ tab: t.tab, x: 0, y: 0, r: QUICK_R, icon: has(t.icon) ? this.add.image(0, 0, t.icon).setDepth(1.2) : null, label });
     }
     if (has('ui_icon_menu')) this.menuIcon = this.add.image(0, 0, 'ui_icon_menu').setDepth(1.2);
     // 바로가기·메뉴: 네모 돌판 (AI 8번, 아이콘 아래 바탕) — 없으면 해골 액자. 스킬 버튼만 둥근 고리
