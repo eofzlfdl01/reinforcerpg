@@ -2,7 +2,7 @@
 // 왼쪽 = 시설, 오른쪽 = 가방. 아이템을 누르면 가운데 팝업으로 설명과 버튼이 뜬다.
 
 import { armorEnhanceMul, enhanceMul } from '../core/enhance';
-import { ENHANCE_ARMOR_PEN } from '../data/enhance';
+import { ENHANCE_ARMOR_PEN, ENHANCE_BONUS } from '../data/enhance';
 import { sfx } from '../audio/sfx';
 import { ACT_COUNT, WAYPOINTS } from '../data/areas';
 import { DIFFICULTY } from '../data/difficulty';
@@ -334,6 +334,11 @@ export class TownPanel {
       const d0 = Math.round(item.defense * armorEnhanceMul(e));
       const d1 = Math.round(item.defense * armorEnhanceMul(e + 1));
       rows.push(row('방어력', `${d0}`, `${d1}`, `+${d1 - d0}`));
+    }
+    const nb = ENHANCE_BONUS[item.slot];
+    if (nb && e + 1 >= 8) {
+      const v = e + 1 >= 9 ? nb.at9 : nb.at8;
+      rows.push(`<div class="kv"><span>${e + 1 >= 9 ? '★ 강화 완성' : '◆ 강화 +8'}</span><span class="${e + 1 >= 9 ? 'enh-full' : 'enh-taste'}">${nb.text.replace('{v}', String(v))}</span></div>`);
     }
     return rows.length ? `<div class="h2" style="margin:6px 0 2px">성공하면</div>${rows.join('')}` : '';
   }

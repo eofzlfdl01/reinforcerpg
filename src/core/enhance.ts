@@ -1,7 +1,8 @@
 // 강화 판정 (설계서 10장). 순수 로직. (재련은 유저 결정으로 없앰)
 // [ONLINE] 강화 확률 판정과 결과 저장은 반드시 서버에서 한다 (결과 되돌리기·조작 방지).
 
-import { ARMOR_ENHANCE_MULTIPLIER, ENHANCE_COST, ENHANCE_MAX, ENHANCE_MULTIPLIER, ENHANCE_TABLE, ENHANCE_GRADE_GOLD } from '../data/enhance';
+import { ARMOR_ENHANCE_MULTIPLIER, ENHANCE_BONUS, ENHANCE_COST, ENHANCE_MAX, ENHANCE_MULTIPLIER, ENHANCE_TABLE, ENHANCE_GRADE_GOLD } from '../data/enhance';
+import type { StatKey } from '../data/affixes';
 import type { Item } from './items';
 import { chance, type Rng } from './rng';
 
@@ -11,6 +12,15 @@ export function armorEnhanceMul(level: number): number {
 
 export function enhanceMul(level: number): number {
   return ENHANCE_MULTIPLIER[Math.max(0, Math.min(ENHANCE_MAX, level))];
+}
+
+/** 강화 완성 옵션 (+8 약간 · +9 확실하게). 없으면 null */
+export function enhanceBonus(item: Item): { stat: StatKey; value: number; text: string; full: boolean } | null {
+  if (item.enhance < 8) return null;
+  const b = ENHANCE_BONUS[item.slot];
+  if (!b) return null;
+  const value = item.enhance >= 9 ? b.at9 : b.at8;
+  return { stat: b.stat, value, text: b.text.replace('{v}', String(value)), full: item.enhance >= 9 };
 }
 
 export interface EnhanceCost {

@@ -8,7 +8,7 @@ import type { StatKey } from '../data/affixes';
 import { affixDef } from '../core/items';
 import type { Character } from '../core/character';
 import { compareEquip } from '../core/compare';
-import { armorEnhanceMul, enhanceMul } from '../core/enhance';
+import { armorEnhanceMul, enhanceMul, enhanceBonus } from '../core/enhance';
 import { affixText, itemRequirement, reqStatName, softDefenseMul, type Item } from '../core/items';
 import type { DerivedStats } from '../core/stats';
 import { itemIconUrl } from '../render/icons';
@@ -91,6 +91,8 @@ export function tooltip(item: Item, c: Character, s: DerivedStats, title = ''): 
     const soft = softDefenseMul(item, s.vit);
     lines.push(`<div class="big">방어력 ${Math.round(item.defense * armorEnhanceMul(item.enhance) * soft)}${item.enhance ? ` <span class="dim">(기본 ${item.defense})</span>` : ''}${soft < 1 ? ` <span class="bad">(활력 부족 -${Math.round((1 - soft) * 100)}%)</span>` : ''}</div>`);
   }
+  const eb = enhanceBonus(item);
+  if (eb) lines.push(`<div class="${eb.full ? 'enh-full' : 'enh-taste'}">${eb.full ? '★ 강화 완성' : '◆ 강화 +8'}: ${eb.text}</div>`);
   const req: string[] = [`<span class="${c.level < item.reqLevel ? 'bad' : 'dim'}">요구 레벨 ${item.reqLevel}</span>`];
   const rq = itemRequirement(item);
   if (rq) {

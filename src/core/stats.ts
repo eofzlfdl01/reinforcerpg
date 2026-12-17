@@ -7,7 +7,7 @@ import type { LearnableSkillId } from '../data/skills';
 import { SETS } from '../data/sets';
 import { CLASSES, type ClassId } from '../data/classes';
 import type { Character } from './character';
-import { armorEnhanceMul, enhanceMul } from './enhance';
+import { armorEnhanceMul, enhanceBonus, enhanceMul } from './enhance';
 import { ENHANCE_ARMOR_PEN, ENHANCE_MAX } from '../data/enhance';
 import { affixDef, affixValue, itemRequirement, softDefenseMul, type Item } from './items';
 import { REQUIREMENTS } from '../data/items';
@@ -88,6 +88,9 @@ export function sumAffixes(items: (Item | null)[], cls: ClassId = 'berserker'): 
   for (const it of items) {
     if (!it) continue;
     if (it.implicit) totals[it.implicit.stat] = (totals[it.implicit.stat] ?? 0) + it.implicit.value;
+    // 강화 완성 옵션 (+8·+9)
+    const eb = enhanceBonus(it);
+    if (eb) totals[eb.stat] = (totals[eb.stat] ?? 0) + eb.value;
     for (const a of it.affixes) {
       const d = affixDef(a.id);
       const v = affixValue(a);

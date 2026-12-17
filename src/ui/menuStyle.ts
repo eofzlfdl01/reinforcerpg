@@ -334,6 +334,9 @@ export const MENU_CSS = `
 .overlay button.main, .overlay .tab.on { border-image-source: url(${UI}ui_btn_main.png${V}); color: #fff0dc; background: none; border-color: transparent; }
 .overlay .tab { border-color: transparent; background: none; color: #b8ad98; }
 .overlay button.mini, .overlay .stabs button, .overlay .bulk .chip, .overlay .bulk > button { border-width: 6px 13px; border-image-width: 6px 13px; padding: 0 2px; }
+/* 강화 완성 옵션: +9 금색, +8 옅은 금색 */
+.overlay .enh-full { color: #f0c860; text-shadow: 0 0 6px rgba(240,180,60,0.5); }
+.overlay .enh-taste { color: #c8b07a; }
 /* 웨이포인트 줄: 세로로 쌓인 목록에서 버튼이 눌려 줄어들면 글씨가 아래로 삐져나옴 → 줄어들지 않게, 글씨는 가운데 */
 .overlay .wplist .wp { flex: none; display: flex; align-items: center; min-height: 42px; padding: 0 14px; line-height: 1.2; }
 .overlay .bulk .chip.on { box-shadow: none; color: var(--gc); filter: brightness(1.2); }

@@ -1,3 +1,5 @@
+import type { StatKey } from './affixes';
+import type { EquipSlot } from './items';
 // 강화 (설계서 10장). 재료: 강화석 + 골드. 최대 +9.
 
 export interface EnhanceStep {
@@ -62,6 +64,19 @@ export const ARMOR_SHINE = {
   whiteAlpha: 0.28,
   /** 흰빛은 살짝 푸르스름한 회색으로 (순백은 너무 튐) */
   whiteColor: 0xb8c4d8,
+};
+/**
+ * 강화 완성 옵션 (유저 결정: +9 는 너무 어려워서 보상이 있어야 함. +8 은 맛보기로 약간, +9 는 확실하게).
+ * 그 단계에 닿으면 부위마다 정해진 옵션이 하나 더 붙는다 (강화가 내려가면 같이 사라짐)
+ */
+export const ENHANCE_BONUS: Partial<Record<EquipSlot, { stat: StatKey; at8: number; at9: number; text: string }>> = {
+  weapon: { stat: 'dmgPct', at8: 4, at9: 12, text: '모든 피해 +{v}%' },
+  armor: { stat: 'hpPct', at8: 3, at9: 8, text: '최대 체력 +{v}%' },
+  helm: { stat: 'allRes', at8: 4, at9: 12, text: '모든 저항 +{v}%' },
+  gloves: { stat: 'atkSpd', at8: 2, at9: 6, text: '공격 속도 +{v}%' },
+  boots: { stat: 'moveSpd', at8: 2, at9: 6, text: '이동 속도 +{v}%' },
+  belt: { stat: 'hpPct', at8: 2, at9: 5, text: '최대 체력 +{v}%' },
+  offhand: { stat: 'dmgReduce', at8: 2, at9: 5, text: '받는 피해 -{v}%' },
 };
 /** +9 는 붉은빛 */
 export const ENHANCE_GLOW_MAX_COLOR = 0xff3050;
