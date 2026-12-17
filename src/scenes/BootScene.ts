@@ -3,7 +3,7 @@ import { Game } from '../game/state';
 import { generateAllTextures } from '../render/textures';
 import { setHeroPortrait } from '../render/icons';
 import { queueHeroAtlases } from '../render/heroLoad';
-import { ART_SHEETS, BLENDER_MOBS, BLENDER_NPCS, BLENDER_PREFIX, BLENDER_PROPS, BLENDER_UI, HERO_SHEETS, heroBodyKey } from '../data/art';
+import { ART_SHEETS, BLENDER_MOBS, BLENDER_NPCS, BLENDER_PREFIX, BLENDER_PROPS, BLENDER_UI, HERO_SHEETS, heroBodyKey, heroOffKey } from '../data/art';
 
 /** 텍스처를 만들고 저장을 불러온 뒤 캐릭터 선택 화면으로 */
 export class BootScene extends Phaser.Scene {
@@ -47,7 +47,8 @@ export class BootScene extends Phaser.Scene {
       const n = front ? H.portrait!.idle : 1;
       // 숨쉬기: 서기 동작이 한 바퀴 이어지므로 처음부터 끝까지 차례로 (끝나면 처음으로)
       const order = [...Array(n).keys()];
-      const layers = [bodyKey, ...(off ? [pre + 'off'] : []), ...(helm ? [pre + `helm${helm}`] : []), pre + `w${tier}`].filter((tk) => this.textures.exists(tk));
+      const offKey = heroOffKey(cls, off, front);
+      const layers = [bodyKey, ...(offKey ? [offKey] : []), ...(helm ? [pre + `helm${helm}`] : []), pre + `w${tier}`].filter((tk) => this.textures.exists(tk));
       const frameName = (fi: number) => (front ? `idle_p_${fi}` : 'idle_f_0');
       type Sss = { x: number; y: number; w: number; h: number };
       const sssOf = (fr: Phaser.Textures.Frame): Sss => (fr.customData as { spriteSourceSize?: Sss }).spriteSourceSize ?? { x: 0, y: 0, w: fr.cutWidth, h: fr.cutHeight };

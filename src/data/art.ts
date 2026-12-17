@@ -82,6 +82,8 @@ export interface HeroSheet {
   anims: Record<'idle' | 'walk' | 'attack' | 'hit' | 'death', { n: number; fps?: number }> & Partial<Record<HeroAnim, { n: number; fps?: number }>>;
   /** 보조(방패·구슬·해골·화살통) 그림 층 <atlas>_off (직업마다 한 가지 모습, 끼고 있을 때만 보임) */
   offhand?: boolean;
+  /** 보조 그림 단계 수 (유저: 보조도 무기처럼 5단계 → off1..off5). 없으면 한 가지 모습 (off) */
+  offTiers?: number;
   /** 방어구 모습 수: 몸 그림 body1..N (유저 결정: 방어구 단계 1·2 → 1, 3·4 → 2, 5 → 3). 없으면 예전 한 벌 (body) */
   looks?: number;
   /** 투구 그림 층 helm1..N (looks 와 같은 수, 투구 단계로 고름) */
@@ -100,25 +102,25 @@ export const HERO_SHEETS: Partial<Record<string, HeroSheet>> = {
   },
   // 성기사 (철퇴 + 방패): 휘두르기·주문(오라·망치)·서기는 칼 서기 자세
   paladin: {
-    atlas: 'heroes/hero_paladin', frameW: 320, frameH: 340, foot: 92, tiers: 5, offhand: true,
+    atlas: 'heroes/hero_paladin', frameW: 320, frameH: 340, foot: 92, tiers: 5, offhand: true, offTiers: 5, looks: 3, helms: true, mask: true,
     anims: { idle: { n: 6, fps: 6 }, walk: { n: 8, fps: 14 }, attack: { n: 8 }, cast: { n: 6 }, hit: { n: 3 }, death: { n: 6 } },
     portrait: { frameW: 400, frameH: 480, foot: 48, idle: 16, idleSec: 2.5, attack: 12 },
   },
   // 강령술사 (뼈 단검 + 해골): 찌르기·주문(소환·저주)
   necromancer: {
-    atlas: 'heroes/hero_necromancer', frameW: 320, frameH: 340, foot: 92, tiers: 5, offhand: true,
+    atlas: 'heroes/hero_necromancer', frameW: 320, frameH: 340, foot: 92, tiers: 5, offhand: true, offTiers: 5, looks: 3, helms: true, mask: true,
     anims: { idle: { n: 6, fps: 6 }, walk: { n: 8, fps: 11 }, attack: { n: 6 }, cast: { n: 6 }, hit: { n: 3 }, death: { n: 6 } },
     portrait: { frameW: 400, frameH: 480, foot: 48, idle: 16, idleSec: 2.5, attack: 12 },
   },
   // 마법사 (지팡이 + 구슬): 공격 = 주문 쏘기 (원거리라 주문 동작 하나로)
   mage: {
-    atlas: 'heroes/hero_mage', frameW: 320, frameH: 340, foot: 92, tiers: 5, offhand: true,
+    atlas: 'heroes/hero_mage', frameW: 320, frameH: 340, foot: 92, tiers: 5, offhand: true, offTiers: 5, looks: 3, helms: true, mask: true,
     anims: { idle: { n: 6, fps: 6 }, walk: { n: 8, fps: 11 }, attack: { n: 6 }, hit: { n: 3 }, death: { n: 6 } },
     portrait: { frameW: 400, frameH: 480, foot: 48, idle: 16, idleSec: 2.5, attack: 12 },
   },
   // 궁수 (활 + 화살통): 공격 = 시위 당겼다 놓기
   archer: {
-    atlas: 'heroes/hero_archer', frameW: 320, frameH: 340, foot: 92, tiers: 5, offhand: true,
+    atlas: 'heroes/hero_archer', frameW: 320, frameH: 340, foot: 92, tiers: 5, offhand: true, offTiers: 5, looks: 3, helms: true, mask: true,
     anims: { idle: { n: 6, fps: 6 }, walk: { n: 8, fps: 14 }, attack: { n: 6 }, hit: { n: 3 }, death: { n: 6 } },
     portrait: { frameW: 400, frameH: 480, foot: 48, idle: 16, idleSec: 2.5, attack: 12 },
   },
@@ -132,6 +134,12 @@ export function heroLookOf(baseId: string | null | undefined): number {
 /** 투구 기본 아이템 → 투구 모습 번호 (안 쓰면 0 = 투구 없음) */
 export function heroHelmOf(baseId: string | null | undefined): number {
   return baseId ? heroLookOf(baseId) : 0;
+}
+/** 보조 그림 텍스처 키 (단계 1~5, 0 = 없음 → null) */
+export function heroOffKey(cls: string, tier: number, portrait = false): string | null {
+  const h = HERO_SHEETS[cls];
+  if (!h?.offhand || tier <= 0) return null;
+  return `hero_${cls}_${portrait ? 'p_' : ''}off${h.offTiers ? Math.min(h.offTiers, Math.max(1, tier)) : ''}`;
 }
 /** 몸 그림 텍스처 키 (모습 여러 벌이면 body<n>, 아니면 body) */
 export function heroBodyKey(cls: string, look: number, portrait = false): string {

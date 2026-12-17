@@ -6,7 +6,7 @@ import Phaser from 'phaser';
 import { sfx } from '../audio/sfx';
 import { music } from '../audio/music';
 import { AREAS } from '../data/areas';
-import { HERO_SHEETS, weaponTierOf, heroBodyKey, heroHelmOf, heroLookOf } from '../data/art';
+import { HERO_SHEETS, weaponTierOf, heroBodyKey, heroHelmOf, heroLookOf, heroOffKey } from '../data/art';
 import { createCharacter, type Character } from '../core/character';
 import { CLASSES, type ClassId } from '../data/classes';
 import { portraitHtml, portraitUrl } from '../render/icons';
@@ -208,7 +208,8 @@ export class TitleScene extends Phaser.Scene {
         if (t && this.textures.exists(`hero_${cls}_p_w${t}`)) wpn = this.add.sprite(x, y, `hero_${cls}_p_w${t}`, 'idle_p_0').setOrigin(0.5, 1 - P.foot / P.frameH).setScale(scale);
         const hl = heroHelmOf(c.equipment.helm?.baseId);
         if (hl && hs.helms && this.textures.exists(`hero_${cls}_p_helm${hl}`)) helm = this.add.sprite(x, y, `hero_${cls}_p_helm${hl}`, 'idle_p_0').setOrigin(0.5, 1 - P.foot / P.frameH).setScale(scale);
-        if (c.equipment.offhand && hs.offhand && this.textures.exists(`hero_${cls}_p_off`)) off = this.add.sprite(x, y, `hero_${cls}_p_off`, 'idle_p_0').setOrigin(0.5, 1 - P.foot / P.frameH).setScale(scale);
+        const okey = heroOffKey(cls, c.equipment.offhand ? weaponTierOf(c.equipment.offhand.baseId) : 0, true);
+        if (okey && this.textures.exists(okey)) off = this.add.sprite(x, y, okey, 'idle_p_0').setOrigin(0.5, 1 - P.foot / P.frameH).setScale(scale);
       } else {
         // 예전 초상화 그림으로 세움
         const key = `title_old_${slot}_${cls}`;

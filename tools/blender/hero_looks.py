@@ -242,6 +242,16 @@ def head_arc(arm, m, r=0.007, lift=0.03, grow=0.012, span=100):
     return arc(pts, r, r, m, verts=6), g, brow
 
 
+def cloth_hood(arm, m, g, brow_extra, cheek):
+    """천 두건 (유저: 헬멧 같다 → 천처럼): 머리에 거의 붙게 얇게 띄우고 천 두께만, 잔주름(울퉁불퉁).
+    뾰족한 두건 끝은 뺌 (돌고래 지느러미처럼 보임)"""
+    objs = helm_cap(arm, 0.009, 0.004, m, None, brow=brow_off(arm, g, brow_extra), back=-0.32, cheek=cheek, name='hood')
+    for o in objs:
+        d = C.displace(o, 0.007, 0.03)
+        d.texture.noise_scale = 0.03
+    return objs
+
+
 def brow_off(arm, g, extra=0.0):
     """helm_cap 의 brow 인자 (머리 꼭대기 기준 높이 차)"""
     return g['chin'] + (g['crown'] - g['chin']) * 0.68 + extra - head_top(arm).z
@@ -422,12 +432,12 @@ def helm_necro(arm, L):
         for o in band:
             bpy.data.objects.remove(o)
         # 두건: 머리에 맞춰 이마까지, 뒤·옆은 목까지 (얼굴은 그늘)
-        helm_cap(arm, 0.022, 0.01, cloth, None, brow=brow_off(arm, g, 0.025), back=-0.32, cheek=-0.25, name='hood')
+        cloth_hood(arm, cloth, g, 0.02, -0.25)
         P.append(wedge(Vector((g['cx'], g['front'] - 0.02, brow + 0.035)), Vector((g['cx'], g['front'] + 0.02, brow + 0.05)), 0.05, 0.02, 0.025, 0.012, bone, 'browbone', bev=0.006))
         if L == 3:
             for k in range(7):  # 두건 위 뼈 가시 관 (가운데가 가장 김)
                 a = math.radians(-60 + 20 * k)
-                base = Vector((g['cx'] + math.sin(a) * g['half'] * 0.9, cy - math.cos(a) * (cy - g['front']) * 0.9, brow + 0.07))
+                base = Vector((g['cx'] + math.sin(a) * g['half'] * 0.85, cy - math.cos(a) * (cy - g['front']) * 0.85, brow + 0.05))
                 h = 0.12 - abs(k - 3) * 0.022
                 P.append(C.limb(base, base + Vector((math.sin(a) * 0.015, -math.cos(a) * 0.01, h)), 0.011, 0.002, bone, sub=0, verts=5))
             P.append(C.ball(Vector((g['cx'], g['front'] - 0.03, brow + 0.04)), 0.013, gem, sub=1))
@@ -521,7 +531,7 @@ def helm_archer(arm, L):
     """궁수 머리: 1 이마 가죽 띠 → 2 사냥꾼 두건 (머리에 맞춤, 목까지) → 3 두건 + 마디진 사슴뿔"""
     mat = H['mat']
     leather = mat('ah_leather', (0.1, 0.055, 0.03), noise=16)
-    hood = mat('ah_hood', (0.13, 0.15, 0.09), rough=0.95, noise=14)
+    hood = mat('ah_hood', (0.1, 0.085, 0.07), rough=0.95, noise=14)
     antler = mat('ah_antler', (0.3, 0.24, 0.16), rough=0.85, noise=20)
     P = []
     band, g, brow = head_arc(arm, leather, r=0.009)
@@ -531,13 +541,13 @@ def helm_archer(arm, L):
     else:
         for o in band:
             bpy.data.objects.remove(o)
-        helm_cap(arm, 0.022, 0.01, hood, None, brow=brow_off(arm, g, 0.03), back=-0.32, cheek=-0.22, name='hood')
+        cloth_hood(arm, hood, g, 0.025, -0.22)
         if L == 3:
             for sx in (-1, 1):
-                b = Vector((g['cx'] + sx * g['half'] * 0.55, cy, g['crown'] + 0.01))
-                P += arc([tuple(b), tuple(b + Vector((sx * 0.05, 0.02, 0.08))), tuple(b + Vector((sx * 0.09, 0.05, 0.17)))], 0.014, 0.004, antler, verts=6)
-                P += arc([tuple(b + Vector((sx * 0.05, 0.02, 0.08))), tuple(b + Vector((sx * 0.02, -0.03, 0.14)))], 0.009, 0.003, antler, verts=6)
-                P += arc([tuple(b + Vector((sx * 0.075, 0.035, 0.13))), tuple(b + Vector((sx * 0.13, 0.02, 0.17)))], 0.008, 0.003, antler, verts=6)
+                b = Vector((g['cx'] + sx * g['half'] * 0.6, cy + 0.01, g['crown'] - 0.01))
+                P += arc([tuple(b), tuple(b + Vector((sx * 0.04, 0.02, 0.05))), tuple(b + Vector((sx * 0.07, 0.04, 0.1)))], 0.022, 0.008, antler, verts=7)
+                P += arc([tuple(b + Vector((sx * 0.03, 0.015, 0.04))), tuple(b + Vector((sx * 0.01, -0.02, 0.075)))], 0.012, 0.005, antler, verts=6)
+                P += arc([tuple(b + Vector((sx * 0.06, 0.035, 0.085))), tuple(b + Vector((sx * 0.1, 0.03, 0.11)))], 0.01, 0.004, antler, verts=6)
     bone_all(P, arm, 'Head')
 
 

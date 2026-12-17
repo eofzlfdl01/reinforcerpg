@@ -603,7 +603,7 @@ export class WorldScene extends Phaser.Scene {
       this.player.setGear(wKey, twoH, sKey);
       // 사람 모델 그림: 무기 단계 (아이템 기본 단계 1~5)
       this.player.setHeroWeapon(eq.weapon ? weaponTierOf(eq.weapon.baseId) : 0);
-      this.player.setHeroOffhand(!!eq.offhand);
+      this.player.setHeroOffhand(eq.offhand ? weaponTierOf(eq.offhand.baseId) : 0);
       // 방어구 모습 (갑옷 단계 1·2 / 3·4 / 5) + 투구 모습 (안 쓰면 없음)
       this.player.setHeroArmor(heroLookOf(eq.armor?.baseId), heroHelmOf(eq.helm?.baseId));
       // 입은 방어구 단계 → 몸 그림

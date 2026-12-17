@@ -25,7 +25,10 @@ export function queueHeroAtlases(scene: Phaser.Scene, cls: string, portrait: boo
     }
   } else add('body');
   for (let t = 1; t <= h.tiers; t++) add(`w${t}`);
-  if (h.offhand) add('off');
+  if (h.offhand) {
+    if (h.offTiers) for (let t = 1; t <= h.offTiers; t++) add(`off${t}`);
+    else add('off');
+  }
 }
 
 /**

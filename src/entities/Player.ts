@@ -5,7 +5,7 @@
 import { ensureMaskChannels } from '../render/heroLoad';
 import Phaser from 'phaser';
 import { CASTER_CLASSES } from '../data/classes';
-import { HERO_SHEETS, type HeroAnim, type HeroSheet, heroBodyKey } from '../data/art';
+import { HERO_SHEETS, type HeroAnim, type HeroSheet, heroBodyKey, heroOffKey } from '../data/art';
 import { PLAYER_BASE } from '../data/player';
 import { BASIC_ATTACK, SKILLS, type LearnableSkillId, SKILL_BALANCE } from '../data/skills';
 import { ENHANCE_GLOW, ENHANCE_GLOW_MAX_COLOR, ARMOR_SHINE, NINE_FX } from '../data/enhance';
@@ -158,7 +158,8 @@ export class Player {
       }
       // 무기 층 (단계별 그림). 몸에 가려지는 부분은 그림에서 이미 빠져 있음
       this.heroWeapon = scene.add.sprite(0, 0, `hero_${cls}_w1`, 'idle_f_0').setOrigin(0.5, oy).setScale(0.5).setVisible(false);
-      if (hs.offhand && scene.textures.exists(`hero_${cls}_off`)) this.heroOff = scene.add.sprite(0, 0, `hero_${cls}_off`, 'idle_f_0').setOrigin(0.5, oy).setScale(0.5).setVisible(false);
+      const ok0 = heroOffKey(cls, 1);
+      if (ok0 && scene.textures.exists(ok0)) this.heroOff = scene.add.sprite(0, 0, ok0, 'idle_f_0').setOrigin(0.5, oy).setScale(0.5).setVisible(false);
     }
   }
 
@@ -261,8 +262,10 @@ export class Player {
   }
 
   /** 사람 모델 그림: 보조(방패 등)를 끼고 있는지 */
-  setHeroOffhand(on: boolean): void {
-    this.heroOffOn = on && !!this.heroOff;
+  setHeroOffhand(tier: number): void {
+    this.heroOffOn = tier > 0 && !!this.heroOff;
+    const k = heroOffKey(this.cls, tier);
+    if (this.heroOff && k && this.heroOff.scene.textures.exists(k) && this.heroOff.texture.key !== k) this.heroOff.setTexture(k, this.heroOff.frame.name);
   }
   private heroOffOn = false;
 

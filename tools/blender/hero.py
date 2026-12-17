@@ -121,8 +121,8 @@ CLASSES = {
         portrait={'idle': dict(n=16), 'attack': dict(n=12)},
     ),
     'archer': dict(
-        # 캐릭터 특징 (유저: 여자, 활 + 화살통): 두건 쓴 사냥꾼, 가죽 보호대, 등에 화살통. 활은 오른손 (왼손이 시위를 당김)
-        person=dict(g='Female', outfit='Ranger', hair='Hair_Buns', hair_col=(0.3, 0.12, 0.05), cloth=(0.32, 0.34, 0.22), skin=(0.8, 0.66, 0.56)),
+        # 캐릭터 특징 (유저: 여자, 활 + 화살통 / 올림머리는 두건 밖으로 튀어나와 긴 머리로): 두건 쓴 사냥꾼, 가죽 보호대, 등에 화살통. 활은 오른손 (왼손이 시위를 당김)
+        person=dict(g='Female', outfit='Ranger', hair='Hair_Long', hair_col=(0.3, 0.12, 0.05), cloth=(0.32, 0.34, 0.22), skin=(0.8, 0.66, 0.56)),
         gear='archer', weapon='bow', offhand='quiver',
         anims=[
             dict(name='idle', act='Idle_Loop', n=6),
@@ -137,6 +137,8 @@ CLASSES = {
 TIERS = [1, 2, 3, 4, 5]
 # 방어구 모습 (유저 결정: 방어구 단계 1·2 → 1, 3·4 → 2, 5 → 3) — 몸·투구 각각 3가지
 LOOKS = [1, 2, 3]
+# only=off (또는 only=body2,off): 그 층만 다시 찍기 (다른 층 그림은 그대로 둠)
+ONLY_LAYERS = next((a[5:] for a in argv[5:] if a.startswith('only=')), None)
 # 무기·투구·보조 층에서 몸 가림막으로 쓸 모습 (가운데)
 HOLD_LOOK = 2
 for a in argv[5:]:
@@ -660,11 +662,12 @@ def render_class(key):
     if any(an.get('draw') for an in d['anims']):
         grip = left_ik(arm, weapons[TIERS[0]])
         grip[2].mute = True
-    off = K.OFFHANDS[d['offhand']](arm) if d.get('offhand') else None
+    # 보조 5단계 (유저: 보조도 무기처럼). 무기 층에선 가운데(3단계)를 가림막으로
+    offs = {t: K.OFFHANDS[d['offhand']](arm, t) for t in TIERS} if d.get('offhand') else {}
+    off = offs.get(3) or (next(iter(offs.values())) if offs else None)
     everything = set(base) | {o for L in looks for o in looks[L]} | {o for L in helms for o in helms[L]} | set(weapons.values())
     everything |= {ch for w in weapons.values() for ch in w.children if ch.type == 'MESH'}
-    if off:
-        everything.add(off)
+    everything |= set(offs.values())
     WEAPON_OBJS[:] = list(weapons.values())
     rest_mw = {t: w.matrix_basis.copy() for t, w in weapons.items()}  # 손에 쥔 기본 자리 (기대 서기 뒤 되돌림)
     camera()
@@ -714,8 +717,8 @@ def render_class(key):
             show, hold = set(base) | set(looks[int(tag[4:])]), set()
         elif tag.startswith('helm'):
             show = set(helms[int(tag[4:])])
-        elif tag == 'off':
-            show = {off}
+        elif tag.startswith('off'):
+            show = {offs[int(tag[3:])]}
         else:
             w = weapons[int(tag[1:])]
             show = {w} | {ch for ch in w.children if ch.type == 'MESH'}
@@ -745,9 +748,11 @@ def render_class(key):
 
     # 층을 바꾸면(가림막 켜고 끄기) Blender 가 장면을 통째로 다시 읽어서 느림 → 층마다 한 번만 바꾸고 그 층의 장면을 다 찍음
     # 초상화(선택창·상태창)엔 강화 빛이 없어서 부위 지도는 안 찍음
-    tags = [f'body{L}' for L in LOOKS] + [f'helm{L}' for L in LOOKS if helms.get(L)] + [f'w{t}' for t in TIERS] + (['off'] if off else [])
+    tags = [f'body{L}' for L in LOOKS] + [f'helm{L}' for L in LOOKS if helms.get(L)] + [f'w{t}' for t in TIERS] + [f'off{t}' for t in offs]
     if not PORTRAIT:
         tags += [f'mask{L}' for L in LOOKS]
+    if ONLY_LAYERS:
+        tags = [t for t in tags if t.startswith(tuple(ONLY_LAYERS.split(',')))]
     for tag in tags:
         set_layer(tag)
         if tag.startswith('mask') and not sc.get('mask_on'):

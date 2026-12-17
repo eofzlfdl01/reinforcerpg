@@ -313,53 +313,134 @@ WEAPONS = {'mace': build_mace, 'staff': build_staff, 'bow': build_bow, 'bonedagg
 
 
 # ───────────── 보조 (한 가지 모습): 방패 · 구슬 · 해골 · 화살통 ─────────────
-def place(P, arm, bone, at, xa, za):
+# 보조 단계별 크기 (유저: 5단계가 너무 비슷함 → 단계가 오를수록 확실히 크게)
+OFF_SCALE = {1: 0.82, 2: 0.95, 3: 1.08, 4: 1.22, 5: 1.38}
+
+
+def place(P, arm, bone, at, xa, za, scale=1.0):
     """로컬로 만든 조각들을 (at 자리, 로컬 X → xa, 로컬 Z → za 방향으로) 옮겨 뼈에 붙임"""
     o = joined(P, 'offhand')
     za = za.normalized()
     xa = (xa - za * xa.dot(za)).normalized()
     ya = za.cross(xa)
-    o.matrix_world = Matrix.Translation(at) @ Matrix((xa, ya, za)).transposed().to_4x4()
+    o.matrix_world = Matrix.Translation(at) @ Matrix((xa, ya, za)).transposed().to_4x4() @ Matrix.Scale(scale, 4)
     H['to_bone'](o, arm, bone)
     return o
 
 
-def off_shield(arm):
-    """성기사 방패: 왼팔 바깥에 찬 카이트 방패 (쇠 테두리 + 붉은 바탕 + 빛바랜 금빛 십자)"""
-    mat, metal = H['mat'], H['metal']
-    face = mat('sh_face', (0.22, 0.05, 0.04), rough=0.8, noise=14)
-    steel = metal('sh_gold', (0.5, 0.38, 0.16), 0.6, rough=0.35)
-    rim = metal('sh_rim', (0.62, 0.6, 0.56), 0.8, rough=0.3, scratch=0.5)
-    kite = [(0.0, 0.3), (0.17, 0.24), (0.19, 0.05), (0.1, -0.2), (0.0, -0.34), (-0.1, -0.2), (-0.19, 0.05), (-0.17, 0.24)]
-    P = [H['slab']([(x * 1.08, z * 1.06) for x, z in kite], 0.03, rim, 'shrim'), H['slab'](kite, 0.045, face, 'shface')]
-    P.append(H['slab']([(-0.025, 0.24), (0.025, 0.24), (0.025, -0.26), (-0.025, -0.26)], 0.055, steel, 'shv'))
-    P.append(H['slab']([(-0.15, 0.1), (0.15, 0.1), (0.15, 0.05), (-0.15, 0.05)], 0.055, steel, 'shh'))
-    P += H['rivets']([(sx * 0.14, 0.2) for sx in (-1, 1)] + [(sx * 0.12, -0.1) for sx in (-1, 1)], 0.05, steel, r=0.013)
+def off_shield(arm, tier=3):
+    """성기사 방패 5단계 (유저: 보조도 무기처럼 5단계): 1 버클러(작은 둥근 나무) → 2 원형 방패(쇠 테) →
+    3 카이트 방패(붉은 바탕·금빛 십자) → 4 탑 방패(키 큰 쇠 방패·금빛 십자·징) → 5 악마의 방패(검은 쇠·가시·붉은 금·뿔 해골)"""
+    mat, metal, glow = H['mat'], H['metal'], H['glow']
+    wood = mat(f'sh_wood{tier}', (0.16, 0.1, 0.05), noise=16)
+    face = mat(f'sh_face{tier}', (0.22, 0.05, 0.04), rough=0.8, noise=14)
+    gold = metal(f'sh_gold{tier}', (0.5, 0.38, 0.16), 0.55, rough=0.35)
+    steel = metal(f'sh_steel{tier}', (0.3, 0.29, 0.28), 0.35, rough=0.45)
+    rim = metal(f'sh_rim{tier}', (0.5, 0.48, 0.45), 0.6, rough=0.3, scratch=0.5)
+    black = metal(f'sh_black{tier}', (0.07, 0.065, 0.06), 0.4, rough=0.5)
+    slab, rivets = H['slab'], H['rivets']
+
+    def ring_pts(r, n=20, sx=1.0):
+        return [(math.cos(math.tau * k / n) * r * sx, math.sin(math.tau * k / n) * r) for k in range(n)]
+    P = []
+    if tier == 1:
+        P += [slab(ring_pts(0.17), 0.035, wood, 'b1'), slab(ring_pts(0.18), 0.02, steel, 'b1r')]
+        P.append(C.ball(Vector((0, 0.03, 0)), 0.05, steel, scale=(1, 0.5, 1), sub=1))
+    elif tier == 2:
+        P += [slab(ring_pts(0.24), 0.04, wood, 'b2'), slab(ring_pts(0.255), 0.025, rim, 'b2r')]
+        P.append(C.ball(Vector((0, 0.035, 0)), 0.06, steel, scale=(1, 0.5, 1), sub=1))
+        P += rivets([(math.cos(math.tau * k / 8) * 0.2, math.sin(math.tau * k / 8) * 0.2) for k in range(8)], 0.05, steel, r=0.012)
+    elif tier == 3:
+        kite = [(0.0, 0.3), (0.17, 0.24), (0.19, 0.05), (0.1, -0.2), (0.0, -0.34), (-0.1, -0.2), (-0.19, 0.05), (-0.17, 0.24)]
+        P += [slab([(x * 1.08, z * 1.06) for x, z in kite], 0.03, rim, 'k3r'), slab(kite, 0.045, face, 'k3')]
+        P.append(slab([(-0.025, 0.24), (0.025, 0.24), (0.025, -0.26), (-0.025, -0.26)], 0.055, gold, 'k3v'))
+        P.append(slab([(-0.15, 0.1), (0.15, 0.1), (0.15, 0.05), (-0.15, 0.05)], 0.055, gold, 'k3h'))
+        P += rivets([(sx * 0.14, 0.2) for sx in (-1, 1)] + [(sx * 0.12, -0.1) for sx in (-1, 1)], 0.05, gold, r=0.013)
+    elif tier == 4:
+        tower = [(-0.2, 0.36), (0.2, 0.36), (0.22, 0.3), (0.22, -0.3), (0.0, -0.42), (-0.22, -0.3), (-0.22, 0.3)]
+        P += [slab([(x * 1.06, z * 1.04) for x, z in tower], 0.03, rim, 't4r'), slab(tower, 0.05, steel, 't4')]
+        P.append(slab([(-0.03, 0.3), (0.03, 0.3), (0.03, -0.34), (-0.03, -0.34)], 0.06, gold, 't4v'))
+        P.append(slab([(-0.17, 0.14), (0.17, 0.14), (0.17, 0.08), (-0.17, 0.08)], 0.06, gold, 't4h'))
+        P += rivets([(sx * 0.18, z) for sx in (-1, 1) for z in (0.3, 0.1, -0.1, -0.28)], 0.055, gold, r=0.012)
+    else:
+        demon = [(0.0, 0.34), (0.12, 0.26), (0.24, 0.32), (0.22, 0.1), (0.16, -0.18), (0.0, -0.4), (-0.16, -0.18), (-0.22, 0.1), (-0.24, 0.32), (-0.12, 0.26)]
+        P += [slab([(x * 1.06, z * 1.04) for x, z in demon], 0.03, steel, 'd5r'), slab(demon, 0.05, black, 'd5')]
+        rune = glow(f'sh_rune{tier}', (0.5, 0.04, 0.02), 1.1)
+        for sy in (-0.028, 0.028):
+            P.append(slab([(-0.14, 0.15), (-0.02, -0.25), (0.0, -0.24), (-0.12, 0.16)], 0.004, rune, 'r5', y=sy))
+            P.append(slab([(0.14, 0.15), (0.02, -0.25), (0.0, -0.24), (0.12, 0.16)], 0.004, rune, 'r5', y=sy))
+        P += skull((0, 0.05, 0.08), 0.06, mat(f'sh_bone{tier}', (0.44, 0.39, 0.29), noise=20), mat('sh_dk', (0.01, 0.01, 0.01)), eye=rune)
+        for sx in (-1, 1):
+            P.append(C.limb(Vector((sx * 0.22, 0.0, 0.3)), Vector((sx * 0.3, 0.0, 0.42)), 0.02, 0.002, steel, sub=0, verts=6))
     a, b = H['bone_pos'](arm, 'lowerarm_l'), H['bone_pos'](arm, 'lowerarm_l', tail=True)
     out = Vector((1, -0.25, 0)).normalized()  # 왼팔 바깥 (+X), 살짝 앞
     za = -(b - a).normalized()  # 방패 위쪽 = 팔꿈치 쪽
-    return place(P, arm, 'lowerarm_l', a + (b - a) * 0.55 + out * 0.075, out.cross(za), za)  # 방패 면(로컬 Y) = 바깥
+    return place(P, arm, 'lowerarm_l', a + (b - a) * 0.55 + out * 0.075, out.cross(za), za, OFF_SCALE[tier])  # 방패 면(로컬 Y) = 바깥
 
 
-def off_orb(arm):
-    """마법사 구슬: 왼손 위에 뜬 보랏빛 구슬 + 감싼 은 고리"""
-    P = [C.ball(Vector((0, 0, 0)), 0.055, H['glow']('orb_core', (0.4, 0.15, 0.85), 1.8), sub=2)]
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.075, minor_radius=0.006, location=(0, 0, 0))
-    t = bpy.context.object
-    t.rotation_euler.x = math.radians(70)
-    t.data.materials.append(H['metal']('orb_ring', (0.6, 0.6, 0.62), 0.6, rough=0.3))
-    P.append(t)
-    return hold(P, arm, 0.07)
+def off_orb(arm, tier=3):
+    """마법사 구슬 5단계: 1 흐린 유리 → 2 푸른 수정 + 은고리 → 3 초록 영혼 + 고리 둘 → 4 보랏빛 심연 + 도는 조각 → 5 공허의 눈 (검은 구슬·보랏빛 눈동자·발톱 테)"""
+    metal, glow, mat = H['metal'], H['glow'], H['mat']
+    silver = metal(f'orb_ring{tier}', (0.5, 0.5, 0.52), 0.5, rough=0.3)
+    P = []
+
+    def ring(r, tilt, rot=0):
+        bpy.ops.mesh.primitive_torus_add(major_radius=r, minor_radius=0.006, location=(0, 0, 0))
+        t = bpy.context.object
+        t.rotation_euler = (math.radians(tilt), 0, math.radians(rot))
+        t.data.materials.append(silver)
+        return t
+    if tier == 1:
+        P.append(C.ball(Vector((0, 0, 0)), 0.045, glow('orb1', (0.35, 0.38, 0.45), 0.6), sub=2))
+    elif tier == 2:
+        P += [C.ball(Vector((0, 0, 0)), 0.05, glow('orb2', (0.3, 0.5, 0.9), 1.4), sub=2), ring(0.068, 70)]
+    elif tier == 3:
+        P += [C.ball(Vector((0, 0, 0)), 0.055, glow('orb3', (0.2, 0.75, 0.45), 1.9), sub=2), ring(0.075, 70), ring(0.082, 110, 60)]
+    elif tier == 4:
+        P += [C.ball(Vector((0, 0, 0)), 0.058, glow('orb4', (0.45, 0.15, 0.85), 2.4), sub=2), ring(0.08, 70)]
+        for k in range(4):
+            a = math.tau * k / 4
+            d = Vector((math.cos(a), math.sin(a), 0.3 * math.sin(2 * a))) * 0.1
+            P.append(C.limb(d - Vector((0, 0, 0.015)), d + Vector((0, 0, 0.015)), 0.012, 0.002, mat('orbshard', (0.05, 0.04, 0.06)), sub=0, verts=4))
+    else:
+        P.append(C.ball(Vector((0, 0, 0)), 0.062, mat('orbvoid', (0.02, 0.015, 0.025), rough=0.3), sub=2))
+        P.append(C.ball(Vector((0, -0.05, 0)), 0.024, glow('orbeye', (0.6, 0.15, 1.0), 3.2), scale=(1, 0.5, 1.3), sub=1))
+        dark = metal('orbclaw', (0.08, 0.07, 0.07), 0.5, rough=0.45)
+        for k in range(4):
+            a = math.tau * k / 4 + 0.4
+            d = Vector((math.cos(a), math.sin(a), 0))
+            P += arc([tuple(d * 0.03 + Vector((0, 0, -0.07))), tuple(d * 0.075 + Vector((0, 0, -0.02))), tuple(d * 0.07 + Vector((0, 0, 0.04))), tuple(d * 0.03 + Vector((0, 0, 0.075)))], 0.01, 0.002, dark, verts=6)
+    return hold(P, arm, 0.07 * OFF_SCALE[tier], OFF_SCALE[tier] * 1.1)
 
 
-def off_skull(arm):
-    """강령술사 해골: 왼손에 든 해골, 눈에 초록빛"""
-    P = skull((0, 0, 0), 0.07, H['mat']('sk_bone', (0.46, 0.41, 0.32), noise=20), H['mat']('sk_dark', (0.01, 0.01, 0.01)),
-              eye=H['glow']('sk_eye', (0.15, 0.6, 0.25), 1.6))
-    return hold(P, arm, 0.06)
+def off_skull(arm, tier=3):
+    """강령술사 해골 5단계: 1 마른 해골 → 2 그을린 해골(희미한 불씨 눈) → 3 속삭이는 해골(초록 눈) → 4 왕의 해골(뼈 왕관) → 5 공허의 두개골(검은 뼈·보랏빛 금·뿔)"""
+    mat, glow = H['mat'], H['glow']
+    dark = mat('sk_dark', (0.01, 0.01, 0.01))
+    if tier == 1:
+        P = skull((0, 0, 0), 0.065, mat('sk_bone1', (0.5, 0.45, 0.35), noise=20), dark)
+    elif tier == 2:
+        P = skull((0, 0, 0), 0.067, mat('sk_bone2', (0.2, 0.16, 0.12), noise=24), dark, eye=glow('sk_eye2', (0.5, 0.15, 0.03), 0.8))
+    elif tier == 3:
+        P = skull((0, 0, 0), 0.07, mat('sk_bone3', (0.46, 0.41, 0.32), noise=20), dark, eye=glow('sk_eye3', (0.15, 0.6, 0.25), 2.0))
+    elif tier == 4:
+        bone = mat('sk_bone4', (0.48, 0.43, 0.33), noise=20)
+        P = skull((0, 0, 0), 0.072, bone, dark, eye=glow('sk_eye4', (0.15, 0.7, 0.3), 2.6))
+        for k in range(7):
+            a = math.tau * k / 7
+            base = Vector((math.cos(a) * 0.055, math.sin(a) * 0.06, 0.05))
+            P.append(C.limb(base, base + Vector((0, 0, 0.045 + 0.02 * (k % 2))), 0.01, 0.002, bone, sub=0, verts=5))
+    else:
+        black = mat('sk_bone5', (0.06, 0.05, 0.06), rough=0.5, noise=20)
+        P = skull((0, 0, 0), 0.075, black, dark, eye=glow('sk_eye5', (0.6, 0.15, 1.0), 3.2))
+        crack = glow('sk_crack5', (0.45, 0.12, 0.8), 1.2)
+        P += arc([(0.0, -0.05, 0.07), (0.02, -0.06, 0.03), (-0.01, -0.07, 0.0)], 0.004, 0.003, crack, verts=4)
+        for sx in (-1, 1):
+            P += arc([(sx * 0.05, 0.0, 0.04), (sx * 0.09, 0.02, 0.08), (sx * 0.1, 0.05, 0.13)], 0.016, 0.002, black, verts=6)
+    return hold(P, arm, 0.06 * OFF_SCALE[tier], OFF_SCALE[tier])
 
 
-def hold(P, arm, up):
+def hold(P, arm, up, scale=1.0):
     """왼손 손바닥 앞에 쥔 것처럼"""
     pb = arm.pose.bones['hand_l']
     bm = arm.matrix_world @ pb.matrix
@@ -367,20 +448,36 @@ def hold(P, arm, up):
     at = bm.translation + y * (0.06 + up)
     o = joined(P, 'offhand')
     o.location = at
+    o.scale = (scale, scale, scale)
     H['to_bone'](o, arm, 'hand_l')
     return o
 
 
-def off_quiver(arm):
-    """궁수 화살통: 등에 비스듬히 멘 가죽 통 + 화살 깃"""
-    mat = H['mat']
-    leather = mat('qv_leather', (0.13, 0.07, 0.035), noise=16)
-    strap = mat('qv_strap', (0.08, 0.04, 0.02), noise=16)
+def off_quiver(arm, tier=3):
+    """궁수 화살통 5단계: 1 가죽 → 2 사냥꾼(털 테두리) → 3 뼈 덧댄 → 4 그림자(검은 깃) → 5 악마(검붉은 통·가시·붉게 빛나는 깃)"""
+    mat, glow = H['mat'], H['glow']
+    body_col = {1: (0.13, 0.07, 0.035), 2: (0.12, 0.07, 0.04), 3: (0.1, 0.06, 0.035), 4: (0.04, 0.035, 0.035), 5: (0.14, 0.03, 0.02)}[tier]
+    leather = mat(f'qv_leather{tier}', body_col, noise=16)
+    strap = mat(f'qv_strap{tier}', (0.08, 0.04, 0.02), noise=16)
     wood = mat('qv_shaft', (0.25, 0.17, 0.09))
-    feather = mat('qv_feather', (0.2, 0.18, 0.16), rough=0.95, noise=20)
+    feather = {1: mat('qv_fe1', (0.2, 0.18, 0.16), rough=0.95, noise=20), 2: mat('qv_fe2', (0.25, 0.18, 0.12), rough=0.95, noise=20),
+               3: mat('qv_fe3', (0.3, 0.28, 0.24), rough=0.95, noise=20), 4: glow('qv_fe4', (0.3, 0.1, 0.5), 0.8),
+               5: glow('qv_fe5', (0.5, 0.05, 0.02), 1.0)}[tier]
     P = [C.limb(Vector((0, 0, -0.22)), Vector((0, 0, 0.2)), 0.055, 0.065, leather, sub=0, verts=12)]
     for z in (-0.15, 0.12):
         P.append(C.limb(Vector((0, 0, z)), Vector((0, 0, z + 0.025)), 0.068, 0.068, strap, sub=0, verts=12))
+    if tier == 2:  # 털 테두리
+        P.append(C.limb(Vector((0, 0, 0.17)), Vector((0, 0, 0.21)), 0.078, 0.075, mat('qv_fur', (0.16, 0.12, 0.08), rough=0.95, noise=45), sub=0, verts=12))
+    if tier == 3:  # 뼈 덧댐
+        bone = mat('qv_bone', (0.45, 0.4, 0.31), noise=20)
+        for z in (-0.1, 0.0, 0.1):
+            P.append(C.limb(Vector((0, -0.062, z)), Vector((0, -0.062, z + 0.06)), 0.014, 0.01, bone, sub=0, verts=6))
+    if tier == 5:  # 가시
+        steel = H['metal']('qv_spike', (0.1, 0.09, 0.09), 0.4, rough=0.5)
+        for z in (-0.12, 0.0, 0.12):
+            for a in (0.0, math.pi):
+                d = Vector((math.cos(a), math.sin(a), 0))
+                P.append(C.limb(d * 0.06 + Vector((0, 0, z)), d * 0.1 + Vector((0, 0, z + 0.02)), 0.012, 0.002, steel, sub=0, verts=5))
     for k in range(6):
         a = math.radians(60 * k)
         d = Vector((math.cos(a), math.sin(a), 0)) * 0.03
@@ -389,7 +486,7 @@ def off_quiver(arm):
         P[-1].location += d
         P[-1].rotation_euler.z = a
     chest = H['bone_pos'](arm, 'spine_03')
-    return place(P, arm, 'spine_03', chest + Vector((0.02, 0.16, -0.02)), Vector((1, 0, 0)), Vector((-0.45, 0.1, 1)))
+    return place(P, arm, 'spine_03', chest + Vector((0.02, 0.16 + 0.02 * (OFF_SCALE[tier] - 1), -0.02)), Vector((1, 0, 0)), Vector((-0.45, 0.1, 1)), OFF_SCALE[tier])
 
 
 OFFHANDS = {'shield': off_shield, 'orb': off_orb, 'skull': off_skull, 'quiver': off_quiver}
