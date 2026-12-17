@@ -197,6 +197,9 @@ export const MONSTERS: Record<string, MonsterData> = {
 };
 
 /** 몹 레벨당 강해지는 비율 (1레벨 대비, 레벨-1 마다 더함) */
+/** 죽으면 터지는 몹 (뚱땡이 등): 터지는 시간을 몹마다 이만큼 늦춤 (초, 무작위). 한꺼번에 잡아도 차례로 터져 피할 틈이 생기게 (유저: 동시에 터져 끔살) */
+export const DEATH_BURST_JITTER = { min: 0, max: 0.5 };
+
 export const MONSTER_SCALING = {
   /** 유저 결정: 체력은 덜 늘리고, 방어가 버티는 수단이 되게 */
   hp: 0.18,

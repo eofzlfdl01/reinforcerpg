@@ -24,7 +24,7 @@ import { COMBAT } from '../data/combat';
 import { DROPS } from '../data/drops';
 import { FEEL } from '../data/feel';
 import { ENHANCE_STONE, GRADES, type ItemGrade } from '../data/items';
-import { BOSS_PATTERNS, MONSTERS, type BossPatternId, type Element, type MonsterId } from '../data/monsters';
+import { BOSS_PATTERNS, MONSTERS, type BossPatternId, type Element, type MonsterId, DEATH_BURST_JITTER } from '../data/monsters';
 import { INVENTORY, PLAYER_BASE } from '../data/player';
 import { AUTO_POTION, POTIONS, POTION_COOLDOWN, type PotionKind } from '../data/potions';
 import { BASIC_ATTACK, SKILLS, SKILL_BALANCE, isToggleSkill, type LearnableSkillId } from '../data/skills';
@@ -1790,7 +1790,7 @@ export class WorldScene extends Phaser.Scene {
       const y = m.y;
       const dmgMin = m.damageMin * burst.damageMul;
       const dmgMax = m.damageMax * burst.damageMul;
-      this.hazards.telegraph([{ x, y, r: burst.radius }], burst.delay, () => {
+      this.hazards.telegraph([{ x, y, r: burst.radius }], burst.delay + randRange(this.rng, DEATH_BURST_JITTER.min, DEATH_BURST_JITTER.max), () => {
         this.effects.shockwave(isoX(x, y), isoY(x, y), burst.radius, 0x70e050, 0.4);
         this.effects.bloodBurst(isoX(x, y), isoY(x, y) - 20, 20);
         sfx.heavyHit();
