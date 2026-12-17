@@ -19,6 +19,7 @@ import creatures as C  # noqa: E402
 import style  # noqa: E402
 from human import bone_pos, build_person, set_root  # noqa: E402
 import hero_kit as K  # noqa: E402  성기사·강령술사·마법사·궁수 장비·무기
+import hero_looks as HL  # noqa: E402  직업별 방어구 모습 3단계 + 투구 3단계
 
 argv = sys.argv[sys.argv.index('--') + 1:]
 OUT, Q, ANIM1, ANIM2, CLS = argv[:5]
@@ -134,6 +135,13 @@ CLASSES = {
     ),
 }
 TIERS = [1, 2, 3, 4, 5]
+# 방어구 모습 (유저 결정: 방어구 단계 1·2 → 1, 3·4 → 2, 5 → 3) — 몸·투구 각각 3가지
+LOOKS = [1, 2, 3]
+# 무기·투구·보조 층에서 몸 가림막으로 쓸 모습 (가운데)
+HOLD_LOOK = 2
+for a in argv[5:]:
+    if a.startswith('looks='):  # 시험: looks=1,3
+        LOOKS = [int(v) for v in a[6:].split(',')]
 for a in argv[5:]:
     if a.startswith('tiers='):  # 시험: tiers=1,5
         TIERS = [int(v) for v in a[6:].split(',')]
@@ -393,51 +401,7 @@ def to_bone(o, arm, bone):
     o.matrix_world = mw
 
 
-def gear_wild(arm):
-    """광전사 야생 장비 (차렷 T자 자세에서 만들고 뼈에 붙임). 앞 = -Y"""
-    fur = mat('g_fur', (0.17, 0.1, 0.05), rough=0.95, noise=45)
-    leather = mat('g_leather', (0.12, 0.065, 0.03), noise=16)
-    iron = mat('g_iron', (0.1, 0.1, 0.11), rough=0.6, metal=0.5)
-    tooth = mat('g_tooth', (0.42, 0.37, 0.28), noise=20)
-    neck = bone_pos(arm, 'neck_01')
-    chest = bone_pos(arm, 'spine_03')
-    pelvis = bone_pos(arm, 'pelvis')
-    for side in ('l', 'r'):
-        sh = bone_pos(arm, f'upperarm_{side}')
-        # 어깨 털 (둥글게 부푼 털가죽)
-        o = C.ball(sh + Vector((0, 0.01, 0.06)), 0.1, fur, scale=(1.35, 1.15, 0.75), sub=2)
-        C.displace(o, 0.035, 0.035)
-        to_bone(o, arm, f'clavicle_{side}')
-        # 가죽 팔 보호대 + 쇠 띠
-        a, b = bone_pos(arm, f'lowerarm_{side}'), bone_pos(arm, f'lowerarm_{side}', tail=True)
-        p0, p1 = a + (b - a) * 0.35, a + (b - a) * 0.9
-        o = C.limb(p0, p1, 0.048, 0.042, leather, sub=0, verts=10)
-        to_bone(o, arm, f'lowerarm_{side}')
-        o = C.limb(p0 + (p1 - p0) * 0.45, p0 + (p1 - p0) * 0.55, 0.052, 0.052, iron, sub=0, verts=10)
-        to_bone(o, arm, f'lowerarm_{side}')
-    # 등에 늘어진 털가죽
-    o = C.ball(neck + Vector((0, 0.11, -0.1)), 0.13, fur, scale=(1.45, 0.45, 0.9), sub=2)
-    C.displace(o, 0.035, 0.035)
-    to_bone(o, arm, 'spine_03')
-    # 가슴을 가로지르는 가죽 띠 (왼 어깨 → 오른 허리)
-    o = C.limb(chest + Vector((0.13, -0.14, 0.12)), pelvis + Vector((-0.12, -0.15, 0.14)), 0.03, 0.03, leather, sub=0, verts=6)
-    o.scale = (1.0, 0.45, 1.0)
-    to_bone(o, arm, 'spine_02')
-    # 두꺼운 허리띠 (바지와 맨몸 사이를 덮음)
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.16, minor_radius=0.045, location=pelvis + Vector((0, 0, 0.1)))
-    o = bpy.context.object
-    o.scale = (1.05, 0.85, 1.4)
-    o.data.materials.append(leather)
-    to_bone(o, arm, 'pelvis')
-    # 이빨 목걸이
-    for k in range(-3, 4):
-        a = math.radians(k * 16)
-        p = neck + Vector((math.sin(a) * 0.11, -math.cos(a) * 0.11 - 0.02, -0.1 - abs(k) * 0.008))
-        o = C.limb(p, p + Vector((0, -0.01, -0.05)), 0.012, 0.002, tooth, sub=0, verts=6)
-        to_bone(o, arm, 'spine_03')
-
-
-GEAR = {'wild': gear_wild, **K.GEAR}
+GEAR = HL.GEAR
 K.setup(dict(mat=mat, metal=metal, glow=glow, blade=blade, slab=slab, rivets=rivets, wrap=wrap, join=join, mirror=mirror, bone_pos=bone_pos, to_bone=to_bone))
 
 
@@ -599,20 +563,53 @@ def camera():
     sc.camera = cam
 
 
-def set_layer(layer, body, weapons, catcher, off=None):
-    """찍을 층: 'body' = 몸(무기 숨김, 그림자 있음) / 단계 번호 = 그 무기만 / 'off' = 보조만
-    (몸은 가림막 = 앞에 있으면 무기를 가리지만 찍히지 않음. 무기 층에선 보조도 가림막)"""
-    for t, w in weapons.items():
-        w.hide_render = layer != t
-        for ch in w.children:  # 활 시위
-            ch.hide_render = layer != t
-    if off:
-        off.hide_render = layer not in ('off',) + tuple(TIERS)
-        off.is_holdout = layer != 'off'
-    for o in body:
-        o.is_holdout = layer != 'body'
-    if catcher:
-        catcher.hide_render = layer != 'body'
+# 부위 지도 (강화 빛): 몸통·허리·위팔 = 빨강(갑옷), 아래팔·손 = 초록(장갑), 다리·발 = 파랑(신발), 머리 = 검정 (투구는 투구 층이 빛남)
+PART_COLOR = (
+    (('Head', 'neck', 'head'), (0.0, 0.0, 0.0)),
+    (('lowerarm', 'hand', 'index', 'middle', 'pinky', 'ring', 'thumb'), (0.0, 1.0, 0.0)),
+    (('thigh', 'calf', 'foot', 'ball'), (0.0, 0.0, 1.0)),
+)
+
+
+def part_color(bone):
+    for keys, col in PART_COLOR:
+        if bone.startswith(keys):
+            return col
+    return (1.0, 0.0, 0.0)
+
+
+def paint_parts(objs):
+    """부위 지도용 색을 점마다 칠해 둠 (뼈 무게가 가장 큰 뼈 → 부위). 뼈에 붙인 장비는 그 뼈 색 하나로"""
+    for o in objs:
+        me = o.data
+        if not hasattr(me, 'color_attributes') or 'partmask' in me.color_attributes:
+            continue
+        ca = me.color_attributes.new('partmask', 'FLOAT_COLOR', 'POINT')
+        if o.parent_type == 'BONE' and o.parent_bone:
+            col = part_color(o.parent_bone)
+            for i in range(len(me.vertices)):
+                ca.data[i].color = (*col, 1.0)
+            continue
+        names = {g.index: g.name for g in o.vertex_groups}
+        for v in me.vertices:
+            gs = [(g.weight, names.get(g.group, '')) for g in v.groups]
+            col = part_color(max(gs)[1]) if gs else (1.0, 0.0, 0.0)
+            ca.data[v.index].color = (*col, 1.0)
+
+
+def mask_material():
+    m = bpy.data.materials.new('partmask')
+    m.use_nodes = True
+    nt = m.node_tree
+    for n in list(nt.nodes):
+        if n.type != 'OUTPUT_MATERIAL':
+            nt.nodes.remove(n)
+    at = nt.nodes.new('ShaderNodeAttribute')
+    at.attribute_name = 'partmask'
+    em = nt.nodes.new('ShaderNodeEmission')
+    nt.links.new(at.outputs['Color'], em.inputs['Color'])
+    nt.links.new(em.outputs[0], nt.nodes['Material Output'].inputs['Surface'])
+    return m
 
 
 def render_class(key):
@@ -636,10 +633,20 @@ def render_class(key):
     load_actions()
     before = set(bpy.data.objects)
     arm = build_person(d['person'])
-    if d.get('gear'):
-        GEAR[d['gear']](arm)
     arm.rotation_mode = 'XYZ'
-    body = [o for o in bpy.data.objects if o not in before and o.type == 'MESH']
+    base = [o for o in bpy.data.objects if o not in before and o.type == 'MESH']  # 사람 + 옷 (모든 모습 공통)
+    looks, helms = {}, {}
+    for L in sorted(set(LOOKS) | {HOLD_LOOK}):
+        b0 = set(bpy.data.objects)
+        if d.get('gear'):
+            GEAR[d['gear']](arm, L)
+        looks[L] = [o for o in bpy.data.objects if o not in b0 and o.type == 'MESH']
+        b0 = set(bpy.data.objects)
+        if d.get('gear') in HL.HELMS:
+            HL.HELMS[d['gear']](arm, L)
+        helms[L] = [o for o in bpy.data.objects if o not in b0 and o.type == 'MESH']
+    paint_parts(base + [o for L in looks for o in looks[L]])
+    MASK = mask_material()
     # 무기를 붙일 때는 기본 서기 자세에서 (단계마다 같은 자리 = 게임에서 겹쳐 그리면 손에 맞음)
     first = find_action(d['anims'][0]['act'])
     play(arm, first, first.frame_range[0])
@@ -654,6 +661,10 @@ def render_class(key):
         grip = left_ik(arm, weapons[TIERS[0]])
         grip[2].mute = True
     off = K.OFFHANDS[d['offhand']](arm) if d.get('offhand') else None
+    everything = set(base) | {o for L in looks for o in looks[L]} | {o for L in helms for o in helms[L]} | set(weapons.values())
+    everything |= {ch for w in weapons.values() for ch in w.children if ch.type == 'MESH'}
+    if off:
+        everything.add(off)
     WEAPON_OBJS[:] = list(weapons.values())
     rest_mw = {t: w.matrix_basis.copy() for t, w in weapons.items()}  # 손에 쥔 기본 자리 (기대 서기 뒤 되돌림)
     camera()
@@ -695,10 +706,53 @@ def render_class(key):
                 pose_frame(arm, act, f0 + (f1 - f0) * sp['at'], grip)
                 yield 'spin', 'f', i
 
+    def set_layer(tag):
+        """찍을 층: body<L> = 그 모습의 몸 / mask<L> = 그 몸의 부위 지도 / helm<L> = 그 투구만 / w<t> = 무기 / off = 보조.
+        몸 외의 층에선 가운데 모습의 몸이 가림막 (앞에 있으면 가리지만 찍히지 않음). 무기 층에선 보조도 가림막"""
+        show, hold = set(), set(base) | set(looks[HOLD_LOOK])
+        if tag.startswith(('body', 'mask')):
+            show, hold = set(base) | set(looks[int(tag[4:])]), set()
+        elif tag.startswith('helm'):
+            show = set(helms[int(tag[4:])])
+        elif tag == 'off':
+            show = {off}
+        else:
+            w = weapons[int(tag[1:])]
+            show = {w} | {ch for ch in w.children if ch.type == 'MESH'}
+            if off:
+                hold.add(off)
+        for o in everything:
+            o.hide_render = o not in show and o not in hold
+            o.is_holdout = o in hold and o not in show
+
+    def mask_mode(on, saved={}):
+        """부위 지도: 모든 몸 재질을 부위 색 빛으로 바꾸고, 외곽선·밝기 올림·여러 번 찍기를 끔 (평평한 색만)"""
+        if on:
+            for o in everything:
+                saved[o.name] = [sl.material for sl in o.material_slots]
+                for sl in o.material_slots:
+                    sl.material = MASK
+            sc.render.use_freestyle = False
+            sc.view_settings.exposure = 0.0
+            sc.eevee.taa_render_samples = 1
+        else:
+            for o in everything:
+                for sl, mt in zip(o.material_slots, saved.get(o.name, [])):
+                    sl.material = mt
+            sc.render.use_freestyle = bool(sc.get('outline'))
+            sc.view_settings.exposure = 0.45
+            sc.eevee.taa_render_samples = 16
+
     # 층을 바꾸면(가림막 켜고 끄기) Blender 가 장면을 통째로 다시 읽어서 느림 → 층마다 한 번만 바꾸고 그 층의 장면을 다 찍음
-    for layer in ['body'] + TIERS + (['off'] if off else []):
-        set_layer(layer, body, weapons, catcher, off)
-        tag = layer if layer in ('body', 'off') else f'w{layer}'
+    # 초상화(선택창·상태창)엔 강화 빛이 없어서 부위 지도는 안 찍음
+    tags = [f'body{L}' for L in LOOKS] + [f'helm{L}' for L in LOOKS if helms.get(L)] + [f'w{t}' for t in TIERS] + (['off'] if off else [])
+    if not PORTRAIT:
+        tags += [f'mask{L}' for L in LOOKS]
+    for tag in tags:
+        set_layer(tag)
+        if tag.startswith('mask') and not sc.get('mask_on'):
+            mask_mode(True)
+            sc['mask_on'] = True
         for name, dk, i in poses():
             path = os.path.join(OUT, 'frames', tag, f'{name}_{dk}_{i}.png')
             style.render_to(path, final_scale=1.0)

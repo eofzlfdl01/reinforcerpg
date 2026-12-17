@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 import { Game } from '../game/state';
 import { generateAllTextures } from '../render/textures';
 import { setHeroPortrait } from '../render/icons';
-import { ART_SHEETS, BLENDER_MOBS, BLENDER_NPCS, BLENDER_PREFIX, BLENDER_PROPS, BLENDER_UI, HERO_SHEETS } from '../data/art';
+import { queueHeroAtlases } from '../render/heroLoad';
+import { ART_SHEETS, BLENDER_MOBS, BLENDER_NPCS, BLENDER_PREFIX, BLENDER_PROPS, BLENDER_UI, HERO_SHEETS, heroBodyKey } from '../data/art';
 
 /** 텍스처를 만들고 저장을 불러온 뒤 캐릭터 선택 화면으로 */
 export class BootScene extends Phaser.Scene {
@@ -21,18 +22,8 @@ export class BootScene extends Phaser.Scene {
     for (const k of BLENDER_MOBS) this.load.image(BLENDER_PREFIX + k, base + 'mobs/' + k + '.png' + V);
     for (const k of BLENDER_UI) this.load.image(k, base + 'ui/' + k + '.png' + V);
     for (const k of BLENDER_NPCS) this.load.image(BLENDER_PREFIX + k, base + 'npcs/' + k + '.png' + V);
-    // 플레이어 사람 모델 그림 묶음 (있는 직업만)
-    for (const [cls, h] of Object.entries(HERO_SHEETS)) {
-      if (!h) continue;
-      this.load.atlas(`hero_${cls}_body`, base + h.atlas + '_body.png' + V, base + h.atlas + '_body.json' + V);
-      for (let t = 1; t <= h.tiers; t++) this.load.atlas(`hero_${cls}_w${t}`, base + h.atlas + `_w${t}.png` + V, base + h.atlas + `_w${t}.json` + V);
-      if (h.offhand) this.load.atlas(`hero_${cls}_off`, base + h.atlas + '_off.png' + V, base + h.atlas + '_off.json' + V);
-      if (h.portrait) {
-        this.load.atlas(`hero_${cls}_p_body`, base + h.atlas + '_p_body.png' + V, base + h.atlas + '_p_body.json' + V);
-        for (let t = 1; t <= h.tiers; t++) this.load.atlas(`hero_${cls}_p_w${t}`, base + h.atlas + `_p_w${t}.png` + V, base + h.atlas + `_p_w${t}.json` + V);
-        if (h.offhand) this.load.atlas(`hero_${cls}_p_off`, base + h.atlas + '_p_off.png' + V, base + h.atlas + '_p_off.json' + V);
-      }
-    }
+    // 플레이어 사람 모델: 정면 초상화(선택창·상태창)만 모든 직업 — 필드 그림은 필드에 들어갈 때 그 직업 것만 (폰 메모리)
+    for (const cls of Object.keys(HERO_SHEETS)) queueHeroAtlases(this, cls, true);
   }
 
   create(): void {
@@ -40,22 +31,23 @@ export class BootScene extends Phaser.Scene {
     // 사람 모델 초상화 (상태창·캐릭터 만들기): 정면 초상화가 있으면 도끼에 기대 서서 숨쉬는 장면들, 없으면 옆모습 서기 장면.
     // 몸 + 무기 단계 층을 겹쳐 3:4 로 잘라 한 줄로 이어 붙임 (CSS 로 장면을 넘겨 숨쉬기)
     const cache = new Map<string, { still: string; strip: string; frames: number; sec: number; aspect: number }>();
-    setHeroPortrait((cls, tier, off) => {
-      const key = cls + tier + (off ? 'o' : '');
+    setHeroPortrait((cls, tier, off, look, helm) => {
+      const key = `${cls}${tier}${off ? 'o' : ''}${look}h${helm}`;
       const hit = cache.get(key);
       if (hit) return hit;
       const H = HERO_SHEETS[cls];
       if (!H) return null;
-      const front = !!H.portrait && this.textures.exists(`hero_${cls}_p_body`);
+      const front = !!H.portrait && this.textures.exists(heroBodyKey(cls, look, true));
       const pre = front ? `hero_${cls}_p_` : `hero_${cls}_`;
-      if (!this.textures.exists(pre + 'body')) return null;
+      const bodyKey = heroBodyKey(cls, look, front);
+      if (!this.textures.exists(bodyKey)) return null;
       const fw = front ? H.portrait!.frameW : H.frameW;
       const fh = front ? H.portrait!.frameH : H.frameH;
       const foot = front ? H.portrait!.foot : H.foot;
       const n = front ? H.portrait!.idle : 1;
       // 숨쉬기: 서기 동작이 한 바퀴 이어지므로 처음부터 끝까지 차례로 (끝나면 처음으로)
       const order = [...Array(n).keys()];
-      const layers = [pre + 'body', ...(off ? [pre + 'off'] : []), pre + `w${tier}`].filter((tk) => this.textures.exists(tk));
+      const layers = [bodyKey, ...(off ? [pre + 'off'] : []), ...(helm ? [pre + `helm${helm}`] : []), pre + `w${tier}`].filter((tk) => this.textures.exists(tk));
       const frameName = (fi: number) => (front ? `idle_p_${fi}` : 'idle_f_0');
       type Sss = { x: number; y: number; w: number; h: number };
       const sssOf = (fr: Phaser.Textures.Frame): Sss => (fr.customData as { spriteSourceSize?: Sss }).spriteSourceSize ?? { x: 0, y: 0, w: fr.cutWidth, h: fr.cutHeight };

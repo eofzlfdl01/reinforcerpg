@@ -10,6 +10,8 @@ import { QUESTS } from '../data/quests';
 import { MinionManager, type Minion } from '../entities/Minions';
 import { MINIONS, type MinionKind } from '../data/minions';
 import { armorLookOf } from '../data/armorLooks';
+import { heroHelmOf, heroLookOf } from '../data/art';
+import { queueHeroAtlases } from '../render/heroLoad';
 import { FOOTSTEP_BY_THEME, FOOTSTEP_INTERVAL } from '../data/audio';
 import { music } from '../audio/music';
 import { sfx } from '../audio/sfx';
@@ -214,6 +216,11 @@ export class WorldScene extends Phaser.Scene {
     this.paused = false;
     this.transitioning = false;
     this.equipKey = '';
+  }
+
+  /** 지금 캐릭터 직업의 사람 모델 필드 그림 (이미 있으면 건너뜀) */
+  preload(): void {
+    queueHeroAtlases(this, this.character.className, false);
   }
 
   create(): void {
@@ -597,6 +604,8 @@ export class WorldScene extends Phaser.Scene {
       // 사람 모델 그림: 무기 단계 (아이템 기본 단계 1~5)
       this.player.setHeroWeapon(eq.weapon ? weaponTierOf(eq.weapon.baseId) : 0);
       this.player.setHeroOffhand(!!eq.offhand);
+      // 방어구 모습 (갑옷 단계 1·2 / 3·4 / 5) + 투구 모습 (안 쓰면 없음)
+      this.player.setHeroArmor(heroLookOf(eq.armor?.baseId), heroHelmOf(eq.helm?.baseId));
       // 입은 방어구 단계 → 몸 그림
       // 입은 방어구 디자인 → 몸 그림 (무작위 디자인, 세트는 세트 디자인)
       this.player.setArmorLook({ helm: armorLookOf(eq.helm, 'helm'), armor: armorLookOf(eq.armor, 'armor'), gloves: armorLookOf(eq.gloves, 'gloves'), boots: armorLookOf(eq.boots, 'boots') });

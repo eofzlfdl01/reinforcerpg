@@ -2,9 +2,10 @@
 // 피해·마나 계산은 FieldScene(→ src/core)이 맡고, 여기서는 "언제 무엇을 하는지"만 정한다.
 // [ONLINE] 다른 플레이어는 이 클래스를 재사용하되 입력 대신 서버에서 받은 위치·행동으로 움직이게 한다.
 
+import { ensureMaskChannels } from '../render/heroLoad';
 import Phaser from 'phaser';
 import { CASTER_CLASSES } from '../data/classes';
-import { HERO_SHEETS, type HeroAnim, type HeroSheet } from '../data/art';
+import { HERO_SHEETS, type HeroAnim, type HeroSheet, heroBodyKey } from '../data/art';
 import { PLAYER_BASE } from '../data/player';
 import { BASIC_ATTACK, SKILLS, type LearnableSkillId, SKILL_BALANCE } from '../data/skills';
 import { ENHANCE_GLOW, ENHANCE_GLOW_MAX_COLOR } from '../data/enhance';
@@ -141,10 +142,20 @@ export class Player {
     this.shield = scene.add.image(0, 0, TEX.axe).setVisible(false);
     // 사람 모델 그림 묶음이 있으면 그걸로 (몸·무기·방패 코드 그림은 숨김)
     const hs = HERO_SHEETS[cls];
-    if (hs && scene.textures.exists(`hero_${cls}_body`)) {
+    if (hs && scene.textures.exists(heroBodyKey(cls, 1))) {
       this.heroSheet = hs;
       const oy = 1 - hs.foot / hs.frameH;
-      this.hero = scene.add.sprite(0, 0, `hero_${cls}_body`, 'idle_f_0').setOrigin(0.5, oy).setScale(0.5);
+      this.hero = scene.add.sprite(0, 0, heroBodyKey(cls, 1), 'idle_f_0').setOrigin(0.5, oy).setScale(0.5);
+      // 투구 층 + 부위별 강화 빛 (투구 = 투구 그림을 한 색으로, 갑옷·장갑·신발 = 부위 지도)
+      if (hs.helms && scene.textures.exists(`hero_${cls}_helm1`)) {
+        this.heroHelm = scene.add.sprite(0, 0, `hero_${cls}_helm1`, 'idle_f_0').setOrigin(0.5, oy).setScale(0.5).setVisible(false);
+        this.partGlow.helm = scene.add.sprite(0, 0, `hero_${cls}_helm1`, 'idle_f_0').setOrigin(0.5, oy).setScale(0.5).setVisible(false).setBlendMode(Phaser.BlendModes.ADD);
+      }
+      if (hs.mask) {
+        for (const p of ['armor', 'gloves', 'boots'] as const) {
+          this.partGlow[p] = scene.add.sprite(0, 0, '__WHITE').setOrigin(0.5, oy).setScale(0.5).setVisible(false).setBlendMode(Phaser.BlendModes.ADD);
+        }
+      }
       // 무기 층 (단계별 그림). 몸에 가려지는 부분은 그림에서 이미 빠져 있음
       this.heroWeapon = scene.add.sprite(0, 0, `hero_${cls}_w1`, 'idle_f_0').setOrigin(0.5, oy).setScale(0.5).setVisible(false);
       if (hs.offhand && scene.textures.exists(`hero_${cls}_off`)) this.heroOff = scene.add.sprite(0, 0, `hero_${cls}_off`, 'idle_f_0').setOrigin(0.5, oy).setScale(0.5).setVisible(false);
@@ -168,6 +179,37 @@ export class Player {
     if (this.heroTier) this.heroWeapon.setTexture(key, this.hero!.frame.name);
   }
 
+  /** 사람 모델: 투구 그림 */
+  private heroHelm: Phaser.GameObjects.Sprite | null = null;
+  private heroHelmLook = 0;
+  private heroLook = 1;
+  /** 사람 모델: 부위별 강화 빛 그림과 빛 모양 (색·간격·엇갈림) */
+  private partGlow: Partial<Record<ArmorPart, Phaser.GameObjects.Sprite>> = {};
+  private partStyle: Partial<Record<ArmorPart, { color: number; every: number; phase: number } | null>> = {};
+
+  /** 사람 모델: 갑옷 모습 (1~3) + 투구 모습 (0 = 없음) */
+  setHeroArmor(look: number, helm: number): void {
+    const S = this.heroSheet;
+    if (!S || !this.hero) return;
+    const scene = this.hero.scene;
+    if (S.looks) {
+      this.heroLook = Math.min(S.looks, Math.max(1, look));
+      const k = heroBodyKey(this.cls, this.heroLook);
+      if (scene.textures.exists(k) && this.hero.texture.key !== k) this.hero.setTexture(k, this.hero.frame.name);
+      // 부위 지도 → 갑옷·장갑·신발 빛 그림 (이 모습 것으로)
+      if (S.mask && ensureMaskChannels(scene, this.cls, this.heroLook)) {
+        const ch = { armor: 'r', gloves: 'g', boots: 'b' } as const;
+        for (const p of ['armor', 'gloves', 'boots'] as const) this.partGlow[p]?.setTexture(`hero_${this.cls}_mask${this.heroLook}_${ch[p]}`, this.hero.frame.name);
+      }
+    }
+    this.heroHelmLook = this.heroHelm ? Math.min(S.looks ?? 1, Math.max(0, helm)) : 0;
+    if (this.heroHelmLook) {
+      const k = `hero_${this.cls}_helm${this.heroHelmLook}`;
+      this.heroHelm!.setTexture(k, this.hero.frame.name);
+      this.partGlow.helm?.setTexture(k, this.hero.frame.name);
+    }
+  }
+
   /** 사람 모델 그림: 보조(방패 등)를 끼고 있는지 */
   setHeroOffhand(on: boolean): void {
     this.heroOffOn = on && !!this.heroOff;
@@ -188,8 +230,15 @@ export class Player {
     const wfx = (this.heroWeapon ?? this.weapon).preFX;
     // 방어구: 부위마다 따로, 강화 단계별 색으로 빛이 스친다
     this.body.setEnhance(parts);
+    // 사람 모델: 부위마다 강화 단계 색으로 주기적으로 번쩍 (부위마다 시작을 엇갈리게 — 예전 코드 그림과 같은 간격·색)
+    const phases: Record<ArmorPart, number> = { helm: 0, armor: 0.37, gloves: 0.71, boots: 0.19 };
+    for (const p of Object.keys(phases) as ArmorPart[]) {
+      const st = ENHANCE_GLOW.find((t) => (parts[p] ?? 0) >= t.from && (parts[p] ?? 0) <= t.to);
+      const color = (parts[p] ?? 0) >= 9 ? ENHANCE_GLOW_MAX_COLOR : st ? (st.weapon.color === 0xdde8ff ? 0xffffff : st.weapon.color) : 0;
+      this.partStyle[p] = st ? { color, every: st.armorShineEvery, phase: phases[p] * st.armorShineEvery } : null;
+    }
     // 방패: 같은 색으로 주기적으로 번쩍
-    const sfx = this.shield.preFX;
+    const sfx = (this.heroOff ?? this.shield).preFX;
     if (sfx && this.shieldGlow) {
       sfx.remove(this.shieldGlow);
       this.shieldGlow = null;
@@ -736,6 +785,28 @@ export class Player {
     else h.clearTint();
     wpn.setVisible(this.heroTier > 0);
     if (this.heroTier > 0) wpn.setFrame(name).setPosition(sx, sy - lift).setDepth(depth + 0.01).setFlipX(flip);
+    if (this.heroHelm) {
+      this.heroHelm.setVisible(this.heroHelmLook > 0);
+      if (this.heroHelmLook > 0) {
+        this.heroHelm.setFrame(name).setPosition(sx, sy - lift).setDepth(depth + 0.003).setFlipX(flip);
+        if (this.hurtT > 0 || this.state === 'dead') this.heroHelm.setTint(this.state === 'dead' ? 0x806060 : 0xff6060);
+        else this.heroHelm.clearTint();
+      }
+    }
+    // 부위별 강화 빛: 간격마다 0.45초 동안 부드럽게 번쩍
+    for (const p of Object.keys(this.partGlow) as ArmorPart[]) {
+      const gs = this.partGlow[p]!;
+      const st = this.partStyle[p];
+      const on = !!st && this.state !== 'dead' && (p !== 'helm' || this.heroHelmLook > 0) && gs.texture.key !== '__WHITE';
+      const t = st ? (this.animT + st.phase) % st.every : 1;
+      const a = on && t < 0.45 ? Math.sin((t / 0.45) * Math.PI) : 0;
+      gs.setVisible(a > 0.02);
+      if (a > 0.02) {
+        gs.setFrame(name).setPosition(sx, sy - lift).setDepth(depth + (p === 'helm' ? 0.004 : 0.002)).setFlipX(flip).setAlpha(a * 0.38); // 은은하게 (진하면 몸 전체가 색 덩어리처럼 보임)
+        if (p === 'helm') gs.setTintFill(st!.color);
+        else gs.setTint(st!.color);
+      }
+    }
     if (this.heroOff) {
       this.heroOff.setVisible(this.heroOffOn);
       if (this.heroOffOn) this.heroOff.setFrame(name).setPosition(sx, sy - lift).setDepth(depth + 0.005).setFlipX(flip);
