@@ -49,6 +49,20 @@ export const ENHANCE_GLOW = [
   { from: 6, to: 7, weapon: { color: 0x5aa0ff, strength: 4, pulse: false }, armorShineEvery: 1.5 },
   { from: 8, to: 9, weapon: { color: 0xb050ff, strength: 6, pulse: true }, armorShineEvery: 1.0 },
 ];
+/** 사람 모델 방어구 강화 빛 띠 (유저: 두껍고 자주·너무 밝음 → 은은한 빛이 가끔 스쳐 지나가게. 특히 +4·+5 흰빛이 너무 밝음) */
+export const ARMOR_SHINE = {
+  /** 띠가 부위를 한 번 지나가는 시간 (초) */
+  sweep: 0.9,
+  /** 다시 지나가기까지 간격 = 무기 빛 간격 × 이 배수 */
+  everyMul: 2.2,
+  /** 띠 반 너비 (픽셀) */
+  halfWidth: 7,
+  /** 띠 가장 밝을 때 투명도 / 흰빛(+4·+5)일 때 */
+  alpha: 0.5,
+  whiteAlpha: 0.28,
+  /** 흰빛은 살짝 푸르스름한 회색으로 (순백은 너무 튐) */
+  whiteColor: 0xb8c4d8,
+};
 /** +9 는 붉은빛 */
 export const ENHANCE_GLOW_MAX_COLOR = 0xff3050;
 

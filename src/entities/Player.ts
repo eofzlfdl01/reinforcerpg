@@ -8,7 +8,7 @@ import { CASTER_CLASSES } from '../data/classes';
 import { HERO_SHEETS, type HeroAnim, type HeroSheet, heroBodyKey } from '../data/art';
 import { PLAYER_BASE } from '../data/player';
 import { BASIC_ATTACK, SKILLS, type LearnableSkillId, SKILL_BALANCE } from '../data/skills';
-import { ENHANCE_GLOW, ENHANCE_GLOW_MAX_COLOR } from '../data/enhance';
+import { ENHANCE_GLOW, ENHANCE_GLOW_MAX_COLOR, ARMOR_SHINE } from '../data/enhance';
 import { moveWithCollision, isWalkable, type Grid } from '../core/collision';
 import type { SkillValues } from '../core/skillcalc';
 import { pickSoftTarget, type Targetable } from '../core/targeting';
@@ -74,9 +74,6 @@ interface Action {
   strikes: number;
   focus: Targetable | null;
 }
-
-/** 방어구 강화 빛 띠가 부위를 한 번 스쳐 지나가는 시간 (초) */
-const SHINE_SWEEP = 0.6;
 
 export class Player {
   x = 0;
@@ -188,7 +185,7 @@ export class Player {
   private heroLook = 1;
   /** 사람 모델: 부위별 강화 빛 그림과 빛 모양 (색·간격·엇갈림) */
   private partGlow: Partial<Record<ArmorPart, Phaser.GameObjects.Sprite>> = {};
-  private partStyle: Partial<Record<ArmorPart, { color: number; every: number; phase: number } | null>> = {};
+  private partStyle: Partial<Record<ArmorPart, { color: number; every: number; phase: number; alpha: number } | null>> = {};
   /** 부위별 빛 띠 모양 가림막 */
   private partBand: Partial<Record<ArmorPart, Phaser.GameObjects.Graphics>> = {};
 
@@ -239,8 +236,10 @@ export class Player {
     const phases: Record<ArmorPart, number> = { helm: 0, armor: 0.37, gloves: 0.71, boots: 0.19 };
     for (const p of Object.keys(phases) as ArmorPart[]) {
       const st = ENHANCE_GLOW.find((t) => (parts[p] ?? 0) >= t.from && (parts[p] ?? 0) <= t.to);
-      const color = (parts[p] ?? 0) >= 9 ? ENHANCE_GLOW_MAX_COLOR : st ? (st.weapon.color === 0xdde8ff ? 0xffffff : st.weapon.color) : 0;
-      this.partStyle[p] = st ? { color, every: st.armorShineEvery, phase: phases[p] * st.armorShineEvery } : null;
+      const white = !!st && st.weapon.color === 0xdde8ff && (parts[p] ?? 0) < 9;
+      const color = (parts[p] ?? 0) >= 9 ? ENHANCE_GLOW_MAX_COLOR : white ? ARMOR_SHINE.whiteColor : st ? st.weapon.color : 0;
+      const every = st ? st.armorShineEvery * ARMOR_SHINE.everyMul : 1;
+      this.partStyle[p] = st ? { color, every, phase: phases[p] * every, alpha: white ? ARMOR_SHINE.whiteAlpha : ARMOR_SHINE.alpha } : null;
     }
     // 방패: 같은 색으로 주기적으로 번쩍
     const sfx = (this.heroOff ?? this.shield).preFX;
@@ -805,10 +804,10 @@ export class Player {
       const st = this.partStyle[p];
       const on = !!st && this.state !== 'dead' && (p !== 'helm' || this.heroHelmLook > 0) && gs.texture.key !== '__WHITE';
       const t = st ? (this.animT + st.phase) % st.every : 1;
-      const k = t / SHINE_SWEEP;
+      const k = t / ARMOR_SHINE.sweep;
       gs.setVisible(on && k < 1);
       if (on && k < 1) {
-        gs.setFrame(name).setPosition(sx, sy - lift).setDepth(depth + (p === 'helm' ? 0.004 : 0.002)).setFlipX(flip).setAlpha(0.85 * Math.sin(k * Math.PI) ** 0.5);
+        gs.setFrame(name).setPosition(sx, sy - lift).setDepth(depth + (p === 'helm' ? 0.004 : 0.002)).setFlipX(flip).setAlpha(st!.alpha * Math.sin(k * Math.PI));
         if (p === 'helm') gs.setTintFill(st!.color);
         else gs.setTint(st!.color);
         let band = this.partBand[p];
@@ -819,7 +818,7 @@ export class Player {
         const top = sy - lift - 160;
         const bot = sy - lift + 20;
         const bx = sx - 90 + k * 180;
-        band.clear().fillStyle(0xffffff).fillPoints([{ x: bx - 15 + 40, y: top }, { x: bx + 15 + 40, y: top }, { x: bx + 15 - 40, y: bot }, { x: bx - 15 - 40, y: bot }], true);
+        band.clear().fillStyle(0xffffff).fillPoints([{ x: bx - ARMOR_SHINE.halfWidth + 40, y: top }, { x: bx + ARMOR_SHINE.halfWidth + 40, y: top }, { x: bx + ARMOR_SHINE.halfWidth - 40, y: bot }, { x: bx - ARMOR_SHINE.halfWidth - 40, y: bot }], true);
       }
     }
     if (this.heroOff) {

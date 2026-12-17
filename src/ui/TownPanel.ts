@@ -1,6 +1,8 @@
 // 마을 시설 화면: 잡화점, 무기점, 방어구점, 창고, 대장간(강화), 웨이포인트, 균열 제단.
 // 왼쪽 = 시설, 오른쪽 = 가방. 아이템을 누르면 가운데 팝업으로 설명과 버튼이 뜬다.
 
+import { armorEnhanceMul, enhanceMul } from '../core/enhance';
+import { ENHANCE_ARMOR_PEN } from '../data/enhance';
 import { sfx } from '../audio/sfx';
 import { ACT_COUNT, WAYPOINTS } from '../data/areas';
 import { DIFFICULTY } from '../data/difficulty';
@@ -302,12 +304,38 @@ export class TownPanel {
     const failText = step.destroyOnFail > 0 ? `-1단계, ${Math.round(step.destroyOnFail * 100)}% 확률로 파괴` : step.dropOnFail ? '-1단계' : '변화 없음';
     const enough = c.stones >= cost.stones && c.gold >= cost.gold;
     return `${head}
+      ${this.enhanceGain(item)}
       <div class="kv"><span>+${item.enhance + 1} 성공 확률</span><span class="up">${Math.round(step.success * 100)}%</span></div>
       <div class="kv"><span>실패하면</span><span class="${step.destroyOnFail ? 'bad' : ''}">${failText}</span></div>
       <div class="kv"><span>비용</span><span>${cost.stones ? `<img class="inl" src="${miscIconUrl('stone')}">${cost.stones} · ` : ''}${cost.gold} 골드</span></div>
       ${risk ? `<label class="chk"><input type="checkbox" data-a="protect" ${this.useProtect ? 'checked' : ''} ${c.protectScrolls ? '' : 'disabled'}> 보호 주문서 사용 (파괴만 막음 · 보유 ${c.protectScrolls})</label>` : ''}
       <div class="btns" style="justify-content:center"><button class="main big" data-a="enhance" ${enough ? '' : 'disabled'}>강화하기</button></div>
       ${enough ? '' : '<div class="bad small" style="text-align:center">재료가 부족해요</div>'}`;
+  }
+
+  /** 강화하면 바뀌는 수치: 지금 → 성공하면 (유저: 성공 시 공격력·방어력이 얼마나 오르는지 보이게) */
+  private enhanceGain(item: Item): string {
+    const e = item.enhance;
+    const rows: string[] = [];
+    const row = (label: string, now: string, next: string, diff: string) =>
+      `<div class="kv"><span>${label}</span><span>${now} → <b class="up">${next}</b> <span class="up small">(${diff})</span></span></div>`;
+    if (item.damage) {
+      const m0 = enhanceMul(e);
+      const m1 = enhanceMul(e + 1);
+      const lo0 = Math.round(item.damage.min * m0), hi0 = Math.round(item.damage.max * m0);
+      const lo1 = Math.round(item.damage.min * m1), hi1 = Math.round(item.damage.max * m1);
+      const label = item.implicit?.stat === 'magFlat' ? '마법 공격력' : '피해';
+      rows.push(row(label, `${lo0}~${hi0}`, `${lo1}~${hi1}`, `+${Math.round((lo1 + hi1) / 2 - (lo0 + hi0) / 2)}`));
+      const pen0 = ENHANCE_ARMOR_PEN[Math.min(ENHANCE_ARMOR_PEN.length - 1, e)] ?? 0;
+      const pen1 = ENHANCE_ARMOR_PEN[Math.min(ENHANCE_ARMOR_PEN.length - 1, e + 1)] ?? 0;
+      if (pen1 > pen0) rows.push(row('몹 방어 무시', `${pen0}%`, `${pen1}%`, `+${pen1 - pen0}%`));
+    }
+    if (item.defense) {
+      const d0 = Math.round(item.defense * armorEnhanceMul(e));
+      const d1 = Math.round(item.defense * armorEnhanceMul(e + 1));
+      rows.push(row('방어력', `${d0}`, `${d1}`, `+${d1 - d0}`));
+    }
+    return rows.length ? `<div class="h2" style="margin:6px 0 2px">성공하면</div>${rows.join('')}` : '';
   }
 
   // ───────── 웨이포인트·균열 ─────────
