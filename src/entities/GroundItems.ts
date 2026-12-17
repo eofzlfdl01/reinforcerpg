@@ -71,6 +71,9 @@ function labelText(d: DropResult): string {
   }
 }
 
+/** 이름표 흐리기: 캐릭터·몹 몸 크기 (화면 픽셀, 발 기준 위로) 와 가렸을 때 투명도 */
+const LABEL_FADE = { playerW: 56, playerH: 120, monsterW: 60, monsterH: 90, coveredAlpha: 0.22 };
+
 export class GroundItems {
   private entries: GroundEntry[] = [];
   private nextId = 1;
@@ -111,6 +114,22 @@ export class GroundItems {
       this.entries.push({ id: this.nextId++, drop: d, x: ox, y: oy, life: DROPS.groundItemLife, img, label, popT: 0, magnet: false });
     }
     this.layoutLabels();
+  }
+
+  /** 이름표가 캐릭터·몹 몸을 가리면 흐리게 (글자는 늘 맨 위에 그려져서 그대로 두면 싸우는 게 안 보임) */
+  private fadeLabels(px: number, py: number, alive: boolean, others: { x: number; y: number }[]): void {
+    const bodies: Phaser.Geom.Rectangle[] = [];
+    const add = (x: number, y: number, w: number, h: number) => bodies.push(new Phaser.Geom.Rectangle(isoX(x, y) - w / 2, isoY(x, y) - h, w, h + 6));
+    if (alive) add(px, py, LABEL_FADE.playerW, LABEL_FADE.playerH);
+    for (const o of others) add(o.x, o.y, LABEL_FADE.monsterW, LABEL_FADE.monsterH);
+    for (const e of this.entries) {
+      const l = e.label;
+      if (!l) continue;
+      const r = l.getBounds();
+      const hit = bodies.some((b) => Phaser.Geom.Intersects.RectangleToRectangle(b, r));
+      const target = hit ? LABEL_FADE.coveredAlpha : 1;
+      l.setAlpha(l.alpha + (target - l.alpha) * 0.25);
+    }
   }
 
   /** 라벨이 겹치지 않게 위로 쌓기 */
@@ -173,7 +192,8 @@ export class GroundItems {
     this.layoutLabels();
   }
 
-  update(dt: number, px: number, py: number, alive: boolean, lighting: Lighting, h: PickupHandlers, time: number): void {
+  update(dt: number, px: number, py: number, alive: boolean, lighting: Lighting, h: PickupHandlers, time: number, others: { x: number; y: number }[] = []): void {
+    this.fadeLabels(px, py, alive, others);
     for (let i = this.entries.length - 1; i >= 0; i--) {
       const e = this.entries[i];
       e.life -= dt;

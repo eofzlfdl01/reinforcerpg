@@ -1863,8 +1863,7 @@ export class WorldScene extends Phaser.Scene {
     const goldSum = drops.reduce((a, d) => a + (d.kind === 'gold' ? d.amount : 0), 0);
     if (goldSum > 0) {
       this.pickupHandlers.onGold(goldSum);
-      const top = isoY(m.x, m.y) - 60;
-      this.effects.damageNumber(isoX(m.x, m.y) + 18, top, goldSum, 'gold');
+      this.effects.damageNumber(isoX(m.x, m.y) + 26, isoY(m.x, m.y) - 6, goldSum, 'gold');
       for (let i = drops.length - 1; i >= 0; i--) if (drops[i].kind === 'gold') drops.splice(i, 1);
     }
     if (!drops.length) return;
@@ -2711,7 +2710,7 @@ export class WorldScene extends Phaser.Scene {
     this.tickBuffUpkeep(simDt);
     this.tickLeech(simDt);
     this.hazards.update(simDt, this.map, { x: this.player.x, y: this.player.y, radius: this.player.radius, alive: this.player.alive, invulnerable: this.player.isAirborne }, (dmg, el) => this.onHazardHit(dmg, el), this.lighting);
-    this.groundItems.update(dt, this.player.x, this.player.y, this.player.alive, this.lighting, this.pickupHandlers, this.elapsed);
+    this.groundItems.update(dt, this.player.x, this.player.y, this.player.alive, this.lighting, this.pickupHandlers, this.elapsed, this.monsters.filter((m) => m.alive));
     this.effects.update(dt);
     if (Math.random() < dt * 10) {
       const pp = this.hazards.randomPoolPoint();

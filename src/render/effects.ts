@@ -44,6 +44,8 @@ interface FloatingText {
   text: Phaser.GameObjects.BitmapText;
   life: number;
   vy: number;
+  /** 옆으로 흐르는 속도 (골드는 오른쪽으로 비스듬히) */
+  vx?: number;
   base: number;
   pop: number;
 }
@@ -179,7 +181,9 @@ export class Effects {
       .setAlpha(1)
       .setScale(base * pop)
       .setVisible(true);
-    this.texts.push({ text: t, life: cfg.life, vy: -cfg.riseSpeed, base, pop });
+    // 골드: 피해 숫자(머리 위 → 위로)와 겹치지 않게 발밑에서 오른쪽 위로 천천히, 앞에 + 를 붙여 구분
+    if (kind === 'gold') t.setText(`+${amount}`).setPosition(sx, sy);
+    this.texts.push({ text: t, life: cfg.life, vy: kind === 'gold' ? -cfg.riseSpeed * 0.45 : -cfg.riseSpeed, vx: kind === 'gold' ? 34 : 0, base, pop });
   }
 
   /** 베기 궤적. worldAngle = 월드 기준 방향 (라디안) */
@@ -322,6 +326,7 @@ export class Effects {
       const f = this.texts[i];
       f.life -= dt;
       f.text.y += f.vy * dt;
+      if (f.vx) f.text.x += f.vx * dt;
       f.vy *= 1 - 2.5 * dt;
       const t = f.life / FEEL.damageText.life;
       if (f.pop > 1) {
