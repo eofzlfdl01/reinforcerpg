@@ -89,6 +89,8 @@ export class UIScene extends Phaser.Scene {
   private barImg: Phaser.GameObjects.NineSlice | null = null;
   private tablets = new Map<object, Phaser.GameObjects.Image>();
   private menuTablet: Phaser.GameObjects.Image | null = null;
+  /** 바로가기 바탕이 꽉 찬 돌판(아이콘이 위)인지, 가운데 빈 액자(아이콘이 안)인지 */
+  private tabletIsBase = false;
   /** 바로가기 버튼 (유저 요청: 메뉴를 거치지 않고 가방·상태·스킬 바로 열기) */
   private quick: { tab: 'bag' | 'stats' | 'skills'; x: number; y: number; r: number; icon: Phaser.GameObjects.Image | null; label: Phaser.GameObjects.Text }[] = [];
   private bossText!: Phaser.GameObjects.Text;
@@ -803,10 +805,13 @@ export class UIScene extends Phaser.Scene {
       this.quick.push({ tab: t.tab, x: 0, y: 0, r: 30, icon: has(t.icon) ? this.add.image(0, 0, t.icon).setDepth(1.2) : null, label });
     }
     if (has('ui_icon_menu')) this.menuIcon = this.add.image(0, 0, 'ui_icon_menu').setDepth(1.2);
-    // 바로가기·메뉴: 네모 돌판 (스킬 버튼만 둥근 고리)
-    if (has('ui_slot')) {
-      this.menuTablet = this.add.image(0, 0, 'ui_slot').setDepth(1.3);
-      for (const q of this.quick) this.tablets.set(q, this.add.image(0, 0, 'ui_slot').setDepth(1.3));
+    // 바로가기·메뉴: 네모 돌판 (AI 8번, 아이콘 아래 바탕) — 없으면 해골 액자. 스킬 버튼만 둥근 고리
+    const tabKey = has('ui_btn_sq') ? 'ui_btn_sq' : has('ui_slot') ? 'ui_slot' : null;
+    if (tabKey) {
+      this.tabletIsBase = tabKey === 'ui_btn_sq';
+      const d = this.tabletIsBase ? 1.1 : 1.3;
+      this.menuTablet = this.add.image(0, 0, tabKey).setDepth(d);
+      for (const q of this.quick) this.tablets.set(q, this.add.image(0, 0, tabKey).setDepth(d));
     }
     if (has('ui_ring')) {
       for (const b of this.buttons) this.rings.set(b, this.add.image(0, 0, 'ui_ring').setDepth(1.5));
@@ -835,13 +840,14 @@ export class UIScene extends Phaser.Scene {
     this.menuRing?.setPosition(this.menuBtn.x, this.menuBtn.y).setDisplaySize((this.menuBtn.r + 3) * A.ringDiv, (this.menuBtn.r + 3) * A.ringDiv);
     this.menuIcon?.setPosition(this.menuBtn.x, this.menuBtn.y).setDisplaySize(this.menuBtn.r * 1.5, this.menuBtn.r * 1.5);
     // 액자 구멍 = 버튼 지름 → 아이콘이 구멍 안에 들어가게
-    const tab = this.menuBtn.r * 1.4 * UI_ART.slotFrame;
+    const tabK = this.tabletIsBase ? 2.2 : 1.4 * UI_ART.slotFrame;
+    const tab = this.menuBtn.r * tabK;
     this.menuTablet?.setPosition(this.menuBtn.x, this.menuBtn.y).setDisplaySize(tab, tab);
-    this.menuIcon?.setDisplaySize(this.menuBtn.r * 1.3, this.menuBtn.r * 1.3);
+    if (this.menuIcon) fitIcon(this.menuIcon, this.menuBtn.r * 1.3);
     for (const q of this.quick) {
-      const s = q.r * 1.4 * UI_ART.slotFrame;
+      const s = q.r * tabK;
       this.tablets.get(q)?.setPosition(q.x, q.y).setDisplaySize(s, s);
-      q.icon?.setDisplaySize(q.r * 1.3, q.r * 1.3);
+      if (q.icon) fitIcon(q.icon, q.r * (this.tabletIsBase ? 1.55 : 1.35));
     }
     if (this.barImg) {
       // 띠 높이를 화면 크기에 맞추고, 양 끝이 구슬 밑으로 들어가게
@@ -888,4 +894,9 @@ export class UIScene extends Phaser.Scene {
     g.lineStyle(6, glowing ? 0xd0a050 : 0x3a302a, 1).strokeCircle(cx, cy, r);
     g.lineStyle(2, 0x8a7050, 1).strokeCircle(cx, cy, r + 3);
   }
+}
+
+/** 아이콘을 긴 변이 size 가 되게 (비율 유지) */
+function fitIcon(img: Phaser.GameObjects.Image, size: number): void {
+  img.setScale(size / Math.max(img.width, img.height));
 }

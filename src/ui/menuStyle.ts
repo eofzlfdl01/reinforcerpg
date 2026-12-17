@@ -285,7 +285,7 @@ export const MENU_CSS = `
 #title .diff button.on { border-color: #ff8060; color: #ffc0a0; background: #3a1410; }
 
 /* ═════════ 돌·뼈 테마 (유저 결정 "나": 검은 돌 + 뼈) ═════════
-   모든 창·버튼·칸이 같은 재료 (tools/blender/ui.py 의 ui_panel·ui_btn·ui_btn_main·ui_slot).
+   모든 창·버튼·칸이 같은 재료. 창 테두리·버튼·바로가기·아이콘은 유저가 만든 AI 그림 (art_src/ui → tools/blender/cutout.py).
    배치 규칙 (유저 결정): 왼쪽 = 상대 쪽 (상점·창고·화로·능력치·스킬 트리), 오른쪽 = 내 가방 — 어느 창이든 같은 자리·같은 크기. */
 .overlay {
   background: radial-gradient(ellipse at 50% 40%, rgba(14,12,11,0.82), rgba(3,2,2,0.94));
@@ -300,13 +300,13 @@ export const MENU_CSS = `
 }
 .overlay .stone, .overlay .bag > .col, .overlay .stats > .col, .overlay .skills > *, .overlay .shop > .col, .overlay .wplist, .overlay .col.single,
 .overlay .tt, .overlay .popup, .overlay .quest, .overlay .result, .overlay .bulk, .overlay .panel, .overlay .cmp > div, .overlay .cmp2 > div {
-  border: 18px solid transparent;
+  border: 9px solid transparent;
   border-radius: 0;
-  border-image: url(${UI}ui_panel.png) 44 / 18px stretch;
+  border-image: url(${UI}ui_panel.png) 64 / 21px stretch;
   background: ${STONE};
   background-clip: padding-box;
 }
-.overlay .tt, .overlay .quest, .overlay .result, .overlay .bulk, .overlay .cmp > div, .overlay .cmp2 > div { border-width: 12px; border-image-width: 12px; }
+.overlay .tt, .overlay .quest, .overlay .result, .overlay .bulk, .overlay .cmp > div, .overlay .cmp2 > div { border-width: 6px; border-image-width: 15px; }
 /* 두 칸 고정: 왼쪽·오른쪽 같은 너비, 위아래 꽉 */
 .overlay .bag, .overlay .stats, .overlay .skills, .overlay .shop {
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; height: 100%; justify-content: stretch; overflow: hidden;
@@ -317,21 +317,21 @@ export const MENU_CSS = `
 .overlay .invgrid { grid-template-columns: repeat(6, var(--cell)); max-height: none; overflow: visible; }
 .overlay .invgrid.g5 { grid-template-columns: repeat(6, var(--cell)); }
 /* 위 띠 */
-.overlay .top { border: 12px solid transparent; border-image: url(${UI}ui_panel.png) 44 / 12px stretch; background: ${STONE}; background-clip: padding-box; padding: 0 6px; margin-bottom: 4px; }
+.overlay .top { border: 6px solid transparent; border-image: url(${UI}ui_panel.png) 64 / 15px stretch; background: ${STONE}; background-clip: padding-box; padding: 0 6px; margin-bottom: 4px; }
 .overlay .title, .overlay .h { color: var(--gold); letter-spacing: 1px; text-shadow: 0 1px 0 #000; }
 .overlay .h2 { color: var(--bone); }
 .overlay .gold { color: #e0b860; }
 /* 버튼: 돌판 / 주요 버튼·고른 탭 = 피가 밴 돌 */
 .overlay button {
-  border: 10px solid transparent; border-radius: 0;
-  border-image: url(${UI}ui_btn.png) 28 fill / 10px stretch;
-  background: none; color: #e6dcc6; padding: 2px 10px; text-shadow: 0 1px 1px #000;
+  border: solid transparent; border-width: 8px 18px; border-radius: 0;
+  border-image: url(${UI}ui_btn.png) 30 80 fill / 8px 18px stretch;
+  background: none; color: #e6dcc6; padding: 2px 4px; text-shadow: 0 1px 1px #000;
 }
 .overlay button:active { filter: brightness(1.35); background: none; }
 .overlay button:disabled { filter: grayscale(0.8) brightness(0.55); color: #8a8070; background: none; border-color: transparent; }
 .overlay button.main, .overlay .tab.on { border-image-source: url(${UI}ui_btn_main.png); color: #fff0dc; background: none; border-color: transparent; }
 .overlay .tab { border-color: transparent; background: none; color: #b8ad98; }
-.overlay button.mini, .overlay .stabs button, .overlay .bulk .chip, .overlay .bulk > button { border-width: 7px; border-image-width: 7px; padding: 0 6px; }
+.overlay button.mini, .overlay .stabs button, .overlay .bulk .chip, .overlay .bulk > button { border-width: 6px 13px; border-image-width: 6px 13px; padding: 0 2px; }
 /* 웨이포인트 줄: 세로로 쌓인 목록에서 버튼이 눌려 줄어들면 글씨가 아래로 삐져나옴 → 줄어들지 않게, 글씨는 가운데 */
 .overlay .wplist .wp { flex: none; display: flex; align-items: center; min-height: 42px; padding: 0 14px; line-height: 1.2; }
 .overlay .bulk .chip.on { box-shadow: none; color: var(--gc); filter: brightness(1.2); }
@@ -363,15 +363,15 @@ export const MENU_CSS = `
 .overlay * { scrollbar-color: #4a443c transparent; }
 /* 타이틀 화면도 같은 돌 */
 #title { background: radial-gradient(#140c0a, #030202); }
-#title .slot, #title .cls { border: 16px solid transparent; border-radius: 0; border-image: url(${UI}ui_panel.png) 44 / 16px stretch; background: ${STONE}; background-clip: padding-box; }
+#title .slot, #title .cls { border: 9px solid transparent; border-radius: 0; border-image: url(${UI}ui_panel.png) 64 / 21px stretch; background: ${STONE}; background-clip: padding-box; }
 #title .cls.on { border-image-source: url(${UI}ui_panel.png); filter: brightness(1.25); }
 #title input { border-radius: 0; border-color: #4a443c; background: #0c0b0a; }
 /* 폰 가로 화면 (낮은 화면): 테두리·버튼을 얇게 해서 칸을 넓게 */
 @media (max-height: 440px) {
-  .overlay .top { border-width: 7px; border-image-width: 7px; }
-  .overlay button { min-height: 30px; border-width: 7px; border-image-width: 7px; padding: 0 8px; font-size: 14px; }
+  .overlay .top { border-width: 5px; border-image-width: 12px; }
+  .overlay button { min-height: 30px; border-width: 6px 14px; border-image-width: 6px 14px; padding: 0 3px; font-size: 14px; }
   .overlay .tab { font-size: 14px; padding: 0 10px; }
-  .overlay .bag > .col, .overlay .stats > .col, .overlay .skills > *, .overlay .shop > .col, .overlay .wplist, .overlay .col.single, .overlay .popup { border-width: 11px; border-image-width: 11px; }
+  .overlay .bag > .col, .overlay .stats > .col, .overlay .skills > *, .overlay .shop > .col, .overlay .wplist, .overlay .col.single, .overlay .popup { border-width: 7px; border-image-width: 16px; }
   .overlay .body { padding-top: 2px; }
 }
 /* 캐릭터 선택: 밤의 야영지 장면(Phaser) 위에 글씨·정보창만 띄움 (유저 결정: 디아블로2처럼 캐릭터들이 모닥불 앞에 서 있음) */

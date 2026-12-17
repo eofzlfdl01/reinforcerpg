@@ -6,6 +6,8 @@
 #   모드: ring  = 바깥 + 가운데 둥근 구멍 비움 (구슬·스킬 고리)
 #         frame = 바깥 + 가운데 네모 구멍 비움 (칸·창 테두리). 구멍 안 얼룩도 통째로 지움
 #         solid = 바깥만 비움 (아래 띠)
+#   옵션: crop=0.5,1   = 가로로 이 비율 구간만 (한 장에 두 그림이 나온 경우)
+#         tint=0.6,0.12,0.1 = 색을 곱해 물들임 (예: 보통 버튼 → 피가 밴 강조 버튼)
 # 끝에 구멍 크기를 출력한다 (data/art.ts UI_ART 에 맞춤).
 
 import sys
@@ -15,10 +17,15 @@ import numpy as np
 
 argv = sys.argv[sys.argv.index('--') + 1:]
 SRC, OUT, MODE, SIZE = argv[0], argv[1], argv[2], int(argv[3])
+OPT = dict(a.split('=', 1) for a in argv[4:] if '=' in a)
 
 img = bpy.data.images.load(SRC)
 w, h = img.size
 px = np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)[::-1].copy()  # 위가 0번 줄
+if 'crop' in OPT:
+    c0, c1 = (float(v) for v in OPT['crop'].split(','))
+    px = px[:, int(w * c0):int(w * c1)].copy()
+    h, w = px.shape[:2]
 rgb = px[..., :3]
 lum = rgb.mean(axis=2)
 sat = rgb.max(axis=2) - rgb.min(axis=2)
@@ -101,6 +108,13 @@ if MODE in ('ring', 'frame'):
 else:
     crop = px[y0:y1, x0:x1]
 ch, cw = crop.shape[:2]
+if 'tint' in OPT:
+    # 어두운 돌만 물들이고 밝은 뼈는 그대로 (뼈까지 빨개지면 촌스러움)
+    tc = np.array([float(v) for v in OPT['tint'].split(',')], np.float32)
+    tc = tc / max(tc)
+    lm = crop[..., :3].mean(axis=2, keepdims=True)
+    wt = np.clip((0.5 - lm) / 0.35, 0.0, 1.0)
+    crop[..., :3] = crop[..., :3] * (1 - wt) + np.clip(crop[..., :3].mean(axis=2, keepdims=True) * tc * 1.3, 0, 1) * wt
 
 # 구멍 크기 (잘라낸 그림 기준 비율)
 if MODE == 'ring':
