@@ -25,7 +25,15 @@ const ORB_RADIUS = 58;
 const SIDE_PAD = 56;
 const AIM_DRAG = 130;
 const FONT = 'serif';
-const MINIMAP_W = 240;
+const MINIMAP_W = 300; // 유저: 미니맵 조금 더 크게
+/** 오른쪽 아래 버튼 (유저: 일반 공격은 잘 안 써서 작게, 스킬 버튼끼리 고리가 겹치지 않게) */
+const ATTACK_R = 56;
+const SKILL_R = 38;
+/** 스킬 버튼이 공격 버튼을 둘러싼 거리와 각도 (40° 간격 = 고리끼리 안 겹침) */
+const SKILL_ARC = 175;
+const SKILL_ANGLES = [180, 220, 260, 300];
+/** 왼쪽 위 바로가기 (가방·상태·스킬·설정) 간격 */
+const QUICK_GAP = 84;
 
 interface Button {
   x: number;
@@ -156,10 +164,10 @@ export class UIScene extends Phaser.Scene {
       this.startMusic();
     });
 
-    this.buttons.push({ x: 0, y: 0, r: 72, slot: -1, pointerId: null, label: txt(20, '#e8dcc0'), sub: txt(12), icon: null });
+    this.buttons.push({ x: 0, y: 0, r: ATTACK_R, slot: -1, pointerId: null, label: txt(20, '#e8dcc0'), sub: txt(12), icon: null });
     for (let i = 0; i < 4; i++) {
       const icon = this.add.image(0, 0, 'skillicon_smash').setDepth(1).setVisible(false);
-      this.buttons.push({ x: 0, y: 0, r: 44, slot: i, pointerId: null, label: txt(22, '#5a4a3a'), sub: txt(13, '#9fb8ff'), icon });
+      this.buttons.push({ x: 0, y: 0, r: SKILL_R, slot: i, pointerId: null, label: txt(22, '#5a4a3a'), sub: txt(13, '#9fb8ff'), icon });
     }
     for (let i = 0; i < 4; i++) this.buffBtns.push({ x: 0, y: 0, id: null, icon: this.add.image(0, 0, 'skillicon_smash').setDepth(1).setVisible(false) });
     const kinds: BeltSlot['kind'][] = ['hp', 'mp', 'town', null];
@@ -226,7 +234,8 @@ export class UIScene extends Phaser.Scene {
     const mw = this.minimapBig ? Math.min(W * 0.8, (H - 80) * (this.minimap.width / this.minimap.height)) : MINIMAP_W;
     const scale = mw / this.minimap.width;
     const mh = this.minimap.height * scale;
-    const x = this.minimapBig ? (W - mw) / 2 : W - SIDE_PAD - 76 - mw;
+    // 바로가기가 왼쪽 위로 옮겨가서 미니맵을 오른쪽 끝으로 (유저)
+    const x = this.minimapBig ? (W - mw) / 2 : W - SIDE_PAD * 0.5 - mw;
     const y = this.minimapBig ? (H - mh) / 2 : 10;
     this.minimapImg.setPosition(x, y).setScale(scale).setAlpha(this.minimapBig ? 0.95 : 0.85);
     this.minimapRect.setTo(x, y, mw, mh);
@@ -240,18 +249,17 @@ export class UIScene extends Phaser.Scene {
     const atk = this.buttons[0];
     atk.x = W - SIDE_PAD - 90;
     atk.y = H - 110;
-    const angles = [180, 213, 246, 279];
     for (let i = 0; i < 4; i++) {
       const b = this.buttons[i + 1];
-      const a = (angles[i] * Math.PI) / 180;
-      b.x = atk.x + Math.cos(a) * 150;
-      b.y = atk.y + Math.sin(a) * 150;
+      const a = (SKILL_ANGLES[i] * Math.PI) / 180;
+      b.x = atk.x + Math.cos(a) * SKILL_ARC;
+      b.y = atk.y + Math.sin(a) * SKILL_ARC;
       b.icon?.setPosition(b.x, b.y).setDisplaySize(b.r * 1.75, b.r * 1.75);
     }
     const orbY = H - ORB_RADIUS - 30;
     const gap = Math.min(255, W * 0.17);
     this.hpOrb = { x: W / 2 - gap, y: orbY };
-    this.mpOrb = { x: Math.min(W / 2 + gap, atk.x - 150 - 44 - ORB_RADIUS - 16), y: orbY };
+    this.mpOrb = { x: Math.min(W / 2 + gap, atk.x - SKILL_ARC - SKILL_R * 1.4 - ORB_RADIUS - 10), y: orbY };
     const beltL = this.hpOrb.x + ORB_RADIUS + 40;
     const beltR = this.mpOrb.x - ORB_RADIUS - 40;
     for (let i = 0; i < 4; i++) {
@@ -273,16 +281,19 @@ export class UIScene extends Phaser.Scene {
     this.mpText.setPosition(this.mpOrb.x, this.mpOrb.y);
     this.levelText.setPosition(W / 2, 30);
     this.bossText.setPosition(W / 2, 58);
-    this.infoText.setPosition(SIDE_PAD, 20);
-    this.buffText.setPosition(SIDE_PAD, 48);
-    this.menuBtn = { x: W - SIDE_PAD - 30, y: 46, r: 34 };
+    // 골드·강화석 줄은 지움 (유저: 필요 없음 — 가방·상점에서 보임)
+    this.infoText.setVisible(false);
+    // 바로가기: 왼쪽 위 가로 줄 (가방 · 상태 · 스킬 · 설정) (유저)
+    const qx0 = SIDE_PAD + 34; // 폰 노치·둥근 모서리에 안 가리게 (예전 골드 글씨 시작 자리)
+    const qy = 44;
+    this.menuBtn = { x: qx0 + QUICK_GAP * this.quick.length, y: qy, r: 30 };
     this.menuText.setPosition(this.menuBtn.x, this.menuBtn.y);
-    // 바로가기: 메뉴 버튼 아래로 세로 줄
+    this.buffText.setPosition(SIDE_PAD - 26, qy + 62);
     this.quick.forEach((q, i) => {
-      q.x = this.menuBtn.x;
-      q.y = this.menuBtn.y + 88 * (i + 1);
+      q.x = qx0 + QUICK_GAP * i;
+      q.y = qy;
       q.icon?.setPosition(q.x, q.y).setDisplaySize(q.r * 1.5, q.r * 1.5);
-      q.label.setPosition(q.x, q.y + q.r * 1.2 + 8);
+      q.label.setPosition(q.x, q.y + q.r * 1.15 + 6);
     });
     this.layoutUiArt();
     this.fpsText.setPosition(SIDE_PAD, H - 18);
