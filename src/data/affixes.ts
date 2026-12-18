@@ -20,7 +20,9 @@ export type StatKey =
   // 장비 개편: 목걸이 기본 옵션(체력·마나 회복 둘 다) + 세트 5세트 한 방 효과
   | 'regenBoth' | 'healOnCrush' | 'manaCostCut' | 'cheatDeath'
   // 가끔 나오는 편의 옵션 (유저 결정)
-  | 'expPct' | 'goldOnKill' | 'potionCdCut';
+  | 'expPct' | 'goldOnKill' | 'potionCdCut'
+  // 무기 +8·+9 완성 옵션: 최종 피해 (다른 % 와 따로, 마지막에 곱함)
+  | 'finalDmg';
 
 export interface AffixDef {
   id: string;

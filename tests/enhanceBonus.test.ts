@@ -15,7 +15,7 @@ describe('강화 완성 옵션 (+8 맛보기 · +9 확실하게)', () => {
     const b8 = enhanceBonus(w)!;
     w.enhance = 9;
     const b9 = enhanceBonus(w)!;
-    expect(b8.stat).toBe('dmgPct');
+    expect(b8.stat).toBe('finalDmg');
     expect(b9.value).toBeGreaterThan(b8.value);
     expect(b9.full).toBe(true);
   });

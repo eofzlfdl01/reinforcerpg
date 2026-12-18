@@ -82,6 +82,8 @@ export interface DerivedStats {
   cheatDeath: boolean;
   /** 편의 옵션: 경험치 % / 처치 시 골드 / 물약 재사용 대기 감소 % (최대 40) */
   expPct: number;
+  /** 최종 피해 % (무기 +8·+9 완성 옵션): 모든 피해 계산 끝에 곱함 */
+  finalDmgPct: number;
   goldOnKill: number;
   potionCdCutPct: number;
 }
@@ -226,6 +228,7 @@ export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats
     manaCostCutPct: Math.min(50, g('manaCostCut')),
     cheatDeath: g('cheatDeath') > 0,
     expPct: g('expPct'),
+    finalDmgPct: g('finalDmg'),
     goldOnKill: g('goldOnKill'),
     potionCdCutPct: Math.min(40, g('potionCdCut')),
   };

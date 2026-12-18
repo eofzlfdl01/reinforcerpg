@@ -15,7 +15,7 @@ export interface StatLine {
 
 /** 기본 공격 한 번의 평균 피해 (방어 무시, 강타 제외) */
 export function averageHit(s: DerivedStats): number {
-  return ((s.weaponMin + s.weaponMax) / 2 + s.atkFlat) * (1 + (s.physStatPct + s.physOptionPct) / 100);
+  return ((s.weaponMin + s.weaponMax) / 2 + s.atkFlat) * (1 + (s.physStatPct + s.physOptionPct) / 100) * (1 + s.finalDmgPct / 100);
 }
 
 export function summaryLines(s: DerivedStats): StatLine[] {

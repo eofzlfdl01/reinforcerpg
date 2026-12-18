@@ -1000,6 +1000,8 @@ export class WorldScene extends Phaser.Scene {
   private cheatDeathReadyAt = 0;
 
   private dealDamage(m: Monster, amount: number, crushing: boolean, kind: FeelKind, kbDir: Vec2, stun = 0, element?: Element, light = false): void {
+    // 무기 +8·+9 완성 옵션: 최종 피해
+    if (this.stats.finalDmgPct) amount = Math.round(amount * (1 + this.stats.finalDmgPct / 100));
     // 공포의 외침: 달아나는 적은 피해를 더 받는다
     if (m.isFeared) {
       const t = this.skill('terror');

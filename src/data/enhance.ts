@@ -70,7 +70,8 @@ export const ARMOR_SHINE = {
  * 그 단계에 닿으면 부위마다 정해진 옵션이 하나 더 붙는다 (강화가 내려가면 같이 사라짐)
  */
 export const ENHANCE_BONUS: Partial<Record<EquipSlot, { stat: StatKey; at8: number; at9: number; text: string }>> = {
-  weapon: { stat: 'dmgPct', at8: 4, at9: 12, text: '모든 피해 +{v}%' },
+  // 무기 (유저 결정): 피해 % 는 힘 보너스와 같은 바구니라 체감이 약함 → 최종 피해 (마지막에 곱함). +9 무기 = 기본 피해 ×2.1 · 방어 무시 36% 위에 ×1.1
+  weapon: { stat: 'finalDmg', at8: 3, at9: 10, text: '최종 피해 +{v}%' },
   armor: { stat: 'hpPct', at8: 3, at9: 8, text: '최대 체력 +{v}%' },
   helm: { stat: 'allRes', at8: 4, at9: 12, text: '모든 저항 +{v}%' },
   gloves: { stat: 'atkSpd', at8: 2, at9: 6, text: '공격 속도 +{v}%' },
