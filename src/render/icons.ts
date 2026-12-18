@@ -1572,5 +1572,6 @@ export function miscIcon(id: MiscIcon): HTMLCanvasElement {
 export function miscIconUrl(id: MiscIcon): string {
   // 물약은 AI 그림 (유저 13번)
   if (id === 'hp' || id === 'mp') return `${import.meta.env.BASE_URL}art/ui/ui_potion_${id}.png?v=${__ASSET_V__}`;
+  if (id === 'town') return `${import.meta.env.BASE_URL}art/ui/ui_town_scroll.png?v=${__ASSET_V__}`;
   return url(`misc_${id}`, miscIcon(id));
 }

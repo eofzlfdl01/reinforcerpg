@@ -189,8 +189,9 @@ export class UIScene extends Phaser.Scene {
     for (let i = 0; i < 4; i++) this.buffBtns.push({ x: 0, y: 0, id: null, icon: this.add.image(0, 0, 'skillicon_smash').setDepth(1).setVisible(false) });
     const kinds: BeltSlot['kind'][] = ['hp', 'mp', 'town', null];
     for (const k of kinds) {
-      const pk = `ui_potion_${k}`;
-      const icon = k ? this.add.image(0, 0, (k === 'hp' || k === 'mp') && this.textures.exists(pk) ? pk : `misc_${k}`).setDepth(1) : null;
+      // 물약·귀환 주문서는 AI 그림 (유저 13·20번)
+      const pk = k === 'town' ? 'ui_town_scroll' : `ui_potion_${k}`;
+      const icon = k ? this.add.image(0, 0, this.textures.exists(pk) ? pk : `misc_${k}`).setDepth(1) : null;
       if (icon) fitIcon(icon, 54);
       this.belt.push({ x: 0, y: 0, kind: k, count: txt(15, '#ffffff'), icon, cd: txt(24, '#ffffff').setDepth(1.25) });
     }
