@@ -8,7 +8,7 @@ import { ACT_COUNT, WAYPOINTS } from '../data/areas';
 import { DIFFICULTY } from '../data/difficulty';
 import { PRICES } from '../data/economy';
 import { ENHANCE_FX, ENHANCE_MAX, ENHANCE_TABLE } from '../data/enhance';
-import { EQUIP_SLOT_KEYS, GRADES, type EquipSlotKey } from '../data/items';
+import { EQUIP_SLOT_KEYS, GRADES, type EquipSlotKey, JEWEL_SLOTS } from '../data/items';
 import { INVENTORY } from '../data/player';
 import { addToInventory, respecSkills, respecStats, slotKeyFor, wpKey } from '../core/character';
 import { buyPrice, gamble, gamblePrice, respecPrice, sellPrice, stonePrice, type GambleKind } from '../core/economy';
@@ -297,6 +297,7 @@ export class TownPanel {
     const g = GRADES[item.grade];
     const head = `<div class="forge" id="forge"><img class="bigicon ${enhanceClass(item)}" src="${itemIconUrl(item)}"><div class="bigenh">+${item.enhance}</div></div>
       <div class="tt-name" style="color:${g.color};text-align:center">${esc(item.name)}</div>`;
+    if (JEWEL_SLOTS.includes(item.slot)) return `${head}<div class="hint">장신구(반지·목걸이·허리띠)는 강화할 수 없어요.</div>`;
     if (item.enhance >= ENHANCE_MAX) return `${head}<div class="hint">최대 강화(+9)에 도달했어요.</div>`;
     const step = ENHANCE_TABLE[item.enhance];
     const cost = enhanceCost(item)!;

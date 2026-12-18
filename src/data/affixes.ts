@@ -16,7 +16,9 @@ export type StatKey =
   | 'str' | 'dex' | 'int' | 'vit' | 'goldFind'
   | 'lifeSteal' | 'manaSteal' | 'crushing' | 'dmgPct' | 'magicFind'
   | 'allRes' | 'dmgReduce' | 'manaOnKill' | 'lifeOnKill' | 'potionBoost'
-  | 'classSkills' | 'skillLevel' | 'skillMod';
+  | 'classSkills' | 'skillLevel' | 'skillMod'
+  // 장비 개편: 목걸이 기본 옵션(체력·마나 회복 둘 다) + 세트 5세트 한 방 효과
+  | 'regenBoth' | 'healOnCrush' | 'manaCostCut' | 'cheatDeath';
 
 export interface AffixDef {
   id: string;
@@ -42,6 +44,8 @@ export interface AffixDef {
   slots?: string[];
   /** 근접 무기(도끼·검·둔기·양손)에만 */
   meleeOnly?: boolean;
+  /** 더 이상 붙지 않는 옵션 (예전 아이템 호환용) */
+  legacy?: boolean;
 }
 
 /**
@@ -108,7 +112,8 @@ const A = (
 ): AffixDef => ({ id, stat, pool, text, min, max, perLevel, decimals, weight });
 
 const VARIANTS: AffixDef[] = [
-  ...VARIANT_LIST.map(([id, skill, param, text, min, max, cap]) => ({ ...A(id, 'skillMod', 'unique', text, min, max, 0, Math.abs(min) < 1 ? 2 : 0, 2), skill, param, cap })),
+  // 유지비 옵션은 뺌 (유저 결정: 마나·유지비 옵션은 의미가 적음) → 예전 아이템에 붙은 건 그대로 효과
+  ...VARIANT_LIST.map(([id, skill, param, text, min, max, cap]) => ({ ...A(id, 'skillMod', 'unique', text, min, max, 0, Math.abs(min) < 1 ? 2 : 0, 2), skill, param, cap, legacy: param === 'upkeepCut' })),
   ...DMG_VARIANT_SKILLS.map(([skill, name]) => ({ ...A(`vDmg_${skill}`, 'skillMod', 'unique', `${name} 피해 +{v}%`, 15, 25, 0, 0, 2), skill, param: 'dmgPct', cap: 45 })),
 ];
 
@@ -120,9 +125,9 @@ const JEWEL_AFFIXES: AffixDef[] = [
   { ...A('jMpRegen', 'mpRegen', 'common', '마나 회복 +{v}/초', 0.6, 1.5, 0.04, 1, 10), slots: ['ring'] },
   { ...A('jManaOnKill', 'manaOnKill', 'rare', '처치 시 마나 +{v}', 2, 5, 0.12, 0, 7), slots: ['ring'] },
   { ...A('jLifeOnKill', 'lifeOnKill', 'rare', '처치 시 체력 +{v}', 4, 9, 0.3, 0, 7), slots: ['ring'] },
-  { ...A('jPotion', 'potionBoost', 'common', '물약 회복량 +{v}%', 10, 25, 0, 0, 6), slots: ['ring', 'amulet'] },
-  { ...A('jAllRes', 'allRes', 'common', '모든 저항 +{v}%', 4, 9, 0.08, 0, 8), slots: ['amulet'] },
-  { ...A('jDmgReduce', 'dmgReduce', 'rare', '받는 피해 -{v}%', 2, 5, 0.04, 0, 5), slots: ['amulet'] },
+  { ...A('jPotion', 'potionBoost', 'common', '물약 회복량 +{v}%', 10, 25, 0, 0, 6), slots: ['ring', 'amulet', 'belt'] },
+  { ...A('jAllRes', 'allRes', 'common', '모든 저항 +{v}%', 4, 9, 0.08, 0, 8), slots: ['amulet', 'belt'] },
+  { ...A('jDmgReduce', 'dmgReduce', 'rare', '받는 피해 -{v}%', 2, 5, 0.04, 0, 5), slots: ['amulet', 'belt'] },
 ];
 
 export const AFFIXES: AffixDef[] = [
@@ -198,7 +203,10 @@ export const CLASS_AFFIX_FAVOR = 0.33;
 export const AFFIX_LEVEL_SCALE = { floor: 0.25, fullAt: 45 };
 
 /** 무작위 부위 드랍 비중 (유저 결정: 반지·목걸이가 너무 자주 나옴) */
-export const SLOT_DROP_WEIGHTS = { weapon: 14, offhand: 8, helm: 10, armor: 10, gloves: 10, belt: 9, boots: 10, amulet: 3, ring: 4 } as Record<string, number>;
+export const SLOT_DROP_WEIGHTS = { weapon: 14, offhand: 8, helm: 10, armor: 10, pants: 10, gloves: 10, belt: 4, boots: 10, amulet: 3, ring: 4 } as Record<string, number>;
+
+/** 옵션 수치 배율 (유저 결정, 장비 개편: 옵션 수가 줄어든 만큼 하나하나를 1.5배). 스킬 레벨·스킬 강화 옵션은 그대로 */
+export const AFFIX_VALUE_MUL = 1.5;
 
 /**
  * 스킬 레벨·직업 스킬 옵션 (유저 결정): Ⅰ단계 = +1, Ⅱ단계 = +2 가 끝. Ⅱ단계가 나올 확률

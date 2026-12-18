@@ -3,7 +3,7 @@
 // 필드 그림(몸 3벌·투구·무기·보조·부위 지도)은 지금 캐릭터 직업 것만 필드에 들어갈 때 불러온다.
 
 import Phaser from 'phaser';
-import { HERO_SHEETS } from '../data/art';
+import { HERO_SHEETS, MASK_FEET_FRAC } from '../data/art';
 
 /** 그 직업의 그림 묶음을 불러오기 목록에 넣는다 (이미 있으면 건너뜀). portrait = 정면 초상화 */
 export function queueHeroAtlases(scene: Phaser.Scene, cls: string, portrait: boolean): void {
@@ -32,13 +32,14 @@ export function queueHeroAtlases(scene: Phaser.Scene, cls: string, portrait: boo
 }
 
 /**
- * 부위 지도(빨강 = 갑옷·허리띠, 초록 = 장갑, 파랑 = 신발)를 부위마다 흰 실루엣 그림 3장으로 나눈다 (<지도>_r/_g/_b).
+ * 부위 지도(빨강 = 갑옷, 초록 = 장갑, 파랑 = 다리)를 부위마다 흰 실루엣 그림으로 나눈다 (<지도>_r/_g/_b/_f).
+ * 파랑은 높이로 한 번 더 나눔: 발 쪽 = _f (신발), 그 위 = _b (바지). 발 높이 = data/art MASK_FEET_FRAC
  * 장면 이름·잘라낸 자리는 지도와 똑같아서 몸 그림 위에 그대로 겹쳐 빛을 입힐 수 있음. 필요할 때 한 번만 만든다
  */
 export function ensureMaskChannels(scene: Phaser.Scene, cls: string, look: number): boolean {
   const src = `hero_${cls}_mask${look}`;
   if (!scene.textures.exists(src)) return false;
-  if (scene.textures.exists(`${src}_r`)) return true;
+  if (scene.textures.exists(`${src}_f`)) return true;
   const tex = scene.textures.get(src);
   const img = tex.getSourceImage() as HTMLImageElement | HTMLCanvasElement;
   const w = img.width;
@@ -49,7 +50,15 @@ export function ensureMaskChannels(scene: Phaser.Scene, cls: string, look: numbe
   const g = c.getContext('2d', { willReadFrequently: true })!;
   g.drawImage(img, 0, 0);
   const data = g.getImageData(0, 0, w, h).data;
-  ['r', 'g', 'b'].forEach((ch, ci) => {
+  // 발 높이 (원래 칸 좌표): 발끝 - 키 × 비율. 키 = 서 있는 장면의 맨 위 ~ 발끝
+  const S = HERO_SHEETS[cls];
+  if (!S) return false;
+  const footY = S.frameH - S.foot;
+  const idle = tex.has('idle_f_0') ? tex.get('idle_f_0') : null;
+  const feetLine = footY - (idle ? footY - idle.y : S.frameH * 0.7) * MASK_FEET_FRAC;
+  (['r', 'g', 'b', 'f'] as const).forEach((ch) => {
+    const ci = ch === 'f' ? 2 : 'rgb'.indexOf(ch);
+    if (scene.textures.exists(`${src}_${ch}`)) scene.textures.remove(`${src}_${ch}`);
     const ct = scene.textures.createCanvas(`${src}_${ch}`, w, h);
     if (!ct) return;
     const cg = ct.getContext();
@@ -60,6 +69,15 @@ export function ensureMaskChannels(scene: Phaser.Scene, cls: string, look: numbe
       o[i + 3] = (data[i + ci] * data[i + 3]) / 255;
     }
     cg.putImageData(out, 0, 0);
+    // 다리(_b)는 발 높이 아래를, 발(_f)은 그 위를 지운다 (장면마다 잘라낸 자리 기준)
+    if (ch === 'b' || ch === 'f') {
+      for (const name of tex.getFrameNames()) {
+        const fr = tex.get(name);
+        const cut = Math.max(0, Math.min(fr.cutHeight, Math.round(feetLine - fr.y)));
+        if (ch === 'b') cg.clearRect(fr.cutX, fr.cutY + cut, fr.cutWidth, fr.cutHeight - cut);
+        else cg.clearRect(fr.cutX, fr.cutY, fr.cutWidth, cut);
+      }
+    }
     ct.refresh();
     for (const name of tex.getFrameNames()) {
       const f = tex.get(name);

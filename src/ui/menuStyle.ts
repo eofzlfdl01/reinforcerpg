@@ -165,7 +165,8 @@ export const MENU_CSS = `
 /* 가방: 캐릭터 + 장비 칸 | 가방 */
 .overlay .bag { display: grid; grid-template-columns: auto auto; gap: 18px; height: 100%; justify-content: center; }
 .overlay .doll { display: grid; grid-template-columns: var(--cell) minmax(120px, 1fr) var(--cell); grid-template-rows: repeat(5, var(--cell)); gap: 6px 8px; align-items: center; }
-.overlay .doll .portrait { grid-column: 2; grid-row: 1 / span 5; width: 100%; height: 100%; min-height: 0; }
+.overlay .doll .portrait { grid-column: 2; grid-row: 1 / span 4; width: 100%; height: 100%; min-height: 0; }
+.overlay .doll .dollbot { justify-self: center; }
 /* 초상화 + 강화 반짝임 층 (모든 층이 같은 크기·같은 맞춤이라 겹쳐진다) */
 .pwrap { position: relative; overflow: hidden; }
 .pwrap > img, .pwrap > .psheen { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }

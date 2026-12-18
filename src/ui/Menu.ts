@@ -34,13 +34,15 @@ const TABS: { id: Tab; name: string }[] = [
 ];
 
 const EQ_SHORT: Record<EquipSlotKey, string> = {
-  weapon: '무기', offhand: '보조', helm: '투구', armor: '갑옷', gloves: '장갑',
+  weapon: '무기', offhand: '보조', helm: '투구', armor: '갑옷', pants: '바지', gloves: '장갑',
   belt: '허리띠', boots: '신발', amulet: '목걸이', ring1: '반지', ring2: '반지',
 };
 
 /** 캐릭터 그림 양옆의 장비 칸 */
-const DOLL_LEFT: EquipSlotKey[] = ['helm', 'weapon', 'armor', 'belt', 'ring1'];
-const DOLL_RIGHT: EquipSlotKey[] = ['amulet', 'offhand', 'gloves', 'boots', 'ring2'];
+const DOLL_LEFT: EquipSlotKey[] = ['helm', 'armor', 'pants', 'gloves', 'boots'];
+const DOLL_RIGHT: EquipSlotKey[] = ['weapon', 'offhand', 'amulet', 'ring1', 'ring2'];
+/** 캐릭터 그림 아래 가운데 (장신구가 된 허리띠) */
+const DOLL_BOTTOM: EquipSlotKey = 'belt';
 
 const PARAM_LABELS: Record<string, (v: number) => string> = {
   damage: (v) => (v > 0 ? `피해 ${Math.round(v * 100)}%` : ''),
@@ -203,6 +205,7 @@ export class Menu {
     const doll = [
       ...DOLL_LEFT.map((k, i) => slot(k, 1, i + 1)),
       ...DOLL_RIGHT.map((k, i) => slot(k, 3, i + 1)),
+      slot(DOLL_BOTTOM, 2, 5).replace('<div style="', '<div class="dollbot" style="'),
       portraitHtml(c.equipment, c.className, 'portrait'),
     ].join('');
     return `

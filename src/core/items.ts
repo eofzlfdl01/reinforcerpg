@@ -1,9 +1,9 @@
 // 아이템 생성과 옵션 계산 (설계서 9장). 순수 로직.
 // [ONLINE] 아이템 생성은 서버에서 해야 한다 (복제·조작 방지). uid도 서버가 발급.
 
-import { AFFIXES, AFFIX_TIERS, CLASS_AFFIX_FAVOR, SKILL_AFFIX_STATS, SKILL_AFFIX_TIER2_CHANCE, type AffixDef, type StatKey, AFFIX_LEVEL_SCALE, SLOT_DROP_WEIGHTS } from '../data/affixes';
+import { AFFIXES, AFFIX_TIERS, AFFIX_VALUE_MUL, CLASS_AFFIX_FAVOR, SKILL_AFFIX_STATS, SKILL_AFFIX_TIER2_CHANCE, type AffixDef, type StatKey, AFFIX_LEVEL_SCALE, SLOT_DROP_WEIGHTS } from '../data/affixes';
 import { ARMOR_COLOR_COUNT, isLookPart, randomDesignCount } from '../data/armorLooks';
-import { ITEM_LEVEL_BASE_PCT, GRADE_BASE_MUL, REQUIREMENTS, GRADE_RULES, ITEM_BASES, ITEM_LOOKS, UNIQUE_QUALITY, RARE_PREFIXES, UNIQUE_NAMES, type EquipSlot, type ItemBase, type ItemGrade, CLASS_GEAR, CLASS_GEAR_DROP_FAVOR, baseKind } from '../data/items';
+import { ITEM_LEVEL_BASE_PCT, GRADE_BASE_MUL, REQUIREMENTS, GRADE_RULES, ITEM_BASES, ITEM_LOOKS, UNIQUE_QUALITY, RARE_PREFIXES, UNIQUE_NAMES, type EquipSlot, type ItemBase, type ItemGrade, CLASS_GEAR, CLASS_GEAR_DROP_FAVOR, baseKind, JEWEL_SLOTS, TWO_HAND_EXTRA_OPTIONS } from '../data/items';
 import { SET_AFFIX_TIER, SETS, setById } from '../data/sets';
 import type { ClassId } from '../data/classes';
 import { LEARNABLE_SKILLS, SKILLS, type LearnableSkillId } from '../data/skills';
@@ -73,7 +73,7 @@ export function itemRequirement(item: Pick<Item, 'baseId' | 'slot' | 'reqStr'> &
   const kind = item.baseId.replace(/\d$/, '');
   const tier = Number(/(\d)$/.exec(item.baseId)?.[1] ?? 1);
   const R = REQUIREMENTS;
-  if (item.slot === 'amulet' || item.slot === 'ring') return null;
+  if (JEWEL_SLOTS.includes(item.slot)) return null;
   if (kind === 'bow') return { stat: 'dex', value: item.reqStr || R.casterByTier[tier], soft: false };
   if (kind === 'quiver') return { stat: 'dex', value: R.casterByTier[tier], soft: false };
   if (kind === 'staff' || kind === 'orb' || kind === 'bonedagger' || kind === 'skull') return { stat: 'int', value: R.casterByTier[tier], soft: false };
@@ -122,7 +122,9 @@ export function rollAffix(def: AffixDef, itemLevel: number, rng: Rng, tier?: num
   const t = SKILL_AFFIX_STATS.includes(def.stat) ? (rng.next() < SKILL_AFFIX_TIER2_CHANCE ? 2 : 1) : (tier ?? Number(weightedPick(rng, AFFIX_TIERS.dropWeights as Record<string, number>)));
   const S = AFFIX_LEVEL_SCALE;
   const lvMul = def.perLevel > 0 ? S.floor + (1 - S.floor) * Math.min(1, itemLevel / S.fullAt) : 1;
-  const roll = randRange(rng, def.min, def.max) * lvMul + def.perLevel * itemLevel;
+  // 스킬 레벨·스킬 강화 옵션은 수치 배율 없음
+  const vMul = SKILL_AFFIX_STATS.includes(def.stat) || def.stat === 'skillMod' ? 1 : AFFIX_VALUE_MUL;
+  const roll = (randRange(rng, def.min, def.max) * lvMul + def.perLevel * itemLevel) * vMul;
   const a: Affix = { id: def.id, tier: t, roll };
   if (def.stat === 'skillLevel') {
     const own = favorCls && rng.next() < CLASS_AFFIX_FAVOR ? LEARNABLE_SKILLS.filter((id) => (SKILLS[id].cls ?? 'berserker') === favorCls) : [];
@@ -169,10 +171,10 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
   }
   const base = pickBase(itemLevel, rng, setPiece?.slot ?? slot, favorCls);
   const rules = GRADE_RULES[grade];
-  const count = randInt(rng, rules.options.min, rules.options.max);
+  const count = randInt(rng, rules.options.min, rules.options.max) + (base.twoHanded && grade !== 'normal' ? TWO_HAND_EXTRA_OPTIONS : 0);
   const pools = poolsForGrade(grade);
   const melee = base.slot === 'weapon' && !base.implicit && !base.id.startsWith('bow');
-  const candidates = AFFIXES.filter((d) => pools.has(d.pool) && (!d.slots || d.slots.includes(base.slot)) && (!d.meleeOnly || melee));
+  const candidates = AFFIXES.filter((d) => !d.legacy && pools.has(d.pool) && (!d.slots || d.slots.includes(base.slot)) && (!d.meleeOnly || melee));
   const affixes: Affix[] = [];
   const used = new Set<string>();
   // 유니크는 전용 옵션을 최소 1개 보장
@@ -222,7 +224,7 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
   const reqLevel = grade === 'normal' ? base.levelReq : Math.max(base.levelReq, Math.floor(itemLevel * 0.8));
 
   // 방어구(투구·갑옷·장갑·신발)는 디자인 × 색이 무작위 (액트와 상관없이, 유저 결정)
-  const looks = isLookPart(base.slot) ? randomDesignCount(base.slot) * ARMOR_COLOR_COUNT : base.slot === 'amulet' || base.slot === 'ring' ? ITEM_LOOKS.jewel : ITEM_LOOKS.gear;
+  const looks = isLookPart(base.slot) ? randomDesignCount(base.slot) * ARMOR_COLOR_COUNT : JEWEL_SLOTS.includes(base.slot) ? ITEM_LOOKS.jewel : ITEM_LOOKS.gear;
   let look = randInt(rng, 0, looks - 1);
   if (grade === 'unique' || grade === 'set') {
     let h = 0;

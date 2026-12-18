@@ -4,7 +4,7 @@ import type { StatKey } from '../data/affixes';
 import { FIST_DAMAGE, EQUIP_SLOT_KEYS } from '../data/items';
 import { PLAYER_BASE, STAT_EFFECTS } from '../data/player';
 import type { LearnableSkillId } from '../data/skills';
-import { SETS } from '../data/sets';
+import { SETS, setTierFor } from '../data/sets';
 import { CLASSES, type ClassId } from '../data/classes';
 import type { Character } from './character';
 import { armorEnhanceMul, enhanceBonus, enhanceMul } from './enhance';
@@ -74,6 +74,12 @@ export interface DerivedStats {
   block: number;
   /** 원거리 물리 스탯 보너스 % (힘 + 민첩 절반) */
   rangedStatPct: number;
+  /** 세트 한 방: 강타가 터지면 최대 체력의 몇 % 회복 */
+  healOnCrushPct: number;
+  /** 세트 한 방: 스킬 마나 소모 감소 % (최대 50) */
+  manaCostCutPct: number;
+  /** 세트 한 방: 죽을 피해를 한 번 버팀 (재사용 대기는 data/combat CHEAT_DEATH) */
+  cheatDeath: boolean;
 }
 
 /** 장비 옵션 합계 */
@@ -108,13 +114,10 @@ export function sumAffixes(items: (Item | null)[], cls: ClassId = 'berserker'): 
       }
     }
   }
-  // 세트 효과: 같은 세트를 몇 부위 입었는지
+  // 세트 효과: 같은 세트를 몇 부위 입었는지 (5세트 효과는 3세트 효과를 대신함 — 이미 2배로 들어 있음)
   for (const s of SETS) {
-    const n = items.filter((it) => it?.setId === s.id).length;
-    for (const need of [2, 4] as const) {
-      if (n < need) continue;
-      for (const b of s.bonuses[need]) totals[b.stat] = (totals[b.stat] ?? 0) + b.value;
-    }
+    const tier = setTierFor(items.filter((it) => it?.setId === s.id).length);
+    if (tier) for (const b of s.bonuses[tier]) totals[b.stat] = (totals[b.stat] ?? 0) + b.value;
   }
   return { totals, skillBonus, skillMods };
 }
@@ -196,8 +199,8 @@ export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats
     attacksPerSec: C.attacksPerSec * (1 + atkSpdPct / 100),
     atkSpdPct,
     moveSpeed: PLAYER_BASE.moveSpeed * (1 + (g('moveSpd') + buffs.moveSpdPct - heavyMovePct) / 100),
-    hpRegen: PLAYER_BASE.hpRegenPerSec + vit * E.vitHpRegen + g('hpRegen'),
-    manaRegen: C.manaRegenPerSec + int * E.intManaRegen + g('mpRegen'),
+    hpRegen: PLAYER_BASE.hpRegenPerSec + vit * E.vitHpRegen + g('hpRegen') + g('regenBoth'),
+    manaRegen: C.manaRegenPerSec + int * E.intManaRegen + g('mpRegen') + g('regenBoth'),
     crushing: Math.min(0.75, crushingPct / 100),
     lifeStealPct: g('lifeSteal'),
     manaStealPct: g('manaSteal'),
@@ -213,6 +216,9 @@ export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats
     skillMods,
     block: Math.min(0.75, ((c.equipment.offhand?.defense ? C.shieldBlockPct : 0) + (buffs.blockPct ?? 0)) / 100),
     rangedStatPct: str * E.strPhysicalPct + dex * E.dexRangedPct,
+    healOnCrushPct: g('healOnCrush'),
+    manaCostCutPct: Math.min(50, g('manaCostCut')),
+    cheatDeath: g('cheatDeath') > 0,
   };
 }
 

@@ -455,6 +455,23 @@ function drawItemBody(g: Ctx, baseId: string, grade: string, look = 0) {
       if (t === 5) for (const x of [22, 33, 42]) poly(g, [x, 14, x + 2, 2, x + 4, 14], '#d8cfbf');
       break;
     }
+    case 'pants': {
+      const c = t === 1 ? leather : metal;
+      poly(g, [14, 8, 50, 8, 52, 58, 36, 58, 32, 26, 28, 58, 12, 58], c);
+      g.fillStyle = leather;
+      g.fillRect(14, 8, 36, 7);
+      if (t >= 2) {
+        g.fillStyle = dark;
+        g.fillRect(14, 36, 15, 3);
+        g.fillRect(36, 36, 15, 3);
+      }
+      if (t >= 4) {
+        circle(g, 21, 30, 4, '#d8cfbf');
+        circle(g, 43, 30, 4, '#d8cfbf');
+      }
+      if (t === 5) circle(g, 32, 12, 3, '#ff4020');
+      break;
+    }
     case 'belt': {
       g.fillStyle = leather;
       g.fillRect(4, 26, 56, 14);
@@ -721,7 +738,7 @@ function armorGlow(eq: Record<string, Item | null>, cls: ClassId): GlowLayer | n
   const enh = (k: string) => eq[k]?.enhance ?? 0;
   const parts = {
     helm: enh('helm'),
-    armor: Math.max(enh('armor'), enh('belt')),
+    armor: enh('armor'),
     gloves: enh('gloves'),
     boots: enh('boots'),
     offhand: enh('offhand'),
@@ -848,7 +865,7 @@ function heroTier(eq: Record<string, Item | null>): number {
 export function portraitUrl(eq: Record<string, Item | null>, cls: ClassId = 'berserker'): string {
   const hero = heroPortrait?.(cls, heroTier(eq), eq.offhand ? weaponTierOf(eq.offhand.baseId) : 0, heroLookOf(eq.armor?.baseId), heroHelmOf(eq.helm?.baseId));
   if (hero) return hero.still;
-  const key = cls + '#' + ['weapon', 'offhand', 'helm', 'armor', 'gloves', 'belt', 'boots']
+  const key = cls + '#' + ['weapon', 'offhand', 'helm', 'armor', 'pants', 'gloves', 'belt', 'boots']
     .map((k) => `${eq[k]?.baseId ?? '-'}:${eq[k]?.look ?? 0}:${eq[k]?.enhance ?? 0}:${eq[k]?.grade ?? ''}:${eq[k]?.setId ?? ''}`)
     .join('|');
   const hit = portraitCache.get(key);

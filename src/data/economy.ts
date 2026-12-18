@@ -50,8 +50,8 @@ export const GAMBLE = {
   gradeWeights: { normal: 59.7, rare: 38, unique: 1.5, set: 0.8 },
   kinds: {
     weapon: { name: '무기·보조', slots: ['weapon', 'weapon', 'offhand'] },
-    armor: { name: '방어구', slots: ['helm', 'armor', 'gloves', 'belt', 'boots'] },
-    jewel: { name: '장신구', slots: ['amulet', 'ring', 'ring'] },
+    armor: { name: '방어구', slots: ['helm', 'armor', 'pants', 'gloves', 'boots'] },
+    jewel: { name: '장신구', slots: ['amulet', 'ring', 'ring', 'belt'] },
   },
 } as const;
 

@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+import { addToInventory, createCharacter, equipFromInventory } from '../src/core/character';
+import { generateItem } from '../src/core/items';
+import { SeededRng } from '../src/core/rng';
+import { normalizeSave } from '../src/core/save';
+import { deriveStats } from '../src/core/stats';
+import { SETS } from '../src/data/sets';
+
+// 장비 개편 (바지 칸 · 허리띠 장신구 · 부위별 기본 옵션 · 세트 3/5)
+describe('장비 개편', () => {
+  it('바지는 방어력 + 최대 체력 기본 옵션, 허리띠는 방어력·요구치 없이 물약 회복량', () => {
+    const rng = new SeededRng(3);
+    const pants = generateItem(30, 'rare', rng, 'pants');
+    expect(pants.defense).toBeGreaterThan(0);
+    expect(pants.implicit?.stat).toBe('hpPct');
+    const belt = generateItem(30, 'rare', rng, 'belt');
+    expect(belt.defense).toBeUndefined();
+    expect(belt.implicit?.stat).toBe('potionBoost');
+  });
+
+  it('예전 허리띠(방어력 있음)는 불러올 때 장신구로 바뀌고, 기본 옵션은 지금 것으로', () => {
+    const c = createCharacter('t');
+    const old = generateItem(10, 'normal', new SeededRng(1), 'belt');
+    old.defense = 7;
+    old.implicit = undefined;
+    c.equipment.belt = old;
+    const ring = generateItem(10, 'normal', new SeededRng(2), 'ring');
+    ring.implicit = { stat: 'mpRegen', value: 1, text: '마나 회복 +1/초' };
+    c.equipment.ring1 = ring;
+    const save = normalizeSave({ characters: [c] });
+    const ch = save.characters[0]!;
+    expect(ch.equipment.belt?.defense).toBeUndefined();
+    expect(ch.equipment.belt?.implicit?.stat).toBe('potionBoost');
+    expect(ch.equipment.ring1?.implicit?.stat).toBe('allRes');
+    expect(ch.equipment.pants).toBeNull();
+  });
+
+  it('5세트는 3세트 효과 2배 + 한 방 효과 (망자의 수의 = 죽음 버티기)', () => {
+    const c = createCharacter('t');
+    const rng = new SeededRng(21);
+    const shroud = SETS.find((s) => s.id === 'shroud')!;
+    expect(shroud.pieces.length).toBe(5);
+    let made = 0;
+    for (let i = 0; i < 3000 && made < 5; i++) {
+      const it = generateItem(1, 'set', rng, shroud.pieces[made].slot);
+      if (it.name !== shroud.pieces[made].name) continue;
+      it.reqLevel = 1;
+      it.reqVit = 0;
+      addToInventory(c, it);
+      equipFromInventory(c, c.inventory.indexOf(it));
+      made++;
+      const s = deriveStats(c);
+      expect(s.cheatDeath).toBe(made >= 5);
+      if (made === 3) expect(s.classSkills).toBe(1);
+      if (made === 5) expect(s.classSkills).toBe(2);
+    }
+    expect(made).toBe(5);
+  });
+});

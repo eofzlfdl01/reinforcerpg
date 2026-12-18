@@ -80,7 +80,7 @@ describe('골드 소비처', () => {
     const rng = new SeededRng(4);
     for (let i = 0; i < 30; i++) {
       expect(['weapon', 'offhand']).toContain(gamble('weapon', 20, rng).slot);
-      expect(['amulet', 'ring']).toContain(gamble('jewel', 20, rng).slot);
+      expect(['amulet', 'ring', 'belt']).toContain(gamble('jewel', 20, rng).slot);
     }
   });
 
@@ -176,8 +176,10 @@ describe('장신구·요구 활력', () => {
         const d = affixDef(a.id);
         if (d.slots) expect(d.slots).toContain(it.slot);
       }
-      if (it.slot === 'amulet') expect(it.implicit?.stat).toBe('allRes');
-      if (it.slot === 'ring') expect(it.implicit?.stat).toBe('mpRegen');
+      // 장비 개편: 반지 = 모든 저항, 목걸이 = 체력·마나 회복, 허리띠 = 물약 회복량
+      if (it.slot === 'amulet') expect(it.implicit?.stat).toBe('regenBoth');
+      if (it.slot === 'ring') expect(it.implicit?.stat).toBe('allRes');
+      if (it.slot === 'belt') expect(it.implicit?.stat).toBe('potionBoost');
     }
   });
   it('방어구 요구 활력은 아이템마다 다르고, 높을수록 방어력도 높다', () => {

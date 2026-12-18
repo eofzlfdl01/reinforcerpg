@@ -20,7 +20,7 @@ import { ACT_LEVELS, ACT_MUL, DIFFICULTY, FIELD_DENSITY } from '../data/difficul
 import { ELITE, ELITE_AFFIXES } from '../data/elites';
 import { THEMES } from '../data/themes';
 import { CAMERA, FOG, LIGHTING, TOWN } from '../data/display';
-import { COMBAT } from '../data/combat';
+import { COMBAT, CHEAT_DEATH } from '../data/combat';
 import { DROPS } from '../data/drops';
 import { FEEL } from '../data/feel';
 import { ENHANCE_STONE, GRADES, type ItemGrade } from '../data/items';
@@ -582,7 +582,7 @@ export class WorldScene extends Phaser.Scene {
     p.mana = Math.min(p.mana, p.maxMana);
     // 장비가 바뀌면 강화 빛 효과 갱신
     const eq = this.character.equipment;
-    const armorEnh = (['armor', 'helm', 'gloves', 'boots', 'belt', 'offhand'] as const).map((k) => eq[k]?.enhance ?? 0).join(',');
+    const armorEnh = (['armor', 'helm', 'pants', 'gloves', 'boots', 'offhand'] as const).map((k) => eq[k]?.enhance ?? 0).join(',');
     const armorIds = (['helm', 'armor', 'gloves', 'boots'] as const).map((k) => `${eq[k]?.uid ?? '-'}:${eq[k]?.look ?? 0}`).join(',');
     const key = `${eq.weapon?.uid ?? ''}:${eq.weapon?.enhance ?? 0}:${armorEnh}:${eq.offhand?.uid ?? ''}:${eq.offhand?.enhance ?? 0}:${armorIds}`;
     if (key !== this.equipKey) {
@@ -610,7 +610,7 @@ export class WorldScene extends Phaser.Scene {
       // 입은 방어구 단계 → 몸 그림
       // 입은 방어구 디자인 → 몸 그림 (무작위 디자인, 세트는 세트 디자인)
       this.player.setArmorLook({ helm: armorLookOf(eq.helm, 'helm'), armor: armorLookOf(eq.armor, 'armor'), gloves: armorLookOf(eq.gloves, 'gloves'), boots: armorLookOf(eq.boots, 'boots') });
-      // 부위별 강화 빛 (허리띠는 갑옷 부위로 함께 표시)
+      // 부위별 강화 빛 (바지 = 다리, 신발 = 발. 허리띠는 장신구라 빛 없음)
       this.player.setEnhanceVisuals(
         eq.weapon?.enhance ?? 0,
         {
@@ -618,10 +618,11 @@ export class WorldScene extends Phaser.Scene {
           armor: eq.armor?.enhance ?? 0, // 허리띠 강화는 몸통을 빛나게 하지 않음 (유저)
           gloves: eq.gloves?.enhance ?? 0,
           boots: eq.boots?.enhance ?? 0,
+          pants: eq.pants?.enhance ?? 0,
         },
         eq.offhand?.enhance ?? 0,
-        // 장비 전부 +9 (무기·투구·갑옷·장갑·신발) → 발밑 붉은 기운
-        [eq.weapon, eq.helm, eq.armor, eq.gloves, eq.boots].every((it) => (it?.enhance ?? 0) >= 9),
+        // 장비 전부 +9 (무기·투구·갑옷·바지·장갑·신발) → 발밑 붉은 기운
+        [eq.weapon, eq.helm, eq.armor, eq.pants, eq.gloves, eq.boots].every((it) => (it?.enhance ?? 0) >= 9),
       );
     }
   }
@@ -661,6 +662,8 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private spendMana(amount: number): boolean {
+    // 세트 한 방: 스킬 마나 소모 감소
+    amount *= 1 - this.stats.manaCostCutPct / 100;
     if (this.player.mana >= amount) {
       this.player.mana -= amount;
       return true;
@@ -991,6 +994,9 @@ export class WorldScene extends Phaser.Scene {
   /** 이번 프레임에 남은 타격 효과 수 (여러 발이 한꺼번에 맞을 때 버벅임 방지) */
   private fxBudget = 24;
 
+  /** 세트 한 방(죽음 버티기) 다시 쓸 수 있는 시각 (ms) */
+  private cheatDeathReadyAt = 0;
+
   private dealDamage(m: Monster, amount: number, crushing: boolean, kind: FeelKind, kbDir: Vec2, stun = 0, element?: Element, light = false): void {
     // 공포의 외침: 달아나는 적은 피해를 더 받는다
     if (m.isFeared) {
@@ -1013,6 +1019,8 @@ export class WorldScene extends Phaser.Scene {
     // 흡수는 모아뒀다가 매 프레임 상한까지만 회복 (tickLeech)
     if (this.stats.lifeStealPct > 0) this.leechHp += (res.amount * this.stats.lifeStealPct) / 100;
     if (this.stats.manaStealPct > 0) this.leechMp += (res.amount * this.stats.manaStealPct) / 100;
+    // 세트 한 방: 강타가 터지면 최대 체력 % 회복 (흡수처럼 모아서 상한까지)
+    if (res.crushing && this.stats.healOnCrushPct > 0) this.leechHp += (this.player.maxHp * this.stats.healOnCrushPct) / 100;
     const { sx, sy } = m.screenPos();
     const top = sy - m.bodyHeight() * 0.7;
     this.effects.damageNumber(sx, top - 10, res.amount, res.crushing ? 'crushing' : kind === 'heavy' ? 'heavy' : 'normal');
@@ -1954,6 +1962,14 @@ export class WorldScene extends Phaser.Scene {
     }
     // 냉기 피해는 잠깐 느리게 (4장 특색)
     if (element === 'cold' && dmg > 0) this.chillPlayer(25, 1.2);
+    // 세트 한 방: 죽을 피해를 한 번 버팀 (체력 1 남김, 재사용 대기)
+    if (this.stats.cheatDeath && dmg >= p.hp && this.time.now >= this.cheatDeathReadyAt) {
+      dmg = Math.max(0, p.hp - 1);
+      this.cheatDeathReadyAt = this.time.now + CHEAT_DEATH.cooldownSec * 1000;
+      this.toast('망자의 수의가 죽음을 막았다', '#c8c0e0');
+      const { sx, sy } = p.screenPos();
+      this.effects.shockwave(sx, sy - 10, 1.2, 0xb0a8d8, 0.35);
+    }
     const died = p.takeDamage(dmg);
     if (showNumber) {
       const { sx, sy } = p.screenPos();

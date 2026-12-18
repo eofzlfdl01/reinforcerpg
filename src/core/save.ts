@@ -60,6 +60,12 @@ function cleanItem(it: Item | null): Item | null {
   // 양손 여부는 지금 기본 아이템을 따름 (활·지팡이가 양손 → 한손으로 바뀜)
   const base = ITEM_BASES.find((b) => b.id === it.baseId);
   if (base && base.slot === 'weapon') it.twoHanded = base.twoHanded;
+  // 장비 개편: 기본 옵션(부위별)은 언제나 지금 기본 아이템 것 / 허리띠는 장신구 (방어력·요구 활력 없음)
+  if (base) it.implicit = base.implicit ? { ...base.implicit } : undefined;
+  if (it.slot === 'belt') {
+    delete it.defense;
+    delete it.reqVit;
+  }
   return it;
 }
 

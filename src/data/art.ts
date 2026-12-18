@@ -135,6 +135,8 @@ export function heroLookOf(baseId: string | null | undefined): number {
 export function heroHelmOf(baseId: string | null | undefined): number {
   return baseId ? heroLookOf(baseId) : 0;
 }
+/** 부위 지도에서 발(신발) 높이: 발끝~머리 꼭대기의 이 비율 아래쪽 = 신발, 위 = 바지 */
+export const MASK_FEET_FRAC = 0.13;
 /** 보조 그림 텍스처 키 (단계 1~5, 0 = 없음 → null) */
 export function heroOffKey(cls: string, tier: number, portrait = false): string | null {
   const h = HERO_SHEETS[cls];

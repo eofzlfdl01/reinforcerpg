@@ -3,7 +3,7 @@
 import { AFFIX_TIERS } from '../data/affixes';
 import { ENHANCE_ARMOR_PEN } from '../data/enhance';
 import { GRADES, SLOT_NAMES, UNIQUE_QUALITY } from '../data/items';
-import { setById } from '../data/sets';
+import { setById, SET_TIERS, setTierFor } from '../data/sets';
 import type { StatKey } from '../data/affixes';
 import { affixDef } from '../core/items';
 import type { Character } from '../core/character';
@@ -91,6 +91,8 @@ export function tooltip(item: Item, c: Character, s: DerivedStats, title = ''): 
     const soft = softDefenseMul(item, s.vit);
     lines.push(`<div class="big">방어력 ${Math.round(item.defense * armorEnhanceMul(item.enhance) * soft)}${item.enhance ? ` <span class="dim">(기본 ${item.defense})</span>` : ''}${soft < 1 ? ` <span class="bad">(활력 부족 -${Math.round((1 - soft) * 100)}%)</span>` : ''}</div>`);
   }
+  // 기본 옵션 (부위마다 정해진 것: 투구 = 모든 저항, 반지 = 모든 저항, 목걸이 = 체력·마나 회복 등). 지팡이 마법공격력은 위 '마법 공격력' 줄과 같은 뜻이라 뺌
+  if (item.implicit && item.implicit.stat !== 'magFlat') lines.push(`<div style="color:#9fc4e6">기본 · ${esc(item.implicit.text)}</div>`);
   const eb = enhanceBonus(item);
   if (eb) lines.push(`<div class="${eb.full ? 'enh-full' : 'enh-taste'}">${eb.full ? '★ 강화 완성' : '◆ 강화 +8'}: ${eb.text}</div>`);
   const req: string[] = [`<span class="${c.level < item.reqLevel ? 'bad' : 'dim'}">요구 레벨 ${item.reqLevel}</span>`];
@@ -111,8 +113,10 @@ export function tooltip(item: Item, c: Character, s: DerivedStats, title = ''): 
       const has = worn.some((e) => e!.name === p.name);
       lines.push(`<div class="small ${has ? 'set-on' : 'dim'}">· ${esc(p.name)}</div>`);
     }
-    for (const need of [2, 4] as const) {
-      lines.push(`<div class="small ${n >= need ? 'set-on' : 'dim'}">(${need}세트) ${set.bonuses[need].map((b) => b.text).join(', ')}</div>`);
+    for (const need of SET_TIERS) {
+      const on = setTierFor(n) === need;
+      const txt = set.bonuses[need].map((b) => (b.sig ? `<b>${b.text}</b>` : b.text)).join(', ');
+      lines.push(`<div class="small ${on ? 'set-on' : 'dim'}">(${need}세트${need === 5 ? ' · 3세트 효과 2배' : ''}) ${txt}</div>`);
     }
   }
   return `<div class="tt">${lines.join('')}</div>`;

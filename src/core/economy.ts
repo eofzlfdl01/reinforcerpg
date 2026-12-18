@@ -57,7 +57,7 @@ export function generateShopStock(kind: 'weapon' | 'armor', charLevel: number, r
     const grade = weightedPick(rng, SHOP.gradeWeights as Record<ItemGrade, number>);
     const slot = kind === 'weapon'
       ? (i % 4 === 3 ? 'offhand' : 'weapon')
-      : (['helm', 'armor', 'gloves', 'belt', 'boots', 'amulet', 'ring'] as const)[i % 7];
+      : (['helm', 'armor', 'pants', 'gloves', 'boots', 'amulet', 'ring', 'belt'] as const)[i % 8];
     out.push(generateItem(lv, grade, rng, slot));
   }
   return out;

@@ -75,7 +75,7 @@ export const ENHANCE_BONUS: Partial<Record<EquipSlot, { stat: StatKey; at8: numb
   helm: { stat: 'allRes', at8: 4, at9: 12, text: '모든 저항 +{v}%' },
   gloves: { stat: 'atkSpd', at8: 2, at9: 6, text: '공격 속도 +{v}%' },
   boots: { stat: 'moveSpd', at8: 2, at9: 6, text: '이동 속도 +{v}%' },
-  belt: { stat: 'hpPct', at8: 2, at9: 5, text: '최대 체력 +{v}%' },
+  pants: { stat: 'defPct', at8: 4, at9: 10, text: '방어력 +{v}%' },
   offhand: { stat: 'dmgReduce', at8: 2, at9: 5, text: '받는 피해 -{v}%' },
 };
 /**

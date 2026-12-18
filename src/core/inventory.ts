@@ -6,7 +6,7 @@ import type { Character } from './character';
 import type { Item } from './items';
 
 const GRADE_RANK: Record<ItemGrade, number> = { set: 4, unique: 3, rare: 2, normal: 1 };
-const SLOT_ORDER: EquipSlot[] = ['weapon', 'offhand', 'helm', 'armor', 'gloves', 'belt', 'boots', 'amulet', 'ring'];
+const SLOT_ORDER: EquipSlot[] = ['weapon', 'offhand', 'helm', 'armor', 'pants', 'gloves', 'boots', 'belt', 'amulet', 'ring'];
 
 /** 정렬: 등급 높은 순 → 부위 순 → 아이템 레벨 높은 순. 빈칸은 뒤로 */
 export function sortInventory(c: Character): void {

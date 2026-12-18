@@ -18,6 +18,8 @@ import { depthOf, isoX, isoY, screenDirToWorld, worldDirToScreen } from '../rend
 import { LAYER } from '../render/layers';
 import { TEX } from '../render/textures';
 import { PlayerBody, type ArmorPart } from '../render/playerParts';
+/** 사람 모델 강화 빛 부위 (예전 코드 그림 부위 + 바지) */
+type GlowPart = ArmorPart | 'pants';
 import type { ArmorLook } from '../data/armorLooks';
 import type { ClassId } from '../data/classes';
 
@@ -154,7 +156,7 @@ export class Player {
         this.partGlow.helm = scene.add.sprite(0, 0, `hero_${cls}_helm1`, 'idle_f_0').setOrigin(0.5, oy).setScale(0.5).setVisible(false).setBlendMode(Phaser.BlendModes.ADD);
       }
       if (hs.mask) {
-        for (const p of ['armor', 'gloves', 'boots'] as const) {
+        for (const p of ['armor', 'gloves', 'pants', 'boots'] as const) {
           this.partGlow[p] = scene.add.sprite(0, 0, '__WHITE').setOrigin(0.5, oy).setScale(0.5).setVisible(false).setBlendMode(Phaser.BlendModes.ADD);
         }
       }
@@ -235,10 +237,10 @@ export class Player {
   private heroHelmLook = 0;
   private heroLook = 1;
   /** 사람 모델: 부위별 강화 빛 그림과 빛 모양 (색·간격·엇갈림) */
-  private partGlow: Partial<Record<ArmorPart, Phaser.GameObjects.Sprite>> = {};
-  private partStyle: Partial<Record<ArmorPart, { color: number; every: number; phase: number; alpha: number } | null>> = {};
+  private partGlow: Partial<Record<GlowPart, Phaser.GameObjects.Sprite>> = {};
+  private partStyle: Partial<Record<GlowPart, { color: number; every: number; phase: number; alpha: number } | null>> = {};
   /** 부위별 빛 띠 모양 가림막 */
-  private partBand: Partial<Record<ArmorPart, Phaser.GameObjects.Graphics>> = {};
+  private partBand: Partial<Record<GlowPart, Phaser.GameObjects.Graphics>> = {};
 
   /** 사람 모델: 갑옷 모습 (1~3) + 투구 모습 (0 = 없음) */
   setHeroArmor(look: number, helm: number): void {
@@ -251,8 +253,9 @@ export class Player {
       if (scene.textures.exists(k) && this.hero.texture.key !== k) this.hero.setTexture(k, this.hero.frame.name);
       // 부위 지도 → 갑옷·장갑·신발 빛 그림 (이 모습 것으로)
       if (S.mask && ensureMaskChannels(scene, this.cls, this.heroLook)) {
-        const ch = { armor: 'r', gloves: 'g', boots: 'b' } as const;
-        for (const p of ['armor', 'gloves', 'boots'] as const) this.partGlow[p]?.setTexture(`hero_${this.cls}_mask${this.heroLook}_${ch[p]}`, this.hero.frame.name);
+        // 부위 지도: 빨강 = 갑옷, 초록 = 장갑, 파랑 = 다리 → 다리(바지)·발(신발)로 나눔 (heroLoad)
+        const ch = { armor: 'r', gloves: 'g', pants: 'b', boots: 'f' } as const;
+        for (const p of ['armor', 'gloves', 'pants', 'boots'] as const) this.partGlow[p]?.setTexture(`hero_${this.cls}_mask${this.heroLook}_${ch[p]}`, this.hero.frame.name);
       }
     }
     this.heroHelmLook = this.heroHelm ? Math.min(S.looks ?? 1, Math.max(0, helm)) : 0;
@@ -279,7 +282,7 @@ export class Player {
   /**
    * 강화 빛 효과 (설계서 10장): 무기는 실루엣 외곽선 발광, 방어구는 표면에 빛이 스쳐 지나감
    */
-  setEnhanceVisuals(weaponEnh: number, parts: Record<ArmorPart, number>, shieldEnh: number, allNine = false): void {
+  setEnhanceVisuals(weaponEnh: number, parts: Record<ArmorPart, number> & { pants?: number }, shieldEnh: number, allNine = false): void {
     this.weaponEnh = weaponEnh;
     this.setNineFx(weaponEnh >= 9, allNine);
     // 사람 모델이면 무기 층에 빛을 입힌다
@@ -287,8 +290,8 @@ export class Player {
     // 방어구: 부위마다 따로, 강화 단계별 색으로 빛이 스친다
     this.body.setEnhance(parts);
     // 사람 모델: 부위마다 강화 단계 색으로 주기적으로 번쩍 (부위마다 시작을 엇갈리게 — 예전 코드 그림과 같은 간격·색)
-    const phases: Record<ArmorPart, number> = { helm: 0, armor: 0.37, gloves: 0.71, boots: 0.19 };
-    for (const p of Object.keys(phases) as ArmorPart[]) {
+    const phases: Record<GlowPart, number> = { helm: 0, armor: 0.37, gloves: 0.71, boots: 0.19, pants: 0.55 };
+    for (const p of Object.keys(phases) as GlowPart[]) {
       const st = ENHANCE_GLOW.find((t) => (parts[p] ?? 0) >= t.from && (parts[p] ?? 0) <= t.to);
       const white = !!st && st.weapon.color === 0xdde8ff && (parts[p] ?? 0) < 9;
       const color = (parts[p] ?? 0) >= 9 ? ENHANCE_GLOW_MAX_COLOR : white ? ARMOR_SHINE.whiteColor : st ? st.weapon.color : 0;
@@ -855,7 +858,7 @@ export class Player {
     }
     // 부위별 강화 빛 (예전 코드 그림처럼): 간격마다 0.45초 동안 비스듬한 빛 띠가 그 부위를 왼쪽 위 → 오른쪽 아래로 스쳐 지나감.
     // 부위 전체를 물들이면 몸이 색 덩어리처럼 보여서 (유저: 분홍 바지) 띠 모양 가림막으로 빛을 띠 안에만
-    for (const p of Object.keys(this.partGlow) as ArmorPart[]) {
+    for (const p of Object.keys(this.partGlow) as GlowPart[]) {
       const gs = this.partGlow[p]!;
       const st = this.partStyle[p];
       const on = !!st && this.state !== 'dead' && (p !== 'helm' || this.heroHelmLook > 0) && gs.texture.key !== '__WHITE';

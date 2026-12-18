@@ -9,13 +9,13 @@ export type ItemGrade = 'normal' | 'rare' | 'unique' | 'set';
 /**
  * 착용 요구 스탯 (유저 결정)
  * - 무기는 종류별 스탯이 "꼭" 있어야 낀다: 도끼·검·철퇴·대도끼·대형 망치 = 힘, 활·화살통 = 민첩, 지팡이·오브 = 지능
- * - 방어구(투구·갑옷·장갑·신발·허리띠·방패)는 활력. 모자라도 낄 수 있지만 모자란 만큼 방어력이 줄고, 갑옷은 이동속도도 조금 준다
+ * - 방어구(투구·갑옷·바지·장갑·신발·방패)는 활력. 허리띠는 장신구라 요구치 없음. 모자라도 낄 수 있지만 모자란 만큼 방어력이 줄고, 갑옷은 이동속도도 조금 준다
  * - 레벨 요구치는 언제나 필수
  */
 export const REQUIREMENTS = {
   /** 방어구 단계별 요구 활력 (부위 배율을 곱함) */
   armorVitByTier: [0, 10, 25, 45, 70, 95],
-  armorSlotMul: { armor: 1, helm: 0.8, gloves: 0.7, boots: 0.7, belt: 0.6, offhand: 0.9 } as Partial<Record<EquipSlot, number>>,
+  armorSlotMul: { armor: 1, helm: 0.8, pants: 0.8, gloves: 0.7, boots: 0.7, offhand: 0.9 } as Partial<Record<EquipSlot, number>>,
   /** 지팡이·오브(지능), 화살통(민첩) 단계별 요구치 */
   casterByTier: [0, 8, 20, 34, 50, 66],
   /** 방어구 요구 활력은 아이템마다 무작위: 기본값 × (low~high). 요구치가 높게 나오면 방어력도 높다 (low → ×defLow, high → ×defHigh) */
@@ -46,13 +46,18 @@ export const GRADES: Record<ItemGrade, { name: string; color: string; colorNum: 
   set: { name: '세트', color: '#3fd16a', colorNum: 0x3fd16a },
 };
 
-/** 등급별 추가 옵션 수 */
+/**
+ * 등급별 추가 옵션 수 (유저 결정, 장비 개편): 노말 0 · 레어 3 · 유니크 3 + 스킬 옵션 1 · 세트 2(고정) + 세트 효과.
+ * 옵션 수가 줄어든 만큼 옵션 하나하나의 수치는 1.5배 (data/affixes AFFIX_VALUE_MUL)
+ */
 export const GRADE_RULES: Record<ItemGrade, { options: { min: number; max: number } }> = {
-  normal: { options: { min: 0, max: 1 } },
-  rare: { options: { min: 2, max: 4 } },
-  unique: { options: { min: 5, max: 6 } },
-  set: { options: { min: 3, max: 4 } },
+  normal: { options: { min: 0, max: 0 } },
+  rare: { options: { min: 3, max: 3 } },
+  unique: { options: { min: 4, max: 4 } },
+  set: { options: { min: 2, max: 2 } },
 };
+/** 광전사 양손 무기 보정 (유저: 보조 칸이 없어서 손해) → 레어 이상이면 옵션 +1개 (기본 옵션도 따로 붙음) */
+export const TWO_HAND_EXTRA_OPTIONS = 1;
 
 export const ENHANCE_STONE = {
   name: '강화석',
@@ -60,18 +65,21 @@ export const ENHANCE_STONE = {
   colorNum: 0x7fe8ff,
 };
 
-export type EquipSlot = 'weapon' | 'offhand' | 'helm' | 'armor' | 'gloves' | 'belt' | 'boots' | 'amulet' | 'ring';
+export type EquipSlot = 'weapon' | 'offhand' | 'helm' | 'armor' | 'pants' | 'gloves' | 'belt' | 'boots' | 'amulet' | 'ring';
 
 /** 캐릭터의 장비 칸 (반지는 2개) */
 export type EquipSlotKey = Exclude<EquipSlot, 'ring'> | 'ring1' | 'ring2';
 
-export const EQUIP_SLOT_KEYS: EquipSlotKey[] = ['weapon', 'offhand', 'helm', 'armor', 'gloves', 'belt', 'boots', 'amulet', 'ring1', 'ring2'];
+export const EQUIP_SLOT_KEYS: EquipSlotKey[] = ['weapon', 'offhand', 'helm', 'armor', 'pants', 'gloves', 'boots', 'belt', 'amulet', 'ring1', 'ring2'];
+/** 장신구 (요구치·방어력 없음, 강화 안 됨): 허리띠는 장비 개편으로 장신구가 됨 (유저 결정) */
+export const JEWEL_SLOTS: EquipSlot[] = ['amulet', 'ring', 'belt'];
 
 export const SLOT_NAMES: Record<EquipSlot, string> = {
   weapon: '무기',
   offhand: '보조',
   helm: '투구',
   armor: '갑옷',
+  pants: '바지',
   gloves: '장갑',
   belt: '허리띠',
   boots: '신발',
@@ -225,12 +233,18 @@ export const ITEM_BASES: ItemBase[] = [
   a('gloves3', '건틀릿', 'gloves', 21, 9, 30),
   a('gloves4', '전쟁 건틀릿', 'gloves', 31, 15, 50),
   a('gloves5', '악마의 손아귀', 'gloves', 41, 22, 70),
-  // 허리띠
-  a('belt1', '천 띠', 'belt', 1, 2, 0),
-  a('belt2', '가죽 허리띠', 'belt', 11, 4, 10),
-  a('belt3', '사슬 허리띠', 'belt', 21, 8, 25),
-  a('belt4', '전쟁 허리띠', 'belt', 31, 13, 45),
-  a('belt5', '악마의 허리띠', 'belt', 41, 19, 65),
+  // 바지 (장비 개편: 허리띠 자리 → 바지. 방어는 갑옷의 약 2/3)
+  a('pants1', '누빈 바지', 'pants', 1, 5, 0),
+  a('pants2', '사슬 각반', 'pants', 11, 12, 20),
+  a('pants3', '판금 각반', 'pants', 21, 21, 35),
+  a('pants4', '고딕 각반', 'pants', 31, 34, 55),
+  a('pants5', '지옥 각반', 'pants', 41, 49, 80),
+  // 허리띠 (장신구: 방어력·요구치 없음, 기본 옵션 = 물약 회복량)
+  { id: 'belt1', name: '천 띠', slot: 'belt', levelReq: 1, strReq: 0 },
+  { id: 'belt2', name: '가죽 허리띠', slot: 'belt', levelReq: 11, strReq: 0 },
+  { id: 'belt3', name: '사슬 허리띠', slot: 'belt', levelReq: 21, strReq: 0 },
+  { id: 'belt4', name: '전쟁 허리띠', slot: 'belt', levelReq: 31, strReq: 0 },
+  { id: 'belt5', name: '악마의 허리띠', slot: 'belt', levelReq: 41, strReq: 0 },
   // 신발
   a('boots1', '가죽 장화', 'boots', 1, 2, 0),
   a('boots2', '사슬 장화', 'boots', 11, 5, 15),
@@ -241,18 +255,42 @@ export const ITEM_BASES: ItemBase[] = [
   // 예전 저장 호환용 (새로 드랍되지 않음)
   { id: 'amulet', name: '목걸이', slot: 'amulet', levelReq: 999, strReq: 0 },
   { id: 'ring', name: '반지', slot: 'ring', levelReq: 999, strReq: 0 },
-  // 장신구 5단계 (유저 결정): 목걸이는 모든 저항, 반지는 마나 회복이 기본으로 붙는다
-  { id: 'amulet1', name: '구리 목걸이', slot: 'amulet', levelReq: 1, strReq: 0, implicit: { stat: 'allRes', value: 4, text: '모든 저항 +4%' } },
-  { id: 'amulet2', name: '은 목걸이', slot: 'amulet', levelReq: 10, strReq: 0, implicit: { stat: 'allRes', value: 8, text: '모든 저항 +8%' } },
-  { id: 'amulet3', name: '금 목걸이', slot: 'amulet', levelReq: 20, strReq: 0, implicit: { stat: 'allRes', value: 12, text: '모든 저항 +12%' } },
-  { id: 'amulet4', name: '미스릴 목걸이', slot: 'amulet', levelReq: 32, strReq: 0, implicit: { stat: 'allRes', value: 16, text: '모든 저항 +16%' } },
-  { id: 'amulet5', name: '악마의 목걸이', slot: 'amulet', levelReq: 44, strReq: 0, implicit: { stat: 'allRes', value: 20, text: '모든 저항 +20%' } },
-  { id: 'ring1', name: '구리 반지', slot: 'ring', levelReq: 1, strReq: 0, implicit: { stat: 'mpRegen', value: 0.4, text: '마나 회복 +0.4/초' } },
-  { id: 'ring2', name: '은 반지', slot: 'ring', levelReq: 10, strReq: 0, implicit: { stat: 'mpRegen', value: 0.8, text: '마나 회복 +0.8/초' } },
-  { id: 'ring3', name: '금 반지', slot: 'ring', levelReq: 20, strReq: 0, implicit: { stat: 'mpRegen', value: 1.2, text: '마나 회복 +1.2/초' } },
-  { id: 'ring4', name: '미스릴 반지', slot: 'ring', levelReq: 32, strReq: 0, implicit: { stat: 'mpRegen', value: 1.7, text: '마나 회복 +1.7/초' } },
-  { id: 'ring5', name: '악마의 반지', slot: 'ring', levelReq: 44, strReq: 0, implicit: { stat: 'mpRegen', value: 2.3, text: '마나 회복 +2.3/초' } },
+  // 장신구 5단계: 기본 옵션은 아래 KIND_IMPLICITS (반지 = 모든 저항, 목걸이 = 체력·마나 회복)
+  { id: 'amulet1', name: '구리 목걸이', slot: 'amulet', levelReq: 1, strReq: 0 },
+  { id: 'amulet2', name: '은 목걸이', slot: 'amulet', levelReq: 10, strReq: 0 },
+  { id: 'amulet3', name: '금 목걸이', slot: 'amulet', levelReq: 20, strReq: 0 },
+  { id: 'amulet4', name: '미스릴 목걸이', slot: 'amulet', levelReq: 32, strReq: 0 },
+  { id: 'amulet5', name: '악마의 목걸이', slot: 'amulet', levelReq: 44, strReq: 0 },
+  { id: 'ring1', name: '구리 반지', slot: 'ring', levelReq: 1, strReq: 0 },
+  { id: 'ring2', name: '은 반지', slot: 'ring', levelReq: 10, strReq: 0 },
+  { id: 'ring3', name: '금 반지', slot: 'ring', levelReq: 20, strReq: 0 },
+  { id: 'ring4', name: '미스릴 반지', slot: 'ring', levelReq: 32, strReq: 0 },
+  { id: 'ring5', name: '악마의 반지', slot: 'ring', levelReq: 44, strReq: 0 },
 ];
+
+/**
+ * 부위별 기본 옵션 (유저 결정, 장비 개편). 방어는 모든 방어구에 남김 (강화가 방어력에 곱해지니까 — 방어가 0이면 강화해도 오르는 게 없음).
+ * 갑옷은 방어가 가장 커서 따로 없음. 값 = 단계 1~5. 광전사 양손 도끼는 보조 칸 몫으로 화살통과 같은 공격력 %.
+ */
+export const KIND_IMPLICITS: Record<string, { stat: StatKey; values: number[]; text: string }> = {
+  helm: { stat: 'allRes', values: [2, 4, 6, 8, 10], text: '모든 저항 +{v}%' },
+  pants: { stat: 'hpPct', values: [3, 4, 6, 8, 10], text: '최대 체력 +{v}%' },
+  gloves: { stat: 'atkSpd', values: [2, 3, 4, 5, 6], text: '공격 속도 +{v}%' },
+  boots: { stat: 'moveSpd', values: [2, 3, 4, 5, 6], text: '이동 속도 +{v}%' },
+  shield: { stat: 'dmgReduce', values: [2, 3, 4, 5, 6], text: '받는 피해 -{v}%' },
+  greataxe: { stat: 'atkPct', values: [6, 10, 15, 20, 26], text: '공격력 +{v}%' },
+  belt: { stat: 'potionBoost', values: [8, 12, 16, 20, 25], text: '물약 회복량 +{v}%' },
+  ring: { stat: 'allRes', values: [2, 4, 6, 8, 10], text: '모든 저항 +{v}%' },
+  amulet: { stat: 'regenBoth', values: [0.5, 1, 1.5, 2, 2.5], text: '체력·마나 회복 +{v}/초' },
+};
+for (const b of ITEM_BASES) {
+  const imp = KIND_IMPLICITS[baseKind(b.id)];
+  const tier = Number(/(\d)$/.exec(b.id)?.[1] ?? 0);
+  if (imp && tier) {
+    const v = imp.values[tier - 1];
+    b.implicit = { stat: imp.stat, value: v, text: imp.text.replace('{v}', String(v)) };
+  }
+}
 
 /** 무기 없이 맨손일 때 피해 */
 export const FIST_DAMAGE = { min: 1, max: 3 };
@@ -289,6 +327,7 @@ export const UNIQUE_NAMES: Record<EquipSlot, string[]> = {
   helm: ['광인의 왕관', '뿔 달린 악몽'],
   armor: ['잿빛 서약', '살갗의 갑주'],
   gloves: ['망자의 손아귀', '피 묻은 손'],
+  pants: ['시체를 꿰맨 각반', '고행자의 다리싸개'],
   belt: ['목매단 자의 밧줄', '내장 허리띠'],
   boots: ['무덤을 걷는 자', '재의 발자국'],
   amulet: ['검은 태양', '마녀의 눈'],

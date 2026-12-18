@@ -16,12 +16,12 @@ describe('세트 아이템', () => {
     expect(set.pieces.some((p) => p.name === it.name && p.slot === it.slot)).toBe(true);
   });
 
-  it('2세트를 입으면 세트 효과가 붙는다', () => {
+  it('3세트를 입으면 세트 효과가 붙는다', () => {
     const c = createCharacter('t');
     const rng = new SeededRng(10);
     const hunter = SETS.find((s) => s.id === 'hunter')!;
     let made = 0;
-    for (let i = 0; i < 500 && made < 2; i++) {
+    for (let i = 0; i < 900 && made < 3; i++) {
       const it = generateItem(1, 'set', rng, hunter.pieces[made].slot);
       if (it.setId !== 'hunter') continue;
       it.reqLevel = 1;
@@ -29,9 +29,9 @@ describe('세트 아이템', () => {
       equipFromInventory(c, c.inventory.indexOf(it));
       made++;
     }
-    expect(made).toBe(2);
+    expect(made).toBe(3);
     const s = deriveStats(c);
-    expect(s.atkSpdPct).toBeGreaterThanOrEqual(10);
+    expect(s.atkSpdPct).toBeGreaterThanOrEqual(12);
   });
 });
 
