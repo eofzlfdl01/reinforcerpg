@@ -151,8 +151,9 @@ export const AFFIXES: AffixDef[] = [
   A('hpRegen', 'hpRegen', 'common', '초당 체력 회복 +{v}', 0.4, 1.0, 0.05, 1),
   // 반지 마나 회복이 두 종류라 너무 자주 붙음 → 장신구 쪽(jMpRegen) 하나로 합침 (유저 결정). 예전 아이템 것은 그대로 효과
   { ...A('mpRegen', 'mpRegen', 'common', '초당 마나 회복 +{v}', 0.3, 0.7, 0.03, 1), slots: ['ring'], legacy: true },
-  A('moveSpd', 'moveSpd', 'common', '이동 속도 +{v}%', 3, 7, 0.05, 0, 6),
-  A('atkSpd', 'atkSpd', 'common', '공격 속도 +{v}%', 4, 9, 0.08, 0, 7),
+  // 속도 %도 모든 부위에 쌓이면 너무 빨라짐 → 부위 제한 (유저 결정)
+  { ...A('moveSpd', 'moveSpd', 'common', '이동 속도 +{v}%', 3, 7, 0.05, 0, 6), slots: ['boots', 'pants', 'amulet'] },
+  { ...A('atkSpd', 'atkSpd', 'common', '공격 속도 +{v}%', 4, 9, 0.08, 0, 7), slots: ['weapon', 'gloves', 'ring', 'amulet'] },
   A('resFire', 'resFire', 'common', '화염 저항 +{v}%', 5, 12, 0.25, 0, 5),
   A('resCold', 'resCold', 'common', '냉기 저항 +{v}%', 5, 12, 0.25, 0, 5),
   A('resLight', 'resLight', 'common', '번개 저항 +{v}%', 5, 12, 0.25, 0, 5),
