@@ -61,6 +61,8 @@ export const UI_ART = {
   orbFrameDiv: 2.9, orbFillDiv: 2.04, orbFillMargin: 3 / 300, ringDiv: 2.72, slotFrame: 1.675,
   /** 9조각 그림 모서리 (그림 픽셀): 창 테두리 256px 중 44 (Blender), 아래 띠 1400×263 양 끝 200 (AI) */
   panelSlice: 44, btnSlice: 28, barCap: 200, barH: 263,
+  /** 아래 HUD 살짝 누르기 (유저: 어두운 화면에서 구슬·뼈 테두리가 튐) — 구슬 액체 / 뼈 테두리·띠·칸에 곱하는 색 */
+  orbTint: 0xd2cccc, boneTint: 0xbdb3a6,
 };
 /**
  * 플레이어 캐릭터 그림 (유저 결정: 캐릭터도 사람 모델로, 무기를 손에 쥔 채 움직이게). 만들기: tools/blender/hero.py

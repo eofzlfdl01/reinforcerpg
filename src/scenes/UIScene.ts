@@ -819,10 +819,10 @@ export class UIScene extends Phaser.Scene {
     const has = (k: string) => this.textures.exists(k);
     if (has('ui_orb_frame') && has('ui_orb_hp') && has('ui_orb_mp')) {
       this.orbImgs = {
-        hpFill: this.add.image(0, 0, 'ui_orb_hp').setDepth(0.5),
-        mpFill: this.add.image(0, 0, 'ui_orb_mp').setDepth(0.5),
-        hpFrame: this.add.image(0, 0, 'ui_orb_frame').setDepth(0.8),
-        mpFrame: this.add.image(0, 0, 'ui_orb_frame').setDepth(0.8),
+        hpFill: this.add.image(0, 0, 'ui_orb_hp').setDepth(0.5).setTint(UI_ART.orbTint),
+        mpFill: this.add.image(0, 0, 'ui_orb_mp').setDepth(0.5).setTint(UI_ART.orbTint),
+        hpFrame: this.add.image(0, 0, 'ui_orb_frame').setDepth(0.8).setTint(UI_ART.boneTint),
+        mpFrame: this.add.image(0, 0, 'ui_orb_frame').setDepth(0.8).setTint(UI_ART.boneTint),
       };
     }
     const tabs: { tab: 'bag' | 'stats' | 'skills'; icon: string; name: string }[] = [
@@ -851,8 +851,8 @@ export class UIScene extends Phaser.Scene {
       }
     }
     // 아래 띠: HP 구슬 · 벨트 · MP 구슬을 한 덩어리로 (양 끝 조각은 늘리지 않음)
-    if (has('ui_bar')) this.barImg = this.add.nineslice(0, 0, 'ui_bar', undefined, 1400, UI_ART.barH, UI_ART.barCap, UI_ART.barCap, 0, 0).setDepth(-2);
-    if (has('ui_slot')) for (let i = 0; i < this.belt.length; i++) this.slotImgs.push(this.add.image(0, 0, 'ui_slot').setDepth(0.9));
+    if (has('ui_bar')) this.barImg = this.add.nineslice(0, 0, 'ui_bar', undefined, 1400, UI_ART.barH, UI_ART.barCap, UI_ART.barCap, 0, 0).setDepth(-2).setTint(UI_ART.boneTint);
+    if (has('ui_slot')) for (let i = 0; i < this.belt.length; i++) this.slotImgs.push(this.add.image(0, 0, 'ui_slot').setDepth(0.9).setTint(UI_ART.boneTint));
   }
 
   private layoutUiArt(): void {
