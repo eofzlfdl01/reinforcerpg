@@ -1,6 +1,7 @@
 // 메뉴·상점 화면 공통 조각: 아이템 아이콘 칸, 툴팁, 비교, 팝업.
 
 import { AFFIX_TIERS } from '../data/affixes';
+import { CLASSES } from '../data/classes';
 import { ENHANCE_ARMOR_PEN } from '../data/enhance';
 import { GRADES, SLOT_NAMES, UNIQUE_QUALITY } from '../data/items';
 import { setById, SET_TIERS, setTierFor } from '../data/sets';
@@ -88,8 +89,15 @@ export function tooltip(item: Item, c: Character, s: DerivedStats, title = ''): 
     if (pen) lines.push(`<div class="up">몹 방어 ${pen}% 무시</div>`);
   }
   if (item.defense) {
+    // 큰 숫자 = 아이템 자체 방어력 (누가 봐도 같음 → 거래할 때 이 숫자). 아래 작은 줄 = 내 캐릭터가 입으면 (직업 방어구 효율·활력 부족)
+    const own = Math.round(item.defense * armorEnhanceMul(item.enhance));
+    lines.push(`<div class="big">방어력 ${own}${item.enhance ? ` <span class="dim">(기본 ${item.defense})</span>` : ''}</div>`);
     const soft = softDefenseMul(item, s.vit);
-    lines.push(`<div class="big">방어력 ${Math.round(item.defense * armorEnhanceMul(item.enhance) * soft)}${item.enhance ? ` <span class="dim">(기본 ${item.defense})</span>` : ''}${soft < 1 ? ` <span class="bad">(활력 부족 -${Math.round((1 - soft) * 100)}%)</span>` : ''}</div>`);
+    const eff = CLASSES[c.className].armorEff;
+    if (soft < 1 || eff !== 1) {
+      const why = [eff !== 1 ? `${CLASSES[c.className].name} 효율 ${Math.round(eff * 100)}%` : '', soft < 1 ? `<span class="bad">활력 부족 -${Math.round((1 - soft) * 100)}%</span>` : ''].filter(Boolean).join(', ');
+      lines.push(`<div class="small dim">내 캐릭터가 입으면 → <b style="color:${eff * soft >= 1 ? '#8fd08f' : '#e0a070'}">${Math.round(own * eff * soft)}</b> (${why})</div>`);
+    }
   }
   // 기본 옵션 (부위마다 정해진 것: 투구 = 모든 저항, 반지 = 모든 저항, 목걸이 = 체력·마나 회복 등). 지팡이 마법공격력은 위 '마법 공격력' 줄과 같은 뜻이라 뺌
   if (item.implicit && item.implicit.stat !== 'magFlat') lines.push(`<div style="color:#9fc4e6">기본 · ${esc(item.implicit.text)}</div>`);
