@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { Game } from '../game/state';
+import { LEARNABLE_SKILLS } from '../data/skills';
 import { generateAllTextures } from '../render/textures';
 import { setHeroPortrait, setHeroPortraitPart } from '../render/icons';
 import { ensureMaskChannels, queueHeroAtlases } from '../render/heroLoad';
@@ -21,6 +22,8 @@ export class BootScene extends Phaser.Scene {
     for (const k of BLENDER_PROPS) this.load.image(BLENDER_PREFIX + k, base + 'props/' + k + '.png' + V);
     for (const k of BLENDER_MOBS) this.load.image(BLENDER_PREFIX + k, base + 'mobs/' + k + '.png' + V);
     for (const k of BLENDER_UI) this.load.image(k, base + 'ui/' + k + '.png' + V);
+    // 스킬 아이콘: AI 그림 (유저 14~19번). 같은 이름이면 UIScene 이 코드 그림을 만들지 않음
+    for (const id of LEARNABLE_SKILLS) this.load.image(`skillicon_${id}`, base + 'skills/' + id + '.png' + V);
     for (const k of BLENDER_NPCS) this.load.image(BLENDER_PREFIX + k, base + 'npcs/' + k + '.png' + V);
     // 플레이어 사람 모델: 정면 초상화(선택창·상태창)만 모든 직업 — 필드 그림은 필드에 들어갈 때 그 직업 것만 (폰 메모리)
     for (const cls of Object.keys(HERO_SHEETS)) queueHeroAtlases(this, cls, true);

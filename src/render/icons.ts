@@ -1480,7 +1480,8 @@ export function skillIcon(id: LearnableSkillId): HTMLCanvasElement {
 }
 
 export function skillIconUrl(id: LearnableSkillId): string {
-  return url(`skill_${id}`, skillIcon(id));
+  // AI 그림 스킬 아이콘 (유저 14~19번, public/art/skills). 코드 그림(skillIcon)은 예비
+  return `${import.meta.env.BASE_URL}art/skills/${id}.png?v=${__ASSET_V__}`;
 }
 
 // ───────── 기타 ─────────
