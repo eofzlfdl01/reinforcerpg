@@ -17,8 +17,9 @@ export const MENU_CSS = `
   padding: max(6px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
   box-sizing: border-box; touch-action: manipulation; user-select: none; -webkit-user-select: none;
   --cell: min(78px, 16.5vh);
-  --node: min(56px, 11.5vh);
-  --rowh: calc(var(--node) + min(14px, 3vh));
+  /* 스킬 창 아이콘 (유저: 더 크게 — 트리는 위아래로 스크롤되니 화면 높이에 덜 묶이게) */
+  --node: min(80px, 17vh);
+  --rowh: calc(var(--node) + min(22px, 4.5vh));
   --panel: #15110f;
   --line: #3a2c22;
   --gold: #e3bd78;
@@ -206,24 +207,24 @@ export const MENU_CSS = `
 /* 스킬 테크트리 */
 .overlay .skills { display: grid; grid-template-columns: auto 1fr; gap: 16px; height: 100%; }
 .overlay .techtree { overflow-y: auto; }
-.overlay .trees { display: flex; gap: 12px; }
-.overlay .tree { display: flex; flex-direction: column; align-items: center; min-width: calc(var(--node) + 28px); }
-.overlay .treegrid { position: relative; display: grid; grid-template-rows: repeat(6, var(--node)); row-gap: min(14px, 3vh); justify-items: center; }
+.overlay .trees { display: flex; gap: 8px; }
+.overlay .tree { display: flex; flex-direction: column; align-items: center; min-width: calc(var(--node) + 26px); }
+.overlay .treegrid { position: relative; display: grid; grid-template-rows: repeat(6, var(--node)); row-gap: min(22px, 4.5vh); justify-items: center; }
 .overlay .rowlabels .treegrid { justify-items: end; }
-.overlay .rowlabel { align-self: center; color: #5a4a3a; font-size: 13px; }
+.overlay .rowlabel { align-self: center; color: #5a4a3a; font-size: 13px; white-space: nowrap; }
 .overlay .rowlabel.reached { color: #d8bf90; }
 .overlay .node { position: relative; width: var(--node); height: var(--node); margin: 0; padding: 0; border-radius: 50%; border: 2px solid #4a3424; background: #0e0a08; overflow: visible; z-index: 1; min-height: 0; }
-.overlay .node img { width: 100%; height: 100%; border-radius: 50%; display: block; filter: grayscale(0.85) brightness(0.55); }
+.overlay .node img { width: 100%; height: 100%; border-radius: 50%; display: block; filter: grayscale(0.8) brightness(0.72); }
 .overlay .node.learned img, .overlay .node.can img { filter: none; }
 .overlay .node.learned { border-color: #c89a5a; }
 .overlay .node.can { border-color: #ffd070; box-shadow: 0 0 8px #ffb040; animation: canpulse 1.4s ease-in-out infinite; }
 @keyframes canpulse { 50% { box-shadow: 0 0 16px #ffc860; } }
-.overlay .node.locked { opacity: 0.5; }
+.overlay .node.locked { opacity: 0.6; }
 .overlay .node.sel { outline: 3px solid #fff; outline-offset: 2px; }
-.overlay .node .lv { position: absolute; right: -6px; bottom: -6px; min-width: 22px; padding: 0 4px; border-radius: 11px; background: #1a0e08; border: 1px solid #c89a5a; color: #fff0d0; font-size: 13px; line-height: 20px; }
+.overlay .node .lv { position: absolute; right: -11px; bottom: -9px; min-width: 22px; padding: 0 4px; border-radius: 11px; background: #1a0e08; border: 1px solid #c89a5a; color: #fff0d0; font-size: 13px; line-height: 20px; }
 .overlay .node .lv:empty { display: none; }
-.overlay .node .slotno { position: absolute; left: -6px; top: -6px; width: 20px; height: 20px; border-radius: 50%; background: #c89a5a; color: #1a0a00; font-size: 12px; line-height: 20px; }
-.overlay .node .pluscorner { position: absolute; right: -6px; top: -6px; width: 22px; height: 22px; border-radius: 50%; background: #ffc060; color: #1a0a00; font-weight: bold; line-height: 22px; font-size: 16px; }
+.overlay .node .slotno { position: absolute; left: -11px; top: -9px; width: 20px; height: 20px; border-radius: 50%; background: #c89a5a; color: #1a0a00; font-size: 12px; line-height: 20px; }
+.overlay .node .pluscorner { position: absolute; right: -11px; top: -9px; width: 22px; height: 22px; border-radius: 50%; background: #ffc060; color: #1a0a00; font-weight: bold; line-height: 22px; font-size: 16px; }
 .overlay .link { position: absolute; left: 50%; width: 4px; margin-left: -2px; background: #3a2a20; z-index: 0; }
 .overlay .link.on { background: #c89a5a; box-shadow: 0 0 4px #c89a5a; }
 .overlay .slotbtn img { width: 22px; height: 22px; vertical-align: middle; margin-left: 4px; border-radius: 50%; }
