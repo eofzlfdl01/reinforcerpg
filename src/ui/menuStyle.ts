@@ -259,6 +259,12 @@ export const MENU_CSS = `
 .overlay .wp { font-size: 17px; padding: 12px; text-align: left; }
 
 /* 대장간 연출 */
+/* 강화 화면 두 칸: 왼쪽 아이템·수치 | 오른쪽 확률·비용·버튼·결과 */
+.overlay .forge2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.overlay .forge2 .fr .result { margin: 6px 0 0; padding: 8px; font-size: 15px; }
+.overlay .forge2 .fr .btns { margin-top: 6px; }
+.overlay .forge2 .kv > span:first-child, .overlay .forge2 .chk { white-space: nowrap; }
+.overlay .forge2 .kv > span:last-child { text-align: right; }
 .overlay .forge { position: relative; width: 104px; height: 104px; margin: 4px auto; border-radius: 10px; background: radial-gradient(#3a1a0a, #0e0806); overflow: hidden; }
 .overlay .bigicon { width: 100%; height: 100%; }
 .overlay .bigenh { position: absolute; right: 6px; bottom: 2px; font-size: 22px; color: #fff; text-shadow: 0 0 4px #000; }

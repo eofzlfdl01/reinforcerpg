@@ -752,7 +752,10 @@ export class UIScene extends Phaser.Scene {
         b.label.setText('+').setPosition(b.x, b.y).setFontSize(22).setColor('#5a4a3a');
         b.sub.setText('');
       } else {
-        b.icon?.setTexture(`skillicon_${id}`).setDisplaySize(b.r * 1.75, b.r * 1.75).setVisible(true).setAlpha(noMana || w.isTown ? 0.4 : pressed ? 1 : 0.92);
+        const off = noMana || w.isTown;
+        b.icon?.setTexture(`skillicon_${id}`).setDisplaySize(b.r * 1.75, b.r * 1.75).setVisible(true).setAlpha(off ? SKILL_BTN_OFF.alpha : pressed ? 1 : 0.92);
+        // 못 쓸 때는 살짝 흑백 + 어둡게 (유저: 너무 투명해서 무슨 스킬인지 안 보임)
+        if (b.icon) this.setIconGray(b.icon, off ? SKILL_BTN_OFF.gray : 0);
         b.label.setText('');
         b.sub.setText(v ? `${Math.round(v.mana)}` : '').setPosition(b.x, b.y + b.r - 8);
         // 켜둔 버프·오라는 금빛 테두리
@@ -815,6 +818,25 @@ export class UIScene extends Phaser.Scene {
   }
 
   /** Blender UI 그림 만들기 (있을 때만) */
+  /** 그림을 흑백으로 (0 = 원래 색, 1 = 완전 흑백 + 조금 어둡게). 같은 값이면 다시 만들지 않음 */
+  private grayFx = new Map<Phaser.GameObjects.Image, { fx: Phaser.FX.ColorMatrix; v: number }>();
+  private setIconGray(img: Phaser.GameObjects.Image, v: number): void {
+    if (!img.preFX) return;
+    let e = this.grayFx.get(img);
+    if (!e) {
+      if (v <= 0) return;
+      e = { fx: img.preFX.addColorMatrix(), v: -1 };
+      this.grayFx.set(img, e);
+    }
+    if (e.v === v) return;
+    e.v = v;
+    e.fx.reset();
+    if (v > 0) {
+      e.fx.grayscale(v);
+      e.fx.brightness(1 - 0.25 * v, true);
+    }
+  }
+
   private makeUiArt(txt: (size: number, color?: string) => Phaser.GameObjects.Text): void {
     const has = (k: string) => this.textures.exists(k);
     if (has('ui_orb_frame') && has('ui_orb_hp') && has('ui_orb_mp')) {
@@ -974,6 +996,9 @@ export class UIScene extends Phaser.Scene {
 }
 
 /** 아이콘을 긴 변이 size 가 되게 (비율 유지) */
+/** 못 쓰는 스킬 버튼: 투명도 / 흑백 정도 (0~1) */
+const SKILL_BTN_OFF = { alpha: 0.65, gray: 0.7 };
+
 function fitIcon(img: Phaser.GameObjects.Image, size: number): void {
   img.setScale(size / Math.max(img.width, img.height));
 }

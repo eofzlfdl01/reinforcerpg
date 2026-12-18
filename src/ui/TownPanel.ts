@@ -289,30 +289,35 @@ export class TownPanel {
     const item = this.itemAt(this.work);
     const body = !item
       ? '<div class="hint">오른쪽 가방·장비에서 아이템을 고르세요.<br><br><b>강화</b>: 강화석과 골드로 무기 피해·방어구 방어력을 올려요. 무기는 몹 방어도 무시해요 (+9 = 36%). 최대 +9. +4부터 실패하면 단계가 내려가고, +7부터는 부서질 수 있어요.</div>'
-      : this.enhanceView(item);
-    return `${body}${this.lastResult}`;
+      : this.enhanceView(item, this.lastResult);
+    return item ? body : `${body}${this.lastResult}`;
   }
 
-  private enhanceView(item: Item): string {
+  private enhanceView(item: Item, result: string): string {
     const c = this.c;
     const g = GRADES[item.grade];
     const head = `<div class="forge" id="forge"><img class="bigicon ${enhanceClass(item)}" src="${itemIconUrl(item)}"><div class="bigenh">+${item.enhance}</div></div>
       <div class="tt-name" style="color:${g.color};text-align:center">${esc(item.name)}</div>`;
-    if (JEWEL_SLOTS.includes(item.slot)) return `${head}<div class="hint">장신구(반지·목걸이·허리띠)는 강화할 수 없어요.</div>`;
-    if (item.enhance >= ENHANCE_MAX) return `${head}<div class="hint">최대 강화(+9)에 도달했어요.</div>`;
+    if (JEWEL_SLOTS.includes(item.slot)) return `${head}<div class="hint">장신구(반지·목걸이·허리띠)는 강화할 수 없어요.</div>${result}`;
+    if (item.enhance >= ENHANCE_MAX) return `${head}<div class="hint">최대 강화(+9)에 도달했어요.</div>${result}`;
     const step = ENHANCE_TABLE[item.enhance];
     const cost = enhanceCost(item)!;
     const risk = canDestroy(item);
     const failText = step.destroyOnFail > 0 ? `-1단계, ${Math.round(step.destroyOnFail * 100)}% 확률로 파괴` : step.dropOnFail ? '-1단계' : '변화 없음';
     const enough = c.stones >= cost.stones && c.gold >= cost.gold;
-    return `${head}
-      ${this.enhanceGain(item)}
-      <div class="kv"><span>+${item.enhance + 1} 성공 확률</span><span class="up">${Math.round(step.success * 100)}%</span></div>
-      <div class="kv"><span>실패하면</span><span class="${step.destroyOnFail ? 'bad' : ''}">${failText}</span></div>
-      <div class="kv"><span>비용</span><span>${cost.stones ? `<img class="inl" src="${miscIconUrl('stone')}">${cost.stones} · ` : ''}${cost.gold} 골드</span></div>
-      ${risk ? `<label class="chk"><input type="checkbox" data-a="protect" ${this.useProtect ? 'checked' : ''} ${c.protectScrolls ? '' : 'disabled'}> 보호 주문서 사용 (파괴만 막음 · 켜면 결과와 상관없이 1장 사용 · 보유 ${c.protectScrolls})</label>` : ''}
-      <div class="btns" style="justify-content:center"><button class="main big" data-a="enhance" ${enough ? '' : 'disabled'}>강화하기</button></div>
-      ${enough ? '' : '<div class="bad small" style="text-align:center">재료가 부족해요</div>'}`;
+    // 유저: 한 화면에 — 강화 버튼과 결과가 붙어 있게 (왼쪽 아이템·바뀌는 수치 | 오른쪽 확률·비용·버튼·결과)
+    return `<div class="forge2">
+      <div class="fl">${head}${this.enhanceGain(item)}</div>
+      <div class="fr">
+        <div class="kv"><span>+${item.enhance + 1} 성공</span><span class="up">${Math.round(step.success * 100)}%</span></div>
+        <div class="kv"><span>실패하면</span><span class="${step.destroyOnFail ? 'bad' : ''}">${failText}</span></div>
+        <div class="kv"><span>비용</span><span>${cost.stones ? `<img class="inl" src="${miscIconUrl('stone')}">${cost.stones} · ` : ''}${cost.gold}</span></div>
+        ${risk ? `<label class="chk"><input type="checkbox" data-a="protect" ${this.useProtect ? 'checked' : ''} ${c.protectScrolls ? '' : 'disabled'}> 보호 주문서</label><div class="dim small" style="margin-left:24px">켜면 결과와 상관없이 1장 사용 · 보유 ${c.protectScrolls}</div>` : ''}
+        <div class="btns" style="justify-content:center"><button class="main big" data-a="enhance" ${enough ? '' : 'disabled'}>강화하기</button></div>
+        ${enough ? '' : '<div class="bad small" style="text-align:center">재료가 부족해요</div>'}
+        ${result}
+      </div>
+    </div>`;
   }
 
   /** 강화하면 바뀌는 수치: 지금 → 성공하면 (유저: 성공 시 공격력·방어력이 얼마나 오르는지 보이게) */
