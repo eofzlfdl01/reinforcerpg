@@ -56,6 +56,8 @@ export interface Character {
   progress: Record<string, ActProgress>;
   /** 난이도별 균열 열쇠 조건 — core/riftKey.ts */
   riftKeys?: Partial<Record<Difficulty, import('./riftKey').RiftCond[]>>;
+  /** 모아 둔 균열 열쇠 수 (난이도마다) */
+  riftKeyCount?: Partial<Record<Difficulty, number>>;
   /** 장별 의뢰 상태 (키: "normal:1", 없으면 받은 상태) — core/quests.ts */
   quests?: Record<string, 'ready' | 'done'>;
   difficulty: Difficulty;

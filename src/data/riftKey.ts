@@ -11,4 +11,8 @@ export const RIFT_KEY = {
   kindWeights: { subboss: 45, elites: 35, boss: 20 } as Record<RiftCondKind, number>,
   /** 정예 무리 대장 몇 마리 */
   elites: { min: 3, max: 5 },
+  /** 열쇠 모아 두기 (유저 결정: 균열을 연달아 돌 수 있게) — 조건을 채울 때마다 1개, 최대 */
+  maxKeys: 5,
+  /** 균열의 군주가 열쇠를 떨어뜨릴 확률 (유저: 조금 낮게. 나중에 거래 가능한 열쇠로) */
+  lordDropChance: 0.3,
 };

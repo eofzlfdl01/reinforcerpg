@@ -189,7 +189,7 @@ export const MAGE_SKILLS: Record<string, SkillDef> = {
     params: {
       magMin: { base: 50, perLevel: 12 },
       magMax: { base: 80, perLevel: 18 },
-      radius: { base: 2.6, perLevel: 0.04, at: { 10: 0.6, 20: 0.8 } },
+      radius: { base: 3.4, perLevel: 0.04, at: { 10: 0.6, 20: 0.8 } }, // 유저: 다른 장판보다 작아 보임 + 쿨타임 4초 → 크게 (예전 2.6)
       delay: { base: 0.7 },
       burnDuration: { base: 3 },
       range: { base: 9 },

@@ -5,7 +5,8 @@ import Phaser from 'phaser';
 import { BLENDER_PREFIX, weaponTierOf } from '../data/art';
 import { RIFT } from '../data/spawn';
 import { onQuestKill, questState, questTarget } from '../core/quests';
-import { riftCondText, riftKey, riftKeyOnKill, riftKeyReady, useRiftKey } from '../core/riftKey';
+import { collectRiftKey, lordRiftKey, riftCondText, riftKey, riftKeyCount, riftKeyOnKill, useRiftKey } from '../core/riftKey';
+import { RIFT_KEY } from '../data/riftKey';
 import { QUESTS } from '../data/quests';
 import { MinionManager, type Minion } from '../entities/Minions';
 import { MINIONS, type MinionKind } from '../data/minions';
@@ -1825,8 +1826,10 @@ export class WorldScene extends Phaser.Scene {
       const ev = m === this.boss ? { kind: 'boss' as const, id: m.data.id } : m.tag ? { kind: 'subboss' as const, id: m.data.id } : m.elite?.leader ? { kind: 'elite' as const } : null;
       const r = ev ? riftKeyOnKill(c, act, ev) : null;
       if (r) {
-        const done = riftKeyReady(c);
-        this.time.delayedCall(900, () => this.toast(done ? '균열 열쇠가 완성됐다 — 최후의 보루 균열 제단으로' : `균열 열쇠: ${riftCondText(r)} (${r.have}/${r.need})`, '#d8a0ff'));
+        // 조건을 다 채우면 열쇠 1개로 바뀌고 다음 조건이 바로 나옴 (열쇠 모아 두기)
+        const got = collectRiftKey(c, this.rng);
+        const n = riftKeyCount(c);
+        this.time.delayedCall(900, () => this.toast(got ? `균열 열쇠를 얻었다 (${n}/${RIFT_KEY.maxKeys}) — 다음 조건이 새로 나왔다` : `균열 열쇠: ${riftCondText(r)} (${r.have}/${r.need})`, '#d8a0ff'));
       }
     }
 
@@ -1879,6 +1882,8 @@ export class WorldScene extends Phaser.Scene {
       // 균열 클리어 골드 (유저 결정) // [ONLINE] 보상 지급은 서버가 확정
       drops.push({ kind: 'gold', amount: RIFT.clearGold[c.difficulty] });
       this.toast(`균열의 군주를 쓰러뜨렸다! 보상 골드 ${RIFT.clearGold[c.difficulty]}`, '#e0a0ff');
+      // 군주가 가끔 다음 균열 열쇠를 떨어뜨림 (유저 결정: 균열을 이어서 돌 수 있게)
+      if (lordRiftKey(c, this.rng)) this.time.delayedCall(1200, () => this.toast(`균열의 군주가 열쇠를 남겼다 (${riftKeyCount(c)}/${RIFT_KEY.maxKeys})`, '#e0a0ff'));
     }
     // 골드는 줍지 않아도 바로 들어온다 (유저 결정: 경험치처럼)
     const goldSum = drops.reduce((a, d) => a + (d.kind === 'gold' ? d.amount : 0), 0);
@@ -2675,6 +2680,7 @@ export class WorldScene extends Phaser.Scene {
     }
     for (const w of WAYPOINTS) if (!c.waypoints.includes(wpKey(c, w.id))) c.waypoints.push(wpKey(c, w.id));
     for (const r of riftKey(c, this.rng)) r.have = r.need;
+    collectRiftKey(c, this.rng);
     if (c.difficulty === 'normal') c.hardUnlocked = true;
     this.updateAltarLabel();
     this.toast('모든 액트 보스 처치 + 웨이포인트 + 균열 열쇠 (테스트)', '#ffd890');

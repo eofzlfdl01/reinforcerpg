@@ -18,7 +18,8 @@ import { canDestroy, enhanceCost, tryEnhance, type EnhanceOutcome } from '../cor
 import type { Item } from '../core/items';
 import { mathRng } from '../core/rng';
 import { claimQuest, questState, questText } from '../core/quests';
-import { riftCondText, riftKey, riftKeyReady } from '../core/riftKey';
+import { riftCondText, riftKey, riftKeyCount, riftKeyReady } from '../core/riftKey';
+import { RIFT_KEY } from '../data/riftKey';
 import { QUESTS } from '../data/quests';
 import { Game } from '../game/state';
 import type { ItemGrade } from '../data/items';
@@ -372,12 +373,15 @@ export class TownPanel {
       return `<div class="goods"><img src="${miscIconUrl('essence')}" style="${ok ? '' : 'filter:grayscale(1) brightness(0.4)'}"><div><b>${esc(riftCondText(r))}</b><div class="${ok ? 'up' : 'dim'} small">${ok ? '완료' : `${r.have}/${r.need}`}</div></div></div>`;
     }).join('');
     const ready = riftKeyReady(c);
+    const keys = riftKeyCount(c);
     return `<div class="wplist">
-      <div class="h">균열 열쇠: 아래 조건을 모두 채우면 균열이 열린다</div>
+      <div class="h">균열 열쇠 <b class="${keys ? 'up' : 'dim'}">${keys} / ${RIFT_KEY.maxKeys}</b> 개 보유</div>
+      <div class="dim small">아래 조건을 모두 채울 때마다 열쇠가 1개 쌓인다 (최대 ${RIFT_KEY.maxKeys}개). 균열의 군주도 가끔 열쇠를 남긴다.</div>
+      <div class="h2" style="margin-top:6px">다음 열쇠 조건</div>
       <div class="dim">균열: 몹이 아주 많고 다시 생기지 않는다. 아이템·강화석 2배, 보호 주문서가 떨어진다. 몹 레벨 ${DIFFICULTY[c.difficulty].riftLevel}. 모든 무리를 쓰러뜨리면 <b class="bad">균열의 군주</b>가 나타난다.</div>
       ${rows}
       <div class="btns"><button class="main big" data-a="openRift" ${ready ? '' : 'disabled'}>균열 열기</button></div>
-      <div class="dim small">${ready ? '균열을 열면 다음 열쇠 조건이 새로 나온다.' : '조건은 난이도마다 따로이고, 균열을 열 때마다 바뀐다.'}</div>
+      <div class="dim small">균열을 열면 열쇠 1개를 쓴다. 열쇠와 조건은 난이도마다 따로.</div>
     </div>`;
   }
 

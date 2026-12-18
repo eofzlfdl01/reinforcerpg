@@ -57,3 +57,21 @@ describe('장비 개편', () => {
     expect(made).toBe(5);
   });
 });
+
+describe('균열 열쇠 모아 두기', () => {
+  it('조건을 채울 때마다 열쇠 1개 (최대 5), 열면 1개 씀, 군주 열쇠는 최대를 넘지 않음', async () => {
+    const { collectRiftKey, riftKey, riftKeyCount, useRiftKey, lordRiftKey } = await import('../src/core/riftKey');
+    const c = createCharacter('t');
+    const rng = new SeededRng(5);
+    for (let k = 0; k < 7; k++) {
+      for (const r of riftKey(c, rng)) r.have = r.need;
+      collectRiftKey(c, rng);
+    }
+    expect(riftKeyCount(c)).toBe(5);
+    expect(useRiftKey(c, rng)).toBe(true);
+    // 꽉 차서 기다리던 조건이 열쇠로 바뀌어 다시 5개
+    expect(riftKeyCount(c)).toBe(5);
+    for (let k = 0; k < 20; k++) lordRiftKey(c, rng);
+    expect(riftKeyCount(c)).toBe(5);
+  });
+});

@@ -62,14 +62,50 @@ export function riftKeyOnKill(c: Character, act: number, ev: { kind: 'subboss' |
   return null;
 }
 
-export function riftKeyReady(c: Character): boolean {
+/** 지금 조건을 다 채웠는지 (= 다음 열쇠 하나) */
+export function riftCondsDone(c: Character): boolean {
   const key = c.riftKeys?.[c.difficulty];
   return !!key && key.every((r) => r.have >= r.need);
 }
 
-/** 균열을 열면 열쇠를 쓰고 다음 조건을 새로 낸다 */
-export function useRiftKey(c: Character, rng: Rng): boolean {
-  if (!riftKeyReady(c)) return false;
+/** 모아 둔 열쇠 수 */
+export function riftKeyCount(c: Character): number {
+  return c.riftKeyCount?.[c.difficulty] ?? 0;
+}
+
+function addKey(c: Character, n: number): void {
+  const m = (c.riftKeyCount ??= {});
+  m[c.difficulty] = Math.min(RIFT_KEY.maxKeys, (m[c.difficulty] ?? 0) + n);
+}
+
+/**
+ * 조건을 다 채웠으면 열쇠 1개로 바꾸고 다음 조건을 새로 낸다 (유저 결정: 열쇠 모아 두기, 최대 maxKeys).
+ * 열쇠가 꽉 찼으면 조건은 다 채운 채로 기다림 (열쇠를 쓰면 그때 바뀜). 바꿨으면 true
+ */
+export function collectRiftKey(c: Character, rng: Rng): boolean {
+  if (!riftCondsDone(c) || riftKeyCount(c) >= RIFT_KEY.maxKeys) return false;
+  addKey(c, 1);
   (c.riftKeys ??= {})[c.difficulty] = newRiftKey(rng);
+  return true;
+}
+
+/** 균열을 열 수 있는지 (모아 둔 열쇠가 있거나 조건을 다 채움) */
+export function riftKeyReady(c: Character): boolean {
+  return riftKeyCount(c) > 0 || riftCondsDone(c);
+}
+
+/** 균열을 열면 열쇠 1개를 씀 */
+export function useRiftKey(c: Character, rng: Rng): boolean {
+  collectRiftKey(c, rng);
+  if (riftKeyCount(c) <= 0) return false;
+  (c.riftKeyCount ??= {})[c.difficulty] = riftKeyCount(c) - 1;
+  collectRiftKey(c, rng); // 꽉 차서 기다리던 조건이 있으면 이제 열쇠로
+  return true;
+}
+
+/** 균열의 군주가 떨어뜨린 열쇠 (최대를 넘으면 못 받음). 받았으면 true */
+export function lordRiftKey(c: Character, rng: Rng): boolean {
+  if (riftKeyCount(c) >= RIFT_KEY.maxKeys || rng.next() >= RIFT_KEY.lordDropChance) return false;
+  addKey(c, 1);
   return true;
 }
