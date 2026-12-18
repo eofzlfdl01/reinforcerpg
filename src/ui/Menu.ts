@@ -393,9 +393,9 @@ export class Menu {
         `<div class="slotrow"><span class="dim small">버튼 칸</span>${[0, 1, 2, 3]
           .map((i) => {
             const cur = c.slots[i];
-            return `<button class="slotbtn ${cur === id ? 'on' : ''}" data-a="slot" data-v="${i}">${cur ? `<img src="${skillIconUrl(cur)}">` : ''}<span class="no">${i + 1}</span></button>`;
+            return `<button class="slotbtn ${cur === id ? 'on' : ''}" data-a="slot" data-v="${i}">${cur ? `<img src="${skillIconUrl(cur)}">` : ''}<span class="no">${i + 1}</span>${cur === id ? '<span class="x" data-a="unslot">×</span>' : ''}</button>`;
           })
-          .join('')}${c.slots.includes(id) ? '<button class="unslot" data-a="unslot">빼기</button>' : ''}</div>`
+          .join('')}</div>`
       : '';
     const kindText = def.aim
       ? '버튼을 길게 누르고 끌어서 조준'
@@ -414,9 +414,9 @@ export class Menu {
       ? `<button class="main learnbtn" data-a="learn" data-v="${id}">${learned ? '레벨업' : '배우기'} +1</button>`
       : `<button class="learnbtn" disabled>${can.reason}</button>`;
     return `<div class="tt">
-      <div class="tt-head"><span class="tt-iconwrap"><img class="tt-icon" src="${skillIconUrl(id)}"></span><div style="flex:1;min-width:0">
-        <div class="tt-name">${def.name} ${eff ? `Lv ${eff}` : ''}${eff > learned ? ` <span class="up small">(+${eff - learned} 장비)</span>` : ''}</div>
-        <div class="tt-sub">${kindText}</div>
+      <div class="tt-head sk-head"><span class="tt-iconwrap"><img class="tt-icon" src="${skillIconUrl(id)}"></span><div style="flex:1 1 110px;min-width:0">
+        <div class="tt-name sk-name">${def.name}</div>
+        <div class="tt-sub">${eff ? `<b>Lv ${eff}</b>` : '안 배움'}${eff > learned ? ` <span class="up">(+${eff - learned} 장비)</span>` : ''} · ${kindText}</div>
       </div>${learnBtn}</div>
       ${slotBtns}
       <div class="dim small">남은 스킬 포인트 ${c.skillPoints}</div>
