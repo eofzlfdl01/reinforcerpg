@@ -259,7 +259,26 @@ export const MENU_CSS = `
 .overlay .wp { font-size: 17px; padding: 12px; text-align: left; }
 
 /* 대장간 연출 */
-/* 강화 화면 두 칸: 왼쪽 아이템·수치 | 오른쪽 확률·비용·버튼·결과 */
+/* 강화 화면 (모루 카드): 위 아이템 | 가운데 성공·실패·비용 | 보호 | 결과 | 꽉 찬 버튼 */
+.overlay .anvil { display: flex; flex-direction: column; gap: 8px; max-width: 440px; margin: 0 auto; }
+.overlay .av-top { display: flex; gap: 12px; align-items: center; }
+.overlay .anvil .forge { width: 88px; height: 88px; margin: 0; flex: none; }
+.overlay .av-info { flex: 1; min-width: 0; }
+.overlay .av-step { font-size: 17px; color: #c8b898; }
+.overlay .av-step b { color: #ffd070; font-size: 20px; }
+.overlay .av-gain .h2 { display: none; }
+.overlay .av-gain .kv { padding: 1px 0; border: 0; font-size: 14px; gap: 6px; }
+.overlay .av-odds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.overlay .pill { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.25; padding: 5px 4px; border: 1px solid #3a2a1c; border-radius: 8px; background: #140e0b; min-width: 0; }
+.overlay .pill small { font-size: 11px; color: #8a7a68; white-space: nowrap; }
+.overlay .pill b { font-size: 18px; white-space: nowrap; }
+.overlay .pill.ok b { color: #8fd08f; }
+.overlay .pill.warn b { color: #e0b060; }
+.overlay .pill.bad b { color: #e07060; }
+.overlay .pill.bad { border-color: #6a2a20; }
+.overlay .av-protect { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 15px; }
+.overlay .anvil .result { margin: 0; padding: 6px 8px; font-size: 15px; text-align: center; }
+.overlay .anvil .av-go { width: 100%; margin: 0; }
 .overlay .forge2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
 .overlay .forge2 .fr .result { margin: 6px 0 0; padding: 8px; font-size: 15px; }
 .overlay .forge2 .fr .btns { margin-top: 6px; }

@@ -305,18 +305,28 @@ export class TownPanel {
     const risk = canDestroy(item);
     const failText = step.destroyOnFail > 0 ? `-1단계, ${Math.round(step.destroyOnFail * 100)}% 확률로 파괴` : step.dropOnFail ? '-1단계' : '변화 없음';
     const enough = c.stones >= cost.stones && c.gold >= cost.gold;
-    // 유저: 한 화면에 — 강화 버튼과 결과가 붙어 있게 (왼쪽 아이템·바뀌는 수치 | 오른쪽 확률·비용·버튼·결과)
-    return `<div class="forge2">
-      <div class="fl">${head}${this.enhanceGain(item)}</div>
-      <div class="fr">
-        <div class="kv"><span>+${item.enhance + 1} 성공</span><span class="up">${Math.round(step.success * 100)}%</span></div>
-        <div class="kv"><span>실패하면</span><span class="${step.destroyOnFail ? 'bad' : ''}">${failText}</span></div>
-        <div class="kv"><span>비용</span><span>${cost.stones ? `<img class="inl" src="${miscIconUrl('stone')}">${cost.stones} · ` : ''}${cost.gold}</span></div>
-        ${risk ? `<label class="chk"><input type="checkbox" data-a="protect" ${this.useProtect ? 'checked' : ''} ${c.protectScrolls ? '' : 'disabled'}> 보호 주문서</label><div class="dim small" style="margin-left:24px">켜면 결과와 상관없이 1장 사용 · 보유 ${c.protectScrolls}</div>` : ''}
-        <div class="btns" style="justify-content:center"><button class="main big" data-a="enhance" ${enough ? '' : 'disabled'}>강화하기</button></div>
-        ${enough ? '' : '<div class="bad small" style="text-align:center">재료가 부족해요</div>'}
-        ${result}
+    void failText;
+    // 유저: 배치가 별로 → 모루 카드 한 장: 위 = 아이템·+단계·바뀌는 수치 / 가운데 = 성공·실패·비용 세 칸 / 보호 주문서 / 결과 / 꽉 찬 강화 버튼
+    const failMain = step.dropOnFail || step.destroyOnFail > 0 ? '-1단계' : '변화 없음';
+    const failSub = step.destroyOnFail > 0 ? `파괴 ${Math.round(step.destroyOnFail * 100)}%` : step.dropOnFail ? '단계 하락' : '그대로';
+    const g2 = GRADES[item.grade];
+    return `<div class="anvil">
+      <div class="av-top">
+        <div class="forge" id="forge"><img class="bigicon ${enhanceClass(item)}" src="${itemIconUrl(item)}"><div class="bigenh">+${item.enhance}</div></div>
+        <div class="av-info">
+          <div class="tt-name" style="color:${g2.color}">${esc(item.name)}</div>
+          <div class="av-step">+${item.enhance} → <b>+${item.enhance + 1}</b></div>
+          <div class="av-gain">${this.enhanceGain(item)}</div>
+        </div>
       </div>
+      <div class="av-odds">
+        <div class="pill ok"><small>성공</small><b>${Math.round(step.success * 100)}%</b></div>
+        <div class="pill ${step.destroyOnFail > 0 ? 'bad' : step.dropOnFail ? 'warn' : ''}"><small>실패하면</small><b>${failMain}</b><small>${failSub}</small></div>
+        <div class="pill ${enough ? '' : 'bad'}"><small>비용</small><b>${cost.stones ? `<img class="inl" src="${miscIconUrl('stone')}">${cost.stones}` : '-'}</b><small>${cost.gold.toLocaleString()} 골드</small></div>
+      </div>
+      ${risk ? `<label class="av-protect ${c.protectScrolls ? '' : 'dim'}"><input type="checkbox" data-a="protect" ${this.useProtect ? 'checked' : ''} ${c.protectScrolls ? '' : 'disabled'}><img class="inl" src="${miscIconUrl('protect')}"> 보호 주문서 <span class="dim small">파괴만 막음 · 켜면 1장 사용 · 보유 ${c.protectScrolls}</span></label>` : ''}
+      ${result}
+      <button class="main big av-go" data-a="enhance" ${enough ? '' : 'disabled'}>${enough ? `강화하기 (+${item.enhance + 1})` : '재료가 부족해요'}</button>
     </div>`;
   }
 
