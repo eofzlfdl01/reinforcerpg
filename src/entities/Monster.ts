@@ -265,6 +265,14 @@ export class Monster implements Targetable {
     }
     if (this.state === 'idle' || this.state === 'return') this.state = 'chase';
     if (this.hp <= 0) {
+      // 타격감: 맞은 방향으로 튕겨 나가며 쓰러짐 (보스급·안 밀리는 몹은 제외)
+      if (!this.isBossLike && resist < 0.8) {
+        const D = FEEL.deathFling;
+        const sp = Math.max(D.minSpeed, Math.hypot(this.kbx, this.kby) * D.mul) * (1 - resist);
+        const l = Math.hypot(kbDir.x, kbDir.y) || 1;
+        this.kbx = (kbDir.x / l) * sp;
+        this.kby = (kbDir.y / l) * sp;
+      }
       this.die();
       return true;
     }
@@ -690,7 +698,7 @@ export class Monster implements Targetable {
       .setFlipX(flip)
       .setRotation(lean)
       .setScale(s, s * scaleY);
-    if (this.flashT > 0) this.body.setTintFill(0xffffff);
+    if (this.flashT > 0) this.body.setTint(FEEL.flashColor);
     else if (this.slowT > 0) this.body.setTint(0x80b8ff);
     else if (this.enraged) this.body.setTint(0xff7060);
     else this.applyBaseTint();

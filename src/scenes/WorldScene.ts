@@ -1010,7 +1010,7 @@ export class WorldScene extends Phaser.Scene {
     const res = { amount, crushing };
     const killed = m.takeHit(res.amount, kbDir, FEEL.knockback[kind], Math.max(stun, kind === 'heavy' ? 0.2 : 0));
     // 스킬 투사체·바닥 피해는 화면 멈춤 연출을 하지 않는다 (여러 발이면 버벅임)
-    if (!light) this.hitstopT = Math.max(this.hitstopT, FEEL.hitstop[kind], killed ? FEEL.hitstop.kill : 0);
+    if (!light) this.hitstopT = Math.max(this.hitstopT, FEEL.hitstop[kind], killed ? FEEL.hitstop.kill : 0, res.crushing ? FEEL.hitstop.crush : 0);
     if (light && this.fxBudget <= 0) {
       if (killed) this.onKill(m);
       return;
@@ -1025,7 +1025,8 @@ export class WorldScene extends Phaser.Scene {
     const top = sy - m.bodyHeight() * 0.7;
     this.effects.damageNumber(sx, top - 10, res.amount, res.crushing ? 'crushing' : kind === 'heavy' ? 'heavy' : 'normal');
     if (element && element !== 'physical') this.effects.elementBurst(sx, top + 10, element, light ? 4 : 8);
-    else this.effects.bloodBurst(sx, top + 10, kind === 'heavy' ? 24 : 11);
+    // 타격감: 강타는 피가 더 튐
+    else this.effects.bloodBurst(sx, top + 10, res.crushing ? 30 : kind === 'heavy' ? 24 : 11);
     if (!element && Math.random() < 0.35) this.effects.decal(TEX.bloodDecal(Math.floor(Math.random() * 4)), sx + (Math.random() - 0.5) * 30, sy + (Math.random() - 0.5) * 12, FEEL.bloodLife, 0.45, 0.8);
     this.effects.sparkBurst(sx, top + 10, kind === 'heavy' ? 10 : 4);
     if (kind === 'heavy') sfx.heavyHit();

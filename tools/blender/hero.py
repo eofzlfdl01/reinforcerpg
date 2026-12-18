@@ -747,9 +747,9 @@ def render_class(key):
             sc.eevee.taa_render_samples = 16
 
     # 층을 바꾸면(가림막 켜고 끄기) Blender 가 장면을 통째로 다시 읽어서 느림 → 층마다 한 번만 바꾸고 그 층의 장면을 다 찍음
-    # 초상화(선택창·상태창)엔 강화 빛이 없어서 부위 지도는 안 찍음
+    # 초상화(선택창·가방)의 강화 빛용 부위 지도는 only=mask 로 따로 찍음 (유저: 선택창·가방 캐릭터도 강화 빛)
     tags = [f'body{L}' for L in LOOKS] + [f'helm{L}' for L in LOOKS if helms.get(L)] + [f'w{t}' for t in TIERS] + [f'off{t}' for t in offs]
-    if not PORTRAIT:
+    if not PORTRAIT or (ONLY_LAYERS and 'mask' in ONLY_LAYERS.split(',')):
         tags += [f'mask{L}' for L in LOOKS]
     if ONLY_LAYERS:
         tags = [t for t in tags if t.startswith(tuple(ONLY_LAYERS.split(',')))]

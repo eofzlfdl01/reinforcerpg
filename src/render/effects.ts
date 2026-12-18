@@ -173,7 +173,7 @@ export class Effects {
       size = cfg.normalSize * 0.8;
     }
     const base = size / 26;
-    const pop = kind === 'normal' || kind === 'playerHurt' || kind === 'gold' ? 1 : 1.4;
+    const pop = kind === 'normal' || kind === 'playerHurt' || kind === 'gold' ? 1 : kind === 'crushing' ? cfg.crushingPop : 1.4;
     t.setText(kind === 'crushing' ? `${amount}!` : `${amount}`)
       .setTint(Phaser.Display.Color.HexStringToColor(color).color)
       .setPosition(sx + Phaser.Math.Between(-10, 10), sy)

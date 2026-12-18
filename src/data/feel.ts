@@ -2,13 +2,17 @@
 
 export const FEEL = {
   /** 히트스톱 (초): 맞는 순간 화면이 잠깐 멈춤 */
-  hitstop: { basic: 0.045, heavy: 0.1, whirl: 0.02, kill: 0.06 },
+  hitstop: { basic: 0.045, heavy: 0.1, whirl: 0.02, kill: 0.06, crush: 0.07 },
   /** 넉백 (칸/초 초기 속도) */
-  knockback: { basic: 3, heavy: 11, whirl: 0.6 },
+  knockback: { basic: 4, heavy: 12, whirl: 0.8 }, // 타격감 (유저): 맞은 몹이 조금 더 밀려나게
   /** 넉백 감속 (초당 감소 비율, 클수록 빨리 멈춤) */
   knockbackFriction: 10,
-  /** 피격 시 하얗게 번쩍이는 시간 (초) */
-  flashTime: 0.05,
+  /** 피격 번쩍임 시간 (초) */
+  flashTime: 0.06,
+  /** 피격 번쩍임 색 (유저: 하얗게 대신 짧은 붉은 번쩍임 — 그림 무늬는 살아 있게 곱하기 색) */
+  flashColor: 0xff5a48,
+  /** 죽을 때 튕겨 나감: 맞은 방향으로 최소 이 속도 (칸/초), 보스급은 없음 */
+  deathFling: { minSpeed: 7, mul: 1.6 },
   /** 피격 번쩍임 사이 최소 간격 (초): 다단히트로 계속 하얗게 보이지 않게 (유저) */
   flashCooldown: 0.22,
   /** 화면 흔들림 (지속 ms, 강도) */
@@ -27,7 +31,9 @@ export const FEEL = {
     /** 처치 시 바로 들어온 골드 숫자 */
     goldColor: '#e0b850',
     normalSize: 22,
-    crushingSize: 32,
+    crushingSize: 36,
+    /** 강타 숫자가 처음에 이만큼 크게 튀어나왔다 줄어듦 */
+    crushingPop: 1.8,
     heavySize: 28,
   },
   /** 시체가 남아있는 시간 (초) */
