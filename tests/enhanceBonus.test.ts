@@ -24,9 +24,9 @@ describe('강화 완성 옵션 (+8 맛보기 · +9 확실하게)', () => {
     const rng = new SeededRng(4);
     const c = createCharacter('t', 't', 'paladin');
     const armor = makeBaseItem('armor2', rng);
-    const before = sumAffixes([armor], 'paladin').totals.hpPct ?? 0;
+    const before = sumAffixes([armor], 'paladin').totals.finalTaken ?? 0;
     armor.enhance = 9;
-    const after = sumAffixes([armor], 'paladin').totals.hpPct ?? 0;
+    const after = sumAffixes([armor], 'paladin').totals.finalTaken ?? 0;
     expect(after - before).toBe(enhanceBonus(armor)!.value);
     expect(c.className).toBe('paladin');
   });

@@ -42,10 +42,9 @@ export const PALADIN_SKILLS: Record<string, SkillDef> = {
   holyShield: {
     id: 'holyShield', cls: 'paladin', name: '신성 방패', tree: 'pShield', tier: 2, prereq: 'shieldCharge', reqLevel: 18,
     kind: 'buff', aim: false,
-    desc: '켜두는 동안 방어력과 막기 확률이 크게 오른다. 대신 모든 스킬의 마나 소모가 늘어난다.',
+    desc: '켜두는 동안 방어력과 막기 확률이 크게 오른다. 켜둔 동안 초당 마나가 닳는다.',
     mana: { base: 0 },
     params: {
-      manaCostPct: { base: 10 },
       upkeepPct: { base: 1.0 },
       defPct: { base: 40, perLevel: 4 },
       blockPct: { base: 15, perLevel: 1, at: { 10: 5, 20: 5 } },
@@ -121,7 +120,7 @@ export const PALADIN_SKILLS: Record<string, SkillDef> = {
   divineWrath: {
     id: 'divineWrath', cls: 'paladin', name: '천벌', tree: 'pJudge', tier: 2, prereq: 'judgmentHammer', reqLevel: 30,
     kind: 'storm', aim: false,
-    desc: '자기 주변에 신성한 폭발을 연속으로 일으킨다. 둘러싼 적을 한꺼번에 태운다. (근접 탱커형)',
+    desc: '자기 주변에 신성한 폭발을 연속으로 일으킨다. 둘러싼 적을 한꺼번에 태운다.',
     mana: { base: 18, perLevel: 0.8 },
     params: {
       magMin: { base: 30, perLevel: 7 },
@@ -232,10 +231,9 @@ export const MAGE_SKILLS: Record<string, SkillDef> = {
   frostArmor: {
     id: 'frostArmor', cls: 'mage', name: '냉기 갑옷', tree: 'mCold', tier: 2, prereq: 'iceShard', reqLevel: 12,
     kind: 'buff', aim: false,
-    desc: '켜두는 동안 방어력이 오르고, 나를 때린 적은 얼어붙어 느려진다. 대신 모든 스킬의 마나 소모가 늘어난다.',
+    desc: '켜두는 동안 방어력이 오르고, 나를 때린 적은 얼어붙어 느려진다. 켜둔 동안 초당 마나가 닳는다.',
     mana: { base: 0 },
     params: {
-      manaCostPct: { base: 10 },
       upkeepPct: { base: 0.8 },
       defPct: { base: 50, perLevel: 5 },
       chillPct: { base: 50 },
@@ -277,10 +275,9 @@ export const MAGE_SKILLS: Record<string, SkillDef> = {
   arcanePower: {
     id: 'arcanePower', cls: 'mage', name: '마력 증폭', tree: 'mLight', tier: 1, prereq: 'chargedBolt', reqLevel: 6,
     kind: 'buff', aim: false,
-    desc: '켜두면 모든 마법 피해가 늘어난다. 켜둔 동안 초당 마나가 닳고, 스킬 마나 소모도 조금 늘어난다.',
+    desc: '켜두면 모든 마법 피해가 늘어난다. 켜둔 동안 초당 마나가 닳는다.',
     mana: { base: 0 },
     params: {
-      manaCostPct: { base: 15 },
       upkeepPct: { base: 1.2 },
       magPct: { base: 15, perLevel: 2.5, at: { 10: 5, 20: 10 } },
     },
@@ -445,10 +442,9 @@ export const ARCHER_SKILLS: Record<string, SkillDef> = {
   focus: {
     id: 'focus', cls: 'archer', name: '집중', tree: 'aSkill', tier: 1, prereq: 'roll', reqLevel: 12,
     kind: 'buff', aim: false,
-    desc: '켜두는 동안 공격 속도와 강타 확률이 오른다. 대신 모든 스킬의 마나 소모가 늘어난다.',
+    desc: '켜두는 동안 공격 속도와 강타 확률이 오른다. 켜둔 동안 초당 마나가 닳는다.',
     mana: { base: 0 },
     params: {
-      manaCostPct: { base: 10 },
       upkeepPct: { base: 1.0 },
       atkSpd: { base: 20, perLevel: 1.6 },
       moveSpd: { base: 10, perLevel: 0.8 },
@@ -535,10 +531,9 @@ export const NECRO_SKILLS: Record<string, SkillDef> = {
   boneArmor: {
     id: 'boneArmor', cls: 'necromancer', name: '뼈 갑옷', tree: 'nBone', tier: 1, prereq: 'boneSpear', reqLevel: 6,
     kind: 'buff', aim: false,
-    desc: '뼈로 몸을 감싸 방어력이 크게 오른다. 켜두는 동안 마나가 조금씩 든다.',
+    desc: '뼈로 몸을 감싸 방어력이 크게 오른다. 켜둔 동안 초당 마나가 닳는다.',
     mana: { base: 0 },
     params: {
-      manaCostPct: { base: 10 },
       upkeepPct: { base: 0.8 },
       defPct: { base: 60, perLevel: 6 },
     },

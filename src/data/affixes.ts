@@ -22,7 +22,9 @@ export type StatKey =
   // 가끔 나오는 편의 옵션 (유저 결정)
   | 'expPct' | 'goldOnKill' | 'potionCdCut'
   // 무기 +8·+9 완성 옵션: 최종 피해 (다른 % 와 따로, 마지막에 곱함)
-  | 'finalDmg';
+  | 'finalDmg'
+  // 갑옷 +8·+9 완성 옵션: 받는 최종 피해 감소 (모든 계산 끝에 곱함)
+  | 'finalTaken';
 
 export interface AffixDef {
   id: string;

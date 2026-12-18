@@ -84,6 +84,8 @@ export interface DerivedStats {
   expPct: number;
   /** 최종 피해 % (무기 +8·+9 완성 옵션): 모든 피해 계산 끝에 곱함 */
   finalDmgPct: number;
+  /** 받는 최종 피해 감소 % (갑옷 +8·+9 완성 옵션) */
+  finalTakenPct: number;
   goldOnKill: number;
   potionCdCutPct: number;
 }
@@ -229,6 +231,7 @@ export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats
     cheatDeath: g('cheatDeath') > 0,
     expPct: g('expPct'),
     finalDmgPct: g('finalDmg'),
+    finalTakenPct: Math.min(50, g('finalTaken')),
     goldOnKill: g('goldOnKill'),
     potionCdCutPct: Math.min(40, g('potionCdCut')),
   };

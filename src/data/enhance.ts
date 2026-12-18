@@ -72,7 +72,8 @@ export const ARMOR_SHINE = {
 export const ENHANCE_BONUS: Partial<Record<EquipSlot, { stat: StatKey; at8: number; at9: number; text: string }>> = {
   // 무기 (유저 결정): 피해 % 는 힘 보너스와 같은 바구니라 체감이 약함 → 최종 피해 (마지막에 곱함). +9 무기 = 기본 피해 ×2.1 · 방어 무시 36% 위에 ×1.1
   weapon: { stat: 'finalDmg', at8: 3, at9: 10, text: '최종 피해 +{v}%' },
-  armor: { stat: 'hpPct', at8: 3, at9: 8, text: '최대 체력 +{v}%' },
+  // 갑옷 = 방어구의 무기 (유저 결정): 받는 최종 피해 (모든 계산 끝에 곱함, 받는 피해 % 상한 30 과 따로)
+  armor: { stat: 'finalTaken', at8: 3, at9: 8, text: '받는 최종 피해 -{v}%' },
   helm: { stat: 'allRes', at8: 4, at9: 12, text: '모든 저항 +{v}%' },
   gloves: { stat: 'atkSpd', at8: 2, at9: 6, text: '공격 속도 +{v}%' },
   boots: { stat: 'moveSpd', at8: 2, at9: 6, text: '이동 속도 +{v}%' },

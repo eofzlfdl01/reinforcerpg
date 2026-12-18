@@ -36,7 +36,7 @@ export type SkillTree = string;
 export type SkillKind =
   | 'melee' // 근접 타격 (누르고 있으면 반복)
   | 'channel' // 누르고 있는 동안 지속
-  | 'buff' // 자기 강화 (켜두는 동안 모든 스킬의 마나 소모가 늘어남)
+  | 'buff' // 자기 강화 (켜두는 동안 초당 마나 유지비)
   | 'shout' // 주변 범위 즉시 효과
   | 'leap' // 위치 지정 도약
   | 'line' // 방향 지정 직선 연쇄
@@ -139,12 +139,12 @@ const BERSERKER_SKILLS: Record<string, SkillDef> = {
       splashRadius: { base: 0.9, at: { 10: 0.6, 20: 0.5 } },
       splashDamage: { base: 0.5 },
     },
-    milestones: { 5: '기절 시간 증가', 10: '대상 주변에 충격파 피해', 15: '기절 시간 크게 증가', 20: '충격파 범위 확대 + 붉은 균열' },
+    milestones: { 5: '기절 시간 증가', 10: '충격파 범위 확대', 15: '기절 시간 크게 증가', 20: '충격파 범위 확대 + 붉은 균열' },
   },
   doubleStrike: {
     id: 'doubleStrike', name: '이중타격', tree: 'combat', tier: 1, prereq: 'smash', reqLevel: 6,
     kind: 'melee', aim: false,
-    desc: '빠르게 연속으로 벤다. 배운 레벨만큼 강타 확률이 영구히 오른다.',
+    desc: '빠르게 연속으로 벤다. 배워두기만 해도 강타 확률이 늘 오른다 (레벨이 오를수록 더).',
     mana: { base: 3, perLevel: 0.2 },
     params: {
       damage: { base: 0.85, perLevel: 0.07 },
@@ -160,7 +160,7 @@ const BERSERKER_SKILLS: Record<string, SkillDef> = {
   whirlwind: {
     id: 'whirlwind', name: '회전베기', tree: 'combat', tier: 2, prereq: 'doubleStrike', reqLevel: 12,
     kind: 'channel', aim: false,
-    desc: '누르고 있는 동안 회전하며 주변 잡몹을 쓸어버린다. 오래 돌수록 마나를 더 먹고, 준보스·보스·정예에게는 절반 피해.',
+    desc: '누르고 있는 동안 회전하며 주변 잡몹을 쓸어버린다. 오래 돌수록 마나를 더 먹고, 준보스·보스·정예에게는 피해가 줄어든다.',
     mana: { base: 8, perLevel: 0.4 },
     params: {
       damage: { base: 0.48, perLevel: 0.045 },
@@ -179,10 +179,9 @@ const BERSERKER_SKILLS: Record<string, SkillDef> = {
   frenzy: {
     id: 'frenzy', name: '광폭화', tree: 'combat', tier: 3, prereq: 'whirlwind', reqLevel: 24,
     kind: 'buff', aim: false,
-    desc: '켜두는 동안 공격 속도·이동 속도·강타 확률이 오른다. 대신 모든 스킬의 마나 소모가 늘어난다. 다시 누르면 꺼진다.',
+    desc: '켜두는 동안 공격 속도·이동 속도·강타 확률이 오른다. 켜둔 동안 초당 마나가 닳는다. 다시 누르면 꺼진다.',
     mana: { base: 0 },
     params: {
-      manaCostPct: { base: 15 },
       upkeepPct: { base: 1.2 },
       atkSpd: { base: 10, perLevel: 0.5 },
       moveSpd: { base: 10, perLevel: 0.5 },
@@ -194,10 +193,9 @@ const BERSERKER_SKILLS: Record<string, SkillDef> = {
   battleCry: {
     id: 'battleCry', name: '전투 함성', tree: 'shout', tier: 0, prereq: null, reqLevel: 1,
     kind: 'buff', aim: false,
-    desc: '켜두는 동안 주는 피해가 늘어난다. 대신 모든 스킬의 마나 소모가 늘어난다. 다시 누르면 꺼진다.',
+    desc: '켜두는 동안 주는 피해가 늘어난다. 켜둔 동안 초당 마나가 닳는다. 다시 누르면 꺼진다.',
     mana: { base: 0 },
     params: {
-      manaCostPct: { base: 10 },
       upkeepPct: { base: 1.0 },
       dmgPct: { base: 8, perLevel: 0.9, at: { 5: 2, 10: 3, 15: 3, 20: 4 } },
     },
@@ -206,7 +204,7 @@ const BERSERKER_SKILLS: Record<string, SkillDef> = {
   terror: {
     id: 'terror', name: '공포의 외침', tree: 'shout', tier: 1, prereq: 'battleCry', reqLevel: 12,
     kind: 'shout', aim: false,
-    desc: '끔찍한 외침으로 주변 적들을 겁에 질려 달아나게 한다.',
+    desc: '끔찍한 외침으로 주변 적들을 겁에 질려 달아나게 한다. 달아나는 적은 피해를 더 받는다.',
     mana: { base: 8, perLevel: 0.4 },
     params: {
       radius: { base: 4, perLevel: 0.1, at: { 10: 1, 20: 1 } },
@@ -393,8 +391,7 @@ for (const id of Object.keys(SKILLS) as LearnableSkillId[]) {
   }
   if (d.kind === 'storm' && id !== 'divineWrath' && d.params.interval) d.params.interval.base = SKILL_BALANCE.stormInterval;
   d.reqLevel = SKILL_BALANCE.reqLevelMap[d.reqLevel] ?? d.reqLevel;
-  // 버프는 이제 초당 유지비만 (다른 스킬 마나 증가 없음)
-  delete d.params.manaCostPct;
+  // 버프는 초당 유지비만 (예전의 '다른 스킬 마나 소모 증가'는 없앰)
   if (d.kind === 'aura') mulScaled(d.mana, SKILL_BALANCE.mana.aura);
   else if (d.kind !== 'buff' && d.kind !== 'blink' && d.mana.base > 0) {
     d.mana.base *= SKILL_BALANCE.mana.base;

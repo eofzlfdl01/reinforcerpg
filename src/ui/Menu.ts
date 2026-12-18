@@ -375,7 +375,9 @@ export class Menu {
     // 현재 | 다음 레벨을 나란히: 다음 레벨에서 바뀌는 줄은 초록 굵게
     const curL = eff ? lines(eff) : [];
     const nextL = lines(Math.max(1, eff + 1));
-    const cmp = `<div class="cmp"><div><div class="h2">현재${eff ? ` (Lv ${eff})` : ''}</div>${eff ? curL.map((t) => `<div>${t}</div>`).join('') : '<div class="dim">아직 안 배움</div>'}</div><div class="nx"><div class="h2">다음 (Lv ${eff + 1})</div>${nextL.map((t, i) => `<div class="${curL[i] !== t ? 'chg' : ''}">${t}</div>`).join('')}</div></div>`;
+    const maxed = (c.skills[id] ?? 0) >= SKILL_MAX_LEVEL;
+    const nextBox = maxed ? '' : `<div class="nx"><div class="h2">다음 (Lv ${eff + 1})</div>${nextL.map((t, i) => `<div class="${curL[i] !== t ? 'chg' : ''}">${t}</div>`).join('')}</div>`;
+    const cmp = `<div class="cmp"><div><div class="h2">현재${eff ? ` (Lv ${eff})` : ''}</div>${eff ? curL.map((t) => `<div>${t}</div>`).join('') : '<div class="dim">아직 안 배움</div>'}</div>${nextBox}</div>`;
     const ms = nextMilestone(id, eff);
     const can = canLearn(c, id);
     const prereq = def.prereq ? `${SKILLS[def.prereq].name} 1레벨 이상` : '없음';
