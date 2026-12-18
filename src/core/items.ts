@@ -123,7 +123,7 @@ export function rollAffix(def: AffixDef, itemLevel: number, rng: Rng, tier?: num
   const S = AFFIX_LEVEL_SCALE;
   const lvMul = def.perLevel > 0 ? S.floor + (1 - S.floor) * Math.min(1, itemLevel / S.fullAt) : 1;
   // 스킬 레벨·스킬 강화 옵션은 수치 배율 없음
-  const vMul = SKILL_AFFIX_STATS.includes(def.stat) || def.stat === 'skillMod' ? 1 : AFFIX_VALUE_MUL;
+  const vMul = SKILL_AFFIX_STATS.includes(def.stat) || def.stat === 'skillMod' || def.noValueMul ? 1 : AFFIX_VALUE_MUL;
   const roll = (randRange(rng, def.min, def.max) * lvMul + def.perLevel * itemLevel) * vMul;
   const a: Affix = { id: def.id, tier: t, roll };
   if (def.stat === 'skillLevel') {

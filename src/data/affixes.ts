@@ -48,6 +48,8 @@ export interface AffixDef {
   meleeOnly?: boolean;
   /** 더 이상 붙지 않는 옵션 (예전 아이템 호환용) */
   legacy?: boolean;
+  /** 옵션 수치 1.5배(AFFIX_VALUE_MUL)에서 뺌: 전체에 곱해지는 % 옵션 (여러 부위에 쌓이면 너무 셈) */
+  noValueMul?: boolean;
 }
 
 /**
@@ -136,15 +138,16 @@ export const AFFIXES: AffixDef[] = [
   // ── 공통 ──
   // 고정 공격력은 무기·장갑·장신구만, 작게 (유저 결정: 무기가 약하면 옵션으로 메우지 못하게)
   { ...A('atkFlat', 'atkFlat', 'common', '공격력 +{v}', 1, 3, 0.15), slots: ['weapon', 'gloves', 'ring', 'amulet'] },
-  A('atkPct', 'atkPct', 'common', '공격력 +{v}%', 5, 10, 0.2),
+  // 전체에 곱해지는 % 옵션 (유저 결정): 붙는 부위를 제한하고 1.5배에서 뺌 — 여러 부위에 쌓이면 무기 강화보다 세져서
+  { ...A('atkPct', 'atkPct', 'common', '공격력 +{v}%', 5, 10, 0.2), slots: ['weapon', 'offhand', 'gloves', 'ring', 'amulet'], noValueMul: true },
   { ...A('magFlat', 'magFlat', 'common', '마법공격력 +{v}', 1, 3, 0.15, 0, 6), slots: ['weapon', 'offhand', 'ring', 'amulet'] },
-  A('magPct', 'magPct', 'common', '마법공격력 +{v}%', 5, 10, 0.2, 0, 6),
+  { ...A('magPct', 'magPct', 'common', '마법공격력 +{v}%', 5, 10, 0.2, 0, 6), slots: ['weapon', 'offhand', 'gloves', 'ring', 'amulet'], noValueMul: true },
   A('defFlat', 'defFlat', 'common', '방어력 +{v}', 3, 8, 0.8),
-  A('defPct', 'defPct', 'common', '방어력 +{v}%', 5, 12, 0.2),
+  { ...A('defPct', 'defPct', 'common', '방어력 +{v}%', 5, 12, 0.2), slots: ['helm', 'armor', 'pants', 'gloves', 'boots', 'offhand'], noValueMul: true },
   A('hpFlat', 'hpFlat', 'common', '체력 +{v}', 6, 12, 1.2),
-  A('hpPct', 'hpPct', 'common', '체력 +{v}%', 3, 6, 0.08),
+  { ...A('hpPct', 'hpPct', 'common', '체력 +{v}%', 3, 6, 0.08), slots: ['helm', 'armor', 'pants', 'belt', 'amulet'], noValueMul: true },
   A('mpFlat', 'mpFlat', 'common', '마나 +{v}', 5, 10, 0.8),
-  A('mpPct', 'mpPct', 'common', '마나 +{v}%', 3, 6, 0.08),
+  { ...A('mpPct', 'mpPct', 'common', '마나 +{v}%', 3, 6, 0.08), slots: ['helm', 'offhand', 'ring', 'amulet'], noValueMul: true },
   A('hpRegen', 'hpRegen', 'common', '초당 체력 회복 +{v}', 0.4, 1.0, 0.05, 1),
   // 반지 마나 회복이 두 종류라 너무 자주 붙음 → 장신구 쪽(jMpRegen) 하나로 합침 (유저 결정). 예전 아이템 것은 그대로 효과
   { ...A('mpRegen', 'mpRegen', 'common', '초당 마나 회복 +{v}', 0.3, 0.7, 0.03, 1), slots: ['ring'], legacy: true },
@@ -171,7 +174,7 @@ export const AFFIXES: AffixDef[] = [
   // 근접 무기 전용 체력 흡수 (유저 결정: 붙어서 싸우는 근접이 버티게. 일반 흡수보다 자주·크게, 일반 등급에도)
   { ...A('mLifeSteal', 'lifeSteal', 'common', '피해의 {v}% 체력 흡수', 3, 5, 0.04, 0, 14), slots: ['weapon'], meleeOnly: true },
   A('crushing', 'crushing', 'rare', '강타 확률 +{v}%', 3, 6, 0.05, 0, 7),
-  A('dmgPct', 'dmgPct', 'rare', '피해 +{v}%', 5, 12, 0.2, 0, 8),
+  { ...A('dmgPct', 'dmgPct', 'rare', '피해 +{v}%', 5, 12, 0.2, 0, 8), slots: ['weapon', 'ring', 'amulet'], noValueMul: true },
   A('magicFind', 'magicFind', 'rare', '상위 등급 확률 +{v}%', 5, 15, 0.2, 0, 5),
   // ── 유니크 이상 전용 ──
   { ...A('classSkills', 'classSkills', 'unique', '+{v} 광전사 스킬', 1, 1.4, 0, 0, 3), cls: 'berserker' },
