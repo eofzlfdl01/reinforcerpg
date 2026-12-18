@@ -389,12 +389,13 @@ export class Menu {
     const slotBtns = isToggleSkill(id)
       ? (learned ? '<div class="dim small" style="margin-top:8px">켜두기 스킬은 체력·마나 구슬 사이의 <b>버프 버튼</b>에 자동으로 나와요.</div>' : '')
       : learned
-      ? `<div class="h2">버튼 칸에 등록</div><div class="btns">${[0, 1, 2, 3]
+      ? // 유저: 등록 버튼이 맨 아래에 작게 있어 스크롤해야 보임 → 스킬 이름 바로 아래 큰 칸 4개 (칸에 든 스킬 그림 + 번호)
+        `<div class="slotrow"><span class="dim small">버튼 칸</span>${[0, 1, 2, 3]
           .map((i) => {
             const cur = c.slots[i];
-            return `<button class="slotbtn ${cur === id ? 'main' : ''}" data-a="slot" data-v="${i}">${i + 1}번${cur ? `<img src="${skillIconUrl(cur)}">` : ''}</button>`;
+            return `<button class="slotbtn ${cur === id ? 'on' : ''}" data-a="slot" data-v="${i}">${cur ? `<img src="${skillIconUrl(cur)}">` : ''}<span class="no">${i + 1}</span></button>`;
           })
-          .join('')}${c.slots.includes(id) ? '<button data-a="unslot">빼기</button>' : ''}</div>`
+          .join('')}${c.slots.includes(id) ? '<button class="unslot" data-a="unslot">빼기</button>' : ''}</div>`
       : '';
     const kindText = def.aim
       ? '버튼을 길게 누르고 끌어서 조준'
@@ -417,6 +418,7 @@ export class Menu {
         <div class="tt-name">${def.name} ${eff ? `Lv ${eff}` : ''}${eff > learned ? ` <span class="up small">(+${eff - learned} 장비)</span>` : ''}</div>
         <div class="tt-sub">${kindText}</div>
       </div>${learnBtn}</div>
+      ${slotBtns}
       <div class="dim small">남은 스킬 포인트 ${c.skillPoints}</div>
       <div>${def.desc}</div>
       <div class="dim small">요구: 캐릭터 Lv ${def.reqLevel} · 선행 스킬 ${prereq}</div>
@@ -424,8 +426,7 @@ export class Menu {
       ${ms ? `<div class="milestone">★ ${ms.at}레벨: ${ms.text}</div>` : ''}
       ${learned >= SKILL_MAX_LEVEL ? '<div class="dim">최대 레벨 (장비로 더 올릴 수 있음)</div>' : ''}
     </div>
-    ${synHtml}
-    ${slotBtns}`;
+    ${synHtml}`;
   }
 
   // ───────── 설정 ─────────

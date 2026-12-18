@@ -227,7 +227,14 @@ export const MENU_CSS = `
 .overlay .node .pluscorner { position: absolute; right: -11px; top: -9px; width: 22px; height: 22px; border-radius: 50%; background: #ffc060; color: #1a0a00; font-weight: bold; line-height: 22px; font-size: 16px; }
 .overlay .link { position: absolute; left: 50%; width: 4px; margin-left: -2px; background: #3a2a20; z-index: 0; }
 .overlay .link.on { background: #c89a5a; box-shadow: 0 0 4px #c89a5a; }
-.overlay .slotbtn img { width: 22px; height: 22px; vertical-align: middle; margin-left: 4px; border-radius: 50%; }
+/* 스킬 설명 위쪽 버튼 칸 4개: 칸에 든 스킬 그림 + 번호 (지금 스킬이 든 칸은 금빛) */
+.overlay .slotrow { display: flex; align-items: center; gap: 6px; margin: 8px 0 6px; flex-wrap: nowrap; }
+.overlay .slotrow .slotbtn { position: relative; flex: none; width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 50%; border: 2px solid #4a3424; background: #0e0a08; overflow: visible; }
+.overlay .slotrow .slotbtn img { width: 100%; height: 100%; border-radius: 50%; display: block; }
+.overlay .slotrow .slotbtn.on { border-color: #ffd070; box-shadow: 0 0 10px #ffb040; }
+.overlay .slotrow .slotbtn .no { position: absolute; left: -6px; top: -6px; width: 22px; height: 22px; border-radius: 50%; background: #c89a5a; color: #1a0a00; font-size: 13px; line-height: 22px; text-align: center; }
+.overlay .slotrow > span { flex: none; white-space: nowrap; }
+.overlay .slotrow .unslot { flex: none; min-height: 0; padding: 4px 10px; margin-left: 2px; }
 
 /* 상점·창고·대장간 */
 .overlay .shop { display: grid; grid-template-columns: auto auto; gap: 18px; height: 100%; justify-content: center; }
