@@ -476,7 +476,7 @@ export const NECRO_SKILLS: Record<string, SkillDef> = {
     id: 'raiseSkeleton', cls: 'necromancer', name: '해골 소환', tree: 'nSummon', tier: 0, prereq: null, reqLevel: 1,
     kind: 'shout', aim: false,
     desc: '해골 전사를 불러낸다. 나를 따라다니며 싸우고, 몹의 공격을 대신 맞아준다. 한 번에 2마리씩, 최대 수까지.',
-    mana: { base: 6, perLevel: 0.2 },
+    mana: { base: 24, perLevel: 0.8 }, // 소환은 비싸게 (유저 결정: 부르면 계속 남아 싸우니까, 예전 6)
     params: {
       count: { base: 2, at: { 5: 1, 10: 1, 15: 1, 20: 1 } },
       hp: { base: 40, perLevel: 10 },
@@ -489,7 +489,7 @@ export const NECRO_SKILLS: Record<string, SkillDef> = {
     id: 'skeletonMage', cls: 'necromancer', name: '해골 마법사', tree: 'nSummon', tier: 1, prereq: 'raiseSkeleton', reqLevel: 12,
     kind: 'shout', aim: false, element: 'cold',
     desc: '멀리서 냉기 화살을 쏘는 해골 마법사를 불러낸다. 맞은 적은 느려진다.',
-    mana: { base: 9, perLevel: 0.3 },
+    mana: { base: 32, perLevel: 1.0 }, // 소환은 비싸게 (예전 9)
     params: {
       count: { base: 1, at: { 5: 1, 10: 1, 15: 1, 20: 1 } },
       hp: { base: 30, perLevel: 7 },
@@ -503,7 +503,7 @@ export const NECRO_SKILLS: Record<string, SkillDef> = {
     id: 'boneGolem', cls: 'necromancer', name: '뼈 골렘', tree: 'nSummon', tier: 2, prereq: 'skeletonMage', reqLevel: 24,
     kind: 'shout', aim: false,
     desc: '거대한 뼈 골렘을 하나 불러낸다. 주변 몹을 끌어당겨 대신 맞고, 묵직하게 내려친다.',
-    mana: { base: 30, perLevel: 0.8 },
+    mana: { base: 54, perLevel: 1.4 }, // 소환은 비싸게 (예전 30)
     params: {
       count: { base: 1 },
       hp: { base: 260, perLevel: 60 },

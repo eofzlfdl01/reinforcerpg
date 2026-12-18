@@ -321,7 +321,7 @@ AREAS.rift = {
   id: 'rift', kind: 'field', act: 5, name: '균열', subtitle: '뒤틀린 차원', theme: 'rift',
   town: 'act5Town', next: null,
   map: {
-    ...fieldMap(7777, false, 110), // 유저: 균열 맵을 조금 줄이고 몹을 많이 (예전 150)
+    ...fieldMap(7777, false, 94), // 유저: 균열 맵을 줄이고 몹 수는 그대로 (150 → 110 → 94, 몹 자리 110개가 다 들어가는 크기)
     band: 0,
     chokes: [],
     landmarks: [
@@ -332,7 +332,7 @@ AREAS.rift = {
       { id: 'c', fx: 0.2, fy: 0.2, radius: 12 },
     ],
     routes: [['gate', 'waypoint', 'c'], ['waypoint', 'a', 'c'], ['waypoint', 'b', 'c'], ['gate', 'a'], ['gate', 'b']],
-    clearingCount: 22,
+    clearingCount: 16,
     clearingRadius: { min: 8, max: 11 },
   },
   spawn: {
