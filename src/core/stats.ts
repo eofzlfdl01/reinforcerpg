@@ -80,6 +80,10 @@ export interface DerivedStats {
   manaCostCutPct: number;
   /** 세트 한 방: 죽을 피해를 한 번 버팀 (재사용 대기는 data/combat CHEAT_DEATH) */
   cheatDeath: boolean;
+  /** 편의 옵션: 경험치 % / 처치 시 골드 / 물약 재사용 대기 감소 % (최대 40) */
+  expPct: number;
+  goldOnKill: number;
+  potionCdCutPct: number;
 }
 
 /** 장비 옵션 합계 */
@@ -165,6 +169,8 @@ export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats
 
   let armorDef = 0;
   for (const it of items) if (it?.defense) armorDef += it.defense * armorEnhanceMul(it.enhance) * softDefenseMul(it, vit);
+  // 직업별 방어구 효율 (유저 결정): 같은 갑옷이어도 수호기사가 확실히 단단하고 마법 직업은 덜 단단
+  armorDef *= C.armorEff;
   // 무거운 갑옷: 활력이 모자라면 이동속도도 조금 감소
   const body = c.equipment.armor;
   const bodyReq = body ? itemRequirement(body) : null;
@@ -219,6 +225,9 @@ export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats
     healOnCrushPct: g('healOnCrush'),
     manaCostCutPct: Math.min(50, g('manaCostCut')),
     cheatDeath: g('cheatDeath') > 0,
+    expPct: g('expPct'),
+    goldOnKill: g('goldOnKill'),
+    potionCdCutPct: Math.min(40, g('potionCdCut')),
   };
 }
 

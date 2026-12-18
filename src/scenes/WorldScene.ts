@@ -1786,6 +1786,8 @@ export class WorldScene extends Phaser.Scene {
       if (this.stats.manaOnKill) this.player.mana = Math.min(this.player.maxMana, this.player.mana + this.stats.manaOnKill);
       if (this.stats.lifeOnKill) this.player.hp = Math.min(this.player.maxHp, this.player.hp + this.stats.lifeOnKill);
     }
+    // 편의 옵션: 처치 시 골드 // [ONLINE] 골드 지급은 서버가 확정
+    if (this.stats.goldOnKill) c.gold += Math.round(this.stats.goldOnKill);
     const { sx, sy } = m.screenPos();
     this.effects.decal(TEX.bloodDecal(Math.floor(Math.random() * 4)), sx, sy, FEEL.bloodLife, 1.2 * m.data.scale);
     this.effects.bloodBurst(sx, sy - 20, 30);
@@ -1808,7 +1810,7 @@ export class WorldScene extends Phaser.Scene {
     }
 
     // 경험치 // [ONLINE] 경험치 지급은 서버가 확정 (파티 분배 포함)
-    const exp = Math.max(1, Math.round(m.expValue * expPenaltyMul(c.level, m.level)));
+    const exp = Math.max(1, Math.round(m.expValue * expPenaltyMul(c.level, m.level) * (1 + this.stats.expPct / 100)));
     const levels = addExp(c, exp);
     if (levels > 0) this.onLevelUp(levels);
 
@@ -2332,7 +2334,7 @@ export class WorldScene extends Phaser.Scene {
       }
       return;
     }
-    this.potionCooldown[kind] = POTION_COOLDOWN[kind];
+    this.potionCooldown[kind] = POTION_COOLDOWN[kind] * (1 - this.stats.potionCdCutPct / 100);
     c.belt[kind]--;
     const def = POTIONS[kind];
     const total = (def.restore + def.perLevel * c.level) * (1 + this.stats.potionBoostPct / 100);

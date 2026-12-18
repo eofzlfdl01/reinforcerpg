@@ -18,7 +18,9 @@ export type StatKey =
   | 'allRes' | 'dmgReduce' | 'manaOnKill' | 'lifeOnKill' | 'potionBoost'
   | 'classSkills' | 'skillLevel' | 'skillMod'
   // 장비 개편: 목걸이 기본 옵션(체력·마나 회복 둘 다) + 세트 5세트 한 방 효과
-  | 'regenBoth' | 'healOnCrush' | 'manaCostCut' | 'cheatDeath';
+  | 'regenBoth' | 'healOnCrush' | 'manaCostCut' | 'cheatDeath'
+  // 가끔 나오는 편의 옵션 (유저 결정)
+  | 'expPct' | 'goldOnKill' | 'potionCdCut';
 
 export interface AffixDef {
   id: string;
@@ -156,6 +158,10 @@ export const AFFIXES: AffixDef[] = [
   A('int', 'int', 'common', '지능 +{v}', 2, 5, 0.15),
   A('vit', 'vit', 'common', '활력 +{v}', 2, 5, 0.15),
   A('goldFind', 'goldFind', 'common', '골드 획득량 +{v}%', 10, 25, 0.3, 0, 6),
+  // 편의 옵션 (유저 결정: 옵션 종류를 늘리되 쓸모없지는 않게, 가끔만)
+  A('expPct', 'expPct', 'common', '경험치 획득 +{v}%', 3, 6, 0.04, 0, 3),
+  A('goldOnKill', 'goldOnKill', 'common', '처치 시 골드 +{v}', 1, 2, 0.1, 0, 3),
+  A('potionCd', 'potionCdCut', 'common', '물약 재사용 대기 -{v}%', 4, 8, 0, 0, 3),
   // ── 레어 이상 ──
   // 체력 흡수는 무기·반지·목걸이, 마나 흡수는 반지·목걸이만 (유저 결정)
   { ...A('lifeSteal', 'lifeSteal', 'rare', '피해의 {v}% 체력 흡수', 2, 4, 0.03, 0, 6), slots: ['weapon', 'ring', 'amulet'] },

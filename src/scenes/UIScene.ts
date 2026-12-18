@@ -933,7 +933,7 @@ export class UIScene extends Phaser.Scene {
     for (const b of this.belt) {
       const cd = b.kind === 'hp' || b.kind === 'mp' ? w.potionCooldown[b.kind] : 0;
       if (cd > 0) {
-        const k = cd / (POTION_COOLDOWN[b.kind as 'hp' | 'mp'] || 1);
+        const k = cd / ((POTION_COOLDOWN[b.kind as 'hp' | 'mp'] || 1) * (1 - w.stats.potionCdCutPct / 100));
         gb.fillStyle(0x000000, 0.65).fillRect(b.x - 28, b.y + 28 - 56 * k, 56, 56 * k);
         b.cd.setPosition(b.x, b.y).setText(String(Math.ceil(cd)));
       } else b.cd.setText('');
