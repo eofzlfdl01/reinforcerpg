@@ -25,7 +25,7 @@ import { DROPS } from '../data/drops';
 import { FEEL } from '../data/feel';
 import { ENHANCE_STONE, GRADES, type ItemGrade } from '../data/items';
 import { BOSS_PATTERNS, MONSTERS, type BossPatternId, type Element, type MonsterId, DEATH_BURST_JITTER } from '../data/monsters';
-import { INVENTORY, PLAYER_BASE } from '../data/player';
+import { DEATH_PENALTY, INVENTORY, PLAYER_BASE } from '../data/player';
 import { AUTO_POTION, POTIONS, POTION_COOLDOWN, type PotionKind } from '../data/potions';
 import { BASIC_ATTACK, SKILLS, SKILL_BALANCE, isToggleSkill, type LearnableSkillId } from '../data/skills';
 import { CASTER_CLASSES, CLASSES, RANGED_BASIC } from '../data/classes';
@@ -1856,6 +1856,7 @@ export class WorldScene extends Phaser.Scene {
         playerClass: c.className,
         playerSkills: Object.keys(c.skills),
         goldFindPct: this.stats.goldFindPct,
+        goldMul: DIFFICULTY[c.difficulty].goldMul,
         rareMul: DIFFICULTY[c.difficulty].rareMul,
         uniqueMul: DIFFICULTY[c.difficulty].uniqueMul,
         itemRateMul: (this.area.kind === 'field' && this.area.rift ? this.area.rift.itemRateMul : 1) * (m.elite ? (m.elite.leader ? ELITE.leader.itemRateMul : ELITE.minion.itemRateMul) : 1),
@@ -1873,7 +1874,9 @@ export class WorldScene extends Phaser.Scene {
       drops.push({ kind: 'item', item: generateItem(m.level, 'set', this.rng) });
       for (let i = 0; i < 3; i++) drops.push({ kind: 'protect', count: 1 });
       for (let i = 0; i < 10; i++) drops.push({ kind: 'stone', count: 1 });
-      this.toast('균열의 군주를 쓰러뜨렸다!', '#e0a0ff');
+      // 균열 클리어 골드 (유저 결정) // [ONLINE] 보상 지급은 서버가 확정
+      drops.push({ kind: 'gold', amount: RIFT.clearGold[c.difficulty] });
+      this.toast(`균열의 군주를 쓰러뜨렸다! 보상 골드 ${RIFT.clearGold[c.difficulty]}`, '#e0a0ff');
     }
     // 골드는 줍지 않아도 바로 들어온다 (유저 결정: 경험치처럼)
     const goldSum = drops.reduce((a, d) => a + (d.kind === 'gold' ? d.amount : 0), 0);
@@ -1998,7 +2001,13 @@ export class WorldScene extends Phaser.Scene {
     this.potionEffects.clear();
     this.potionCooldown.hp = this.potionCooldown.mp = 0;
     sfx.playerDeath();
-    this.toast('쓰러졌습니다… 야영지에서 깨어납니다', '#ff4040');
+    // [ONLINE] 사망 패널티는 서버가 확정
+    const c = this.character;
+    const lost = Math.floor(c.gold * DEATH_PENALTY.goldPct / 100);
+    c.gold -= lost;
+    void Game.persist();
+    const rift = this.area.kind === 'field' && !!this.area.rift;
+    this.toast(`쓰러졌습니다… 골드 ${lost}을(를) 잃었다${rift ? ' · 균열이 닫혔다' : ''}`, '#ff4040');
     this.time.delayedCall(PLAYER_BASE.respawnDelay * 1000, () => this.goTo(this.isTown ? this.areaId : (this.area as FieldAreaData).town, 'death'));
   }
 

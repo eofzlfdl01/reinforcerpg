@@ -309,7 +309,7 @@ export class TownPanel {
       <div class="kv"><span>+${item.enhance + 1} 성공 확률</span><span class="up">${Math.round(step.success * 100)}%</span></div>
       <div class="kv"><span>실패하면</span><span class="${step.destroyOnFail ? 'bad' : ''}">${failText}</span></div>
       <div class="kv"><span>비용</span><span>${cost.stones ? `<img class="inl" src="${miscIconUrl('stone')}">${cost.stones} · ` : ''}${cost.gold} 골드</span></div>
-      ${risk ? `<label class="chk"><input type="checkbox" data-a="protect" ${this.useProtect ? 'checked' : ''} ${c.protectScrolls ? '' : 'disabled'}> 보호 주문서 사용 (파괴만 막음 · 보유 ${c.protectScrolls})</label>` : ''}
+      ${risk ? `<label class="chk"><input type="checkbox" data-a="protect" ${this.useProtect ? 'checked' : ''} ${c.protectScrolls ? '' : 'disabled'}> 보호 주문서 사용 (파괴만 막음 · 켜면 결과와 상관없이 1장 사용 · 보유 ${c.protectScrolls})</label>` : ''}
       <div class="btns" style="justify-content:center"><button class="main big" data-a="enhance" ${enough ? '' : 'disabled'}>강화하기</button></div>
       ${enough ? '' : '<div class="bad small" style="text-align:center">재료가 부족해요</div>'}`;
   }
@@ -419,7 +419,8 @@ export class TownPanel {
     // 실패해도 단계가 안 내려가는 구간은 연출 없이 바로 (유저 결정: 쪼는 맛은 하락 구간부터)
     const quick = !ENHANCE_TABLE[before].dropOnFail && ENHANCE_TABLE[before].destroyOnFail === 0;
     const outcome: EnhanceOutcome = tryEnhance(item, mathRng, protect);
-    if (protect && outcome === 'protected') c.protectScrolls--;
+    // 유저 결정: 켜고 강화하면 파괴가 아니어도 무조건 1장 소모
+    if (protect) c.protectScrolls--;
     if (outcome === 'destroy') this.removeAt(this.work);
     await Game.persist();
 

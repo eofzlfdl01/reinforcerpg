@@ -14,9 +14,11 @@ export const DIFFICULTY: Record<Difficulty, {
   uniqueMul: number;
   /** 균열의 몹 레벨 = 이 난이도의 최고 레벨 */
   riftLevel: number;
+  /** 몹 골드 배율 (유저 결정: 어려움 골드가 너무 적어서 고강을 몇 번 못 함) */
+  goldMul: number;
 }> = {
-  normal: { name: '일반', hpMul: 1, damageMul: 1, resistPenalty: 0, rareMul: 1, uniqueMul: 1, riftLevel: 30 },
-  hard: { name: '어려움', hpMul: 2.0, damageMul: 2.2, resistPenalty: 30, rareMul: 1.6, uniqueMul: 2.2, riftLevel: 50 },
+  normal: { name: '일반', hpMul: 1, damageMul: 1, resistPenalty: 0, rareMul: 1, uniqueMul: 1, riftLevel: 30, goldMul: 1 },
+  hard: { name: '어려움', hpMul: 2.0, damageMul: 2.2, resistPenalty: 30, rareMul: 1.6, uniqueMul: 2.2, riftLevel: 50, goldMul: 1.5 },
 };
 
 /**

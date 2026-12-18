@@ -45,6 +45,8 @@ export interface DropContext {
   /** 줍는 캐릭터가 배운 스킬 (유니크 스킬 옵션이 그쪽으로 조금 더) */
   playerSkills?: string[];
   goldFindPct?: number;
+  /** 골드 배율 (어려움 1.5배 등) */
+  goldMul?: number;
   /** 드랍률 배율 (균열 2배 등) */
   itemRateMul?: number;
   stoneRateMul?: number;
@@ -59,7 +61,7 @@ export interface DropContext {
 
 function goldAmount(ctx: DropContext, rng: Rng, mul = 1): number {
   const g = DROPS.gold;
-  const raw = (g.base + ctx.monsterLevel * g.perLevel) * randRange(rng, g.randomMul.min, g.randomMul.max) * mul;
+  const raw = (g.base + ctx.monsterLevel * g.perLevel) * randRange(rng, g.randomMul.min, g.randomMul.max) * mul * (ctx.goldMul ?? 1);
   return Math.max(1, Math.round(raw * (1 + (ctx.goldFindPct ?? 0) / 100)));
 }
 

@@ -34,4 +34,6 @@ export const RIFT = {
   bossDist: 5,
   /** 화면이 번쩍이고 나서 군주가 나올 때까지 (초) */
   bossDelay: 1.6,
+  /** 균열 클리어 보상 골드 (유저 결정: 골드가 너무 적음) */
+  clearGold: { normal: 8000, hard: 20000 } as Record<string, number>,
 };

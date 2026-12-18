@@ -61,3 +61,6 @@ export const INVENTORY = {
   /** 장비 세트 저장 칸 수 */
   loadouts: 2,
 };
+
+/** 사망 패널티 (유저 결정): 들고 있는 골드의 % 를 잃음 (창고 골드는 안전), 균열이면 그 균열은 실패. 레벨·경험치는 안 잃음 */
+export const DEATH_PENALTY = { goldPct: 10 };

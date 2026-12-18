@@ -351,7 +351,7 @@ AREAS.rift = {
   boss: null,
   subbossRespawn: { min: 1e9, max: 1e9 },
   essence: null,
-  rift: { itemRateMul: 2, stoneRateMul: 2, protectChance: 0.006 },
+  rift: { itemRateMul: 2, stoneRateMul: 2, protectChance: 0.003 },
 };
 
 export const ACT_COUNT = ACTS.length;
