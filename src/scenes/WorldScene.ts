@@ -321,6 +321,7 @@ export class WorldScene extends Phaser.Scene {
       // 무리 크기: 일반 난이도 앞쪽 장은 덜 빽빽하게 (data/difficulty.ts FIELD_DENSITY)
       const density = area.rift ? 1 : FIELD_DENSITY[c.difficulty][Math.min(ACT_COUNT, area.act) - 1] ?? 1;
       this.spawner = new Spawner(this.map.monsterSpawnPoints, this.map, this.rng, area.spawn.packWeights, (area.spawn.packMul ?? 1) * density, area.spawn.respawnMul ?? 1);
+      this.spawner.escort = area.spawn.escort ?? null;
       const gate = this.map.landmarks.gate;
       this.maxSpawnDist = Math.max(1, ...this.map.monsterSpawnPoints.map((p) => Math.hypot(p.x - gate.x, p.y - gate.y)));
       this.spawnCheckT = 0; // 첫 프레임에 근처 무리 생성
@@ -614,7 +615,7 @@ export class WorldScene extends Phaser.Scene {
         eq.weapon?.enhance ?? 0,
         {
           helm: eq.helm?.enhance ?? 0,
-          armor: Math.max(eq.armor?.enhance ?? 0, eq.belt?.enhance ?? 0),
+          armor: eq.armor?.enhance ?? 0, // 허리띠 강화는 몸통을 빛나게 하지 않음 (유저)
           gloves: eq.gloves?.enhance ?? 0,
           boots: eq.boots?.enhance ?? 0,
         },
@@ -2807,7 +2808,10 @@ export class WorldScene extends Phaser.Scene {
         const gone = new Set(res.despawn);
         for (const m of this.monsters) if (m.alive && gone.has(m.pointIndex)) m.release();
       }
-      for (const req of res.spawn) this.spawnPack(req.pointIndex, req.monsterId, req.positions);
+      for (const req of res.spawn) {
+        this.spawnPack(req.pointIndex, req.monsterId, req.positions);
+        if (req.escort) this.spawnPack(req.pointIndex, req.escort.monsterId, req.escort.positions);
+      }
       if (this.area.kind === 'field' && this.area.rift) this.updateRift();
       // 준보스 리젠 (필드는 없음: subbossRespawn이 사실상 무한)
       for (const s of this.subbosses) {

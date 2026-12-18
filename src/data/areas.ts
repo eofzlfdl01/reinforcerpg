@@ -53,6 +53,8 @@ export interface FieldAreaData {
     packMul?: number;
     /** 리젠 간격 배율 */
     respawnMul?: number;
+    /** 무리에 섞여 다니는 다른 몹 (균열: 근거리 무리 + 원거리 몇 마리) */
+    escort?: { weights: Partial<Record<MonsterId, number>>; chance: number; count: { min: number; max: number } };
   };
   /** landmark가 null이면 입장할 때마다 3·6·9시 구역 중 한 곳에 무작위 */
   subbosses: { id: MonsterId; landmark: string | null }[];
@@ -334,11 +336,13 @@ AREAS.rift = {
     clearingRadius: { min: 8, max: 11 },
   },
   spawn: {
-    // 맵은 줄이고 무리는 크게: 몹 밀도 약 1.8배. 전부 잡으면 균열의 군주 (data/spawn.ts RIFT)
-    pointCount: 90,
+    // 유저: "와.. 엄청 많다" 싶게 + 원거리·자폭은 적게 + 작은 몹은 없게 → 큰 근거리 무리가 몰려오고, 원거리는 무리에 몇 마리씩 섞임.
+    // 전부 잡으면 균열의 군주 (data/spawn.ts RIFT)
+    pointCount: 110,
     maxMonsters: 0,
-    packWeights: { fleshMass: 2, eyeStalk: 2, imp: 4, hellGhoul: 3, demon: 1, flamePriest: 2, burningCorpse: 1 },
-    packMul: 2.5,
+    packWeights: { hellGhoul: 6, demon: 3, yeti: 2, bogGiant: 1, fleshMass: 1 },
+    packMul: 3.2,
+    escort: { weights: { flamePriest: 2, archer: 1 }, chance: 0.45, count: { min: 1, max: 2 } },
     /** 균열은 다시 생기지 않는다 (처음에 많이) */
     respawnMul: 1e9,
   },

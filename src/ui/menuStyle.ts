@@ -91,7 +91,7 @@ export const MENU_CSS = `
 .overlay .slotname { font-size: 11px; color: #6a5a48; line-height: 1.1; }
 .overlay .invgrid { display: grid; grid-template-columns: repeat(6, var(--cell)); gap: 4px; max-height: calc(100vh - 110px); overflow-y: auto; padding-right: 4px; }
 .overlay .shopgrid { display: grid; grid-template-columns: repeat(4, var(--cell)); gap: 4px; }
-.overlay .stashgrid { display: grid; grid-template-columns: repeat(5, var(--cell)); gap: 5px; }
+.overlay .stashgrid { display: grid; grid-template-columns: repeat(6, var(--cell)); gap: 4px; }
 .overlay .invgrid.g5 { grid-template-columns: repeat(5, var(--cell)); gap: 5px; }
 .overlay .eqrow { display: grid; grid-template-columns: repeat(5, var(--cell)); gap: 4px; margin-bottom: 8px; }
 .overlay .mats { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }

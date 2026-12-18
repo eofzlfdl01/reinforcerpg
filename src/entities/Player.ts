@@ -130,6 +130,8 @@ export class Player {
   private glowBase = 0;
   private shieldGlow: Phaser.FX.Glow | null = null;
   private shieldShine: { color: number; every: number } | null = null;
+  private shieldBase = 0;
+  private shieldEnhLv = 0;
   private glowPulse = false;
   private weaponEnh = 0;
 
@@ -300,8 +302,10 @@ export class Player {
       this.shieldGlow = null;
     }
     const st = ENHANCE_GLOW.find((t) => shieldEnh >= t.from && shieldEnh <= t.to);
+    this.shieldEnhLv = shieldEnh;
     this.shieldShine = st ? { color: shieldEnh >= 9 ? ENHANCE_GLOW_MAX_COLOR : st.weapon.color, every: st.armorShineEvery } : null;
-    if (sfx && this.shieldShine) this.shieldGlow = sfx.addGlow(this.shieldShine.color, 0, 0, false, 0.1, 10);
+    this.shieldBase = st ? 1 + st.weapon.strength * 0.35 : 0;
+    if (sfx && this.shieldShine) this.shieldGlow = sfx.addGlow(this.shieldShine.color, this.shieldBase, 0, false, 0.1, 5);
     if (wfx) {
       if (this.glowFx) {
         wfx.remove(this.glowFx);
@@ -991,8 +995,9 @@ export class Player {
   private applyHurtTint() {
     this.body.animate(this.animT);
     if (this.shieldGlow && this.shieldShine) {
-      const t = (this.animT + 0.5) % this.shieldShine.every;
-      this.shieldGlow.outerStrength = t < 0.45 ? Math.sin((t / 0.45) * Math.PI) * 5 : 0;
+      // 무기 빛과 똑같이: 늘 은은히, 8강부터 조금 더 크게 맥동
+      const amp = this.shieldEnhLv >= 8 ? 0.6 : 0.3;
+      this.shieldGlow.outerStrength = this.shieldBase * (1 + Math.sin(this.animT * 5 + 1.3) * amp);
     }
     // +9 자랑 효과: 캐릭터를 따라다님 (쓰러지면 끔)
     if (this.embers) {

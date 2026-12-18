@@ -130,6 +130,7 @@ export class Monster implements Targetable {
   private kbx = 0;
   private kby = 0;
   private flashT = 0;
+  private flashCd = 0;
   private stunT = 0;
   private animT = Math.random() * 10;
   private corpseT = 0;
@@ -245,7 +246,10 @@ export class Monster implements Targetable {
   takeHit(amount: number, kbDir: Vec2, kbSpeed: number, stun: number): boolean {
     if (!this.alive) return false;
     this.hp -= amount;
-    this.flashT = FEEL.flashTime;
+    if (this.flashCd <= 0) {
+      this.flashT = FEEL.flashTime;
+      this.flashCd = FEEL.flashCooldown;
+    }
     const resist = this.knockbackResist;
     if (this.state !== 'pattern') {
       const k = kbSpeed * (1 - resist);
@@ -360,6 +364,7 @@ export class Monster implements Targetable {
       }
     }
     this.flashT -= dt;
+    this.flashCd -= dt;
     this.attackCd -= dt;
     this.retreatCd -= dt;
     this.retreatLeft -= dt;

@@ -8,7 +8,9 @@ export const FEEL = {
   /** 넉백 감속 (초당 감소 비율, 클수록 빨리 멈춤) */
   knockbackFriction: 10,
   /** 피격 시 하얗게 번쩍이는 시간 (초) */
-  flashTime: 0.08,
+  flashTime: 0.05,
+  /** 피격 번쩍임 사이 최소 간격 (초): 다단히트로 계속 하얗게 보이지 않게 (유저) */
+  flashCooldown: 0.22,
   /** 화면 흔들림 (지속 ms, 강도) */
   shake: {
     heavy: { duration: 110, intensity: 0.006 },

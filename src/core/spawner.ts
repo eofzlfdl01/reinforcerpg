@@ -14,6 +14,15 @@ export interface SpawnRequest {
   pointIndex: number;
   monsterId: MonsterId;
   positions: Vec2[];
+  /** 같은 무리에 섞인 다른 몹 (예: 근거리 무리 + 원거리 몇 마리) */
+  escort?: { monsterId: MonsterId; positions: Vec2[] };
+}
+
+/** 무리 호위: chance 확률로 weights 중 하나를 count 마리 섞음 */
+export interface EscortSpec {
+  weights: Partial<Record<MonsterId, number>>;
+  chance: number;
+  count: { min: number; max: number };
 }
 
 interface PointState {
@@ -151,6 +160,24 @@ export class Spawner {
       }
       positions.push({ x: p.x, y: p.y });
     }
-    return { pointIndex: i, monsterId, positions };
+    const req: SpawnRequest = { pointIndex: i, monsterId, positions };
+    const es = this.escort;
+    if (!kept && es && this.rng.next() < es.chance) {
+      const eid = weightedPick(this.rng, es.weights as Record<MonsterId, number>);
+      const en = randInt(this.rng, es.count.min, es.count.max);
+      // 호위는 무리 바깥쪽 둘레에 (원거리가 뒤에서 쏘게)
+      const ep: Vec2[] = [];
+      for (let k = 0; k < en; k++) {
+        const ang = randRange(this.rng, 0, Math.PI * 2);
+        const r = SPAWN.packSpread * Math.sqrt(this.packMul) * randRange(this.rng, 1.0, 1.4);
+        const cand = { x: center.x + Math.cos(ang) * r, y: center.y + Math.sin(ang) * r };
+        ep.push(isWalkable(this.grid, cand.x, cand.y) ? cand : { x: center.x, y: center.y });
+      }
+      if (eid !== monsterId) req.escort = { monsterId: eid, positions: ep };
+    }
+    return req;
   }
+
+  /** 무리 호위 설정 (균열 등) */
+  escort: EscortSpec | null = null;
 }
