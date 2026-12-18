@@ -1,10 +1,24 @@
 // 강화 판정 (설계서 10장). 순수 로직. (재련은 유저 결정으로 없앰)
 // [ONLINE] 강화 확률 판정과 결과 저장은 반드시 서버에서 한다 (결과 되돌리기·조작 방지).
 
-import { ARMOR_ENHANCE_MULTIPLIER, ENHANCE_BONUS, ENHANCE_COST, ENHANCE_MAX, ENHANCE_MULTIPLIER, ENHANCE_TABLE, ENHANCE_GRADE_GOLD } from '../data/enhance';
+import { ARMOR_ENHANCE_MULTIPLIER, ARMOR_SHINE, ENHANCE_BONUS, ENHANCE_COST, ENHANCE_GLOW, ENHANCE_GLOW_MAX_COLOR, ENHANCE_MAX, ENHANCE_MULTIPLIER, ENHANCE_TABLE, ENHANCE_GRADE_GOLD } from '../data/enhance';
 import type { StatKey } from '../data/affixes';
 import type { Item } from './items';
 import { chance, type Rng } from './rng';
+
+/** 무기·보조 강화 빛 (외곽선 색·세기). +4 미만이면 null. 필드 캐릭터와 같은 표 */
+export function weaponGlowOf(enh: number): { color: number; strength: number } | null {
+  const t = ENHANCE_GLOW.find((g) => enh >= g.from && enh <= g.to);
+  return t ? { color: enh >= 9 ? ENHANCE_GLOW_MAX_COLOR : t.weapon.color, strength: 1 + t.weapon.strength * 0.35 } : null;
+}
+
+/** 방어구 부위 빛 띠 (색·밝기·다시 지나가는 간격 초). +4 미만이면 null. 필드 캐릭터와 같은 표 */
+export function armorShineOf(enh: number): { color: number; alpha: number; every: number } | null {
+  const t = ENHANCE_GLOW.find((g) => enh >= g.from && enh <= g.to);
+  if (!t) return null;
+  const white = t.weapon.color === 0xdde8ff && enh < 9;
+  return { color: enh >= 9 ? ENHANCE_GLOW_MAX_COLOR : white ? ARMOR_SHINE.whiteColor : t.weapon.color, alpha: white ? ARMOR_SHINE.whiteAlpha : ARMOR_SHINE.alpha, every: t.armorShineEvery * ARMOR_SHINE.everyMul };
+}
 
 export function armorEnhanceMul(level: number): number {
   return ARMOR_ENHANCE_MULTIPLIER[Math.max(0, Math.min(ENHANCE_MAX, level))];

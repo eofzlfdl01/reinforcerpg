@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
 import { Game } from '../game/state';
 import { generateAllTextures } from '../render/textures';
-import { setHeroPortrait } from '../render/icons';
-import { queueHeroAtlases } from '../render/heroLoad';
-import { ART_SHEETS, BLENDER_MOBS, BLENDER_NPCS, BLENDER_PREFIX, BLENDER_PROPS, BLENDER_UI, HERO_SHEETS, heroBodyKey, heroOffKey } from '../data/art';
+import { setHeroPortrait, setHeroPortraitPart } from '../render/icons';
+import { ensureMaskChannels, queueHeroAtlases } from '../render/heroLoad';
+import { ART_SHEETS, BLENDER_MOBS, BLENDER_NPCS, BLENDER_PREFIX, BLENDER_PROPS, BLENDER_UI, HERO_SHEETS, heroBodyKey, heroOffKey, PMASK_SCALE } from '../data/art';
 
 /** 텍스처를 만들고 저장을 불러온 뒤 캐릭터 선택 화면으로 */
 export class BootScene extends Phaser.Scene {
@@ -31,6 +31,9 @@ export class BootScene extends Phaser.Scene {
     // 사람 모델 초상화 (상태창·캐릭터 만들기): 정면 초상화가 있으면 도끼에 기대 서서 숨쉬는 장면들, 없으면 옆모습 서기 장면.
     // 몸 + 무기 단계 층을 겹쳐 3:4 로 잘라 한 줄로 이어 붙임 (CSS 로 장면을 넘겨 숨쉬기)
     const cache = new Map<string, { still: string; strip: string; frames: number; sec: number; aspect: number }>();
+    /** 초상화마다 잘라낸 자리 (부위 빛 띠를 똑같이 자르려고) */
+    const crops = new Map<string, { x0: number; sy: number; sw: number; sh: number; OW: number; OH: number; n: number; fw: number; fh: number }>();
+    const partCache = new Map<string, string | null>();
     setHeroPortrait((cls, tier, off, look, helm) => {
       const key = `${cls}${tier}${off ? 'o' : ''}${look}h${helm}`;
       const hit = cache.get(key);
@@ -93,7 +96,60 @@ export class BootScene extends Phaser.Scene {
       still.getContext('2d')!.drawImage(strip, 0, 0, OW, OH, 0, 0, OW, OH);
       const out = { still: still.toDataURL(), strip: strip.toDataURL(), frames: order.length, sec: front ? H.portrait!.idleSec : 1, aspect: OW / OH };
       cache.set(key, out);
+      if (front) crops.set(key, { x0, sy, sw, sh, OW, OH, n: order.length, fw, fh });
       return out;
+    });
+    // 강화 빛 층 (가방·캐릭터 만들기 초상화): 부위 하나만 초상화와 같은 자리로 자른 띠.
+    // part = w(무기) / off(보조) / helm(투구) / r·b·g·f(부위 지도: 갑옷·바지·장갑·신발). 앞에 있는 무기·보조·투구에 가려지는 곳은 뺌
+    setHeroPortraitPart((cls, tier, off, look, helm, part) => {
+      const key = `${cls}${tier}${off ? 'o' : ''}${look}h${helm}`;
+      const pk = `${key}:${part}`;
+      if (partCache.has(pk)) return partCache.get(pk)!;
+      const cr = crops.get(key);
+      if (!cr) return null;
+      const pre = `hero_${cls}_p_`;
+      const offKey = heroOffKey(cls, off, true);
+      const wKey = tier ? `${pre}w${tier}` : null;
+      const helmKey = helm ? `${pre}helm${helm}` : null;
+      let src: string | null;
+      let cut: (string | null)[] = [];
+      if (part === 'w') src = wKey;
+      else if (part === 'off') src = offKey;
+      else if (part === 'helm') {
+        src = helmKey;
+        cut = [wKey, offKey];
+      } else {
+        src = ensureMaskChannels(this, cls, look, true) ? `${pre}mask${look}_${part}` : null;
+        cut = [wKey, offKey, helmKey];
+      }
+      if (!src || !this.textures.exists(src)) {
+        partCache.set(pk, null);
+        return null;
+      }
+      const strip = document.createElement('canvas');
+      strip.width = cr.OW * cr.n;
+      strip.height = cr.OH;
+      const so = strip.getContext('2d')!;
+      const c = document.createElement('canvas');
+      c.width = cr.fw;
+      c.height = cr.fh;
+      const g = c.getContext('2d')!;
+      const draw = (tk: string, fi: number) => {
+        const fr = this.textures.getFrame(tk, `idle_p_${fi}`);
+        const k = tk.includes('_p_mask') ? 1 / PMASK_SCALE : 1; // 부위 지도는 절반 크기 그림
+        if (fr) g.drawImage(fr.source.image as CanvasImageSource, fr.cutX, fr.cutY, fr.cutWidth, fr.cutHeight, fr.x * k, fr.y * k, fr.cutWidth * k, fr.cutHeight * k);
+      };
+      for (let fi = 0; fi < cr.n; fi++) {
+        g.globalCompositeOperation = 'source-over';
+        g.clearRect(0, 0, cr.fw, cr.fh);
+        draw(src, fi);
+        g.globalCompositeOperation = 'destination-out';
+        for (const tk of cut) if (tk && this.textures.exists(tk)) draw(tk, fi);
+        so.drawImage(c, cr.x0, cr.sy, cr.sw, cr.sh, cr.OW * fi, 0, cr.OW, cr.OH);
+      }
+      const url = strip.toDataURL();
+      partCache.set(pk, url);
+      return url;
     });
     void Game.load().then(() => this.scene.start('Title'));
   }

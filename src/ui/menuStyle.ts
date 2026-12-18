@@ -173,6 +173,12 @@ export const MENU_CSS = `
 /* 숨쉬기 장면 띠: 칸 높이에 맞춘 그림을 가운데 아래에 (가로세로 비율·장 수·시간·넘김은 그림마다 style 로) */
 .pwrap > .hstrip { position: absolute; bottom: 0; left: 50%; height: 100%; aspect-ratio: 3 / 4; transform: translateX(-50%); background-repeat: no-repeat; background-size: calc(var(--n) * 100%) 100%; animation: hbreath 2.5s linear infinite; }
 @keyframes hbreath { from { background-position: 0% 0; } to { background-position: 100% 0; } }
+/* 강화 빛 층 (무기·보조 외곽선 / 방어구 부위 빛 띠) */
+.pwrap > .hstrip.hsweep { background-image: linear-gradient(115deg, transparent 48.6%, var(--c) 50%, transparent 51.4%); background-size: 300% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-size: calc(var(--n) * 100%) 100%; mask-size: calc(var(--n) * 100%) 100%; mix-blend-mode: screen; pointer-events: none; }
+.pwrap > .hstrip.hwglow { pointer-events: none; }
+@keyframes hmask { from { -webkit-mask-position: 0% 0; mask-position: 0% 0; } to { -webkit-mask-position: 100% 0; mask-position: 100% 0; } }
+@keyframes hsweep { 0% { background-position: 90% 0; } 40%, 100% { background-position: 10% 0; } }
+@keyframes hpulse { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
 .pwrap > .pglow { mix-blend-mode: screen; opacity: 0.25; animation: pglow 2s ease-in-out infinite; }
 .pwrap > .pglow.arm { animation-name: pglowArm; }
 .pwrap > .pglow.wpn { animation-name: pglowWpn; }

@@ -3,7 +3,7 @@
 // 필드 그림(몸 3벌·투구·무기·보조·부위 지도)은 지금 캐릭터 직업 것만 필드에 들어갈 때 불러온다.
 
 import Phaser from 'phaser';
-import { HERO_SHEETS, MASK_FEET_FRAC } from '../data/art';
+import { HERO_SHEETS, MASK_FEET_FRAC, PMASK_SCALE } from '../data/art';
 
 /** 그 직업의 그림 묶음을 불러오기 목록에 넣는다 (이미 있으면 건너뜀). portrait = 정면 초상화 */
 export function queueHeroAtlases(scene: Phaser.Scene, cls: string, portrait: boolean): void {
@@ -31,13 +31,25 @@ export function queueHeroAtlases(scene: Phaser.Scene, cls: string, portrait: boo
   }
 }
 
+/** 정면 초상화 부위 지도 (선택창·가방 강화 빛): 필요한 직업·모습만 불러옴 (폰 메모리) */
+export function queuePortraitMasks(scene: Phaser.Scene, cls: string, looks: number[]): void {
+  const h = HERO_SHEETS[cls];
+  if (!h?.pmask) return;
+  const base = import.meta.env.BASE_URL + 'art/';
+  const V = '?v=' + __ASSET_V__;
+  for (const L of new Set(looks)) {
+    const key = `hero_${cls}_p_mask${L}`;
+    if (!scene.textures.exists(key)) scene.load.atlas(key, `${base}${h.atlas}_p_mask${L}.png${V}`, `${base}${h.atlas}_p_mask${L}.json${V}`);
+  }
+}
+
 /**
  * 부위 지도(빨강 = 갑옷, 초록 = 장갑, 파랑 = 다리)를 부위마다 흰 실루엣 그림으로 나눈다 (<지도>_r/_g/_b/_f).
  * 파랑은 높이로 한 번 더 나눔: 발 쪽 = _f (신발), 그 위 = _b (바지). 발 높이 = data/art MASK_FEET_FRAC
  * 장면 이름·잘라낸 자리는 지도와 똑같아서 몸 그림 위에 그대로 겹쳐 빛을 입힐 수 있음. 필요할 때 한 번만 만든다
  */
-export function ensureMaskChannels(scene: Phaser.Scene, cls: string, look: number): boolean {
-  const src = `hero_${cls}_mask${look}`;
+export function ensureMaskChannels(scene: Phaser.Scene, cls: string, look: number, portrait = false): boolean {
+  const src = `hero_${cls}_${portrait ? 'p_' : ''}mask${look}`;
   if (!scene.textures.exists(src)) return false;
   if (scene.textures.exists(`${src}_f`)) return true;
   const tex = scene.textures.get(src);
@@ -53,9 +65,12 @@ export function ensureMaskChannels(scene: Phaser.Scene, cls: string, look: numbe
   // 발 높이 (원래 칸 좌표): 발끝 - 키 × 비율. 키 = 서 있는 장면의 맨 위 ~ 발끝
   const S = HERO_SHEETS[cls];
   if (!S) return false;
-  const footY = S.frameH - S.foot;
-  const idle = tex.has('idle_f_0') ? tex.get('idle_f_0') : null;
-  const feetLine = footY - (idle ? footY - idle.y : S.frameH * 0.7) * MASK_FEET_FRAC;
+  const F = portrait && S.portrait ? S.portrait : S;
+  const k = portrait ? PMASK_SCALE : 1; // 초상화 지도는 절반 크기
+  const footY = (F.frameH - F.foot) * k;
+  const idleName = portrait ? 'idle_p_0' : 'idle_f_0';
+  const idle = tex.has(idleName) ? tex.get(idleName) : null;
+  const feetLine = footY - (idle ? footY - idle.y : F.frameH * k * 0.7) * MASK_FEET_FRAC;
   (['r', 'g', 'b', 'f'] as const).forEach((ch) => {
     const ci = ch === 'f' ? 2 : 'rgb'.indexOf(ch);
     if (scene.textures.exists(`${src}_${ch}`)) scene.textures.remove(`${src}_${ch}`);

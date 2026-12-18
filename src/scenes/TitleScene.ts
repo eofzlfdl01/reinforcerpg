@@ -6,6 +6,8 @@ import Phaser from 'phaser';
 import { sfx } from '../audio/sfx';
 import { music } from '../audio/music';
 import { AREAS } from '../data/areas';
+import { HeroGlow } from '../render/heroGlow';
+import { queuePortraitMasks } from '../render/heroLoad';
 import { HERO_SHEETS, weaponTierOf, heroBodyKey, heroHelmOf, heroLookOf, heroOffKey } from '../data/art';
 import { createCharacter, type Character } from '../core/character';
 import { CLASSES, type ClassId } from '../data/classes';
@@ -59,6 +61,8 @@ interface Figure {
   helm: Phaser.GameObjects.Sprite | null;
   label: Phaser.GameObjects.Text;
   hero: boolean;
+  /** 강화 빛 (무기·보조 외곽선 + 방어구 부위 빛 띠) */
+  glow: HeroGlow | null;
   /** 공격 동작 진행 (초, -1 = 안 함) */
   attackT: number;
   phase: number;
@@ -80,6 +84,11 @@ export class TitleScene extends Phaser.Scene {
 
   constructor() {
     super('Title');
+  }
+
+  preload(): void {
+    // 선택창 캐릭터 강화 빛: 저장된 캐릭터의 직업·갑옷 모습 부위 지도만 불러옴
+    for (const c of Game.save.characters) if (c) queuePortraitMasks(this, c.className ?? 'berserker', [heroLookOf(c.equipment.armor?.baseId)]);
   }
 
   create(): void {
@@ -133,6 +142,7 @@ export class TitleScene extends Phaser.Scene {
       f.wpn?.destroy();
       f.off?.destroy();
       f.helm?.destroy();
+      f.glow?.destroy();
       f.label.destroy();
     }
     this.figs = [];
@@ -182,6 +192,7 @@ export class TitleScene extends Phaser.Scene {
     let wpn: Phaser.GameObjects.Sprite | null = null;
     let off: Phaser.GameObjects.Sprite | null = null;
     let helm: Phaser.GameObjects.Sprite | null = null;
+    let glow: HeroGlow | null = null;
     let hero = false;
     if (!c) {
       // 빈 자리: 흐릿한 그림자 사람
@@ -210,6 +221,16 @@ export class TitleScene extends Phaser.Scene {
         if (hl && hs.helms && this.textures.exists(`hero_${cls}_p_helm${hl}`)) helm = this.add.sprite(x, y, `hero_${cls}_p_helm${hl}`, 'idle_p_0').setOrigin(0.5, 1 - P.foot / P.frameH).setScale(scale);
         const okey = heroOffKey(cls, c.equipment.offhand ? weaponTierOf(c.equipment.offhand.baseId) : 0, true);
         if (okey && this.textures.exists(okey)) off = this.add.sprite(x, y, okey, 'idle_p_0').setOrigin(0.5, 1 - P.foot / P.frameH).setScale(scale);
+        // 강화 빛 (유저: 선택창 캐릭터도 강화한 만큼 빛나게)
+        const eq = c.equipment;
+        glow = new HeroGlow(
+          this,
+          { cls, look: heroLookOf(eq.armor?.baseId), helm: helm ? hl : 0, weaponEnh: wpn ? eq.weapon?.enhance ?? 0 : 0, offEnh: off ? eq.offhand?.enhance ?? 0 : 0,
+            parts: { helm: eq.helm?.enhance ?? 0, armor: eq.armor?.enhance ?? 0, pants: eq.pants?.enhance ?? 0, gloves: eq.gloves?.enhance ?? 0, boots: eq.boots?.enhance ?? 0 } },
+          x, y, height,
+          (k) => this.add.sprite(x, y, k, 'idle_p_0').setOrigin(0.5, 1 - P.foot / P.frameH).setScale(scale),
+          wpn ?? undefined, off ?? undefined,
+        );
       } else {
         // 예전 초상화 그림으로 세움
         const key = `title_old_${slot}_${cls}`;
@@ -235,7 +256,7 @@ export class TitleScene extends Phaser.Scene {
     const name = c ? `${c.name} · Lv ${c.level}` : '빈 자리';
     const label = this.add.text(x, y + 12, name, { fontFamily: 'serif', fontSize: `${Math.round(16 * (H / 720))}px`, color: '#d8c8a8', stroke: '#000', strokeThickness: 4 }).setOrigin(0.5, 0).setDepth(30);
     helm?.setDepth(depth + 0.003);
-    this.figs.push({ slot, body, wpn, off, helm, label, hero, attackT: -1, phase: slot * 1.3 });
+    this.figs.push({ slot, body, wpn, off, helm, glow, label, hero, attackT: -1, phase: slot * 1.3 });
   }
 
   private select(slot: number): void {
@@ -299,6 +320,7 @@ export class TitleScene extends Phaser.Scene {
       f.wpn?.setFrame(name);
       f.off?.setFrame(name);
       f.helm?.setFrame(name);
+      f.glow?.update(this.t, name, f.body.depth);
     }
   }
 

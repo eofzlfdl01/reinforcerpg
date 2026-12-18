@@ -11,7 +11,7 @@ import { MinionManager, type Minion } from '../entities/Minions';
 import { MINIONS, type MinionKind } from '../data/minions';
 import { armorLookOf } from '../data/armorLooks';
 import { heroHelmOf, heroLookOf } from '../data/art';
-import { queueHeroAtlases } from '../render/heroLoad';
+import { queueHeroAtlases, queuePortraitMasks } from '../render/heroLoad';
 import { FOOTSTEP_BY_THEME, FOOTSTEP_INTERVAL } from '../data/audio';
 import { music } from '../audio/music';
 import { sfx } from '../audio/sfx';
@@ -221,6 +221,8 @@ export class WorldScene extends Phaser.Scene {
   /** 지금 캐릭터 직업의 사람 모델 필드 그림 (이미 있으면 건너뜀) */
   preload(): void {
     queueHeroAtlases(this, this.character.className, false);
+    // 가방 초상화 강화 빛 (갑옷을 바꿀 수 있으니 3모습 다)
+    queuePortraitMasks(this, this.character.className, [1, 2, 3]);
   }
 
   create(): void {
