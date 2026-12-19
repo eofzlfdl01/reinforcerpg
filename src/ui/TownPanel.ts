@@ -27,7 +27,7 @@ import { bulkIndexes, sortInventory, sortItems, takeItems } from '../core/invent
 import { STASH_GOLD_STEPS, STASH_TAB_SIZE } from '../data/economy';
 import { itemIconUrl, miscIconUrl, type MiscIcon } from '../render/icons';
 import type { WorldScene } from '../scenes/WorldScene';
-import { compareHtml, compareSummaryHtml, sideBySide, enhanceClass, esc, itemCell, makeOverlay, popup, tooltip, bagTools, bulkBar, newBulkState, renderKeepScroll } from './common';
+import { setCellClass, compareHtml, compareSummaryHtml, sideBySide, enhanceClass, esc, itemCell, makeOverlay, popup, tooltip, bagTools, bulkBar, newBulkState, renderKeepScroll } from './common';
 
 export type PanelKind = 'general' | 'weapon' | 'armor' | 'stash' | 'smith' | 'waypoint' | 'rift';
 
@@ -111,6 +111,7 @@ export class TownPanel {
   }
 
   render(): void {
+    setCellClass(this.c.className);
     if (!this.openFlag) return;
     this.w.refreshStats();
     let body = '';

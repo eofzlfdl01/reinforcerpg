@@ -146,6 +146,15 @@ export function pickBase(itemLevel: number, rng: Rng, slot?: EquipSlot, favorCls
 }
 
 /** 직업 전용 옵션이면 그 직업 (아니면 null) */
+/** 이 아이템에 그 직업 스킬 옵션(직업 스킬·스킬 레벨·스킬 강화)이 붙어 있는지 (가방에서 ★ 표시) */
+export function hasClassSkillAffix(item: Item, cls: ClassId): boolean {
+  return item.affixes.some((a) => {
+    const d = affixDef(a.id);
+    if (d.stat === 'skillLevel') return !!a.skill && (SKILLS[a.skill].cls ?? 'berserker') === cls;
+    return affixClass(d) === cls;
+  });
+}
+
 function affixClass(d: AffixDef): ClassId | null {
   if (d.stat === 'classSkills') return d.cls ?? 'berserker';
   if (d.stat === 'skillMod' && d.skill) return (SKILLS[d.skill as LearnableSkillId].cls ?? 'berserker') as ClassId;

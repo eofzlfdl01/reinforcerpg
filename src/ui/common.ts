@@ -6,7 +6,8 @@ import { ENHANCE_ARMOR_PEN } from '../data/enhance';
 import { GRADES, SLOT_NAMES, UNIQUE_QUALITY } from '../data/items';
 import { setById, setPiecesWorn, SET_TIERS, setTierFor } from '../data/sets';
 import type { StatKey } from '../data/affixes';
-import { affixDef } from '../core/items';
+import { affixDef, hasClassSkillAffix } from '../core/items';
+import type { ClassId } from '../data/classes';
 import type { Character } from '../core/character';
 import { compareEquip } from '../core/compare';
 import { armorEnhanceMul, enhanceMul, enhanceBonus } from '../core/enhance';
@@ -33,6 +34,12 @@ export function enhanceClass(item: Item): string {
 }
 
 /** 아이콘만 있는 아이템 칸 */
+/** 가방 칸 ★ 표시 기준 직업 (메뉴·마을 창이 그릴 때 정함) */
+let cellCls: ClassId | null = null;
+export function setCellClass(cls: ClassId | null): void {
+  cellCls = cls;
+}
+
 export function itemCell(item: Item | null, action: string, value: string, selected: boolean, emptyLabel = '', mark: 'up' | 'mixed' | null = null): string {
   if (!item) {
     return `<button class="cell empty ${selected ? 'sel' : ''}" data-a="${action}" data-v="${value}">${emptyLabel ? `<span class="slotname">${emptyLabel}</span>` : ''}</button>`;
@@ -40,7 +47,7 @@ export function itemCell(item: Item | null, action: string, value: string, selec
   const g = GRADES[item.grade];
   return `<button class="cell ${selected ? 'sel' : ''} g-${item.grade}" data-a="${action}" data-v="${value}" style="border-color:${g.color}">
     <img class="icon ${enhanceClass(item)}" src="${itemIconUrl(item)}" alt="">
-    ${item.enhance ? `<span class="enh">+${item.enhance}</span>` : ''}${item.locked ? '<span class="lock">🔒</span>' : ''}${mark ? `<span class="mark ${mark}">${mark === 'up' ? '▲' : '↕'}</span>` : ''}</button>`;
+    ${item.enhance ? `<span class="enh">+${item.enhance}</span>` : ''}${item.locked ? '<span class="lock">🔒</span>' : ''}${mark ? `<span class="mark ${mark}">${mark === 'up' ? '▲' : '↕'}</span>` : ''}${cellCls && hasClassSkillAffix(item, cellCls) ? '<span class="mine" title="내 직업 스킬 옵션">★</span>' : ''}</button>`;
 }
 
 /** 가방 일괄 처리 상태 (메뉴·상점이 각자 가진다) */

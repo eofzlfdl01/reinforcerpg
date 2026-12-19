@@ -21,7 +21,7 @@ import { CLASSES } from '../data/classes';
 import { Settings, saveSettings } from '../game/settings';
 import { miscIconUrl, portraitHtml, skillIconUrl } from '../render/icons';
 import type { WorldScene } from '../scenes/WorldScene';
-import { compareHtml, compareSummaryHtml, sideBySide, esc, fmt, itemCell, makeOverlay, popup, tooltip, bagTools, bulkBar, newBulkState, renderKeepScroll } from './common';
+import { setCellClass, compareHtml, compareSummaryHtml, sideBySide, esc, fmt, itemCell, makeOverlay, popup, tooltip, bagTools, bulkBar, newBulkState, renderKeepScroll } from './common';
 
 type Tab = 'bag' | 'stats' | 'skills' | 'settings';
 type Selection = { where: 'inv'; index: number } | { where: 'eq'; key: EquipSlotKey } | null;
@@ -177,6 +177,7 @@ export class Menu {
   }
 
   render(): void {
+    setCellClass(this.c.className);
     if (!this.openFlag) return;
     this.w.refreshStats();
     const c = this.c;
