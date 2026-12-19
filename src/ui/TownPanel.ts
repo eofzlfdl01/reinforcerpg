@@ -2,7 +2,7 @@
 // 왼쪽 = 시설, 오른쪽 = 가방. 아이템을 누르면 가운데 팝업으로 설명과 버튼이 뜬다.
 
 import { armorEnhanceMul, enhanceMul } from '../core/enhance';
-import { ENHANCE_ARMOR_PEN, ENHANCE_BONUS } from '../data/enhance';
+import { ENHANCE_ARMOR_PEN, ENHANCE_BONUS, NINE_PREVIEW_SEC } from '../data/enhance';
 import { sfx } from '../audio/sfx';
 import { ACT_COUNT, WAYPOINTS } from '../data/areas';
 import { DIFFICULTY } from '../data/difficulty';
@@ -315,7 +315,7 @@ export class TownPanel {
         <div class="forge" id="forge"><img class="bigicon ${enhanceClass(item)}" src="${itemIconUrl(item)}"><div class="bigenh">+${item.enhance}</div></div>
         <div class="av-info">
           <div class="tt-name" style="color:${g2.color}">${esc(item.name)}</div>
-          <div class="av-step">+${item.enhance} → <b>+${item.enhance + 1}</b></div>
+          <div class="av-step">+${item.enhance} → <b>+${item.enhance + 1}</b> <button class="mini" data-a="preview9">✨ +9 미리 보기</button></div>
           <div class="av-gain">${this.enhanceGain(item)}</div>
         </div>
       </div>
@@ -742,6 +742,23 @@ export class TownPanel {
       case 'enhance':
         void this.doEnhance();
         return;
+      case 'preview9': {
+        // 진짜 강화가 아니라 몇 초 동안 +9 처럼 보여 주기만 (아이콘 + 필드 캐릭터)
+        const img = this.root.querySelector('#forge img');
+        const lv = this.root.querySelector('#forge .bigenh');
+        if (img) {
+          const old = img.className;
+          const oldLv = lv?.textContent ?? '';
+          img.className = 'bigicon shine9';
+          if (lv) lv.textContent = '+9';
+          setTimeout(() => {
+            img.className = old;
+            if (lv) lv.textContent = oldLv;
+          }, NINE_PREVIEW_SEC * 1000);
+        }
+        this.getWorld().previewNine();
+        return;
+      }
       case 'openRift':
         this.openFlag = false;
         this.root.style.display = 'none';

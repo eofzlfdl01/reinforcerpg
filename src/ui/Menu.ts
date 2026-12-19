@@ -358,9 +358,16 @@ export class Menu {
         .map(([k, val]) => {
           if (k === 'magMax') return '';
           // 마법·소환수 피해 = 무기 피해의 % → 지금 무기·지능·마법 옵션을 넣은 실제 수치 (몹 방어 전)
-          const mul = 1 + (s.magStatPct + s.magOptionPct) / 100;
+          // 최종 피해 (무기 +8·+9) 까지 곱함 (유저: 강화·옵션으로 오르면 스킬 숫자도 올라야)
+          const fin = 1 + s.finalDmgPct / 100;
+          const mul = (1 + (s.magStatPct + s.magOptionPct) / 100) * fin;
           const real = (lo: number, hi: number) => `${Math.round(((s.weaponMin + s.magFlat) * lo * mul) / 100)}~${Math.round(((s.weaponMax + s.magFlat) * hi * mul) / 100)}`;
           if (k === 'dmgMin') return `소환수 피해 ${real(val, v.p.dmgMax ?? val)} <span class="dim">(무기의 ${Math.round(val)}~${Math.round(v.p.dmgMax ?? val)}%)</span>`;
+          // 물리 스킬: "무기의 %" 만 보이던 것 → 지금 무기·힘(궁수는 민첩)·공격력 옵션·강화를 넣은 실제 피해 (몹 방어 전)
+          if (k === 'damage' && val > 0) {
+            const pm = (1 + ((def.cls === 'archer' ? s.rangedStatPct : s.physStatPct) + s.physOptionPct) / 100) * fin;
+            return `피해 ${Math.round((s.weaponMin + s.atkFlat) * val * pm)}~${Math.round((s.weaponMax + s.atkFlat) * val * pm)} <span class="dim">(무기의 ${Math.round(val * 100)}%)</span>`;
+          }
           if (k === 'magMin') {
             const el = def.element && def.element !== 'physical' ? ELEMENT_NAME[def.element] ?? '' : '';
             return `${el} 마법 피해 ${real(val, v.p.magMax)} <span class="dim">(무기의 ${Math.round(val)}~${Math.round(v.p.magMax)}%)</span>`;

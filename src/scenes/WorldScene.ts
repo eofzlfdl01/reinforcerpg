@@ -7,6 +7,9 @@ import { RIFT } from '../data/spawn';
 import { onQuestKill, questState, questTarget } from '../core/quests';
 import { collectRiftKey, lordRiftKey, riftCondText, riftKey, riftKeyCount, riftKeyOnKill, useRiftKey } from '../core/riftKey';
 import { RIFT_KEY } from '../data/riftKey';
+import { GUIDE_CHECK_SEC } from '../data/guide';
+import { claimGuide } from '../core/guide';
+import { NINE_PREVIEW_SEC } from '../data/enhance';
 import { QUESTS } from '../data/quests';
 import { MinionManager, type Minion } from '../entities/Minions';
 import { MINIONS, type MinionKind } from '../data/minions';
@@ -1719,6 +1722,16 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private auraMoteT = 0;
+  private guideT = 2;
+
+  /** 대장간 +9 미리 보기 (유저: 반짝임을 한 번 체험): 몇 초 동안 모든 장비가 +9 처럼 빛남, 진짜 강화는 아님 */
+  previewNine(): void {
+    this.player.setEnhanceVisuals(9, { helm: 9, armor: 9, gloves: 9, boots: 9, pants: 9 }, 9, true);
+    this.time.delayedCall(NINE_PREVIEW_SEC * 1000, () => {
+      this.equipKey = '';
+      this.refreshStats();
+    });
+  }
 
   private setAura(id: LearnableSkillId | null): void {
     this.aura = id;
@@ -2739,6 +2752,18 @@ export class WorldScene extends Phaser.Scene {
       return;
     }
     this.elapsed += dt;
+    // 첫 걸음 안내: 해낸 할 일이 있으면 보상 (1초마다)
+    this.guideT -= dt;
+    if (this.guideT <= 0) {
+      this.guideT = GUIDE_CHECK_SEC;
+      const g = claimGuide(this.character);
+      if (g) {
+        const r = [g.reward.stones ? `강화석 +${g.reward.stones}` : '', g.reward.gold ? `골드 +${g.reward.gold}` : ''].filter(Boolean).join(' · ');
+        this.toast(`안내 완료: ${g.text} (${r})`, '#ffd890');
+        sfx.portal?.();
+        void Game.persist();
+      }
+    }
     this.noManaT -= dt;
     this.curseT -= dt;
     let simDt = dt;
