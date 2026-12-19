@@ -11,7 +11,10 @@ import sys
 import bpy
 import numpy as np
 
-SRC, OUT, SIZE, NAMES = sys.argv[sys.argv.index('--') + 1:][:4]
+_a = sys.argv[sys.argv.index('--') + 1:]
+SRC, OUT, SIZE, NAMES = _a[:4]
+# item = 동그랗게 자르지 않고 흰 바탕만 지움 (아이템 그림)
+ITEM = 'item' in _a[4:]
 SIZE = int(SIZE)
 NAMES = NAMES.split(',')
 os.makedirs(OUT, exist_ok=True)
@@ -45,6 +48,17 @@ for y0, y1 in rows:
         sub = ink[y0:y1, x0:x1]
         ys = np.where(sub.sum(axis=1) > (x1 - x0) * 0.02)[0]
         cells.append((x0, y0 + ys.min(), x1, y0 + ys.max() + 1))
+# grid=5x2: 비스듬한 그림이 서로 겹쳐 빈 줄로 안 나뉠 때 — 똑같은 칸으로 나눈 뒤 칸 안에서 그림 범위만
+GRID = next((x[5:] for x in _a[4:] if x.startswith('grid=')), None)
+if GRID:
+    gc, gr = (int(v) for v in GRID.split('x'))
+    cells = []
+    for r_ in range(gr):
+        for c_ in range(gc):
+            X0, X1, Y0, Y1 = W * c_ // gc, W * (c_ + 1) // gc, H * r_ // gr, H * (r_ + 1) // gr
+            sub = ink[Y0:Y1, X0:X1]
+            ys, xs = np.where(sub)
+            if len(ys): cells.append((X0 + xs.min(), Y0 + ys.min(), X0 + xs.max() + 1, Y0 + ys.max() + 1))
 print('FOUND', len(cells), 'NAMES', len(NAMES))
 
 for (x0, y0, x1, y1), name in zip(cells, NAMES):
@@ -53,7 +67,12 @@ for (x0, y0, x1, y1), name in zip(cells, NAMES):
     cx, cy, r = w / 2, h / 2, min(w, h) / 2 - 1.5  # 가장자리 흰 테두리가 남지 않게 살짝 안쪽
     yy, xx = np.mgrid[0:h, 0:w]
     d = np.sqrt((xx + 0.5 - cx) ** 2 + (yy + 0.5 - cy) ** 2)
-    crop[..., 3] = np.clip(r - d, 0, 1)  # 부드러운 동그란 가장자리
+    if ITEM:
+        # 흰 바탕 지우기 (이미 투명하면 그대로): 밝고 색이 없는 곳일수록 투명하게
+        mn = crop[..., :3].min(axis=2)
+        crop[..., 3] = np.minimum(crop[..., 3], np.clip((0.93 - mn) / 0.08, 0, 1))
+    else:
+        crop[..., 3] = np.clip(r - d, 0, 1)  # 부드러운 동그란 가장자리
     # 정사각형으로 맞춘 뒤 줄이기 (Blender 크기 바꾸기)
     side = max(w, h)
     sq = np.zeros((side, side, 4), np.float32)

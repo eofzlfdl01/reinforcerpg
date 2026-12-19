@@ -668,7 +668,11 @@ export function itemIcon(item: IconItem): HTMLCanvasElement {
   return make(`item_${item.baseId}_${grade}_${look}`, (g) => drawItem(g, item.baseId, grade, look));
 }
 
+/** AI 그림 아이템 아이콘이 있는 종류 (유저 21~29번, public/art/items/<종류><단계>.png). 없으면 코드 그림 */
+const ITEM_ART_KINDS = new Set(['helm', 'armor', 'pants', 'gloves', 'boots', 'belt', 'amulet', 'ring', 'greataxe', 'mace', 'staff', 'bow', 'bonedagger', 'shield', 'orb', 'skull', 'quiver']);
+
 export function itemIconUrl(item: IconItem): string {
+  if (ITEM_ART_KINDS.has(item.baseId.replace(/\d$/, '')) && /\d$/.test(item.baseId)) return `${import.meta.env.BASE_URL}art/items/${item.baseId}.png?v=${__ASSET_V__}`;
   const grade = item.grade ?? 'normal';
   return url(`item_${item.baseId}_${grade}_${item.look ?? 0}_${item.setId ?? ''}`, itemIcon(item));
 }
