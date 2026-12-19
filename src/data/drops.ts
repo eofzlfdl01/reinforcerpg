@@ -24,9 +24,10 @@ export const DROPS = {
   itemPickupRange: 1.2,
   /** 준보스·보스 드랍 (설계서: 높은 확률로 높은 등급, 여러 개, 강화석 다수, 보호 주문서 희귀) */
   rank: {
-    subboss: { items: { min: 2, max: 4 }, rareMul: 3, uniqueMul: 5, stones: { min: 1, max: 3 }, protectChance: 0.03, goldMul: 8 }, // 보호 주문서는 보스 위주 (유저 결정)
+    subboss: { items: { min: 2, max: 4 }, rareMul: 3, uniqueMul: 5, setMul: 2, stones: { min: 1, max: 3 }, protectChance: 0.03, goldMul: 8 }, // 보호 주문서는 보스 위주 (유저 결정)
     // 보스는 믿을 만한 유니크 공급원 (배율 8→15)
-    boss: { items: { min: 5, max: 7 }, rareMul: 4, uniqueMul: 15, stones: { min: 3, max: 6 }, protectChance: 0.25, goldMul: 20 },
+    // 세트도 보스가 더 잘 줌 (예전엔 세트 배율이 없어서 일반 몹과 같았음)
+    boss: { items: { min: 5, max: 7 }, rareMul: 4, uniqueMul: 15, setMul: 5, stones: { min: 3, max: 6 }, protectChance: 0.25, goldMul: 20 },
   },
   /** 바닥 아이템이 사라지기까지 (초) */
   groundItemLife: 180,

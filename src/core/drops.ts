@@ -26,12 +26,12 @@ export function levelPenaltyMul(playerLevel: number, monsterLevel: number): numb
 }
 
 /** 아이템 발견 확률(%)만큼 레어 이상 등급의 비중을 키운다 */
-export function rollGrade(rng: Rng, magicFindPct = 0, rareMul = 1, uniqueMul = 1): ItemGrade {
+export function rollGrade(rng: Rng, magicFindPct = 0, rareMul = 1, uniqueMul = 1, setMul = 1): ItemGrade {
   const mul = 1 + (magicFindPct / 100) * DROPS.magicFindScale;
   const w = { ...DROPS.gradeWeights };
   w.rare *= mul * rareMul;
   w.unique *= mul * uniqueMul;
-  w.set *= mul;
+  w.set *= mul * setMul;
   return weightedPick(rng, w);
 }
 
@@ -93,7 +93,7 @@ function rollRankDrops(ctx: DropContext, rank: Exclude<MonsterRank, 'normal'>, r
   const out: DropResult[] = [{ kind: 'gold', amount: goldAmount(ctx, rng, r.goldMul) }];
   const n = Math.max(1, Math.round(randInt(rng, r.items.min, r.items.max) * penalty * (ctx.itemRateMul ?? 1)));
   for (let i = 0; i < n; i++) {
-    out.push({ kind: 'item', item: generateItem(ctx.monsterLevel, rollGrade(rng, ctx.magicFindPct, r.rareMul * (ctx.rareMul ?? 1), r.uniqueMul * (ctx.uniqueMul ?? 1)), rng, undefined, ctx.playerClass, ctx.playerSkills) });
+    out.push({ kind: 'item', item: generateItem(ctx.monsterLevel, rollGrade(rng, ctx.magicFindPct, r.rareMul * (ctx.rareMul ?? 1), r.uniqueMul * (ctx.uniqueMul ?? 1), r.setMul), rng, undefined, ctx.playerClass, ctx.playerSkills) });
   }
   const stones = Math.max(rank === 'boss' ? 1 : 0, Math.round(randInt(rng, r.stones.min, r.stones.max) * penalty * (ctx.stoneRateMul ?? 1)));
   for (let i = 0; i < stones; i++) out.push({ kind: 'stone', count: 1 });

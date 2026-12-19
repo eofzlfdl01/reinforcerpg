@@ -2,7 +2,7 @@
 // 왼쪽 = 시설, 오른쪽 = 가방. 아이템을 누르면 가운데 팝업으로 설명과 버튼이 뜬다.
 
 import { armorEnhanceMul, enhanceMul } from '../core/enhance';
-import { ENHANCE_ARMOR_PEN, ENHANCE_BONUS, NINE_PREVIEW_SEC } from '../data/enhance';
+import { ENHANCE_ARMOR_PEN, ENHANCE_BONUS } from '../data/enhance';
 import { sfx } from '../audio/sfx';
 import { ACT_COUNT, WAYPOINTS } from '../data/areas';
 import { DIFFICULTY } from '../data/difficulty';
@@ -744,18 +744,8 @@ export class TownPanel {
         return;
       case 'preview9': {
         // 진짜 강화가 아니라 몇 초 동안 +9 처럼 보여 주기만 (아이콘 + 필드 캐릭터)
-        const img = this.root.querySelector('#forge img');
-        const lv = this.root.querySelector('#forge .bigenh');
-        if (img) {
-          const old = img.className;
-          const oldLv = lv?.textContent ?? '';
-          img.className = 'bigicon shine9';
-          if (lv) lv.textContent = '+9';
-          setTimeout(() => {
-            img.className = old;
-            if (lv) lv.textContent = oldLv;
-          }, NINE_PREVIEW_SEC * 1000);
-        }
+        // 유저: 대장간에 머물면 반짝이는 게 안 보임 → 창을 닫고 필드 캐릭터가 빛나게
+        this.close();
         this.getWorld().previewNine();
         return;
       }

@@ -4,12 +4,12 @@
 export type GuideId = 'equip' | 'skill' | 'enhance' | 'waypoint' | 'boss' | 'rift';
 
 export const GUIDE_STEPS: { id: GuideId; text: string; reward: { gold?: number; stones?: number } }[] = [
-  { id: 'equip', text: '가방에서 주운 장비를 껴 보기', reward: { gold: 200 } },
-  { id: 'skill', text: '스킬을 배우고 버튼 칸에 등록하기', reward: { stones: 1 } },
-  { id: 'enhance', text: '마을 대장간에서 장비 강화해 보기 (+9 미리 보기도 있어요)', reward: { stones: 3 } },
-  { id: 'waypoint', text: '필드에서 웨이포인트 찾기', reward: { gold: 500 } },
-  { id: 'boss', text: '1장 보스 쓰러뜨리기', reward: { stones: 3, gold: 1000 } },
-  { id: 'rift', text: '5장 마을 균열 제단에서 균열 열쇠 조건 보기', reward: { stones: 2 } },
+  { id: 'equip', text: '가방에 있는 갑옷·바지·신발을 껴 보세요 (메뉴 → 가방)', reward: { gold: 300 } },
+  { id: 'skill', text: '스킬을 배우고 버튼 칸에 등록해 보세요 (메뉴 → 스킬)', reward: { stones: 1, gold: 300 } },
+  { id: 'enhance', text: '마을 대장장이에게서 장비를 강화해 보세요 (+9 미리 보기도 있어요)', reward: { stones: 3, gold: 500 } },
+  { id: 'waypoint', text: '필드에서 웨이포인트를 찾아 보세요', reward: { gold: 800 } },
+  { id: 'boss', text: '1장 보스를 쓰러뜨려 보세요 (필드 끝 제단)', reward: { stones: 3, gold: 2000 } },
+  { id: 'rift', text: '5장 마을 균열 제단에서 균열 열쇠 조건을 확인해 보세요', reward: { stones: 2, gold: 1500 } },
 ];
 
 /** 안내를 확인하는 간격 (초) */

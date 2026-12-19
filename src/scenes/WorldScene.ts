@@ -8,7 +8,8 @@ import { onQuestKill, questState, questTarget } from '../core/quests';
 import { collectRiftKey, lordRiftKey, riftCondText, riftKey, riftKeyCount, riftKeyOnKill, useRiftKey } from '../core/riftKey';
 import { RIFT_KEY } from '../data/riftKey';
 import { GUIDE_CHECK_SEC } from '../data/guide';
-import { claimGuide } from '../core/guide';
+import { claimGuide, nextGuide } from '../core/guide';
+import { showGuidePopup } from '../ui/Tutorial';
 import { NINE_PREVIEW_SEC } from '../data/enhance';
 import { QUESTS } from '../data/quests';
 import { MinionManager, type Minion } from '../entities/Minions';
@@ -1723,7 +1724,47 @@ export class WorldScene extends Phaser.Scene {
 
   private auraMoteT = 0;
   private guideT = 2;
+  /** 이번 접속에서 팝업으로 알려 준 안내 */
+  private guideShown: string | null = null;
+  private guideInit = false;
 
+  /** 첫 걸음 안내: 해낸 할 일이 있으면 보상 + 팝업, 처음 보는 할 일은 알려 줌 (1초마다) */
+  private tickGuide(): void {
+    const rw = (r: { gold?: number; stones?: number }) => [r.stones ? `강화석 +${r.stones}` : '', r.gold ? `골드 +${r.gold.toLocaleString()}` : ''].filter(Boolean).join(' · ');
+    // 접속 후 처음: 이미 해낸 안내는 한꺼번에 받고 팝업 한 장 (진행한 캐릭터가 팝업을 연달아 보지 않게)
+    if (!this.guideInit) {
+      this.guideInit = true;
+      const got: string[] = [];
+      const sum = { gold: 0, stones: 0 };
+      for (let x = claimGuide(this.character); x; x = claimGuide(this.character)) {
+        got.push(x.text);
+        sum.gold += x.reward.gold ?? 0;
+        sum.stones += x.reward.stones ?? 0;
+      }
+      if (got.length > 1) {
+        void Game.persist();
+        const n0 = nextGuide(this.character);
+        showGuidePopup(this, `✔ 안내 ${got.length}개 완료`, [`이미 해낸 안내 보상을 한꺼번에 드려요.`, `<span class="up">보상: ${rw(sum)}</span>`, ...(n0 ? ['<div class="sep"></div>', '<span class="dim">다음 할 일</span>', n0.text] : [])]);
+        this.guideShown = n0?.id ?? null;
+        return;
+      }
+      if (got.length === 1) (this.character.guide ??= []).pop(); // 하나면 아래에서 평소처럼 완료 팝업
+      if (got.length === 1) { this.character.gold -= sum.gold; this.character.stones -= sum.stones; }
+    }
+    const g = claimGuide(this.character);
+    const n = nextGuide(this.character);
+    if (g) {
+      // 해냈다 → 보상 + 다음 할 일 (팝업 한 장에)
+      sfx.portal?.();
+      void Game.persist();
+      showGuidePopup(this, '✔ 안내 완료', [`<b>${g.text}</b>`, `<span class="up">보상: ${rw(g.reward)}</span>`, ...(n ? ['<div class="sep"></div>', `<span class="dim">다음 할 일</span>`, n.text, `<span class="dim small">보상: ${rw(n.reward)}</span>`] : ['모든 안내를 마쳤어요!'])]);
+      this.guideShown = n?.id ?? null;
+    } else if (n && this.guideShown !== n.id) {
+      // 처음 보는 할 일 → 알려 주기
+      showGuidePopup(this, '안내', [n.text, `<span class="dim small">해내면 보상: ${rw(n.reward)}</span>`]);
+      this.guideShown = n.id;
+    }
+  }
   /** 대장간 +9 미리 보기 (유저: 반짝임을 한 번 체험): 몇 초 동안 모든 장비가 +9 처럼 빛남, 진짜 강화는 아님 */
   previewNine(): void {
     this.player.setEnhanceVisuals(9, { helm: 9, armor: 9, gloves: 9, boots: 9, pants: 9 }, 9, true);
@@ -2756,13 +2797,7 @@ export class WorldScene extends Phaser.Scene {
     this.guideT -= dt;
     if (this.guideT <= 0) {
       this.guideT = GUIDE_CHECK_SEC;
-      const g = claimGuide(this.character);
-      if (g) {
-        const r = [g.reward.stones ? `강화석 +${g.reward.stones}` : '', g.reward.gold ? `골드 +${g.reward.gold}` : ''].filter(Boolean).join(' · ');
-        this.toast(`안내 완료: ${g.text} (${r})`, '#ffd890');
-        sfx.portal?.();
-        void Game.persist();
-      }
+      this.tickGuide();
     }
     this.noManaT -= dt;
     this.curseT -= dt;

@@ -4,7 +4,6 @@
 import Phaser from 'phaser';
 import { UI_ART } from '../data/art';
 import { POTION_COOLDOWN } from '../data/potions';
-import { nextGuide } from '../core/guide';
 import { showTutorial, tutorialSeen } from '../ui/Tutorial';
 import { sfx } from '../audio/sfx';
 import { music } from '../audio/music';
@@ -97,8 +96,6 @@ export class UIScene extends Phaser.Scene {
   private levelText!: Phaser.GameObjects.Text;
   private buffText!: Phaser.GameObjects.Text;
   private fpsText!: Phaser.GameObjects.Text;
-  /** 첫 걸음 안내 한 줄 */
-  private guideText?: Phaser.GameObjects.Text;
   private menuText!: Phaser.GameObjects.Text;
   /** Blender UI 그림 (없으면 null → 코드 그림) */
   private orbImgs: { hpFill: Phaser.GameObjects.Image; mpFill: Phaser.GameObjects.Image; hpFrame: Phaser.GameObjects.Image; mpFrame: Phaser.GameObjects.Image } | null = null;
@@ -179,7 +176,6 @@ export class UIScene extends Phaser.Scene {
     this.infoText = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '17px', color: '#c8b898', stroke: '#000', strokeThickness: 4 }).setDepth(3);
     this.buffText = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '16px', color: '#ff9070', stroke: '#000', strokeThickness: 4 }).setDepth(3);
     this.fpsText = this.add.text(0, 0, '', { fontFamily: 'monospace', fontSize: '13px', color: '#666' }).setVisible(DISPLAY.showFps && Settings.showFps).setDepth(3);
-    this.guideText = this.add.text(0, 0, '', { fontFamily: 'serif', fontSize: '15px', color: '#e8d8b0', stroke: '#000', strokeThickness: 4, wordWrap: { width: 300 } }).setDepth(3);
     onSettingsChange(() => {
       this.fpsText.setVisible(DISPLAY.showFps && Settings.showFps);
       this.startMusic();
@@ -324,7 +320,6 @@ export class UIScene extends Phaser.Scene {
     });
     this.layoutUiArt();
     this.fpsText.setPosition(SIDE_PAD, H - 18);
-    this.guideText?.setPosition(SIDE_PAD, GUIDE_Y);
     this.layoutMinimap();
   }
 
@@ -537,11 +532,6 @@ export class UIScene extends Phaser.Scene {
   // ───────────── 그리기 ─────────────
 
   update(_t: number, delta: number): void {
-    { // 첫 걸음 안내
-      const w0 = this.scene.get('World') as WorldScene;
-      const gs = w0?.character ? nextGuide(w0.character) : null;
-      this.guideText?.setText(gs ? `▶ 다음 할 일: ${gs.text}` : '').setVisible(!!gs);
-    }
     const dt = delta / 1000;
     const w = this.world;
     if (!w || !w.player || !w.scene.isActive()) return;
@@ -1008,9 +998,6 @@ export class UIScene extends Phaser.Scene {
 /** 아이콘을 긴 변이 size 가 되게 (비율 유지) */
 /** 못 쓰는 스킬 버튼: 투명도 / 흑백 정도 (0~1) */
 const SKILL_BTN_OFF = { alpha: 0.65, gray: 0.7 };
-
-/** 안내 한 줄의 높이 (왼쪽 위 바로가기 버튼 아래) */
-const GUIDE_Y = 150;
 
 function fitIcon(img: Phaser.GameObjects.Image, size: number): void {
   img.setScale(size / Math.max(img.width, img.height));
