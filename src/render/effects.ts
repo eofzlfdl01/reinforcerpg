@@ -73,6 +73,8 @@ export class Effects {
   private decals: { img: Phaser.GameObjects.Image; life: number; maxLife: number }[] = [];
   private decalPool: Phaser.GameObjects.Image[] = [];
   private bolts: { pts: number[]; life: number; color: number }[] = [];
+  /** 오라: 발밑에서 천천히 피어오르는 빛 알갱이 */
+  private motes!: Phaser.GameObjects.Particles.ParticleEmitter;
   private boltGfx!: Phaser.GameObjects.Graphics;
 
   constructor(private scene: Phaser.Scene) {
@@ -97,6 +99,11 @@ export class Effects {
       blendMode: Phaser.BlendModes.ADD,
     });
     this.sparks.setDepth(LAYER.glowOverDark);
+    this.motes = scene.add.particles(0, 0, FX_TEX.ember, {
+      emitting: false, lifespan: { min: 900, max: 1500 }, speedX: { min: -10, max: 10 }, speedY: { min: -46, max: -18 },
+      scale: { start: 0.75, end: 0 }, alpha: { start: 1, end: 0 }, blendMode: Phaser.BlendModes.ADD,
+    });
+    this.motes.setDepth(LAYER.glowOverDark);
     this.dust = scene.add.particles(0, 0, TEX.dust, {
       emitting: false,
       lifespan: { min: 400, max: 700 },
@@ -149,6 +156,14 @@ export class Effects {
     const n = Settings.quality === 'low' ? Math.ceil(count / 2) : count;
     if (e) e.explode(n, sx, sy);
     else this.sparks.explode(n, sx, sy);
+  }
+
+  /** 오라 빛 알갱이 하나: 발밑 타원(가로 rx 픽셀) 안 아무 곳에서 color 로 피어오름 */
+  auraMote(sx: number, sy: number, rx: number, color: number): void {
+    const a = Math.random() * Math.PI * 2;
+    const r = Math.sqrt(Math.random());
+    this.motes.particleTint = color;
+    this.motes.explode(1, sx + Math.cos(a) * rx * r, sy + Math.sin(a) * rx * 0.5 * r);
   }
 
   damageNumber(sx: number, sy: number, amount: number, kind: DamageTextKind): void {

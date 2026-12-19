@@ -18,8 +18,8 @@ export const PALADIN_SKILLS: Record<string, SkillDef> = {
     params: {
       damage: { base: 1.3, perLevel: 0.1 },
       stun: { base: 0.8, perLevel: 0.03, at: { 10: 0.4, 20: 0.4 } },
-      reach: { base: 1.5 },
-      arcDeg: { base: 110 },
+      reach: { base: 2.0 }, // 유저: 잘 안 맞음 (예전 1.5 / 110°)
+      arcDeg: { base: 150 },
       windup: { base: 0.12 },
       swingTime: { base: 0.38 },
     },
@@ -55,13 +55,15 @@ export const PALADIN_SKILLS: Record<string, SkillDef> = {
   thornsAura: {
     id: 'thornsAura', cls: 'paladin', name: '가시 오라', tree: 'pAura', tier: 0, prereq: null, reqLevel: 1,
     kind: 'aura', aim: false,
-    desc: '근접 공격을 받으면 내 방어력에 비례한 피해를 공격한 적에게 되돌려준다. 방어력이 높을수록 강하다 (준보스·보스에게는 절반). 오라는 하나만 켤 수 있다.',
+    desc: '공격을 받으면 내 방어력에 비례한 피해를 공격한 적에게 되돌려준다. 원거리 공격은 조금 약하게 되돌린다. 방어력이 높을수록 강하다 (준보스·보스에게는 절반). 오라는 하나만 켤 수 있다.',
     mana: { base: 1, perLevel: 0.05 },
     params: {
       // 유저 결정 B: 받은 피해가 아니라 내 방어력 기준 (보스가 세게 때릴수록 자해하던 문제, 방어를 올릴수록 약해지는 문제 둘 다 없앰)
       // 방어력 ≈ 같은 레벨 일반몹 체력 × 1.3 → 10레벨 76% ≈ 일반몹 한 대에 거의 죽음, 20레벨 141%
       defReflectPct: { base: 25, perLevel: 4, at: { 10: 15, 20: 25 } },
       bossMul: { base: 0.5 },
+      /** 원거리 공격 반사 배율 (유저: 원거리 몹이 많으면 사냥이 안 됨) */
+      rangedMul: { base: 0.6 },
       damageReducePct: { base: 5, perLevel: 0.5 },
     },
     milestones: { 10: '반사 피해 크게 증가', 20: '반사 피해 크게 증가' },
@@ -316,11 +318,11 @@ export const MAGE_SKILLS: Record<string, SkillDef> = {
     params: {
       magMin: { base: 8, perLevel: 5 },
       magMax: { base: 60, perLevel: 12 },
-      count: { base: 10, perLevel: 0.3, at: { 10: 4, 20: 6 } },
+      count: { base: 20, perLevel: 0.6, at: { 10: 8, 20: 12 } }, // 유저: 벼락 수 2배
       radius: { base: 8 },
       interval: { base: 0.1 },
     },
-    milestones: { 10: '벼락 +4', 20: '벼락 +6' },
+    milestones: { 10: '벼락 +8', 20: '벼락 +12' },
   },
 };
 
@@ -546,11 +548,11 @@ export const NECRO_SKILLS: Record<string, SkillDef> = {
     params: {
       magMin: { base: 8, perLevel: 4.5 },
       magMax: { base: 40, perLevel: 6 },
-      count: { base: 8, perLevel: 0.3, at: { 10: 3, 20: 5 } },
+      count: { base: 16, perLevel: 0.6, at: { 10: 6, 20: 10 } }, // 유저: 가시 수 2배
       radius: { base: 7 },
       interval: { base: 0.12 },
     },
-    milestones: { 10: '가시 +3', 20: '가시 +5' },
+    milestones: { 10: '가시 +6', 20: '가시 +10' },
   },
   // ───────── 저주·시체 ─────────
   weaken: {

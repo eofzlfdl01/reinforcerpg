@@ -16,11 +16,13 @@ export interface GameSettings {
   lootHide: 'none' | 'normal' | 'rare';
   /** 자동 물약: 체력·마나가 일정 비율 아래로 떨어지면 알아서 마신다 (기준은 data/potions.ts) */
   autoPotion: boolean;
+  /** 배터리 절약 (유저: 폰 발열): 화면을 1초에 30번만 그림 */
+  saver: boolean;
 }
 
 const KEY = 'darkreinforce_settings';
 
-const DEFAULTS: GameSettings = { sfx: 1, music: 0.8, vibration: true, shake: true, quality: 'high', showFps: true, lootHide: 'none', autoPotion: true };
+const DEFAULTS: GameSettings = { sfx: 1, music: 0.8, vibration: true, shake: true, quality: 'high', showFps: true, lootHide: 'none', autoPotion: true, saver: false };
 
 function load(): GameSettings {
   try {

@@ -330,8 +330,8 @@ export const SKILL_BALANCE = {
     minCast: 0.45,
     /** C. 재사용 대기 (초) */
     // 도약·도약 강타: 공중에서는 안 맞아서, 연달아 쓰면 사실상 무적 + 이동기 (유저: 사기) → 재사용 대기
-    // 큰 광역기 (유저 결정): 누르는 대로 나가서 쿨타임이 없는 것 같음 → 3~4초 + 한 방을 크게 (damageMul 의 ×AOE_BIG)
-    cooldown: { leap: 1.5, leapSlam: 2.5, meteor: 4, thunderStorm: 4, blizzard: 4, boneStorm: 3, divineWrath: 3, earthquake: 3, arrowRain: 3, fireWall: 3, judgmentHammer: 2 } as Partial<Record<LearnableSkillId, number>>,
+    // 큰 광역기 (유저 결정): 누르는 대로 나가서 쿨타임이 없는 것 같음 → 3초 (4초는 너무 김) + 한 방을 크게
+    cooldown: { leap: 1.5, leapSlam: 2.5, meteor: 3, thunderStorm: 3, blizzard: 3, boneStorm: 3, divineWrath: 3, earthquake: 3, arrowRain: 3, fireWall: 3, judgmentHammer: 2 } as Partial<Record<LearnableSkillId, number>>,
     /** B. 같은 종류 바닥 장판 동시 최대 수 (넘으면 가장 오래된 것이 사라짐) */
     zoneMax: { blizzard: 2, fire: 2, arrows: 2, burn: 4 } as Record<string, number>,
     /** D. 폭풍(번개·뼈)이 한 몹에게 떨어지는 최대 비율 (나머지는 다른 몹이나 빈 땅) */
@@ -344,8 +344,10 @@ export const SKILL_BALANCE = {
   spellWeapon: { pct: { mage: 1.94, necromancer: 1.94, paladin: 1.8, archer: 1.58, berserker: 1.8 } as Record<string, number>, lvBase: 0.7, lvPer: 0.033 },
   /** 직업별·스킬별 추가 피해 배율 (잘 안 쓰이던 스킬 살리기, 광전사 하향) */
   // 큰 광역기는 쿨타임이 길어진 만큼 한 방 ×1.8 (4초) / ×1.6 (3초) / ×1.3 (2초)
-  damageMul: { whirlwind: 0.9, frostBolt: 1.3, iceShard: 1.3, fireWall: 1.3 * 1.6, divineWrath: 1.4 * 1.6, thunderStorm: 1.4 * 1.8, trap: 2, pierceShot: 1.2, warRoar: 1.3, arrowRain: 0.75 * 1.6, justiceStrike: 1.25,
-    meteor: 1.8, blizzard: 1.8, boneStorm: 1.6, earthquake: 1.6, judgmentHammer: 1.3 } as Partial<Record<LearnableSkillId, number>>,
+  damageMul: { whirlwind: 0.9, frostBolt: 1.3, iceShard: 1.3, fireWall: 1.3 * 1.6, divineWrath: 1.4 * 1.6, thunderStorm: 1.4 * 1.4, trap: 2, pierceShot: 1.2, warRoar: 1.3, arrowRain: 0.75 * 1.6, justiceStrike: 1.25,
+    meteor: 1.6, blizzard: 1.6, boneStorm: 1.4, earthquake: 1.6, judgmentHammer: 1.3,
+    // 신성 화염 오라: 1초마다 무기 피해의 약 30~55% 라 2~3 피해밖에 안 남 (유저) → 3배
+    holyFireAura: 3 } as Partial<Record<LearnableSkillId, number>>,
   /** 광역기가 준보스·보스·정예 대장에게 주는 피해 배율 (유저 결정: 일반 몹은 그대로, 보스 잡는 시간만 줄이게) */
   aoeBossMul: 1.4,
   aoeSkills: ['whirlwind', 'warRoar', 'leapSlam', 'earthquake', 'shieldCharge', 'holyFireAura', 'judgmentHammer', 'divineWrath', 'fireball', 'fireWall', 'meteor', 'blizzard', 'chainLightning', 'thunderStorm', 'multishot', 'pierceShot', 'arrowRain', 'explosiveArrow', 'trap', 'corpseExplosion'] as LearnableSkillId[],
@@ -422,3 +424,10 @@ export function classSkills(cls: ClassId): LearnableSkillId[] {
 
 /** 처음 시작할 때 스킬 버튼 4칸 (배우면 빈 칸에 자동 등록) */
 export const DEFAULT_SKILL_SLOTS: (LearnableSkillId | null)[] = [null, null, null, null];
+
+/** 오라 모습 (유저: 바닥에 겹친 원이 구림 → 발밑 은은한 번짐 + 피어오르는 알갱이). glow = 번짐 색, scale = 번짐 크기, motes = 알갱이 색들 */
+export const AURA_LOOK = {
+  thornsAura: { glow: 0x705860, scale: 1.3, motes: [0xb8b8c8, 0x8a8a98, 0xa02828] },
+  holyFireAura: { glow: 0xb85a18, scale: 1.7, motes: [0xffb040, 0xff7020, 0xffd070] },
+  blessingAura: { glow: 0x3a8a50, scale: 1.3, motes: [0x80ffa0, 0xc0ffb0] },
+};

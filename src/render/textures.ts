@@ -1172,10 +1172,21 @@ function makeAct1(scene: Phaser.Scene) {
     g.fillRect(1, 1, 20, 3);
     g.fillRect(1, 14, 20, 3);
   });
-  gen(scene, TEX.aura, 128, 64, (g) => {
-    for (let i = 0; i < 6; i++) {
-      g.lineStyle(3, 0xffffff, 0.15 + i * 0.12);
-      g.strokeEllipse(64, 32, 120 - i * 14, 58 - i * 7);
+  // 오라 바닥: 선 없는 부드러운 번짐 (유저: 겹친 원 테두리가 구림)
+  if (!scene.textures.exists(TEX.aura)) {
+    const ct = scene.textures.createCanvas(TEX.aura, 128, 64);
+    if (ct) {
+      const cg = ct.getContext();
+      cg.save();
+      cg.scale(1, 0.5);
+      const gr = cg.createRadialGradient(64, 64, 0, 64, 64, 64);
+      gr.addColorStop(0, 'rgba(255,255,255,0.55)');
+      gr.addColorStop(0.45, 'rgba(255,255,255,0.22)');
+      gr.addColorStop(1, 'rgba(255,255,255,0)');
+      cg.fillStyle = gr;
+      cg.fillRect(0, 0, 128, 128);
+      cg.restore();
+      ct.refresh();
     }
-  });
+  }
 }

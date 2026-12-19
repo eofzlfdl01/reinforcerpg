@@ -52,3 +52,6 @@ export const FOG = {
   alpha: 0.07,
   driftSpeed: 0.25, // 월드 단위/초
 };
+
+/** 배터리 절약을 켰을 때 1초에 그리는 횟수 (유저: 폰 발열) */
+export const SAVER_FPS = 30;

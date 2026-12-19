@@ -28,7 +28,7 @@ import { ENHANCE_STONE, GRADES, type ItemGrade } from '../data/items';
 import { BOSS_PATTERNS, MONSTERS, type BossPatternId, type Element, type MonsterId, DEATH_BURST_JITTER } from '../data/monsters';
 import { DEATH_PENALTY, INVENTORY, PLAYER_BASE } from '../data/player';
 import { AUTO_POTION, POTIONS, POTION_COOLDOWN, type PotionKind } from '../data/potions';
-import { BASIC_ATTACK, SKILLS, SKILL_BALANCE, isToggleSkill, type LearnableSkillId } from '../data/skills';
+import { BASIC_ATTACK, SKILLS, SKILL_BALANCE, isToggleSkill, type LearnableSkillId, AURA_LOOK } from '../data/skills';
 import { CASTER_CLASSES, CLASSES, RANGED_BASIC } from '../data/classes';
 import { SPAWN } from '../data/spawn';
 import { actProgress, addExp, addToInventory, expPenaltyMul, levelUp, wpKey, type Character } from '../core/character';
@@ -230,6 +230,8 @@ export class WorldScene extends Phaser.Scene {
     const c = this.character;
     if (this.area.kind === 'town') this.buildTown(this.area);
     else this.buildField(this.area);
+    // 보스 패턴 첫 사용 때 한 번 멈칫하던 것 (유저: 1장 보스 부르니 화면이 멈춤) → 필드에 들어오면 효과를 화면 밖에서 미리 한 번 만들어 둠
+    if (this.area.kind === 'field') this.time.delayedCall(300, () => this.warmUpEffects());
 
     const theme = THEMES[this.area.theme];
     this.ground = new GroundRenderer(this, this.map, tilesKey(this.area.theme));
@@ -1697,17 +1699,26 @@ export class WorldScene extends Phaser.Scene {
       return;
     }
     const { sx, sy } = p.screenPos();
-    this.auraImg?.setPosition(sx, sy).setRotation(this.elapsed * 0.6).setAlpha(0.45 + Math.sin(this.elapsed * 4) * 0.15);
+    // 오라 (유저: 바닥 원이 구림): 은은한 번짐이 숨 쉬듯 + 알갱이가 피어오름. 가시 = 강철빛·핏빛 섞임, 화염 = 불씨, 축복 = 초록
+    this.auraImg?.setPosition(sx, sy).setRotation(0).setAlpha(0.45 + Math.sin(this.elapsed * 2.2) * 0.12);
+    this.auraMoteT -= dt;
+    if (this.auraMoteT <= 0) {
+      this.auraMoteT = Settings.quality === 'low' ? 0.16 : 0.07;
+      const st = AURA_LOOK[this.aura as keyof typeof AURA_LOOK];
+      if (st) this.effects.auraMote(sx, sy - 4, (v.p.radius ?? 2.2) * ISO_UNIT * 0.55, st.motes[Math.floor(Math.random() * st.motes.length)]);
+    }
     if (this.aura === 'blessingAura') p.hp = Math.min(p.maxHp, p.hp + (p.maxHp * v.p.healPct * dt) / 100);
     if (this.aura === 'holyFireAura') {
       this.auraTickT -= dt;
       if (this.auraTickT <= 0) {
         this.auraTickT = 1;
-        this.effects.shockwave(sx, sy, v.p.radius, 0xff9030, 0.4);
+        // 큰 원 대신 맞은 몹에 불꽃 (유저: 바닥 원이 구림)
         for (const i of targetsInRadius(p, this.monsters, v.p.radius)) this.applySkillHit(this.monsters[i], { magMin: v.p.magMin, magMax: v.p.magMax, element: 'fire', knock: 'whirl' }, p);
       }
     }
   }
+
+  private auraMoteT = 0;
 
   private setAura(id: LearnableSkillId | null): void {
     this.aura = id;
@@ -1717,8 +1728,8 @@ export class WorldScene extends Phaser.Scene {
       return;
     }
     if (!this.auraImg) this.auraImg = this.add.image(0, 0, TEX.aura).setDepth(LAYER.shadow + 2).setBlendMode(Phaser.BlendModes.ADD);
-    const color = id === 'thornsAura' ? 0xd0d0d8 : id === 'holyFireAura' ? 0xff8030 : 0x60ff90;
-    this.auraImg.setVisible(true).setTint(color).setScale(id === 'holyFireAura' ? 1.6 : 1.1, id === 'holyFireAura' ? 1.6 : 1.1);
+    const st = AURA_LOOK[id as keyof typeof AURA_LOOK];
+    this.auraImg.setVisible(true).setTint(st ? st.glow : 0xffffff).setScale(st ? st.scale : 1.2);
   }
 
   /** 스킬 초기화 뒤: 켜둔 버프·오라를 끈다 */
@@ -2020,6 +2031,18 @@ export class WorldScene extends Phaser.Scene {
     this.time.delayedCall(PLAYER_BASE.respawnDelay * 1000, () => this.goTo(this.isTown ? this.areaId : (this.area as FieldAreaData).town, 'death'));
   }
 
+  /** 가시 오라 반사: 내 방어력 × % (준보스·보스는 bossMul, 원거리는 rangedMul) */
+  private reflectThorns(m: Monster, ranged: boolean): void {
+    if (this.aura !== 'thornsAura' || !m.alive || !this.player.alive) return;
+    const v = this.skill('thornsAura');
+    if (!v) return;
+    const amt = Math.max(1, Math.round(((this.stats.defense * v.p.defReflectPct) / 100) * (m.isBossLike ? v.p.bossMul : 1) * (ranged ? v.p.rangedMul ?? 0.6 : 1)));
+    this.scheduled.push({ t: 0, run: () => { if (m.alive) this.dealDamage(m, amt, false, 'basic', normalize(m.x - this.player.x, m.y - this.player.y), 0, undefined, true); } });
+    // 반사 표시: 몹 쪽에 작은 가시 불꽃
+    const { sx, sy } = m.screenPos();
+    this.effects.sparkBurst(sx, sy - m.bodyHeight() * 0.5, ranged ? 3 : 5);
+  }
+
   private onMonsterAttack(m: Monster): void {
     const weak = 1 - m.curse.weakPct / 100;
     const mt = m.target as Minion | null;
@@ -2034,14 +2057,7 @@ export class WorldScene extends Phaser.Scene {
     this.damagePlayer(raw, m.element === 'physical' ? 'physical' : m.element, m.level);
     // 거머리: 준 피해만큼 자기 체력 회복
     if (m.data.lifeLeechPct && m.alive) m.hp = Math.min(m.maxHp, m.hp + (raw * m.data.lifeLeechPct) / 100);
-    if (this.aura === 'thornsAura' && m.alive) {
-      const v = this.skill('thornsAura');
-      if (v) {
-        // 내 방어력 × % (준보스·보스는 bossMul)
-        const amt = Math.max(1, Math.round(((this.stats.defense * v.p.defReflectPct) / 100) * (m.isBossLike ? v.p.bossMul : 1)));
-        this.scheduled.push({ t: 0, run: () => { if (m.alive) this.dealDamage(m, amt, false, 'basic', normalize(m.x - this.player.x, m.y - this.player.y), 0, undefined, true); } });
-      }
-    }
+    this.reflectThorns(m, false);
     const fa = this.buffs.has('frostArmor') ? this.skill('frostArmor') : null;
     if (fa && m.alive) m.slow(fa.p.chillPct, 2);
     // 정예 접두어: 흡혈, 저주
@@ -2074,7 +2090,7 @@ export class WorldScene extends Phaser.Scene {
     for (let k = 0; k < n; k++) {
       const a = base + (n > 1 ? (k - (n - 1) / 2) * 0.22 : 0);
       const dd = { x: Math.cos(a), y: Math.sin(a) };
-      this.hazards.shoot(m.x + dd.x * 0.5, m.y + dd.y * 0.5, dd, d.ranged.projectile, d.ranged.speed * 0.9, randRange(this.rng, m.damageMin, m.damageMax) * (n > 1 ? 0.7 : 1) * RANGED_MONSTER_DAMAGE, m.element);
+      this.hazards.shoot(m.x + dd.x * 0.5, m.y + dd.y * 0.5, dd, d.ranged.projectile, d.ranged.speed * 0.9, randRange(this.rng, m.damageMin, m.damageMax) * (n > 1 ? 0.7 : 1) * RANGED_MONSTER_DAMAGE, m.element, m);
     }
     // 몹 원거리: 화살은 활 소리, 마법탄은 원소 소리
     const pj = d.ranged.projectile;
@@ -2086,6 +2102,17 @@ export class WorldScene extends Phaser.Scene {
 
   private patternDamage(m: Monster, mul: number): number {
     return randRange(this.rng, m.damageMin, m.damageMax) * mul;
+  }
+
+  /** 처음 쓸 때 무거운 효과(충격파·먼지·금 간 바닥·경고 장판)를 화면 밖에서 한 번 만들어 둔다 */
+  private warmUpEffects(): void {
+    const x = -99999;
+    this.effects.shockwave(x, x, 1, 0xffffff, 0.05);
+    this.effects.dustBurst(x, x, 1);
+    this.effects.decal(TEX.crack, x, x, 0.05, 0.1, 0);
+    this.effects.elementBurst(x, x, 'fire', 1);
+    this.effects.elementBurst(x, x, 'poison', 1);
+    this.hazards.telegraph([{ x: -9999, y: -9999, r: 0.1 }], 0.05, () => {});
   }
 
   private onPattern(m: Monster, id: BossPatternId): { duration: number; motion?: PatternMotion } {
@@ -2752,7 +2779,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.chillT > 0) this.chillT -= simDt;
     this.tickBuffUpkeep(simDt);
     this.tickLeech(simDt);
-    this.hazards.update(simDt, this.map, { x: this.player.x, y: this.player.y, radius: this.player.radius, alive: this.player.alive, invulnerable: this.player.isAirborne }, (dmg, el) => this.onHazardHit(dmg, el), this.lighting);
+    this.hazards.update(simDt, this.map, { x: this.player.x, y: this.player.y, radius: this.player.radius, alive: this.player.alive, invulnerable: this.player.isAirborne }, (dmg, el, src) => this.onHazardHit(dmg, el, src), this.lighting);
     this.groundItems.update(dt, this.player.x, this.player.y, this.player.alive, this.lighting, this.pickupHandlers, this.elapsed, this.monsters.filter((m) => m.alive));
     this.effects.update(dt);
     if (Math.random() < dt * 10) {
@@ -2925,9 +2952,11 @@ export class WorldScene extends Phaser.Scene {
     });
   }
 
-  private onHazardHit(dmg: number, el: Element): void {
+  private onHazardHit(dmg: number, el: Element, src?: unknown): void {
     if (dmg >= 1) {
       this.damagePlayer(dmg, el, this.character.level);
+      // 가시 오라: 원거리 공격도 조금 약하게 되돌림 (유저: 원거리 몹이 많으면 사냥이 안 됨)
+      if (src instanceof Monster) this.reflectThorns(src, true);
       return;
     }
     // 장판 지속 피해: 모아서 표시

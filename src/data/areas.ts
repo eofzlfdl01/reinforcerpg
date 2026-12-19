@@ -121,7 +121,8 @@ const BASE_LANDMARKS: Landmark[] = [
   { id: 'z3a', fx: 0.31, fy: 0.19, radius: 11 },
   { id: 'z3b', fx: 0.19, fy: 0.31, radius: 11 },
   // 3구역 준보스는 제단과 떨어뜨린다 (유저: 보스끼리 겹침) — 예전 0.17 → 제단까지 약 37칸
-  { id: 'sb3', fx: 0.25, fy: 0.25, radius: 6 },
+  // 유저: 두 번째 웨이포인트 바로 옆에 나옴 → 제단 쪽 옆길로 (웨이포인트2에서 약 43칸, 제단에서 약 31칸)
+  { id: 'sb3', fx: 0.27, fy: 0.14, radius: 6 },
   // 보스 제단 웨이포인트 (유저 요청): 3구역 준보스를 지나 제단 옆
   { id: 'waypoint3', fx: 0.1, fy: 0.145, radius: 4 },
   { id: 'altar', fx: 0.12, fy: 0.12, radius: 9 },
@@ -181,7 +182,7 @@ interface ActDef {
 const ACTS: ActDef[] = [
   {
     act: 1, theme: 'forest', fieldName: '타락한 숲', townName: '잿빛 야영지', seed: 1337, mirror: false,
-    packWeights: { ghoul: 4, wolf: 3, skeleton: 2, archer: 2, cultist: 2, bloater: 1, troll: 1, shaman: 1, crow: 2 },
+    packWeights: { ghoul: 4, wolf: 3, skeleton: 2, archer: 1, cultist: 1, bloater: 1, troll: 1, shaman: 1, crow: 2 }, // 유저: 초반 원거리가 너무 많음 (궁수·광신도 2 → 1)
     subbosses: ['butcher', 'wolfLord', 'witch'], boss: 'forestHorror', essence: '타락한 숲의 정수',
   },
   {
@@ -341,7 +342,7 @@ AREAS.rift = {
     pointCount: 110,
     maxMonsters: 0,
     packWeights: { hellGhoul: 6, demon: 3, yeti: 2, bogGiant: 1, fleshMass: 1 },
-    packMul: 3.2,
+    packMul: 4.0, // 유저: 균열 몹 더 많아도 좋음 (3.2 → 4)
     escort: { weights: { flamePriest: 2, archer: 1 }, chance: 0.45, count: { min: 1, max: 2 } },
     /** 균열은 다시 생기지 않는다 (처음에 많이) */
     respawnMul: 1e9,

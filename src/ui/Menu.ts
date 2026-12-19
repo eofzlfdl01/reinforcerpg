@@ -448,6 +448,7 @@ export class Menu {
         <button class="${Settings.shake ? 'main' : ''}" data-a="toggle" data-v="shake">화면 흔들림 ${Settings.shake ? '켜짐' : '꺼짐'}</button>
         <button class="${Settings.showFps ? 'main' : ''}" data-a="toggle" data-v="showFps">fps 표시 ${Settings.showFps ? '켜짐' : '꺼짐'}</button>
         <button class="${Settings.autoPotion ? 'main' : ''}" data-a="toggle" data-v="autoPotion">자동 물약 ${Settings.autoPotion ? '켜짐' : '꺼짐'}</button>
+        <button class="${Settings.saver ? 'main' : ''}" data-a="toggle" data-v="saver">배터리 절약 (발열↓, 30프레임) ${Settings.saver ? '켜짐' : '꺼짐'}</button>
         <button data-a="tutorial">처음 안내 다시 보기</button>
       </div>
       <div class="dim small">자동 물약: 체력 ${Math.round(AUTO_POTION.hpPct * 100)}% · 마나 ${Math.round(AUTO_POTION.mpPct * 100)}% 아래가 되면 알아서 마셔요 (필드에서만).</div>
@@ -594,7 +595,7 @@ export class Menu {
         }
         break;
       case 'toggle': {
-        const k = v as 'vibration' | 'shake' | 'showFps' | 'autoPotion';
+        const k = v as 'vibration' | 'shake' | 'showFps' | 'autoPotion' | 'saver';
         Settings[k] = !Settings[k];
         saveSettings();
         break;
