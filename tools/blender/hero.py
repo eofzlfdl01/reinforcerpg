@@ -82,6 +82,8 @@ CLASSES = {
     'paladin': dict(
         # 캐릭터 특징 (유저: 남자, 철퇴 + 방패): 낡은 판금 기사 — 통투구, 겹친 어깨 갑옷, 붉은 겉옷. 묵직하고 단단하게
         person=dict(g='Male', outfit='Ranger', drop=('Hood',), hair=None, beard=False, cloth=(0.32, 0.3, 0.3), skin=(0.8, 0.66, 0.56)),
+        # 갑옷 없는 모습 (0단계): 웃통 벗고 바지·장화만 (유저: 남캐는 벗겨 놓고, 여캐는 가림 — 여캐는 기본 천옷 그대로)
+        naked=dict(drop=('Hood', 'Pauldron', 'Arms', 'Body', 'KneePads'), bare=('spine', 'clavicle', 'upperarm', 'lowerarm')),
         gear='plate', weapon='mace', offhand='shield',
         anims=[
             dict(name='idle', act='Sword_Idle', n=6),
@@ -144,6 +146,11 @@ HOLD_LOOK = 2
 for a in argv[5:]:
     if a.startswith('looks='):  # 시험: looks=1,3
         LOOKS = [int(v) for v in a[6:].split(',')]
+# looks=0: 갑옷 없는 모습만 따로 찍음 (유저: 처음엔 맨몸 → 갑옷을 입으면 외형이 바뀌는 걸 보여주기).
+#   사람 모델이 달라서(남캐는 웃통 벗음) 다른 모습과 같이 못 찍음 → 몸·부위 지도 층만
+NAKED = LOOKS == [0]
+if NAKED:
+    ONLY_LAYERS = 'body,mask'
 for a in argv[5:]:
     if a.startswith('tiers='):  # 시험: tiers=1,5
         TIERS = [int(v) for v in a[6:].split(',')]
@@ -634,17 +641,17 @@ def render_class(key):
             catcher = None
     load_actions()
     before = set(bpy.data.objects)
-    arm = build_person(d['person'])
+    arm = build_person({**d['person'], **d.get('naked', {})} if NAKED else d['person'])
     arm.rotation_mode = 'XYZ'
     base = [o for o in bpy.data.objects if o not in before and o.type == 'MESH']  # 사람 + 옷 (모든 모습 공통)
     looks, helms = {}, {}
     for L in sorted(set(LOOKS) | {HOLD_LOOK}):
         b0 = set(bpy.data.objects)
-        if d.get('gear'):
+        if d.get('gear') and L > 0:
             GEAR[d['gear']](arm, L)
         looks[L] = [o for o in bpy.data.objects if o not in b0 and o.type == 'MESH']
         b0 = set(bpy.data.objects)
-        if d.get('gear') in HL.HELMS:
+        if d.get('gear') in HL.HELMS and L > 0:
             HL.HELMS[d['gear']](arm, L)
         helms[L] = [o for o in bpy.data.objects if o not in b0 and o.type == 'MESH']
     paint_parts(base + [o for L in looks for o in looks[L]])

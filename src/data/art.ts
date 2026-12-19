@@ -129,9 +129,10 @@ export const HERO_SHEETS: Partial<Record<string, HeroSheet>> = {
     portrait: { frameW: 400, frameH: 480, foot: 48, idle: 16, idleSec: 2.5, attack: 12 },
   },
 };
-/** 방어구 기본 아이템 → 몸 모습 번호 (1·2 → 1, 3·4 → 2, 5 → 3). 안 입으면 1 */
+/** 방어구 기본 아이템 → 몸 모습 번호 (1·2 → 1, 3·4 → 2, 5 → 3).
+ *  안 입으면 0 = 갑옷 없는 모습 (유저: 남캐는 웃통 벗고, 여캐는 기본 천옷 — 갑옷을 입으면 외형이 바뀌는 걸 처음부터 보여주기) */
 export function heroLookOf(baseId: string | null | undefined): number {
-  if (!baseId) return 1;
+  if (!baseId) return 0;
   const t = weaponTierOf(baseId);
   return t <= 2 ? 1 : t <= 4 ? 2 : 3;
 }
@@ -152,7 +153,7 @@ export function heroOffKey(cls: string, tier: number, portrait = false): string 
 /** 몸 그림 텍스처 키 (모습 여러 벌이면 body<n>, 아니면 body) */
 export function heroBodyKey(cls: string, look: number, portrait = false): string {
   const h = HERO_SHEETS[cls];
-  return `hero_${cls}_${portrait ? 'p_' : ''}body${h?.looks ? Math.min(h.looks, Math.max(1, look)) : ''}`;
+  return `hero_${cls}_${portrait ? 'p_' : ''}body${h?.looks ? Math.min(h.looks, Math.max(0, look)) : ''}`;
 }
 /** 무기 기본 아이템 → 그림 단계 (기본 아이템 id 끝 숫자 = 단계 1~5) */
 export function weaponTierOf(baseId: string): number {

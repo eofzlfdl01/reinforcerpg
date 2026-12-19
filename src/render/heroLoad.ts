@@ -18,9 +18,10 @@ export function queueHeroAtlases(scene: Phaser.Scene, cls: string, portrait: boo
     scene.load.atlas(key, `${base}${h.atlas}_${pre}${tag}.png${V}`, `${base}${h.atlas}_${pre}${tag}.json${V}`);
   };
   if (h.looks) {
-    for (let L = 1; L <= h.looks; L++) {
+    // 0 = 갑옷 없는 모습 (몸·부위 지도만, 투구 그림은 없음)
+    for (let L = 0; L <= h.looks; L++) {
       add(`body${L}`);
-      if (h.helms) add(`helm${L}`);
+      if (h.helms && L > 0) add(`helm${L}`);
       if (h.mask && !portrait) add(`mask${L}`);
     }
   } else add('body');

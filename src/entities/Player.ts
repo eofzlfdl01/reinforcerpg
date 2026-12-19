@@ -235,20 +235,20 @@ export class Player {
   /** 사람 모델: 투구 그림 */
   private heroHelm: Phaser.GameObjects.Sprite | null = null;
   private heroHelmLook = 0;
-  private heroLook = 1;
+  private heroLook = 0;
   /** 사람 모델: 부위별 강화 빛 그림과 빛 모양 (색·간격·엇갈림) */
   private partGlow: Partial<Record<GlowPart, Phaser.GameObjects.Sprite>> = {};
   private partStyle: Partial<Record<GlowPart, { color: number; every: number; phase: number; alpha: number } | null>> = {};
   /** 부위별 빛 띠 모양 가림막 */
   private partBand: Partial<Record<GlowPart, Phaser.GameObjects.Graphics>> = {};
 
-  /** 사람 모델: 갑옷 모습 (1~3) + 투구 모습 (0 = 없음) */
+  /** 사람 모델: 갑옷 모습 (0 = 갑옷 없음, 1~3) + 투구 모습 (0 = 없음) */
   setHeroArmor(look: number, helm: number): void {
     const S = this.heroSheet;
     if (!S || !this.hero) return;
     const scene = this.hero.scene;
     if (S.looks) {
-      this.heroLook = Math.min(S.looks, Math.max(1, look));
+      this.heroLook = Math.min(S.looks, Math.max(0, look));
       const k = heroBodyKey(this.cls, this.heroLook);
       if (scene.textures.exists(k) && this.hero.texture.key !== k) this.hero.setTexture(k, this.hero.frame.name);
       // 부위 지도 → 갑옷·장갑·신발 빛 그림 (이 모습 것으로)
