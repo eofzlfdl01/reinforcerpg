@@ -191,7 +191,7 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
     const uniq = candidates.filter((d) => d.pool === 'unique');
     const d = favor(pickWeighted(uniq, rng), used, uniq);
     // 유니크 전용 옵션은 최소 Ⅱ단계
-    affixes.push(rollAffix(d, itemLevel, rng, Math.max(2, Number(weightedPick(rng, AFFIX_TIERS.dropWeights as Record<string, number>))), favorCls));
+    affixes.push(rollAffix(d, itemLevel, rng, Math.max(2, Number(weightedPick(rng, AFFIX_TIERS.uniqueDropWeights as Record<string, number>))), favorCls));
     used.add(d.id);
   }
   // 스킬 관련 옵션(스킬 레벨·직업 스킬·스킬 강화·변형)은 아이템당 1개까지 (유저 결정)
@@ -209,7 +209,8 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
     const d = favor(pickWeighted(left, rng), used, left);
     used.add(d.id);
     if (isSkillAff(d)) skillTaken = true;
-    affixes.push(rollAffix(d, itemLevel, rng, undefined, favorCls));
+    // 유니크는 좋은 단계가 더 잘 나옴 (AFFIX_TIERS.uniqueDropWeights)
+    affixes.push(rollAffix(d, itemLevel, rng, grade === 'unique' ? Number(weightedPick(rng, AFFIX_TIERS.uniqueDropWeights as Record<string, number>)) : undefined, favorCls));
   }
 
   // 유니크 품질: 수치 옵션 전체에 같은 배율

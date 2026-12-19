@@ -238,6 +238,8 @@ export const AFFIX_TIERS = {
   perTierBonus: 0.4,
   /** 드랍 시 단계 확률 (대부분 I~II, 드물게 III) */
   dropWeights: { 1: 70, 2: 25, 3: 5 } as Record<number, number>,
+  /** 유니크 옵션 단계 확률 (유저 결정: Ⅲ·Ⅲ·Ⅲ 이 8000개 중 1개라 너무 힘듦 → 약 125개 중 1개) */
+  uniqueDropWeights: { 1: 30, 2: 50, 3: 20 } as Record<number, number>,
   names: ['', 'Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ'],
 };
 
