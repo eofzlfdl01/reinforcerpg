@@ -1044,7 +1044,7 @@ export class WorldScene extends Phaser.Scene {
     else sfx.hit();
     if (res.crushing) {
       vibrate(15);
-      const s = FEEL.shake.crushing;
+      const s = FEEL.shake.myHit;
       this.cameras.main.shake(s.duration, s.intensity);
       sfx.heavyHit();
     }
@@ -1086,7 +1086,7 @@ export class WorldScene extends Phaser.Scene {
       this.effects.shockwave(isoX(tx, ty), isoY(tx, ty), Math.max(1.4, v.p.splashRadius), lv >= 20 ? 0xff5040 : 0xffb070);
       this.effects.decal(TEX.crack, isoX(tx, ty), isoY(tx, ty), 4, lv >= 20 ? 1.2 : 0.8, 0.9);
       this.effects.dustBurst(isoX(tx, ty), isoY(tx, ty), 10);
-      const s = FEEL.shake.heavy;
+      const s = FEEL.shake.mySkill;
       this.cameras.main.shake(s.duration, s.intensity);
       if (tgt) this.applyHit(tgt, v.p.damage * (this.isStrong(tgt) ? (v.p.bossMul ?? 1) : 1), 'heavy', normalize(tgt.x - p.x, tgt.y - p.y), v.p.stun);
       else sfx.heavyHit();
@@ -1201,7 +1201,7 @@ export class WorldScene extends Phaser.Scene {
       case 'warRoar': {
         this.effects.shockwave(sx, sy, v.p.radius, 0xffa040, 0.5);
         this.effects.dustBurst(sx, sy, 16);
-        const s = FEEL.shake.heavy;
+        const s = FEEL.shake.mySkill;
         this.cameras.main.shake(s.duration * 1.5, s.intensity * 1.3);
         this.hitArea(p.x, p.y, v.p.radius, v.p.damage, 'heavy', v.p.stun, v.p.bossMul ?? 1);
         break;
@@ -1807,7 +1807,7 @@ export class WorldScene extends Phaser.Scene {
     sfx.heavyHit();
     if (id === 'leapSlam') {
       this.effects.decal(TEX.crack, sx, sy, 4, 1 + v.p.radius * 0.2, 0.9);
-      const s = FEEL.shake.heavy;
+      const s = FEEL.shake.mySkill;
       this.cameras.main.shake(s.duration, s.intensity * 1.2);
       this.hitArea(x, y, v.p.radius, v.p.damage, 'heavy', 0.3, v.p.bossMul ?? 1);
     } else {
@@ -1839,7 +1839,7 @@ export class WorldScene extends Phaser.Scene {
           this.effects.dustBurst(sx, sy, 6);
           this.effects.sparkBurst(sx, sy - 10, 6);
           this.effects.decal(TEX.crack, sx, sy, 3, 0.6 + v.p.radius * 0.2, 0.8);
-          const s = FEEL.shake.crushing;
+          const s = FEEL.shake.myHit;
           this.cameras.main.shake(s.duration, s.intensity);
           sfx.heavyHit();
           this.hitArea(x, y, v.p.radius, v.p.damage, 'basic', 0.1, v.p.bossMul ?? 1);
