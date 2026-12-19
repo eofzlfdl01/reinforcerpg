@@ -7,6 +7,7 @@ import { SeededRng } from '../src/core/rng';
 describe('가방 정리', () => {
   it('정렬: 등급 높은 순, 빈칸은 뒤로, 아이템 수는 그대로', () => {
     const c = createCharacter('t', 't');
+    c.inventory.fill(null); // 시작 장비를 빼고 빈 가방에서 시험
     const rng = new SeededRng(5);
     const grades = ['normal', 'unique', 'rare', 'normal', 'set', 'rare'] as const;
     grades.forEach((g, i) => {
@@ -20,6 +21,7 @@ describe('가방 정리', () => {
 
   it('일괄 처리는 잠금·강화한 아이템을 빼고 고른 등급만', () => {
     const c = createCharacter('t', 't');
+    c.inventory.fill(null); // 시작 장비를 빼고 빈 가방에서 시험
     const rng = new SeededRng(9);
     for (let i = 0; i < 6; i++) addToInventory(c, generateItem(10, 'normal', rng));
     addToInventory(c, generateItem(10, 'rare', rng));
@@ -40,6 +42,7 @@ describe('장비 세트', () => {
   it('저장한 세트로 바꿔 끼고, 없는 아이템은 건너뛴다', async () => {
     const { saveLoadout, applyLoadout } = await import('../src/core/loadout');
     const c = createCharacter('t', 't');
+    c.inventory.fill(null); // 시작 장비를 빼고 빈 가방에서 시험
     c.level = 50;
     const rng = new SeededRng(11);
     const helmA = generateItem(5, 'normal', rng, 'helm');
@@ -69,6 +72,7 @@ describe('골드 소비처', () => {
     expect(respecPrice(30)).toBeGreaterThan(respecPrice(10));
     expect(gamblePrice(30)).toBeGreaterThan(gamblePrice(10));
     const c = createCharacter('t', 't');
+    c.inventory.fill(null); // 시작 장비를 빼고 빈 가방에서 시험
     c.level = 5;
     c.skillPoints = 5;
     learnSkill(c, 'smash');
@@ -87,6 +91,7 @@ describe('골드 소비처', () => {
   it('업그레이드 표시: 좋아지기만 하면 up', async () => {
     const { upgradeMark } = await import('../src/core/compare');
     const c = createCharacter('t', 't');
+    c.inventory.fill(null); // 시작 장비를 빼고 빈 가방에서 시험
     c.level = 50;
     const rng = new SeededRng(8);
     const helm = generateItem(30, 'rare', rng, 'helm');
@@ -135,6 +140,7 @@ describe('강화 골드', () => {
   it('없어진 옵션은 불러올 때 지운다', async () => {
     const { normalizeSave } = await import('../src/core/save');
     const c = createCharacter('t', 't');
+    c.inventory.fill(null); // 시작 장비를 빼고 빈 가방에서 시험
     const it = generateItem(10, 'rare', new SeededRng(2));
     it.affixes.push({ id: 'itemFind', tier: 1, roll: 5 });
     c.inventory[0] = it;
@@ -148,6 +154,7 @@ describe('착용 요구치', () => {
     const { canEquip } = await import('../src/core/character');
     const { itemRequirement, makeBaseItem, softDefenseMul } = await import('../src/core/items');
     const c = createCharacter('m', 'm', 'mage');
+    c.inventory.fill(null); // 시작 장비를 빼고 빈 가방에서 시험
     c.level = 50;
     const rng = new SeededRng(1);
     const bow = makeBaseItem('bow5', rng);

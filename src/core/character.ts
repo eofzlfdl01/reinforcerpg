@@ -73,6 +73,9 @@ export interface Character {
   loadouts?: (Partial<Record<EquipSlotKey, string>> | null)[];
 }
 
+/** 새 캐릭터 가방에 넣어 주는 시작 장비 */
+const STARTER_ITEMS = ['armor1', 'pants1', 'boots1'];
+
 export function createCharacter(name = '방랑자', id = `c${Date.now().toString(36)}`, cls: ClassId = 'berserker'): Character {
   const equipment = {} as Record<EquipSlotKey, Item | null>;
   for (const k of EQUIP_SLOT_KEYS) equipment[k] = null;
@@ -90,7 +93,8 @@ export function createCharacter(name = '방랑자', id = `c${Date.now().toString
     stats: { ...CLASSES[cls].stats },
     skills: {},
     slots: [null, null, null, null],
-    inventory: new Array(INVENTORY.size).fill(null),
+    // 시작 장비 (유저: 첫 안내 '주운 장비 끼기'를 바로 해 보게) — 갑옷·바지·신발을 가방에 넣어 줌
+    inventory: [...STARTER_ITEMS.map((id) => makeBaseItem(id, mathRng)), ...new Array(INVENTORY.size - STARTER_ITEMS.length).fill(null)],
     equipment,
     belt: { hp: INVENTORY.startingPotions.hp, mp: INVENTORY.startingPotions.mp, town: 0 },
     gold: 0,

@@ -33,6 +33,7 @@ describe('아이템 생성', () => {
 describe('성장', () => {
   it('레벨업 시 스탯 5, 스킬 1 포인트', () => {
     const c = createCharacter();
+    c.inventory.fill(null); // 시작 장비를 빼고 빈 가방에서 시험
     const levels = addExp(c, expToNext(1) + expToNext(2));
     expect(levels).toBe(2);
     expect(c.level).toBe(3);
@@ -42,6 +43,7 @@ describe('성장', () => {
 
   it('선행 스킬과 요구 레벨을 확인한다', () => {
     const c = createCharacter();
+    c.inventory.fill(null); // 시작 장비를 빼고 빈 가방에서 시험
     expect(canLearn(c, 'doubleStrike').ok).toBe(false);
     expect(learnSkill(c, 'smash')).toBe(true);
     expect(c.slots[0]).toBe('smash'); // 빈 칸에 자동 등록
@@ -58,6 +60,7 @@ describe('성장', () => {
 
   it('장비 옵션이 능력치에 반영된다', () => {
     const c = createCharacter();
+    c.inventory.fill(null); // 시작 장비를 빼고 빈 가방에서 시험
     const ring: Item = {
       uid: 't', baseId: 'ring', name: '반지', grade: 'rare', slot: 'ring', itemLevel: 1, reqLevel: 1, reqStr: 0,
       enhance: 0,
