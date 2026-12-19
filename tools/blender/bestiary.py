@@ -551,7 +551,13 @@ def boss(key, skin, fn, o, W, Hh, oy=0.95, over=None):
     mob(key, skin, fn, o, W / 2, Hh / 2, oy, over)
 
 
-boss('boss_butcher', 'forest', H, dict(head='ghoul', hunch=0.15, bulk=1.7, belly=1.3, weapon='cleaver', wsize=1.4, height=1.1), 130, 150)
+# 피투성이 도살자: 자세한 전용 모습 (boss_butcher.py — 자루 가면·피 젖은 앞치마·고기 갈고리·큰 식칼)
+def butcher_fn(m, o):
+    import boss_butcher as BB
+    BB.butcher(m, o, humanoid)
+
+
+boss('boss_butcher', 'forest', butcher_fn, dict(hunch=0.15, bulk=1.3, belly=1.05, wsize=1.4, height=1.1), 130, 150, over=dict(flesh=(0.15, 0.095, 0.075), blotch=(0.16, 0.025, 0.015)))
 boss('boss_wolfLord', 'forest', beast, dict(size=1.3, spikes=True, spike_mat='bone', mane=True, horns='curl'), 170, 120, 0.92)
 boss('boss_witch', 'forest', H, dict(head='crone', hunch=0.25, legs='float', weapon='skullstaff', wsize=1.2, aura=True), 110, 150)
 boss('boss_giantToad', 'swamp', toad, dict(size=1.3), 170, 130, 0.9)
