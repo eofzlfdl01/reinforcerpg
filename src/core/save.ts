@@ -1,6 +1,7 @@
 // 저장 데이터 구조 (설계서 16장): 캐릭터 3슬롯 + 공유 창고.
 // [ONLINE] SaveStore 인터페이스 구현을 서버 API로 바꾸면 온라인 저장이 된다.
 
+import { SET_MERGE } from '../data/sets';
 import { STASH_SIZE } from '../data/economy';
 import { INVENTORY } from '../data/player';
 import { AFFIXES } from '../data/affixes';
@@ -66,6 +67,8 @@ function cleanItem(it: Item | null): Item | null {
     delete it.defense;
     delete it.reqVit;
   }
+  // 세트 개편 (9종 → 6종): 없어진 세트 조각은 합쳐진 세트로 (조각 이름·옵션은 그대로)
+  if (it.setId && SET_MERGE[it.setId]) it.setId = SET_MERGE[it.setId];
   return it;
 }
 

@@ -1,4 +1,7 @@
-// 세트 아이템 (설계서 9장, 장비 개편): 옵션 2개 고정 (수치만 무작위) + 세트 효과 (3세트 / 5세트)
+// 세트 아이템 (설계서 9장, 세트 개편 2026-12): 6종 × 8조각, 세트 효과 3 / 5 / 8.
+// 유저 결정: 세트 외형이 없으니 부위에 묶지 않음 — 무기·보조 빼고 아무 칸에나, 끼고 싶은 만큼 (3+3, 5+3, 풀셋, 전부 유니크 등).
+// 유니크 = 높은 천장 (무작위 옵션이 딱 맞으면 더 셈), 세트 = 든든한 바닥 (주제에 맞는 고정 옵션).
+// 3세트 ≈ 보통 유니크 3개, 5세트(한 방 효과) > 유니크 5개, 8세트(풀셋) 확실히 셈.
 
 import type { StatKey } from './affixes';
 import type { EquipSlot } from './items';
@@ -7,143 +10,105 @@ export interface SetBonus {
   stat: StatKey;
   value: number;
   text: string;
-  /** 5세트 전용 "한 방" 효과 (툴팁에서 강조) */
+  /** 그 단계 전용 효과 (툴팁에서 강조) */
   sig?: boolean;
 }
 
-/** 세트 효과 단계: 3부위 / 5부위 */
-export const SET_TIERS = [3, 5] as const;
+/** 세트 효과 단계: 3 / 5 / 8 조각 */
+export const SET_TIERS = [3, 5, 8] as const;
 export type SetTier = (typeof SET_TIERS)[number];
 
 export interface SetData {
   id: string;
   name: string;
-  /** 부위·이름·고정 옵션 (세트 아이템은 옵션이 정해져 있고 수치만 무작위) */
+  /** 부위·이름·고정 옵션 (수치만 무작위). 방어구 조각 2개, 장신구 조각 3개 (강화가 안 되는 몫) */
   pieces: { slot: EquipSlot; name: string; affixes?: string[] }[];
-  /** 5세트 효과는 3세트 효과를 대신한다 (3세트 효과가 이미 2배로 들어 있음) */
+  /** 높은 단계 효과는 낮은 단계 효과를 대신한다 (이미 더 큰 값이 들어 있음) */
   bonuses: Record<SetTier, SetBonus[]>;
 }
 
 const B = (stat: StatKey, value: number, text: string, sig = false): SetBonus => ({ stat, value, text, ...(sig ? { sig } : {}) });
 
-/**
- * 세트 효과 만들기 (유저 결정):
- * - 3세트: 공통 묶음(모든 스킬 +1, 최대 체력 +5%) + 세트 주제 능력치 (크게)
- * - 5세트: 3세트 효과 전부 2배 (모든 스킬 +2) + 세트마다 다른 확실히 센 효과 하나
- * theme 의 text 는 {v} = 값
- */
-const COMMON: [StatKey, number, string][] = [['classSkills', 1, '모든 스킬 +{v}'], ['hpPct', 5, '최대 체력 +{v}%']];
-function bonuses(theme: [StatKey, number, string][], sig: SetBonus): Record<SetTier, SetBonus[]> {
-  const list = (mul: number) => [...COMMON, ...theme].map(([st, v, t]) => B(st, v * mul, t.replace('{v}', String(v * mul))));
-  return { 3: list(1), 5: [...list(2), { ...sig, sig: true }] };
+/** 모든 세트 공통: 모든 스킬·최대 체력 (3 / 5 / 8) */
+const COMMON: Record<SetTier, SetBonus[]> = {
+  3: [B('classSkills', 1, '모든 스킬 +1'), B('hpPct', 6, '최대 체력 +6%')],
+  5: [B('classSkills', 2, '모든 스킬 +2'), B('hpPct', 10, '최대 체력 +10%')],
+  8: [B('classSkills', 4, '모든 스킬 +4'), B('hpPct', 15, '최대 체력 +15%')],
+};
+function bonuses(t3: SetBonus[], t5: SetBonus[], t8: SetBonus[]): Record<SetTier, SetBonus[]> {
+  return { 3: [...COMMON[3], ...t3], 5: [...COMMON[5], ...t5], 8: [...COMMON[8], ...t8] };
+}
+/** 8조각: 투구·갑옷·바지·장갑·신발·목걸이·반지·허리띠 */
+function pieces(prefix: string, names: string[], affixes: string[][]): SetData['pieces'] {
+  const slots: EquipSlot[] = ['helm', 'armor', 'pants', 'gloves', 'boots', 'amulet', 'ring', 'belt'];
+  return slots.map((slot, i) => ({ slot, name: `${prefix} ${names[i]}`, affixes: affixes[i] }));
 }
 
-/**
- * 세트 (유저 결정): 세트마다 특징이 다르다 (대미지·방어·속도·마나·저항·생명·강타·탐험·소환).
- * 세트 부위는 투구·갑옷·바지·장갑·신발·반지 중 5개 (무기 제외: 무기 단계·강화가 중요한 공식에서 손해).
- * 5개를 다 입으면 남는 칸(목걸이·반지 하나·허리띠·무기·보조)에 유니크를 껴서 "유니크 여러 개 vs 세트" 고민이 되게.
- */
 export const SETS: SetData[] = [
   {
-    id: 'bloodlord', name: '피의 군주 (대미지)',
-    pieces: [
-      { slot: 'helm', name: '피의 군주의 투구', affixes: ['str', 'crushing'] },
-      { slot: 'armor', name: '피의 군주의 갑주', affixes: ['str', 'dmgPct'] },
-      { slot: 'pants', name: '피의 군주의 각반', affixes: ['hpPct', 'str'] },
-      { slot: 'gloves', name: '피의 군주의 손아귀', affixes: ['atkPct', 'crushing'] },
-      { slot: 'ring', name: '피의 군주의 반지', affixes: ['dmgPct', 'jLifeOnKill'] },
-    ],
-    bonuses: bonuses([['dmgPct', 25, '피해 +{v}%'], ['crushing', 5, '강타 확률 +{v}%']], B('healOnCrush', 2, '강타가 터지면 최대 체력 2% 회복')),
+    id: 'bloodlord', name: '피의 군주 (대미지·강타)',
+    pieces: pieces('피의 군주의', ['투구', '갑주', '각반', '손아귀', '군화', '목걸이', '반지', '허리띠'],
+      [['str', 'crushing'], ['str', 'dmgPct'], ['hpPct', 'str'], ['atkPct', 'crushing'], ['str', 'moveSpd'], ['dmgPct', 'crushing', 'lifeSteal'], ['dmgPct', 'jLifeOnKill', 'str'], ['hpPct', 'crushing', 'str']]),
+    bonuses: bonuses(
+      [B('dmgPct', 20, '피해 +20%'), B('crushing', 6, '강타 확률 +6%')],
+      [B('dmgPct', 35, '피해 +35%'), B('crushing', 10, '강타 확률 +10%'), B('healOnCrush', 2, '강타가 터지면 최대 체력 2% 회복', true)],
+      [B('dmgPct', 60, '피해 +60%'), B('crushing', 15, '강타 확률 +15%'), B('healOnCrush', 3, '강타가 터지면 최대 체력 3% 회복', true)],
+    ),
   },
   {
-    id: 'knight', name: '버림받은 기사단 (방어)',
-    pieces: [
-      { slot: 'armor', name: '기사단의 녹슨 흉갑', affixes: ['defPct', 'vit'] },
-      { slot: 'pants', name: '기사단의 강철 각반', affixes: ['defFlat', 'hpPct'] },
-      { slot: 'gloves', name: '기사단의 건틀릿', affixes: ['defFlat', 'resFire'] },
-      { slot: 'helm', name: '기사단의 투구', affixes: ['vit', 'hpRegen'] },
-      { slot: 'boots', name: '기사단의 철장화', affixes: ['defFlat', 'resPoison'] },
-    ],
-    bonuses: bonuses([['defPct', 40, '방어력 +{v}%'], ['dmgReduce', 5, '받는 피해 -{v}%']], B('dmgReduce', 10, '받는 피해 10% 더 감소')),
+    id: 'knight', name: '버림받은 기사단 (방어·저항)',
+    pieces: pieces('기사단의', ['투구', '녹슨 흉갑', '강철 각반', '건틀릿', '철장화', '훈장', '인장 반지', '검대'],
+      [['vit', 'hpRegen'], ['defPct', 'vit'], ['defFlat', 'hpPct'], ['defFlat', 'resFire'], ['defFlat', 'resPoison'], ['jAllRes', 'jDmgReduce', 'vit'], ['jAllRes', 'defPct', 'vit'], ['hpPct', 'jAllRes', 'defFlat']]),
+    bonuses: bonuses(
+      [B('defPct', 30, '방어력 +30%'), B('allRes', 12, '모든 저항 +12%')],
+      [B('defPct', 50, '방어력 +50%'), B('allRes', 20, '모든 저항 +20%'), B('dmgReduce', 10, '받는 피해 -10%', true)],
+      [B('defPct', 80, '방어력 +80%'), B('allRes', 30, '모든 저항 +30%'), B('dmgReduce', 20, '받는 피해 -20%', true)],
+    ),
   },
   {
     id: 'hunter', name: '사냥꾼의 유산 (속도)',
-    pieces: [
-      { slot: 'helm', name: '사냥꾼의 두건', affixes: ['dex', 'atkSpd'] },
-      { slot: 'pants', name: '사냥꾼의 가죽 바지', affixes: ['dex', 'moveSpd'] },
-      { slot: 'gloves', name: '사냥꾼의 손길', affixes: ['atkPct', 'atkSpd'] },
-      { slot: 'boots', name: '사냥꾼의 발자국', affixes: ['moveSpd', 'dex'] },
-      { slot: 'ring', name: '사냥꾼의 반지', affixes: ['hpPct', 'atkSpd'] },
-    ],
-    bonuses: bonuses([['atkSpd', 12, '공격 속도 +{v}%'], ['moveSpd', 8, '이동 속도 +{v}%']], B('dmgPct', 35, '피해 +35%')),
+    pieces: pieces('사냥꾼의', ['두건', '가죽 조끼', '가죽 바지', '손길', '발자국', '송곳니 목걸이', '반지', '탄띠'],
+      [['dex', 'atkSpd'], ['dex', 'hpPct'], ['dex', 'moveSpd'], ['atkPct', 'atkSpd'], ['moveSpd', 'dex'], ['atkSpd', 'dex', 'moveSpd'], ['atkSpd', 'hpPct', 'dex'], ['moveSpd', 'dex', 'jPotion']]),
+    bonuses: bonuses(
+      [B('atkSpd', 10, '공격 속도 +10%'), B('moveSpd', 8, '이동 속도 +8%')],
+      [B('atkSpd', 16, '공격 속도 +16%'), B('moveSpd', 12, '이동 속도 +12%'), B('dmgPct', 25, '피해 +25%', true)],
+      [B('atkSpd', 25, '공격 속도 +25%'), B('moveSpd', 20, '이동 속도 +20%'), B('dmgPct', 40, '피해 +40%'), B('lifeOnKill', 30, '처치 시 체력 +30', true)],
+    ),
   },
   {
-    id: 'plague', name: '역병 의사의 도구 (마나·마법)',
-    pieces: [
-      { slot: 'helm', name: '역병 의사의 부리 가면', affixes: ['magPct', 'int'] },
-      { slot: 'armor', name: '역병 의사의 외투', affixes: ['mpFlat', 'int'] },
-      { slot: 'pants', name: '역병 의사의 밀랍 바지', affixes: ['int', 'resPoison'] },
-      { slot: 'gloves', name: '역병 의사의 장갑', affixes: ['magPct', 'int'] },
-      { slot: 'ring', name: '역병 의사의 인장', affixes: ['mpPct', 'jMpRegen'] },
-    ],
-    bonuses: bonuses([['magPct', 20, '마법 피해 +{v}%'], ['mpRegen', 3, '마나 회복 +{v}/초']], B('manaCostCut', 25, '스킬 마나 소모 -25%')),
+    id: 'plague', name: '역병 의사의 도구 (스킬 피해·쿨타임)',
+    pieces: pieces('역병 의사의', ['부리 가면', '외투', '밀랍 바지', '장갑', '장화', '향낭', '인장', '약초 띠'],
+      [['int', 'resPoison'], ['int', 'mpFlat'], ['int', 'resPoison'], ['dmgPct', 'int'], ['int', 'moveSpd'], ['dmgPct', 'int', 'jMpRegen'], ['mpPct', 'jMpRegen', 'int'], ['hpPct', 'int', 'jPotion']]),
+    bonuses: bonuses(
+      [B('dmgPct', 20, '모든 피해 +20%'), B('cdr', 8, '스킬 쿨타임 -8%')],
+      [B('dmgPct', 30, '모든 피해 +30%'), B('cdr', 15, '스킬 쿨타임 -15%', true)],
+      [B('dmgPct', 50, '모든 피해 +50%'), B('cdr', 25, '스킬 쿨타임 -25%', true)],
+    ),
   },
   {
-    id: 'storm', name: '폭풍의 사도 (원소 저항)',
-    pieces: [
-      { slot: 'helm', name: '폭풍 사도의 관', affixes: ['resLight', 'int'] },
-      { slot: 'armor', name: '폭풍 사도의 로브', affixes: ['resFire', 'mpPct'] },
-      { slot: 'pants', name: '폭풍 사도의 하의', affixes: ['resCold', 'resPoison'] },
-      { slot: 'gloves', name: '폭풍 사도의 손', affixes: ['magPct', 'atkSpd'] },
-      { slot: 'ring', name: '폭풍 사도의 고리', affixes: ['jAllRes', 'magFlat'] },
-    ],
-    bonuses: bonuses([['allRes', 15, '모든 저항 +{v}%'], ['moveSpd', 5, '이동 속도 +{v}%']], B('dmgPct', 35, '피해 +35%')),
+    id: 'shroud', name: '망자의 수의 (생명·흡수)',
+    pieces: pieces('망자의', ['두건', '수의', '염포', '손', '맨발', '뼈 목걸이', '뼈 반지', '밧줄'],
+      [['hpFlat', 'vit'], ['hpPct', 'vit'], ['hpFlat', 'hpRegen'], ['hpFlat', 'lifeSteal'], ['hpFlat', 'moveSpd'], ['hpPct', 'lifeSteal', 'vit'], ['hpPct', 'jLifeOnKill', 'vit'], ['hpPct', 'hpRegen', 'vit']]),
+    bonuses: bonuses(
+      [B('hpPct', 7, '최대 체력 +7% (추가)'), B('hpRegen', 3, '체력 회복 +3/초')],
+      [B('hpPct', 10, '최대 체력 +10% (추가)'), B('hpRegen', 4, '체력 회복 +4/초'), B('lifeSteal', 3, '피해의 3% 체력 흡수', true)],
+      [B('hpPct', 20, '최대 체력 +20% (추가)'), B('lifeSteal', 5, '피해의 5% 체력 흡수'), B('dmgReduce', 10, '받는 피해 -10%', true)],
+    ),
   },
   {
-    id: 'shroud', name: '망자의 수의 (생명)',
-    pieces: [
-      { slot: 'armor', name: '망자의 수의', affixes: ['hpPct', 'vit'] },
-      { slot: 'pants', name: '망자의 염포', affixes: ['hpFlat', 'hpRegen'] },
-      { slot: 'helm', name: '망자의 두건', affixes: ['hpFlat', 'vit'] },
-      { slot: 'boots', name: '망자의 맨발', affixes: ['hpFlat', 'moveSpd'] },
-      { slot: 'ring', name: '망자의 뼈 반지', affixes: ['hpPct', 'jLifeOnKill'] },
-    ],
-    bonuses: bonuses([['hpPct', 12, '최대 체력 +{v}%'], ['hpRegen', 3, '체력 회복 +{v}/초']], B('cheatDeath', 1, '죽을 피해를 한 번 버팀 (60초마다)')),
-  },
-  {
-    id: 'bear', name: '광포한 곰 (강타)',
-    pieces: [
-      { slot: 'armor', name: '곰 가죽 갑옷', affixes: ['defPct', 'str'] },
-      { slot: 'pants', name: '곰 가죽 바지', affixes: ['str', 'hpFlat'] },
-      { slot: 'gloves', name: '곰 가죽 장갑', affixes: ['crushing', 'atkSpd'] },
-      { slot: 'helm', name: '곰 머리 투구', affixes: ['str', 'crushing'] },
-      { slot: 'boots', name: '곰 발 장화', affixes: ['str', 'crushing'] },
-    ],
-    bonuses: bonuses([['crushing', 8, '강타 확률 +{v}%'], ['defPct', 20, '방어력 +{v}%']], B('dmgPct', 40, '피해 +40%')),
-  },
-  {
-    id: 'pilgrim', name: '순례자의 길 (탐험)',
-    pieces: [
-      { slot: 'boots', name: '순례자의 신발', affixes: ['moveSpd', 'magicFind'] },
-      { slot: 'pants', name: '순례자의 낡은 바지', affixes: ['magicFind', 'vit'] },
-      { slot: 'helm', name: '순례자의 두건', affixes: ['magicFind', 'goldFind'] },
-      { slot: 'gloves', name: '순례자의 장갑', affixes: ['magicFind', 'hpFlat'] },
-      { slot: 'ring', name: '순례자의 반지', affixes: ['magicFind', 'jPotion'] },
-    ],
-    bonuses: bonuses([['magicFind', 30, '상위 등급 확률 +{v}%'], ['goldFind', 30, '골드 +{v}%']], B('moveSpd', 20, '이동 속도 +20%')),
-  },
-  {
-    id: 'bonelord', name: '뼈 군주의 의식 (소환)',
-    pieces: [
-      { slot: 'helm', name: '뼈 군주의 해골 관', affixes: ['int', 'hpPct'] },
-      { slot: 'armor', name: '뼈 군주의 늑골 갑옷', affixes: ['vit', 'int'] },
-      { slot: 'pants', name: '뼈 군주의 척추 각반', affixes: ['int', 'defPct'] },
-      { slot: 'gloves', name: '뼈 군주의 손가락뼈', affixes: ['magPct', 'int'] },
-      { slot: 'ring', name: '뼈 군주의 인장', affixes: ['jMpRegen', 'int'] },
-    ],
-    bonuses: bonuses([['magPct', 20, '마법·소환수 피해 +{v}%'], ['dmgReduce', 4, '받는 피해 -{v}%']], B('magPct', 30, '마법·소환수 피해 30% 더')),
+    id: 'bonelord', name: '뼈 군주의 의식 (소환·마법)',
+    pieces: pieces('뼈 군주의', ['해골 관', '늑골 갑옷', '척추 각반', '손가락뼈', '정강이뼈', '이빨 목걸이', '인장', '척추 띠'],
+      [['int', 'hpPct'], ['vit', 'int'], ['int', 'defPct'], ['magPct', 'int'], ['int', 'moveSpd'], ['magPct', 'int', 'jManaOnKill'], ['jMpRegen', 'int', 'magPct'], ['hpPct', 'int', 'magFlat']]),
+    bonuses: bonuses(
+      [B('magPct', 20, '마법·소환수 피해 +20%'), B('dmgReduce', 4, '받는 피해 -4%')],
+      [B('magPct', 30, '마법·소환수 피해 +30%'), B('dmgReduce', 6, '받는 피해 -6%', true)],
+      [B('magPct', 60, '마법·소환수 피해 +60%'), B('dmgReduce', 10, '받는 피해 -10%', true)],
+    ),
   },
 ];
+
+/** 없어진 세트 → 합쳐진 세트 (세트 개편: 9종 → 6종). 불러올 때 바꿈 */
+export const SET_MERGE: Record<string, string> = { bear: 'bloodlord', storm: 'knight', pilgrim: 'hunter' };
 
 /** 세트 고정 옵션의 단계 (Ⅲ) */
 export const SET_AFFIX_TIER = 3;
@@ -152,7 +117,12 @@ export function setById(id: string): SetData | undefined {
   return SETS.find((s) => s.id === id);
 }
 
-/** 입은 부위 수에 맞는 세트 효과 단계 (0 = 없음) */
+/** 입은 조각 수에 맞는 세트 효과 단계 (0 = 없음) */
 export function setTierFor(worn: number): SetTier | 0 {
-  return worn >= 5 ? 5 : worn >= 3 ? 3 : 0;
+  return worn >= 8 ? 8 : worn >= 5 ? 5 : worn >= 3 ? 3 : 0;
+}
+
+/** 입은 세트 조각 수: 같은 조각(이름)을 2개 껴도 1개로 (반지 2칸 꼼수 막기) */
+export function setPiecesWorn(items: ({ setId?: string; name: string } | null | undefined)[], setId: string): number {
+  return new Set(items.filter((it) => it?.setId === setId).map((it) => it!.name)).size;
 }

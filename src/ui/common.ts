@@ -4,7 +4,7 @@ import { AFFIX_TIERS } from '../data/affixes';
 import { CLASSES } from '../data/classes';
 import { ENHANCE_ARMOR_PEN } from '../data/enhance';
 import { GRADES, SLOT_NAMES, UNIQUE_QUALITY } from '../data/items';
-import { setById, SET_TIERS, setTierFor } from '../data/sets';
+import { setById, setPiecesWorn, SET_TIERS, setTierFor } from '../data/sets';
 import type { StatKey } from '../data/affixes';
 import { affixDef } from '../core/items';
 import type { Character } from '../core/character';
@@ -115,7 +115,7 @@ export function tooltip(item: Item, c: Character, s: DerivedStats, title = ''): 
   const set = item.setId ? setById(item.setId) : undefined;
   if (set) {
     const worn = Object.values(c.equipment).filter((e) => e?.setId === set.id);
-    const n = worn.length;
+    const n = setPiecesWorn(worn, set.id); // 같은 조각 2개는 1개로
     lines.push(`<div class="sep"></div><div class="setname">${esc(set.name)} (${n}/${set.pieces.length})</div>`);
     for (const p of set.pieces) {
       const has = worn.some((e) => e!.name === p.name);
@@ -124,7 +124,7 @@ export function tooltip(item: Item, c: Character, s: DerivedStats, title = ''): 
     for (const need of SET_TIERS) {
       const on = setTierFor(n) === need;
       const txt = set.bonuses[need].map((b) => (b.sig ? `<b>${b.text}</b>` : b.text)).join(', ');
-      lines.push(`<div class="small ${on ? 'set-on' : 'dim'}">(${need}세트${need === 5 ? ' · 3세트 효과 2배' : ''}) ${txt}</div>`);
+      lines.push(`<div class="small ${on ? 'set-on' : 'dim'}">(${need}세트) ${txt}</div>`);
     }
   }
   return `<div class="tt">${lines.join('')}</div>`;

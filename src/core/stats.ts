@@ -4,7 +4,7 @@ import type { StatKey } from '../data/affixes';
 import { FIST_DAMAGE, EQUIP_SLOT_KEYS } from '../data/items';
 import { PLAYER_BASE, STAT_EFFECTS } from '../data/player';
 import type { LearnableSkillId } from '../data/skills';
-import { SETS, setTierFor } from '../data/sets';
+import { SETS, setPiecesWorn, setTierFor } from '../data/sets';
 import { CLASSES, type ClassId } from '../data/classes';
 import type { Character } from './character';
 import { armorEnhanceMul, enhanceBonus, enhanceMul } from './enhance';
@@ -86,6 +86,8 @@ export interface DerivedStats {
   finalDmgPct: number;
   /** 받는 최종 피해 감소 % (갑옷 +8·+9 완성 옵션) */
   finalTakenPct: number;
+  /** 스킬 쿨타임 감소 % (세트 효과, 최대 40) */
+  cdrPct: number;
   goldOnKill: number;
   potionCdCutPct: number;
 }
@@ -124,7 +126,7 @@ export function sumAffixes(items: (Item | null)[], cls: ClassId = 'berserker'): 
   }
   // 세트 효과: 같은 세트를 몇 부위 입었는지 (5세트 효과는 3세트 효과를 대신함 — 이미 2배로 들어 있음)
   for (const s of SETS) {
-    const tier = setTierFor(items.filter((it) => it?.setId === s.id).length);
+    const tier = setTierFor(setPiecesWorn(items, s.id));
     if (tier) for (const b of s.bonuses[tier]) totals[b.stat] = (totals[b.stat] ?? 0) + b.value;
   }
   return { totals, skillBonus, skillMods };
@@ -232,6 +234,7 @@ export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats
     expPct: g('expPct'),
     finalDmgPct: g('finalDmg'),
     finalTakenPct: Math.min(50, g('finalTaken')),
+    cdrPct: Math.min(40, g('cdr')),
     goldOnKill: g('goldOnKill'),
     potionCdCutPct: Math.min(40, g('potionCdCut')),
   };

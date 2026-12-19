@@ -35,13 +35,15 @@ describe('장비 개편', () => {
     expect(ch.equipment.pants).toBeNull();
   });
 
-  it('5세트는 3세트 효과 2배 + 한 방 효과 (망자의 수의 = 죽음 버티기)', () => {
+  it('세트 8조각 · 3/5/8 효과 (모든 스킬 +1/+2/+4, 5세트 한 방 = 흡수), 같은 조각 2개는 1개로', async () => {
+    const { setPiecesWorn } = await import('../src/data/sets');
     const c = createCharacter('t');
+    c.inventory.fill(null);
     const rng = new SeededRng(21);
     const shroud = SETS.find((s) => s.id === 'shroud')!;
-    expect(shroud.pieces.length).toBe(5);
+    expect(shroud.pieces.length).toBe(8);
     let made = 0;
-    for (let i = 0; i < 3000 && made < 5; i++) {
+    for (let i = 0; i < 20000 && made < 8; i++) {
       const it = generateItem(1, 'set', rng, shroud.pieces[made].slot);
       if (it.name !== shroud.pieces[made].name) continue;
       it.reqLevel = 1;
@@ -50,11 +52,16 @@ describe('장비 개편', () => {
       equipFromInventory(c, c.inventory.indexOf(it));
       made++;
       const s = deriveStats(c);
-      expect(s.cheatDeath).toBe(made >= 5);
       if (made === 3) expect(s.classSkills).toBe(1);
-      if (made === 5) expect(s.classSkills).toBe(2);
+      if (made === 5) {
+        expect(s.classSkills).toBe(2);
+        expect(s.lifeStealPct).toBeGreaterThanOrEqual(3);
+      }
+      if (made === 8) expect(s.classSkills).toBe(4);
     }
-    expect(made).toBe(5);
+    expect(made).toBe(8);
+    const ring = { setId: 'shroud', name: shroud.pieces[6].name };
+    expect(setPiecesWorn([ring, { ...ring }], 'shroud')).toBe(1);
   });
 });
 

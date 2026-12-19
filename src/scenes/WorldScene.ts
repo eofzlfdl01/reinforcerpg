@@ -660,7 +660,8 @@ export class WorldScene extends Phaser.Scene {
 
   private startCooldown(id: LearnableSkillId): void {
     const cd = this.cooldownTotal(id);
-    if (cd > 0) this.cooldowns.set(id, cd);
+    // 세트 효과: 스킬 쿨타임 감소
+    if (cd > 0) this.cooldowns.set(id, cd * (1 - this.stats.cdrPct / 100));
   }
 
   private tickCooldowns(dt: number): void {

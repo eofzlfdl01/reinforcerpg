@@ -24,7 +24,9 @@ export type StatKey =
   // 무기 +8·+9 완성 옵션: 최종 피해 (다른 % 와 따로, 마지막에 곱함)
   | 'finalDmg'
   // 갑옷 +8·+9 완성 옵션: 받는 최종 피해 감소 (모든 계산 끝에 곱함)
-  | 'finalTaken';
+  | 'finalTaken'
+  // 세트 효과 (역병 의사): 스킬 쿨타임 감소 %
+  | 'cdr';
 
 export interface AffixDef {
   id: string;
