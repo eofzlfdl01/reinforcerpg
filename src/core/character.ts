@@ -96,7 +96,7 @@ export function createCharacter(name = '방랑자', id = `c${Date.now().toString
     // 시작 장비 (유저: 첫 안내 '주운 장비 끼기'를 바로 해 보게) — 갑옷·바지·신발을 가방에 넣어 줌
     inventory: [...STARTER_ITEMS.map((id) => makeBaseItem(id, mathRng)), ...new Array(INVENTORY.size - STARTER_ITEMS.length).fill(null)],
     equipment,
-    belt: { hp: INVENTORY.startingPotions.hp, mp: INVENTORY.startingPotions.mp, town: 0 },
+    belt: { hp: INVENTORY.startingPotions.hp, mp: INVENTORY.startingPotions.mp, town: INVENTORY.startingPotions.town },
     gold: 0,
     stones: 0,
     kills: 0,

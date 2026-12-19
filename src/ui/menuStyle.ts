@@ -386,10 +386,11 @@ export const MENU_CSS = `
 .overlay .bulk .chip.on { box-shadow: none; color: var(--gc); filter: brightness(1.2); }
 /* 아이템 칸: 움푹 들어간 돌 + 모서리 뼈 마디. 등급은 안쪽 빛깔로 */
 .overlay .cell { border: none; border-radius: 0; background: url(${UI}ui_cell.png${V}) center / 100% 100% no-repeat, radial-gradient(#141210, #070605); }
-.overlay .cell.g-rare { box-shadow: inset 0 0 14px rgba(220,190,60,0.35); background-color: transparent; }
+/* 레어: 보통과 잘 구분되게 (유저: 거의 안 보임) 노란빛 + 안쪽 테 */
+.overlay .cell.g-rare { box-shadow: inset 0 0 18px rgba(240,205,60,0.6), inset 0 0 0 2px rgba(230,195,60,0.6); background-color: transparent; }
 /* 유니크: 레어(노랑)와 헷갈려서 (유저) 진한 주황빛 + 안쪽 테 */
 .overlay .cell.g-unique { box-shadow: inset 0 0 20px rgba(255,100,20,0.75), inset 0 0 0 2px rgba(255,130,40,0.75); }
-.overlay .cell.g-set { box-shadow: inset 0 0 14px rgba(60,200,90,0.4); }
+.overlay .cell.g-set { box-shadow: inset 0 0 18px rgba(60,210,90,0.6), inset 0 0 0 2px rgba(70,200,100,0.6); }
 .overlay .cell.g-rare, .overlay .cell.g-unique, .overlay .cell.g-set { background: url(${UI}ui_cell.png${V}) center / 100% 100% no-repeat, radial-gradient(#181512, #070605); }
 .overlay .cell.sel { outline: 2px solid var(--bone); outline-offset: -3px; }
 /* 내 직업 스킬 옵션이 붙은 아이템 ★ (왼쪽 위) */

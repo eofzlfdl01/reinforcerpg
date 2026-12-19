@@ -15,6 +15,8 @@ function done(c: Character, id: GuideId): boolean {
       return [...eq, ...c.inventory].some((it) => (it?.enhance ?? 0) >= 1);
     case 'waypoint':
       return c.waypoints.length >= 2;
+    case 'portal':
+      return !!c.fieldPortal;
     case 'boss':
       return !!c.progress['normal:1']?.bossKilled;
     case 'rift':

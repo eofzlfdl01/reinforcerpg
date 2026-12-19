@@ -106,4 +106,4 @@ export const ENHANCE_GLOW_MAX_COLOR = 0xff3050;
 export const ENHANCE_FX = { hammerHits: 3, hammerInterval: 0.35, silence: 0.7 };
 
 /** 대장간 "+9 미리 보기" 가 빛나는 시간 (초) */
-export const NINE_PREVIEW_SEC = 5;
+export const NINE_PREVIEW_SEC = 10; // 유저: 5초는 너무 짧음

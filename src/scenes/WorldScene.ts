@@ -2061,7 +2061,7 @@ export class WorldScene extends Phaser.Scene {
       sfx.playerHurt();
       vibrate(dmg > p.maxHp * 0.15 ? 60 : 25);
       const s = FEEL.shake.playerHurt;
-      this.cameras.main.shake(s.duration, s.intensity);
+      if (dmg >= p.maxHp * s.minHpPct) this.cameras.main.shake(s.duration, s.intensity);
     }
     if (died) this.onPlayerDeath();
   }
@@ -2459,6 +2459,12 @@ export class WorldScene extends Phaser.Scene {
     const c = this.character;
     if (this.area.kind !== 'field') {
       this.toast('마을에서는 쓸 수 없습니다', '#a09080');
+      return;
+    }
+    // 유저: 균열은 입장하면 끝까지 (포탈로 못 나감)
+    if (this.areaId === 'rift') {
+      sfx.denied();
+      this.toast('균열에서는 포탈을 열 수 없습니다 (입장하면 끝까지!)', '#a09080');
       return;
     }
     if (c.belt.town <= 0) {

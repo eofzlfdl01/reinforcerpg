@@ -19,7 +19,8 @@ export const FEEL = {
   shake: {
     heavy: { duration: 110, intensity: 0.006 },
     crushing: { duration: 90, intensity: 0.005 },
-    playerHurt: { duration: 80, intensity: 0.003 },
+    /** 내가 맞을 때 (유저: 근접 직업은 계속 맞아서 멀미남 → 큰 한 방(최대 체력 20% 이상)만 살짝) */
+    playerHurt: { duration: 70, intensity: 0.0015, minHpPct: 0.2 },
     /** 내가 때릴 때 (유저: 너무 흔들려서 어지러움 → 작게). 강타·지진 폭발 / 내려찍기·도약 강타·포효 같은 큰 스킬. 보스 등장·패턴은 heavy 그대로 */
     myHit: { duration: 50, intensity: 0.0012 },
     mySkill: { duration: 80, intensity: 0.0022 },
