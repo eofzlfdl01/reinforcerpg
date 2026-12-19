@@ -355,7 +355,7 @@ export class WorldScene extends Phaser.Scene {
     this.setupWorlds();
 
     const cam = this.cameras.main;
-    cam.setZoom(CAMERA.zoom);
+    cam.setZoom(this.area.kind === 'town' ? CAMERA.townZoom : CAMERA.zoom);
     // 설정에서 화면 흔들림을 끄면 흔들지 않는다
     const origShake = cam.shake.bind(cam);
     cam.shake = ((d: number, i?: number | Phaser.Math.Vector2, f?: boolean) => (Settings.shake ? origShake(d, i, f) : cam)) as typeof cam.shake;

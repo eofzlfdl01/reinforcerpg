@@ -19,8 +19,9 @@ export const ISO = {
 export const CAMERA = {
   /** 카메라가 캐릭터를 따라가는 부드러움 (0~1, 클수록 빨리 따라감) */
   followLerp: 0.12,
-  /** 화면 확대 (캐릭터·몹이 크게 보이게) */
-  zoom: 1.25,
+  /** 화면 확대 (유저: 공들인 캐릭터·NPC가 잘 보이게) — 필드는 조금만 (원거리·장판이 화면 밖으로 덜 나가게), 마을은 크게 */
+  zoom: 1.4,
+  townZoom: 1.7,
 };
 
 export const LIGHTING = {
