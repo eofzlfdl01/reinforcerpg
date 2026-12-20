@@ -45,8 +45,8 @@ export const QUESTS: Record<number, QuestDef> = {
 };
 
 export const QUEST_REWARD = {
-  /** 보상 무기 등급 확률 (레어 이상 확정) */
-  gradeWeights: { rare: 70, unique: 22, set: 8 } as Partial<Record<ItemGrade, number>>,
+  /** 보상 무기 등급 (유저 결정: 무조건 유니크. 예전 레어 70 · 유니크 22 · 세트 8) */
+  gradeWeights: { unique: 100 } as Partial<Record<ItemGrade, number>>,
   /** 아이템 레벨 = 그 장 몹 최고 레벨 + levelBonus */
   levelBonus: 1,
 };

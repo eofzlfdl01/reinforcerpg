@@ -71,11 +71,13 @@ export const PALADIN_SKILLS: Record<string, SkillDef> = {
   holyFireAura: {
     id: 'holyFireAura', cls: 'paladin', name: '신성 화염 오라', tree: 'pAura', tier: 1, prereq: 'thornsAura', reqLevel: 12,
     kind: 'aura', aim: false,
-    desc: '주변의 적에게 1초마다 신성한 불꽃 피해를 준다.',
+    desc: '주변의 적에게 1초마다 신성한 불꽃 피해를 준다. 힘과 지능 중 높은 쪽으로 강해지고, 몹의 방어를 많이 무시한다.',
     mana: { base: 2, perLevel: 0.1 },
     params: {
       magMin: { base: 4, perLevel: 2 },
       magMax: { base: 8, perLevel: 3 },
+      /** 몹 방어 무시 % (유저: 초반에 2~5 피해밖에 안 남 — 약한 무기는 방어에 거의 다 막혔음) */
+      defIgnorePct: { base: 60 },
       radius: { base: 3, perLevel: 0.05, at: { 10: 0.8, 20: 0.8 } },
     },
     milestones: { 10: '범위 확대', 20: '범위 크게 확대' },

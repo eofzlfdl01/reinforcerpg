@@ -237,7 +237,7 @@ export class TownPanel {
     const ready = st === 'ready';
     return `<div class="quest${ready ? ' ready' : ''}"><div class="h">의뢰 · ${esc(q.title)}</div>
       <div class="say">“${esc(questText(act, ready ? 'thanks' : 'ask'))}”</div>
-      <div class="dim small">보상: 내 직업 무기 (레어 이상, 가끔 유니크·세트)</div>
+      <div class="dim small">보상: 내 직업 유니크 무기</div>
       ${ready ? '<button class="main" data-a="claimQuest">보상 받기</button>' : ''}</div>`;
   }
 

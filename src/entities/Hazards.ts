@@ -124,7 +124,7 @@ export class Hazards {
     this.gfx.clear();
   }
 
-  update(dt: number, grid: Grid, target: HazardTarget, onHit: (damage: number, element: Element, source?: unknown) => void, lighting: Lighting): void {
+  update(dt: number, grid: Grid, target: HazardTarget, onHit: (damage: number, element: Element, source?: unknown, pool?: boolean) => void, lighting: Lighting): void {
     this.time += dt;
     // 투사체
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
@@ -183,7 +183,7 @@ export class Hazards {
       g.fillStyle(0x4a6a28, 0.16 * fade * (0.7 + Math.sin(this.time * 4 + i) * 0.3)).fillEllipse(sx, sy, w * 1.3, w * 0.65);
       lighting.addLight(sx, sy, w, 0.12 * fade);
       if (target.alive && !target.invulnerable && (target.x - p.x) ** 2 + (target.y - p.y) ** 2 < p.r * p.r) {
-        onHit(p.dps * dt, p.element);
+        onHit(p.dps * dt, p.element, undefined, true);
       }
     }
 

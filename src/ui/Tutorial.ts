@@ -29,8 +29,8 @@ const PAGES: { title: string; lines: string[] }[] = [
 ];
 
 let guideRoot: HTMLDivElement | null = null;
-/** 첫 걸음 안내 팝업: 할 일·보상을 한눈에 (확인을 누를 때까지 게임 멈춤) */
-export function showGuidePopup(w: WorldScene, title: string, lines: string[]): void {
+/** 첫 걸음 안내 팝업: 할 일·보상을 한눈에 (확인을 누를 때까지 게임 멈춤). later = 그냥 닫는 두 번째 버튼, onOk = 확인을 누르면 할 일 */
+export function showGuidePopup(w: WorldScene, title: string, lines: string[], opts: { ok?: string; later?: string; onOk?: () => void } = {}): void {
   if (!guideRoot) guideRoot = makeOverlay('guidepop');
   const el = guideRoot;
   el.style.background = 'rgba(8,6,5,0.6)';
@@ -39,11 +39,13 @@ export function showGuidePopup(w: WorldScene, title: string, lines: string[]): v
   el.innerHTML = `<div style="margin:auto;max-width:460px;width:92%;background:var(--panel);border:1px solid #5a4430;border-radius:10px;padding:16px 18px">
     <div class="h" style="font-size:19px;color:var(--gold);margin:0 0 10px">${title}</div>
     ${lines.map((l) => `<div style="margin:6px 0;font-size:16px">${l}</div>`).join('')}
-    <div class="btns" style="justify-content:flex-end;margin-top:12px"><button class="main" data-t="ok">확인</button></div></div>`;
+    <div class="btns" style="justify-content:flex-end;margin-top:12px">${opts.later ? `<button data-t="later">${opts.later}</button>` : ''}<button class="main" data-t="ok">${opts.ok ?? '확인'}</button></div></div>`;
   el.onclick = (e) => {
-    if ((e.target as HTMLElement).closest('button')?.dataset.t !== 'ok') return;
+    const t = (e.target as HTMLElement).closest('button')?.dataset.t;
+    if (!t) return;
     el.style.display = 'none';
     w.paused = false;
+    if (t === 'ok') opts.onOk?.();
   };
   el.style.display = 'flex';
 }

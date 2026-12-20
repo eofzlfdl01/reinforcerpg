@@ -403,6 +403,9 @@ for (const id of Object.keys(SKILLS) as LearnableSkillId[]) {
     d.mana.perLevel = (d.mana.perLevel ?? d.mana.base * 0.05) * SKILL_BALANCE.mana.perLevel;
   }
 }
+// 신성 화염 오라: 낮은 레벨을 더 세게, 10레벨은 예전과 비슷하게 (유저: 초반 성기사가 너무 약함)
+SKILLS.holyFireAura.params.magMin = { base: 110, perLevel: 3 };
+SKILLS.holyFireAura.params.magMax = { base: 160, perLevel: 5 };
 // 스킬 변형 옵션이 바꾸는 기본값 (옵션이 없으면 효과 없음)
 // 멀티샷: 기본 1마리 관통, 더 넓게 (근접 광역과 비슷하게 여럿을 맞추도록)
 SKILLS.multishot.params.pierce = { base: 1 };

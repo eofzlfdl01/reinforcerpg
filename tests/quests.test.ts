@@ -17,7 +17,7 @@ describe('잡화상 의뢰', () => {
     expect(questState(c, 1)).toBe('ready');
     const item = claimQuest(c, 1, rng);
     expect(item?.slot).toBe('weapon');
-    expect(['rare', 'unique', 'set']).toContain(item?.grade);
+    expect(item?.grade).toBe('unique');
     expect(questState(c, 1)).toBe('done');
     expect(claimQuest(c, 1, rng)).toBeNull();
   });

@@ -205,6 +205,8 @@ export class Monster implements Targetable {
     this.healT = data.heal ? data.heal.interval * 0.5 : 0;
     this.hiddenT = 0;
     this.engagedT = 0;
+    this.leanNow = 0;
+    this.stretchNow = 1;
     this.patternMul = 1;
     this.enraged = false;
     this.moveMode = data.movement ?? 'chase';
@@ -597,7 +599,7 @@ export class Monster implements Targetable {
       const sd = worldDirToScreen(p.x - this.x, p.y - this.y);
       if (Math.abs(sd.x) > 0.1) this.facingLeft = sd.x < 0;
     }
-    this.render(moveX !== 0 || moveY !== 0);
+    this.render(moveX !== 0 || moveY !== 0, dt);
   }
 
   private pendingSummon = false;
@@ -674,7 +676,11 @@ export class Monster implements Targetable {
     other.y += ny * push * wb;
   }
 
-  private render(moving: boolean): void {
+  /** 준보스·보스 몸짓 (부드럽게 따라감) */
+  private leanNow = 0;
+  private stretchNow = 1;
+
+  private render(moving: boolean, dt = 0): void {
     const sx = isoX(this.x, this.y);
     const sy = isoY(this.x, this.y);
     const s = this.data.scale * this.scaleMul;
@@ -695,6 +701,18 @@ export class Monster implements Targetable {
       scaleY = 1 + Math.sin(this.animT * f * 2) * 0.03;
     } else {
       scaleY = 1 + Math.sin(this.animT * 2.5) * 0.02;
+    }
+    if (this.isBossLike) {
+      // 덜덜 떨거나 한 번에 확 꺾이지 않게: 목표 기울기를 키에 맞춰 줄이고 천천히 따라간다 (FEEL.bossLean)
+      const B = FEEL.bossLean;
+      const max = B.tipPx / Math.max(60, this.body.height * s);
+      if (this.state === 'pattern') lean = (this.facingLeft ? 1 : -1) * (0.7 + Math.sin(this.animT * 5) * 0.3) * 0.25;
+      lean = (lean / 0.25) * max;
+      const k = 1 - Math.exp(-B.follow * dt);
+      this.leanNow += (lean - this.leanNow) * k;
+      this.stretchNow += (scaleY - this.stretchNow) * k;
+      lean = this.leanNow;
+      scaleY = this.stretchNow;
     }
     const flip = this.artFacesRight ? this.facingLeft : !this.facingLeft;
     this.body

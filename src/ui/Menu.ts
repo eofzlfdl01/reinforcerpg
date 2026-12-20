@@ -13,7 +13,7 @@ import {
 } from '../core/character';
 import { averageHit, summaryLines, upgradeMark } from '../core/compare';
 import { nextMilestone, skillValues, synergyPct } from '../core/skillcalc';
-import { skillLevelOf, deriveStats } from '../core/stats';
+import { skillLevelOf, deriveStats, spellPower } from '../core/stats';
 import { Game } from '../game/state';
 import { bulkIndexes, sortInventory, takeItems } from '../core/inventory';
 import { applyLoadout, saveLoadout } from '../core/loadout';
@@ -47,6 +47,7 @@ const DOLL_BOTTOM: EquipSlotKey = 'belt';
 const PARAM_LABELS: Record<string, (v: number) => string> = {
   damage: (v) => (v > 0 ? `피해 ${Math.round(v * 100)}%` : ''),
   bossMul: (v) => (v >= 1 ? `보스·정예에게 ${v}배 피해` : `보스·정예에게 ${Math.round(v * 100)}% 피해`),
+  defIgnorePct: (v) => `몹 방어 ${Math.round(v)}% 무시`,
   splashRadius: (v) => (v > 0 ? `충격파 범위 ${v.toFixed(1)}칸` : ''),
   stun: (v) => `기절 ${v.toFixed(1)}초`,
   hits: (v) => `${Math.round(v)}연타`,
@@ -361,8 +362,9 @@ export class Menu {
           // 마법·소환수 피해 = 무기 피해의 % → 지금 무기·지능·마법 옵션을 넣은 실제 수치 (몹 방어 전)
           // 최종 피해 (무기 +8·+9) 까지 곱함 (유저: 강화·옵션으로 오르면 스킬 숫자도 올라야)
           const fin = 1 + s.finalDmgPct / 100;
-          const mul = (1 + (s.magStatPct + s.magOptionPct) / 100) * fin;
-          const real = (lo: number, hi: number) => `${Math.round(((s.weaponMin + s.magFlat) * lo * mul) / 100)}~${Math.round(((s.weaponMax + s.magFlat) * hi * mul) / 100)}`;
+          const sp = spellPower(s, id);
+          const mul = (1 + (sp.statPct + sp.optionPct) / 100) * fin;
+          const real = (lo: number, hi: number) => `${Math.round(((s.weaponMin + sp.flat) * lo * mul) / 100)}~${Math.round(((s.weaponMax + sp.flat) * hi * mul) / 100)}`;
           if (k === 'dmgMin') return `소환수 피해 ${real(val, v.p.dmgMax ?? val)} <span class="dim">(무기의 ${Math.round(val)}~${Math.round(v.p.dmgMax ?? val)}%)</span>`;
           // 물리 스킬: "무기의 %" 만 보이던 것 → 지금 무기·힘(궁수는 민첩)·공격력 옵션·강화를 넣은 실제 피해 (몹 방어 전)
           if (k === 'damage' && val > 0) {

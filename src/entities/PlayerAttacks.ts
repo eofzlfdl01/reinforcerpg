@@ -21,6 +21,10 @@ export interface HitSpec {
   magMax?: number;
   /** magMin~magMax가 고정 피해 (시체 폭발 등). 몹 방어 무시 */
   flat?: boolean;
+  /** 이 마법의 스킬 (힘·지능 중 높은 쪽을 쓰는 마법인지: core/stats.ts spellPower) */
+  skill?: string;
+  /** 몹 방어 무시 % */
+  defIgnorePct?: number;
   element?: Element;
   bossMul?: number;
   slowPct?: number;

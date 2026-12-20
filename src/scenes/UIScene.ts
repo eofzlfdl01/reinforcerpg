@@ -73,6 +73,9 @@ const MARKER_STYLE: Record<MarkerKind, { color: number; r: number }> = {
   npc: { color: 0xe0d0a0, r: 3 },
 };
 
+/** 버프·오라 켜고 끄는 버튼 (유저: 너무 작음 → 반지름 25 → 33) */
+const BUFF_BTN = { r: 33, icon: 53, gap: 74, hit: 37, bottom: 162 };
+
 export class UIScene extends Phaser.Scene {
   private g!: Phaser.GameObjects.Graphics;
   private hud!: Phaser.GameObjects.RenderTexture;
@@ -293,9 +296,9 @@ export class UIScene extends Phaser.Scene {
     const bmid = (beltL + beltR) / 2;
     for (let i = 0; i < this.buffBtns.length; i++) {
       const bb = this.buffBtns[i];
-      bb.x = bmid + (i - 1.5) * 58;
-      bb.y = H - 152;
-      bb.icon.setPosition(bb.x, bb.y).setDisplaySize(40, 40);
+      bb.x = bmid + (i - 1.5) * BUFF_BTN.gap;
+      bb.y = H - BUFF_BTN.bottom;
+      bb.icon.setPosition(bb.x, bb.y).setDisplaySize(BUFF_BTN.icon, BUFF_BTN.icon);
     }
     this.hpText.setPosition(this.hpOrb.x, this.hpOrb.y);
     this.mpText.setPosition(this.mpOrb.x, this.mpOrb.y);
@@ -367,7 +370,7 @@ export class UIScene extends Phaser.Scene {
       this.openMenu(qb.tab);
       return;
     }
-    const bb = this.buffBtns.find((x) => x.id && (p.x - x.x) ** 2 + (p.y - x.y) ** 2 <= 30 * 30);
+    const bb = this.buffBtns.find((x) => x.id && (p.x - x.x) ** 2 + (p.y - x.y) ** 2 <= BUFF_BTN.hit ** 2);
     if (bb?.id) {
       w.toggleBuff(bb.id);
       this.lastDrawKey = '';
@@ -705,9 +708,9 @@ export class UIScene extends Phaser.Scene {
         continue;
       }
       const on = w.buffs.has(id) || w.activeAura === id;
-      g.fillStyle(0x120c09, 0.8).fillCircle(bb.x, bb.y, 25);
-      g.lineStyle(on ? 4 : 2, on ? 0xffd060 : 0x5a4430, 1).strokeCircle(bb.x, bb.y, 25);
-      bb.icon.setTexture(`skillicon_${id}`).setDisplaySize(40, 40).setVisible(true).setAlpha(on ? 1 : 0.45);
+      g.fillStyle(0x120c09, 0.8).fillCircle(bb.x, bb.y, BUFF_BTN.r);
+      g.lineStyle(on ? 4 : 2, on ? 0xffd060 : 0x5a4430, 1).strokeCircle(bb.x, bb.y, BUFF_BTN.r);
+      bb.icon.setTexture(`skillicon_${id}`).setDisplaySize(BUFF_BTN.icon, BUFF_BTN.icon).setVisible(true).setAlpha(on ? 1 : 0.55);
     }
     for (const b of this.buttons) {
       const pressed = b.pointerId !== null;

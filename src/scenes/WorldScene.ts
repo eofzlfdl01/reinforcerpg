@@ -46,7 +46,7 @@ import { mathRng, randInt, randRange, SeededRng } from '../core/rng';
 import { applySynergy, skillValues, synergyPct, type SkillValues } from '../core/skillcalc';
 import { Spawner, type PointSnapshot } from '../core/spawner';
 import { pickSpawnPoints, pickSpotInClock, reachableFrom, type Avoid, type Clock } from '../core/placement';
-import { deriveStats, skillLevelOf, type Buffs, type DerivedStats } from '../core/stats';
+import { deriveStats, skillLevelOf, spellPower, type Buffs, type DerivedStats } from '../core/stats';
 import { targetsInArc, targetsInRadius, type Targetable } from '../core/targeting';
 import { normalize, type Vec2 } from '../core/vec';
 import { GroundItems, type GroundEntry, type PickupHandlers } from '../entities/GroundItems';
@@ -993,15 +993,16 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** 마법 공격: 무기(지팡이) 피해 × 스킬 % × 지능·마법 옵션. 몹 방어는 일부만 받고 강타 없음 */
-  private spellAttack(pct: number): AttackInput {
+  private spellAttack(pct: number, skill?: string): AttackInput {
     const s = this.stats;
+    const sp = spellPower(s, skill);
     return {
       weaponMin: s.weaponMin,
       weaponMax: s.weaponMax,
       enhanceMul: 1,
-      flatBonus: s.magFlat,
-      statBonusPct: s.magStatPct,
-      optionPct: s.magOptionPct,
+      flatBonus: sp.flat,
+      statBonusPct: sp.statPct,
+      optionPct: sp.optionPct,
       skillMul: pct / 100,
       armorPen: s.armorPen,
       physical: false,
@@ -1037,7 +1038,7 @@ export class WorldScene extends Phaser.Scene {
     const res = { amount, crushing };
     const killed = m.takeHit(res.amount, kbDir, FEEL.knockback[kind], Math.max(stun, kind === 'heavy' ? 0.2 : 0));
     // 스킬 투사체·바닥 피해는 화면 멈춤 연출을 하지 않는다 (여러 발이면 버벅임)
-    if (!light) this.hitstopT = Math.max(this.hitstopT, FEEL.hitstop[kind], killed ? FEEL.hitstop.kill : 0, res.crushing ? FEEL.hitstop.crush : 0);
+    if (!light) this.hitstopT = Math.max(this.hitstopT, Math.max(FEEL.hitstop[kind], killed ? FEEL.hitstop.kill : 0, res.crushing ? FEEL.hitstop.crush : 0) * (m.isBossLike && !killed ? FEEL.hitstopBossMul : 1));
     if (light && this.fxBudget <= 0) {
       if (killed) this.onKill(m);
       return;
@@ -1253,7 +1254,7 @@ export class WorldScene extends Phaser.Scene {
       amount += randRange(this.rng, spec.magMin ?? 0, spec.magMax) * (1 + (s.magStatPct + s.magOptionPct) / 100);
     } else if (spec.magMax) {
       // 마법: 무기 피해의 magMin~magMax %, 몹 방어 일부 (유저 결정: 마법도 무기가 중요)
-      amount += computeDamage(this.spellAttack(randRange(this.rng, spec.magMin ?? 0, spec.magMax)), { defense: m.defense }, this.rng).amount;
+      amount += computeDamage(this.spellAttack(randRange(this.rng, spec.magMin ?? 0, spec.magMax), spec.skill), { defense: m.defense * (1 - (spec.defIgnorePct ?? 0) / 100) }, this.rng).amount;
     }
     if (spec.bossMul && this.isStrong(m)) amount *= spec.bossMul;
     this.dealDamage(m, Math.max(1, Math.round(amount)), crushing, spec.knock ?? 'basic', normalize(m.x - from.x, m.y - from.y), spec.stun ?? 0, spec.weaponMul ? undefined : spec.element, true);
@@ -1733,7 +1734,7 @@ export class WorldScene extends Phaser.Scene {
       if (this.auraTickT <= 0) {
         this.auraTickT = 1;
         // 큰 원 대신 맞은 몹에 불꽃 (유저: 바닥 원이 구림)
-        for (const i of targetsInRadius(p, this.monsters, v.p.radius)) this.applySkillHit(this.monsters[i], { magMin: v.p.magMin, magMax: v.p.magMax, element: 'fire', knock: 'whirl' }, p);
+        for (const i of targetsInRadius(p, this.monsters, v.p.radius)) this.applySkillHit(this.monsters[i], { magMin: v.p.magMin, magMax: v.p.magMax, skill: 'holyFireAura', defIgnorePct: v.p.defIgnorePct, bossMul: v.p.bossMul, element: 'fire', knock: 'whirl' }, p);
       }
     }
   }
@@ -1923,7 +1924,7 @@ export class WorldScene extends Phaser.Scene {
         slot.respawnAt = this.elapsed + randRange(this.rng, this.area.subbossRespawn.min, this.area.subbossRespawn.max);
         if (!prog.subbossKills.includes(slot.id)) prog.subbossKills.push(slot.id);
         // 의뢰 대상이면: 마을 잡화상에게 돌아가면 보상
-        if (onQuestKill(c, this.area.act, slot.id)) this.time.delayedCall(1200, () => this.toast(`의뢰 완료: ${QUESTS[this.area.act].title} — 마을 잡화상에게 돌아가자`, '#ffd070'));
+        if (onQuestKill(c, this.area.act, slot.id)) this.time.delayedCall(1500, () => this.questDonePopup());
         this.toast(`${m.data.name} 처치! (${prog.subbossKills.length}/${this.area.subbosses.length})`, '#ffb060');
         if (prog.subbossKills.length >= this.area.subbosses.length) this.toast('보스 제단이 깨어났다', '#ff6040');
         this.updateAltarLabel();
@@ -1983,6 +1984,22 @@ export class WorldScene extends Phaser.Scene {
       this.effects.beam(sx, sy, best === 3 ? 0xffb040 : 0x40ff70);
       sfx.rareDrop(true);
     }
+  }
+
+  /** 의뢰 완료 알림 (유저: 글씨가 잘 안 보임 → 팝업, 확인을 누르면 포탈로 바로 마을에). 다른 창이 열려 있으면 닫힐 때까지 기다림 */
+  private questDonePopup(): void {
+    if (this.transitioning) return;
+    if (this.paused || !this.player.alive) {
+      this.time.delayedCall(600, () => this.questDonePopup());
+      return;
+    }
+    sfx.gold();
+    showGuidePopup(
+      this,
+      '✔ 의뢰 완료',
+      [`<b>${QUESTS[this.area.act].title}</b>`, '마을 <b>잡화점</b>으로 가서 보상을 받으세요.', '<span class="up">보상: 내 직업 유니크 무기</span>', '<span class="dim small">확인을 누르면 포탈로 바로 마을에 가요 (주문서는 안 써요). 포탈로 이 자리에 다시 올 수 있지만, 바닥에 떨어진 아이템은 사라져요.</span>'],
+      { ok: '확인 (마을로)', later: '아이템 줍고 갈게요', onOk: () => this.openTownPortal() },
+    );
   }
 
   private onBossKilled(m: Monster): void {
@@ -2490,6 +2507,13 @@ export class WorldScene extends Phaser.Scene {
     if (!this.player.alive) return;
     c.belt.town--;
     sfx.scroll();
+    this.openTownPortal();
+  }
+
+  /** 그 자리에 포탈을 열고 마을로 (주문서·의뢰 완료) */
+  private openTownPortal(): void {
+    const c = this.character;
+    if (this.area.kind !== 'field' || !this.player.alive || this.transitioning) return;
     c.fieldPortal = { area: this.areaId, x: this.player.x, y: this.player.y };
     this.saveFieldSnapshot();
     const { sx, sy } = this.player.screenPos();
@@ -2867,7 +2891,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.chillT > 0) this.chillT -= simDt;
     this.tickBuffUpkeep(simDt);
     this.tickLeech(simDt);
-    this.hazards.update(simDt, this.map, { x: this.player.x, y: this.player.y, radius: this.player.radius, alive: this.player.alive, invulnerable: this.player.isAirborne }, (dmg, el, src) => this.onHazardHit(dmg, el, src), this.lighting);
+    this.hazards.update(simDt, this.map, { x: this.player.x, y: this.player.y, radius: this.player.radius, alive: this.player.alive, invulnerable: this.player.isAirborne }, (dmg, el, src, pool) => this.onHazardHit(dmg, el, src, pool), this.lighting);
     this.groundItems.update(dt, this.player.x, this.player.y, this.player.alive, this.lighting, this.pickupHandlers, this.elapsed, this.monsters.filter((m) => m.alive));
     this.effects.update(dt);
     if (Math.random() < dt * 10) {
@@ -3040,8 +3064,9 @@ export class WorldScene extends Phaser.Scene {
     });
   }
 
-  private onHazardHit(dmg: number, el: Element, src?: unknown): void {
-    if (dmg >= 1) {
+  private onHazardHit(dmg: number, el: Element, src?: unknown, pool = false): void {
+    // 웅덩이는 매 프레임 조금씩 (피해가 1을 넘어도 한 대 맞은 걸로 치지 않음: 프레임마다 피·소리·진동이 나와 더 버벅였음)
+    if (!pool) {
       this.damagePlayer(dmg, el, this.character.level);
       // 가시 오라: 원거리 공격도 조금 약하게 되돌림 (유저: 원거리 몹이 많으면 사냥이 안 됨)
       if (src instanceof Monster) this.reflectThorns(src, true);
