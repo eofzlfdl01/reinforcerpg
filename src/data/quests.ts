@@ -44,6 +44,9 @@ export const QUESTS: Record<number, QuestDef> = {
   },
 };
 
+/** 의뢰 완료 팝업의 "아이템 먼저 줍기": 쓰러진 자리 near칸 안의 장비를 다 주우면 다시 물어봄, leave칸 넘게 떠나면 안 물어봄 */
+export const QUEST_LOOT = { near: 4, leave: 14 };
+
 export const QUEST_REWARD = {
   /** 보상 무기 등급 (유저 결정: 무조건 유니크. 예전 레어 70 · 유니크 22 · 세트 8) */
   gradeWeights: { unique: 100 } as Partial<Record<ItemGrade, number>>,

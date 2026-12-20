@@ -30,7 +30,7 @@ const PAGES: { title: string; lines: string[] }[] = [
 
 let guideRoot: HTMLDivElement | null = null;
 /** 첫 걸음 안내 팝업: 할 일·보상을 한눈에 (확인을 누를 때까지 게임 멈춤). later = 그냥 닫는 두 번째 버튼, onOk = 확인을 누르면 할 일 */
-export function showGuidePopup(w: WorldScene, title: string, lines: string[], opts: { ok?: string; later?: string; onOk?: () => void } = {}): void {
+export function showGuidePopup(w: WorldScene, title: string, lines: string[], opts: { ok?: string; later?: string; onOk?: () => void; onLater?: () => void } = {}): void {
   if (!guideRoot) guideRoot = makeOverlay('guidepop');
   const el = guideRoot;
   el.style.background = 'rgba(8,6,5,0.6)';
@@ -46,6 +46,7 @@ export function showGuidePopup(w: WorldScene, title: string, lines: string[], op
     el.style.display = 'none';
     w.paused = false;
     if (t === 'ok') opts.onOk?.();
+    else opts.onLater?.();
   };
   el.style.display = 'flex';
 }

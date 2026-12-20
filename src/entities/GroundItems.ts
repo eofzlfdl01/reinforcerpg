@@ -31,6 +31,9 @@ export interface GroundEntry {
   noMagnet?: boolean;
 }
 
+/** 포탈로 다녀오는 동안 기억하는 바닥 아이템 */
+export type GroundSnapshot = Pick<GroundEntry, 'drop' | 'x' | 'y' | 'life'>;
+
 export interface PickupHandlers {
   onGold(amount: number): void;
   /** 가방이 가득 찼으면 false (바닥에 남는다) */
@@ -71,8 +74,8 @@ function labelText(d: DropResult): string {
   }
 }
 
-/** 이름표 흐리기: 캐릭터·몹 몸 크기 (화면 픽셀, 발 기준 위로) 와 가렸을 때 투명도 */
-const LABEL_FADE = { playerW: 56, playerH: 120, monsterW: 60, monsterH: 90, coveredAlpha: 0.22 };
+/** 이름표 흐리기: 캐릭터·몹 몸 크기 (화면 픽셀, 발 기준 위로) 와 가렸을 때 투명도 (유저: 0.22 는 너무 투명해서 안 보임) */
+const LABEL_FADE = { playerW: 56, playerH: 120, monsterW: 60, monsterH: 90, coveredAlpha: 0.75 };
 
 export class GroundItems {
   private entries: GroundEntry[] = [];
@@ -87,33 +90,52 @@ export class GroundItems {
     for (const d of drops) {
       const ox = x + randRange(this.rng, -0.7, 0.7);
       const oy = y + randRange(this.rng, -0.7, 0.7);
-      let key: string = TEX.coin;
-      if (d.kind === 'item') key = itemTexture(d.item);
-      else if (d.kind === 'stone') key = TEX.stone;
-      else if (d.kind === 'potion') key = TEX.potion;
-      else if (d.kind === 'protect') key = TEX.scroll;
-      else if (d.kind === 'essence') key = TEX.essence;
-      const img = this.scene.add.image(isoX(ox, oy), isoY(ox, oy), key).setOrigin(0.5, 0.8);
-      if (d.kind === 'stone' || d.kind === 'essence') img.setDepth(LAYER.glowOverDark); // 어둠 속에서도 혼자 빛남
-      if (d.kind === 'potion') img.setTint(POTIONS[d.potion].colorNum);
-      let label: Phaser.GameObjects.Text | null = null;
-      if (d.kind !== 'gold') {
-        const color = labelColor(d);
-        const text = labelText(d);
-        label = this.scene.add
-          .text(0, 0, text, {
-            fontFamily: 'serif',
-            fontSize: '18px',
-            color,
-            backgroundColor: 'rgba(8,6,6,0.82)',
-            padding: { x: 8, y: 4 },
-          })
-          .setOrigin(0.5, 1)
-          .setDepth(LAYER.label);
-      }
-      this.entries.push({ id: this.nextId++, drop: d, x: ox, y: oy, life: DROPS.groundItemLife, img, label, popT: 0, magnet: false });
+      this.add(d, ox, oy);
     }
     this.layoutLabels();
+  }
+
+  private add(d: DropResult, ox: number, oy: number, life: number = DROPS.groundItemLife): void {
+    let key: string = TEX.coin;
+    if (d.kind === 'item') key = itemTexture(d.item);
+    else if (d.kind === 'stone') key = TEX.stone;
+    else if (d.kind === 'potion') key = TEX.potion;
+    else if (d.kind === 'protect') key = TEX.scroll;
+    else if (d.kind === 'essence') key = TEX.essence;
+    const img = this.scene.add.image(isoX(ox, oy), isoY(ox, oy), key).setOrigin(0.5, 0.8);
+    if (d.kind === 'stone' || d.kind === 'essence') img.setDepth(LAYER.glowOverDark); // 어둠 속에서도 혼자 빛남
+    if (d.kind === 'potion') img.setTint(POTIONS[d.potion].colorNum);
+    let label: Phaser.GameObjects.Text | null = null;
+    if (d.kind !== 'gold') {
+      const color = labelColor(d);
+      const text = labelText(d);
+      label = this.scene.add
+        .text(0, 0, text, {
+          fontFamily: 'serif',
+          fontSize: '18px',
+          color,
+          backgroundColor: 'rgba(8,6,6,0.82)',
+          padding: { x: 8, y: 4 },
+        })
+        .setOrigin(0.5, 1)
+        .setDepth(LAYER.label);
+    }
+    this.entries.push({ id: this.nextId++, drop: d, x: ox, y: oy, life, img, label, popT: 0, magnet: false });
+  }
+
+  /** 포탈로 떠날 때: 바닥에 남은 것들 (돌아오면 restore 로 그대로) */
+  snapshot(): GroundSnapshot[] {
+    return this.entries.map((e) => ({ drop: e.drop, x: e.x, y: e.y, life: e.life }));
+  }
+
+  restore(list: GroundSnapshot[]): void {
+    for (const g of list) this.add(g.drop, g.x, g.y, g.life);
+    this.layoutLabels();
+  }
+
+  /** 이 자리 둘레에 아직 안 주운 장비 수 */
+  gearNear(x: number, y: number, r: number): number {
+    return this.entries.filter((e) => e.drop.kind === 'item' && Math.hypot(e.x - x, e.y - y) <= r).length;
   }
 
   /** 이름표가 캐릭터·몹 몸을 가리면 흐리게 (글자는 늘 맨 위에 그려져서 그대로 두면 싸우는 게 안 보임) */

@@ -11,7 +11,7 @@ import { GUIDE_CHECK_SEC } from '../data/guide';
 import { claimGuide, nextGuide } from '../core/guide';
 import { showGuidePopup } from '../ui/Tutorial';
 import { NINE_PREVIEW_SEC } from '../data/enhance';
-import { QUESTS } from '../data/quests';
+import { QUESTS, QUEST_LOOT } from '../data/quests';
 import { MinionManager, type Minion } from '../entities/Minions';
 import { MINIONS, type MinionKind } from '../data/minions';
 import { armorLookOf } from '../data/armorLooks';
@@ -49,7 +49,7 @@ import { pickSpawnPoints, pickSpotInClock, reachableFrom, type Avoid, type Clock
 import { deriveStats, skillLevelOf, spellPower, type Buffs, type DerivedStats } from '../core/stats';
 import { targetsInArc, targetsInRadius, type Targetable } from '../core/targeting';
 import { normalize, type Vec2 } from '../core/vec';
-import { GroundItems, type GroundEntry, type PickupHandlers } from '../entities/GroundItems';
+import { GroundItems, type GroundEntry, type GroundSnapshot, type PickupHandlers } from '../entities/GroundItems';
 import { Hazards } from '../entities/Hazards';
 import { Monster, type MonsterWorld, type PatternMotion, type SpawnMods } from '../entities/Monster';
 import { Player, type MeleeSpec, type PlayerWorld } from '../entities/Player';
@@ -71,7 +71,7 @@ import { itemIcon, weaponCanvas } from '../render/icons';
  * 마을 귀환 주문서로 잠깐 다녀올 때 필드 상태 (유저 결정): 포탈로 돌아오면 잡은 몹·준보스 위치 그대로,
  * 입구·웨이포인트로 새로 들어오면 새 필드. 메모리에만 둔다 (게임을 껐다 켜면 새 필드).
  */
-let FIELD_SNAPSHOT: { area: AreaId; difficulty: string; points: PointSnapshot[]; subbosses: { pos: Vec2; dead: boolean; level: number; hpPct: number }[]; boss: { pos: Vec2; hpPct: number } | null } | null = null;
+let FIELD_SNAPSHOT: { area: AreaId; difficulty: string; points: PointSnapshot[]; subbosses: { pos: Vec2; dead: boolean; level: number; hpPct: number }[]; boss: { pos: Vec2; hpPct: number } | null; items: GroundSnapshot[] } | null = null;
 
 /** 원거리 몹 피해 배율 (스킬 쓰는 동안 맞고 죽는 문제, 유저 피드백) */
 const RANGED_MONSTER_DAMAGE = 0.8;
@@ -345,6 +345,8 @@ export class WorldScene extends Phaser.Scene {
         } else if (area.rift) slot.respawnAt = Number.POSITIVE_INFINITY; // 균열의 군주는 몹을 다 잡으면 나타난다 (유저 결정)
         else this.spawnSubboss(slot, snap?.subbosses[i]?.hpPct);
       }
+      // 바닥에 두고 간 아이템도 그대로 (유저: 보스 아이템을 못 줍고 마을로 가면 곤란)
+      if (snap) this.groundItems.restore(snap.items);
       // 제단에서 깨운 장 보스도 떠날 때 자리·체력 그대로
       if (snap?.boss && area.boss) this.spawnBoss(area.boss.id, snap.boss.pos, snap.boss.hpPct);
       for (let i = 0; i < (Settings.quality === 'low' ? 0 : FOG.count); i++) {
@@ -1924,7 +1926,7 @@ export class WorldScene extends Phaser.Scene {
         slot.respawnAt = this.elapsed + randRange(this.rng, this.area.subbossRespawn.min, this.area.subbossRespawn.max);
         if (!prog.subbossKills.includes(slot.id)) prog.subbossKills.push(slot.id);
         // 의뢰 대상이면: 마을 잡화상에게 돌아가면 보상
-        if (onQuestKill(c, this.area.act, slot.id)) this.time.delayedCall(1500, () => this.questDonePopup());
+        if (onQuestKill(c, this.area.act, slot.id)) this.time.delayedCall(1500, () => this.questDonePopup({ x: m.x, y: m.y }));
         this.toast(`${m.data.name} 처치! (${prog.subbossKills.length}/${this.area.subbosses.length})`, '#ffb060');
         if (prog.subbossKills.length >= this.area.subbosses.length) this.toast('보스 제단이 깨어났다', '#ff6040');
         this.updateAltarLabel();
@@ -1986,20 +1988,30 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
-  /** 의뢰 완료 알림 (유저: 글씨가 잘 안 보임 → 팝업, 확인을 누르면 포탈로 바로 마을에). 다른 창이 열려 있으면 닫힐 때까지 기다림 */
-  private questDonePopup(): void {
+  /** 의뢰 완료 알림 (유저: 글씨가 잘 안 보임 → 팝업, 확인을 누르면 포탈로 바로 마을에). 다른 창이 열려 있으면 닫힐 때까지 기다림. at = 준보스가 쓰러진 자리 */
+  private questDonePopup(at: Vec2): void {
     if (this.transitioning) return;
     if (this.paused || !this.player.alive) {
-      this.time.delayedCall(600, () => this.questDonePopup());
+      this.time.delayedCall(600, () => this.questDonePopup(at));
       return;
     }
     sfx.gold();
+    const gear = this.groundItems.gearNear(at.x, at.y, QUEST_LOOT.near);
     showGuidePopup(
       this,
       '✔ 의뢰 완료',
-      [`<b>${QUESTS[this.area.act].title}</b>`, '마을 <b>잡화점</b>으로 가서 보상을 받으세요.', '<span class="up">보상: 내 직업 유니크 무기</span>', '<span class="dim small">확인을 누르면 포탈로 바로 마을에 가요 (주문서는 안 써요). 포탈로 이 자리에 다시 올 수 있지만, 바닥에 떨어진 아이템은 사라져요.</span>'],
-      { ok: '확인 (마을로)', later: '아이템 줍고 갈게요', onOk: () => this.openTownPortal() },
+      [`<b>${QUESTS[this.area.act].title}</b>`, '마을 <b>잡화점</b>으로 가서 보상을 받으세요.', '<span class="up">보상: 내 직업 유니크 무기</span>', '<span class="dim small">확인을 누르면 포탈로 바로 마을에 가요 (주문서는 안 써요). 포탈로 이 자리에 다시 올 수 있고, 바닥 아이템도 그대로 남아요.</span>', ...(gear ? [`<span style="color:#ffd070">아직 안 주운 장비가 ${gear}개 있어요!</span>`] : [])],
+      { ok: '확인 (마을로)', later: gear ? '아이템 먼저 줍기' : '나중에', onOk: () => this.openTownPortal(), onLater: gear ? () => this.waitQuestLoot(at) : undefined },
     );
+  }
+
+  /** "아이템 먼저 줍기": 다 주우면 팝업을 다시 띄움. 안 줍고 멀리 가면 그만둠 */
+  private waitQuestLoot(at: Vec2): void {
+    this.time.delayedCall(500, () => {
+      if (this.transitioning || Math.hypot(this.player.x - at.x, this.player.y - at.y) > QUEST_LOOT.leave) return;
+      if (this.groundItems.gearNear(at.x, at.y, QUEST_LOOT.near) > 0) this.waitQuestLoot(at);
+      else this.questDonePopup(at);
+    });
   }
 
   private onBossKilled(m: Monster): void {
@@ -2679,6 +2691,7 @@ export class WorldScene extends Phaser.Scene {
         hpPct: s.monster?.alive ? s.monster.hp / s.monster.maxHp : 1,
       })),
       boss: this.boss?.alive ? { pos: at(this.boss, altar ?? this.boss), hpPct: this.boss.hp / this.boss.maxHp } : null,
+      items: this.groundItems.snapshot(),
     };
   }
 
