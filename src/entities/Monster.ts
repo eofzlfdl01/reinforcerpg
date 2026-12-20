@@ -6,7 +6,7 @@
 import Phaser from 'phaser';
 import { BLENDER_PREFIX } from '../data/art';
 import { FEEL } from '../data/feel';
-import { BOSS_MOVE, type BossMovement, MONSTER_SCALING, monsterDefense, RANGED_RETREAT, BOSS_PATTERNS, type BossPatternId, type Element, type MonsterData, type MonsterId } from '../data/monsters';
+import { BOSS_ENGAGE_SEC, BOSS_MOVE, type BossMovement, MONSTER_SCALING, monsterDefense, RANGED_RETREAT, BOSS_PATTERNS, type BossPatternId, type Element, type MonsterData, type MonsterId } from '../data/monsters';
 import type { EliteAffix } from '../data/elites';
 import { moveWithCollision, type Grid } from '../core/collision';
 import type { FlowField } from '../core/flowfield';
@@ -110,6 +110,8 @@ export class Monster implements Targetable {
   private summonT = 0;
   private healT = 0;
   private hiddenT = 0;
+  /** 준보스·보스: 마지막으로 맞은 뒤 남은 시간 (0보다 크면 집으로 안 돌아감) */
+  private engagedT = 0;
   private patternMul = 1;
   enraged = false;
   /** 지금 움직임 방식·패턴 (체력 단계로 바뀜) */
@@ -202,6 +204,7 @@ export class Monster implements Targetable {
     this.summonT = data.summon ? data.summon.interval * 0.3 : 0;
     this.healT = data.heal ? data.heal.interval * 0.5 : 0;
     this.hiddenT = 0;
+    this.engagedT = 0;
     this.patternMul = 1;
     this.enraged = false;
     this.moveMode = data.movement ?? 'chase';
@@ -246,6 +249,7 @@ export class Monster implements Targetable {
   takeHit(amount: number, kbDir: Vec2, kbSpeed: number, stun: number): boolean {
     if (!this.alive) return false;
     this.hp -= amount;
+    if (this.isBossLike) this.engagedT = BOSS_ENGAGE_SEC;
     if (this.flashCd <= 0) {
       this.flashT = FEEL.flashTime;
       this.flashCd = FEEL.flashCooldown;
@@ -332,6 +336,7 @@ export class Monster implements Targetable {
     }
 
     this.age += dt;
+    if (this.engagedT > 0) this.engagedT -= dt;
     if (this.hiddenT > 0) {
       this.hiddenT -= dt;
       this.body.setAlpha(0.12);
@@ -433,7 +438,7 @@ export class Monster implements Targetable {
           break;
         }
         case 'chase': {
-          if (!p.alive || dist(this, { x: this.homeX, y: this.homeY }) > d.leashRange) {
+          if (!p.alive || (this.engagedT <= 0 && dist(this, { x: this.homeX, y: this.homeY }) > d.leashRange)) {
             this.state = 'return';
             break;
           }
@@ -720,6 +725,7 @@ export class Monster implements Targetable {
 
   /** 멀리 있어서 잠시 쉬게 할 때 그림 숨김/표시 */
   setAsleep(v: boolean): void {
+    if (v && this.engagedT > 0 && this.hp > 0) return; // 싸우는 중인 준보스·보스는 재우지 않음 (재우면 체력이 다시 참)
     if (this.asleep === v || !this.alive) return;
     this.asleep = v;
     this.body.setVisible(!v);

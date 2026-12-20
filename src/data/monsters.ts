@@ -228,6 +228,9 @@ export function monsterDefense(base: number, level: number, rank: MonsterRank = 
   return Math.round(base * (MONSTER_SCALING.defLin * L + MONSTER_SCALING.defQuad * L * L) * ramp);
 }
 
+/** 준보스·보스: 맞은 뒤 이 시간(초) 동안은 멀리 끌려와도 집으로 안 돌아감 (유저 결정: 때리는 중에 자꾸 초기화돼서 귀찮음) */
+export const BOSS_ENGAGE_SEC = 6;
+
 /** 준보스·보스 패턴 수치 */
 export const BOSS_PATTERNS = {
   /** 주변 내려찍기: 자기 주변 원형 */

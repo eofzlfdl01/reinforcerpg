@@ -71,7 +71,7 @@ import { itemIcon, weaponCanvas } from '../render/icons';
  * 마을 귀환 주문서로 잠깐 다녀올 때 필드 상태 (유저 결정): 포탈로 돌아오면 잡은 몹·준보스 위치 그대로,
  * 입구·웨이포인트로 새로 들어오면 새 필드. 메모리에만 둔다 (게임을 껐다 켜면 새 필드).
  */
-let FIELD_SNAPSHOT: { area: AreaId; difficulty: string; points: PointSnapshot[]; subbosses: { pos: Vec2; dead: boolean }[] } | null = null;
+let FIELD_SNAPSHOT: { area: AreaId; difficulty: string; points: PointSnapshot[]; subbosses: { pos: Vec2; dead: boolean; level: number; hpPct: number }[]; boss: { pos: Vec2; hpPct: number } | null } | null = null;
 
 /** 원거리 몹 피해 배율 (스킬 쓰는 동안 맞고 죽는 문제, 유저 피드백) */
 const RANGED_MONSTER_DAMAGE = 0.8;
@@ -337,14 +337,16 @@ export class WorldScene extends Phaser.Scene {
       if (snap) this.spawner.restore(snap.points);
       for (const [i, sb] of area.subbosses.entries()) {
         // 준보스: 자기 구역 몹 레벨 + 1
-        const slot: SubbossSlot = { id: sb.id, pos: sbPos[i], level: (area.rift ? this.levelRange().max : this.zoneLevel(sbPos[i])) + 1, monster: null, respawnAt: null };
+        const slot: SubbossSlot = { id: sb.id, pos: sbPos[i], level: snap?.subbosses[i]?.level ?? (area.rift ? this.levelRange().max : this.zoneLevel(sbPos[i])) + 1, monster: null, respawnAt: null };
         this.subbosses.push(slot);
         if (snap?.subbosses[i]?.dead) {
           slot.respawnAt = Number.POSITIVE_INFINITY;
           if (area.rift) this.riftBossDone = true;
         } else if (area.rift) slot.respawnAt = Number.POSITIVE_INFINITY; // 균열의 군주는 몹을 다 잡으면 나타난다 (유저 결정)
-        else this.spawnSubboss(slot);
+        else this.spawnSubboss(slot, snap?.subbosses[i]?.hpPct);
       }
+      // 제단에서 깨운 장 보스도 떠날 때 자리·체력 그대로
+      if (snap?.boss && area.boss) this.spawnBoss(area.boss.id, snap.boss.pos, snap.boss.hpPct);
       for (let i = 0; i < (Settings.quality === 'low' ? 0 : FOG.count); i++) {
         const img = this.add.image(0, 0, TEX.fog).setDepth(LAYER.fog).setAlpha(theme.fogAlpha).setTint(theme.fogColor).setScale(randRange(this.rng, 2.5, 4.5));
         const ang = randRange(this.rng, 0, Math.PI * 2);
@@ -925,12 +927,15 @@ export class WorldScene extends Phaser.Scene {
     for (const pos of positions) this.getMonster().spawn(MONSTERS[id], pos.x, pos.y, pointIndex, level, base);
   }
 
-  private spawnSubboss(slot: SubbossSlot): void {
+  /** hpPct = 남은 체력 비율 (포탈로 돌아왔을 때, 유저 결정: 떠날 때 자리·체력 그대로) */
+  private spawnSubboss(slot: SubbossSlot, hpPct = 1): void {
     const m = this.getMonster();
     m.spawn(MONSTERS[slot.id], slot.pos.x, slot.pos.y, -1, slot.level, this.diffMods());
     m.tag = slot.id;
+    m.hp = Math.max(1, m.maxHp * hpPct);
     slot.monster = m;
     slot.respawnAt = null;
+    if (hpPct < 1) return; // 싸우던 준보스는 호위 몹을 다시 부르지 않음
     // 호위 몹
     const minion = BOSS_PATTERNS.summon.minions[slot.id];
     if (minion) {
@@ -940,6 +945,16 @@ export class WorldScene extends Phaser.Scene {
         if (isWalkable(this.map, p.x, p.y)) this.getMonster().spawn(MONSTERS[minion], p.x, p.y, -1, Math.max(1, slot.level - 1), this.diffMods());
       }
     }
+  }
+
+  /** 장 보스 (제단). 포탈로 돌아오면 남은 체력으로 */
+  private spawnBoss(id: MonsterId, pos: Vec2, hpPct = 1): void {
+    const m = this.getMonster();
+    m.spawn(MONSTERS[id], pos.x, pos.y, -1, this.levelRange().max + 2, this.diffMods());
+    m.tag = id;
+    m.hp = Math.max(1, m.maxHp * hpPct);
+    m.alert();
+    this.boss = m;
   }
 
   private summonMinions(m: Monster, id: MonsterId, count: number, max: number): void {
@@ -2607,11 +2622,7 @@ export class WorldScene extends Phaser.Scene {
     this.toast(`${MONSTERS[bossData.id].name}이(가) 깨어난다…`, '#ff4030');
     this.cameras.main.shake(1200, 0.004);
     this.hazards.telegraph([{ x: lm.x, y: lm.y + 1, r: 3 }], 1.6, () => {
-      const m = this.getMonster();
-      m.spawn(MONSTERS[bossData.id], lm.x, lm.y + 1, -1, this.levelRange().max + 2, this.diffMods());
-      m.tag = bossData.id;
-      m.alert();
-      this.boss = m;
+      this.spawnBoss(bossData.id, { x: lm.x, y: lm.y + 1 });
       this.effects.shockwave(isoX(lm.x, lm.y + 1), isoY(lm.x, lm.y + 1), 4, 0xff3010, 0.6);
       sfx.bossRoar();
     }, 0xff3010);
@@ -2629,11 +2640,21 @@ export class WorldScene extends Phaser.Scene {
       counts[m.pointIndex]++;
       kind[m.pointIndex] ??= m.data.id;
     }
+    // 살아 있는 준보스·보스는 지금 자리·남은 체력까지 (벽 위로 뛰는 중이면 원래 자리)
+    const at = (m: Monster, home: Vec2): Vec2 => (isWalkable(this.map, m.x, m.y) ? { x: m.x, y: m.y } : home);
+    const rift = this.area.rift;
+    const altar = this.map.landmarks.altar;
     FIELD_SNAPSHOT = {
       area: this.areaId,
       difficulty: this.character.difficulty,
       points: this.spawner.snapshot((i) => counts[i], (i) => kind[i]),
-      subbosses: this.subbosses.map((s) => ({ pos: s.pos, dead: this.area.kind === 'field' && this.area.rift ? this.riftBossDone : !s.monster?.alive })),
+      subbosses: this.subbosses.map((s) => ({
+        pos: s.monster?.alive ? at(s.monster, s.pos) : s.pos,
+        dead: rift ? this.riftBossDone : !s.monster?.alive,
+        level: s.level,
+        hpPct: s.monster?.alive ? s.monster.hp / s.monster.maxHp : 1,
+      })),
+      boss: this.boss?.alive ? { pos: at(this.boss, altar ?? this.boss), hpPct: this.boss.hp / this.boss.maxHp } : null,
     };
   }
 
