@@ -48,6 +48,8 @@ export interface AffixDef {
   cls?: ClassId;
   /** 같은 옵션을 여러 부위에 껴도 합계는 여기까지 (스킬 변형 옵션) */
   cap?: number;
+  /** 단계(Ⅰ~Ⅲ) 없이 언제나 이 값 (스킬 개수 옵션) */
+  fixed?: number;
   /** 이 부위에만 붙는 옵션 (장신구 전용 등) */
   slots?: string[];
   /** 근접 무기(도끼·검·둔기·양손)에만 */
@@ -208,6 +210,30 @@ export const AFFIXES: AffixDef[] = [
   ...VARIANTS,
   ...JEWEL_AFFIXES,
 ];
+
+/**
+ * 스킬 개수 옵션 (유저 결정 2026-12-22): 단계 없이 고정, 한 부위 = 절반 · 두 부위 = 최대.
+ * 원래 1개인 스킬(메테오 +200%)과 여러 발 나가는 스킬(멀티샷 +18%)의 차이를 줄임 → 최대일 때 대략 +35~65% (메테오는 추가 운석 피해 50%)
+ */
+export const FIXED_COUNT_AFFIXES: Record<string, { each: number; cap: number }> = {
+  vMeteorMore: { each: 1, cap: 2 },
+  boltCount: { each: 1, cap: 2 },
+  hammerCount: { each: 1, cap: 2 },
+  vWrathMore: { each: 1, cap: 2 },
+  quakeCount: { each: 3, cap: 6 },
+  vQuakeMore: { each: 3, cap: 6 }, // 지진 개수 옵션이 두 종류였음 → 새로 붙는 건 quakeCount 하나만
+  vChargedMore: { each: 3, cap: 6 },
+  vStormMore: { each: 10, cap: 20 },
+  multiArrows: { each: 2, cap: 4 },
+  chainBounce: { each: 2, cap: 4 },
+};
+for (const d of AFFIXES) {
+  const f = FIXED_COUNT_AFFIXES[d.id];
+  if (!f) continue;
+  d.fixed = f.each;
+  d.cap = f.cap;
+  if (d.id === 'vQuakeMore') d.legacy = true;
+}
 
 /** 직업 전용 옵션(직업 스킬·스킬 강화·스킬 레벨)이 붙을 때, 이 확률로 줍는 캐릭터 직업 것으로 바꾼다.
  *  나머지는 4직업 무작위라 전체로는 약 50%가 내 직업 (유저 결정: 조금만 올림, 거래 고려) */

@@ -354,6 +354,8 @@ export const SKILL_BALANCE = {
   lv1Share: { 5: 0.55, 10: 0.6, 15: 0.65, 20: 0.68, 25: 0.7 } as Record<number, number>,
   /** 광역기가 준보스·보스·정예 대장에게 주는 피해 배율 (유저 결정: 일반 몹은 그대로, 보스 잡는 시간만 줄이게) */
   aoeBossMul: 1.4,
+  /** 메테오 추가 운석(유니크 옵션)의 피해 비율 (유저 결정: 1개 → 3개는 너무 큼) */
+  extraMeteorMul: 0.5,
   aoeSkills: ['whirlwind', 'warRoar', 'leapSlam', 'earthquake', 'shieldCharge', 'holyFireAura', 'judgmentHammer', 'divineWrath', 'fireball', 'fireWall', 'meteor', 'blizzard', 'chainLightning', 'thunderStorm', 'multishot', 'pierceShot', 'arrowRain', 'explosiveArrow', 'trap', 'corpseExplosion'] as LearnableSkillId[],
   /** 낙뢰 간격 (천벌·번개 폭풍) 빠르게 */
   stormInterval: 0.07,

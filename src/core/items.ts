@@ -98,6 +98,7 @@ export function affixDef(id: string): AffixDef {
 /** 단계를 반영한 실제 옵션 값 */
 export function affixValue(a: Affix): number {
   const d = affixDef(a.id);
+  if (d.fixed !== undefined) return d.fixed;
   // 스킬 레벨 옵션: Ⅰ = +1, Ⅱ 이상 = +2 (유저 결정)
   if (SKILL_AFFIX_STATS.includes(d.stat)) return a.tier >= 2 ? 2 : 1;
   const v = a.roll * (1 + AFFIX_TIERS.perTierBonus * (a.tier - 1));

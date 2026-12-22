@@ -1657,10 +1657,11 @@ export class WorldScene extends Phaser.Scene {
           this.punch(FEEL.shake.myBig);
           sfx.heavyHit();
           sfx.bossRoar();
-          const spec: HitSpec = { magMin: P.magMin, magMax: P.magMax, element: 'fire', knock: 'heavy', bossMul: P.bossMul };
+          const mm = extraMeteor ? SKILL_BALANCE.extraMeteorMul : 1;
+          const spec: HitSpec = { magMin: P.magMin * mm, magMax: P.magMax * mm, element: 'fire', knock: 'heavy', bossMul: P.bossMul };
           for (const i of targetsInRadius(dest, this.monsters, P.radius)) this.applySkillHit(this.monsters[i], spec, dest);
           // 불타는 땅
-          this.attacks.zone({ x: dest.x, y: dest.y, r: P.radius * 0.8, t: P.burnDuration, tick: 2, kind: 'burn', color: 0xff5010, spec: { magMin: P.magMin * (P.burnMul ?? 0.08), magMax: P.magMax * (P.burnMul ?? 0.08), element: 'fire' , bossMul: P.bossMul } });
+          this.attacks.zone({ x: dest.x, y: dest.y, r: P.radius * 0.8, t: P.burnDuration, tick: 2, kind: 'burn', color: 0xff5010, spec: { magMin: P.magMin * mm * (P.burnMul ?? 0.08), magMax: P.magMax * mm * (P.burnMul ?? 0.08), element: 'fire' , bossMul: P.bossMul } });
         }, 0xff8020);
         break;
       }

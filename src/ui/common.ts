@@ -129,7 +129,7 @@ export function tooltip(item: Item, c: Character, s: DerivedStats, title = ''): 
   }
   lines.push(`<div>${req.join(' · ')}</div>`);
   if (item.affixes.length) lines.push('<div class="sep"></div>');
-  for (const a of item.affixes) lines.push(`<div class="aff ${affixClass(affixDef(a.id).stat)}">${esc(affixText(a))} <span class="tier">${AFFIX_TIERS.names[a.tier]}</span></div>`);
+  for (const a of item.affixes) lines.push(`<div class="aff ${affixClass(affixDef(a.id).stat)}">${esc(affixText(a))} <span class="tier">${affixDef(a.id).fixed !== undefined ? '' : AFFIX_TIERS.names[a.tier]}</span></div>`);
   const set = item.setId ? setById(item.setId) : undefined;
   if (set) {
     const worn = Object.values(c.equipment).filter((e) => e?.setId === set.id);
