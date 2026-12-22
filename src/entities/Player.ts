@@ -456,7 +456,7 @@ export class Player {
     if (this.state === 'cast') {
       this.castT -= dt;
       this.moving = false;
-      // 마법사·강령술사는 쏘는 동안에도 걸을 수 있다 (느리게). 궁수는 멈춰서 쏨
+      // MOVE_WHILE_CAST 에 있는 직업만 쏘는 동안에도 걸을 수 있다 (느리게). 지금은 없음 = 모두 멈춰서 쏨
       if (MOVE_WHILE_CAST.includes(this.cls) && hasMove) this.move(w.grid, normalize(mv.x, mv.y), w.moveSpeed * RANGED_CAST_MOVE, dt);
       if (this.castT <= 0) this.state = 'normal';
       else {
