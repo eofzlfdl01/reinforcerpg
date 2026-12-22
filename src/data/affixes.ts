@@ -226,6 +226,11 @@ export const FIXED_COUNT_AFFIXES: Record<string, { each: number; cap: number }> 
   vStormMore: { each: 10, cap: 20 },
   multiArrows: { each: 2, cap: 4 },
   chainBounce: { each: 2, cap: 4 },
+  vDoubleHits: { each: 1, cap: 2 },
+  vTrapMore: { each: 1, cap: 2 },
+  vSkelMore: { each: 1, cap: 2 },
+  vMageMore: { each: 1, cap: 2 },
+  vCorpseMore: { each: 1, cap: 2 },
 };
 for (const d of AFFIXES) {
   const f = FIXED_COUNT_AFFIXES[d.id];
