@@ -9,10 +9,10 @@ import { RIFT_KEY } from '../data/riftKey';
 import { SKILLS, isToggleSkill } from '../data/skills';
 import { createCharacter, respecSkills, type Character } from './character';
 import type { Item } from './items';
-import { CLASS_GEAR, ITEM_BASES, LEGACY_TO, MACE_DAMAGE_MUL, baseKind } from '../data/items';
+import { CLASS_GEAR, ITEM_BASES, LEGACY_TO, MACE_DAMAGE_MUL, UNIQUE_QUALITY, baseKind } from '../data/items';
 
-/** 2 = 둔기 피해 1.35배 (예전 저장의 둔기는 불러올 때 한 번만 올려 줌) */
-export const SAVE_VERSION = 2;
+/** 예전 저장은 불러올 때 한 번만 고침. 2 = 둔기 피해 1.35배, 3 = 유니크 품질 0.7~1.3배 → 1.0~1.3배 */
+export const SAVE_VERSION = 3;
 export const CHARACTER_SLOTS = 3;
 
 export interface SaveData {
@@ -46,6 +46,7 @@ export function normalizeSave(raw: unknown): SaveData {
   if (!raw || typeof raw !== 'object') return base;
   const r = raw as Partial<SaveData>;
   if ((r.version ?? 1) < 2) boostOldMaces(r);
+  if ((r.version ?? 1) < 3) raiseOldUniques(r);
   const chars = Array.isArray(r.characters) ? r.characters : [];
   base.characters = base.characters.map((_, i) => (chars[i] ? normalizeCharacter(chars[i] as Character) : null));
   if (Array.isArray(r.stash)) base.stash = base.stash.map((_, i) => cleanItem(r.stash![i] ?? null));
@@ -54,11 +55,33 @@ export function normalizeSave(raw: unknown): SaveData {
   return base;
 }
 
+/** 저장 안의 모든 아이템 (창고 + 캐릭터마다 가방·장비 + 하던 균열 바닥) */
+function allItems(r: Partial<SaveData>): (Item | null | undefined)[] {
+  const items: (Item | null | undefined)[] = [...(Array.isArray(r.stash) ? r.stash : [])];
+  for (const c of Array.isArray(r.characters) ? r.characters : []) {
+    if (!c) continue;
+    items.push(...(c.inventory ?? []), ...Object.values(c.equipment ?? {}));
+    for (const g of c.riftRun?.items ?? []) if (g.drop.kind === 'item') items.push(g.drop.item);
+  }
+  return items;
+}
+
+/** 가지고 있던 유니크도 같은 품질 %의 새 배율로 (예전 0.7~1.3배) */
+function raiseOldUniques(r: Partial<SaveData>): void {
+  const Q = UNIQUE_QUALITY;
+  for (const it of allItems(r)) {
+    if (!it || it.grade !== 'unique' || typeof it.quality !== 'number' || !Array.isArray(it.affixes)) continue;
+    const k = (Q.min + (Q.max - Q.min) * it.quality) / (0.7 + 0.6 * it.quality);
+    for (const a of it.affixes) {
+      const st = AFFIXES.find((d) => d.id === a.id)?.stat;
+      if (st && st !== 'skillLevel' && st !== 'classSkills' && st !== 'skillMod') a.roll *= k;
+    }
+  }
+}
+
 /** 저장된 둔기는 피해 숫자를 아이템이 갖고 있어서 새 배율을 직접 곱한다 (한 번만: 저장 버전 2부터는 안 함) */
 function boostOldMaces(r: Partial<SaveData>): void {
-  const items: (Item | null | undefined)[] = [...(Array.isArray(r.stash) ? r.stash : [])];
-  for (const c of Array.isArray(r.characters) ? r.characters : []) if (c) items.push(...(c.inventory ?? []), ...Object.values(c.equipment ?? {}));
-  for (const it of items) {
+  for (const it of allItems(r)) {
     if (!it?.damage || !it.baseId || baseKind(it.baseId) !== 'mace') continue;
     it.damage = { min: Math.round(it.damage.min * MACE_DAMAGE_MUL), max: Math.round(it.damage.max * MACE_DAMAGE_MUL) };
   }

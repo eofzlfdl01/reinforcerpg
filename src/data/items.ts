@@ -37,7 +37,8 @@ export const GRADE_BASE_MUL: Record<ItemGrade, number> = { normal: 1, rare: 1, u
 /** 같은 기본 아이템이라도 아이템 레벨이 요구 레벨보다 높을수록 피해·방어력 +4%/레벨 (다음 단계 무기가 나오기 전까지도 조금씩 강해지게) */
 export const ITEM_LEVEL_BASE_PCT = 4;
 
-export const UNIQUE_QUALITY = { min: 0.7, max: 1.3, curve: 2, perfectFrom: 0.95 };
+// 유저 결정 (2026-12-22): 0.7 → 1.0배부터 (평균 0.9배라 레어보다 별로였음). 최고 1.3배는 그대로
+export const UNIQUE_QUALITY = { min: 1.0, max: 1.3, curve: 2, perfectFrom: 0.95 };
 
 export const GRADES: Record<ItemGrade, { name: string; color: string; colorNum: number }> = {
   normal: { name: '노말', color: '#e8e4da', colorNum: 0xe8e4da },
