@@ -33,6 +33,9 @@
 | snow.ogg | Cathedral in the forest (congusbongus) | https://opengameart.org/node/143245 |
 | hell.mp3 | The 9th Circle | https://opengameart.org/content/the-9th-circle |
 | rift.ogg | Dark Cavern Ambient (Paul Wortmann) | https://opengameart.org/node/131394 |
+| rift1.mp3 (후보) | Creepy | https://opengameart.org/content/creepy |
+| rift2.ogg (후보) | Creepy Ambient Loop (epb9000) | https://opengameart.org/content/creepy-ambient-loop |
+| rift3.mp3 (후보) | The Depths of Hell — Ambience Pack 1 (Joth) | https://opengameart.org/content/ambience-pack-1-sci-fi-horror |
 | boss.ogg | Battle RPG Theme (CleytonRX) | https://opengameart.org/content/boss-battle-theme |
 | boss2.ogg | Heavy Dungeon (MintoDog) | https://opengameart.org/node/181405 |
 | title.mp3 | Lament for a Warrior's Soul | https://opengameart.org/content/fantasy-lament-for-a-warriors-soul |

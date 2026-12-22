@@ -2,6 +2,7 @@
 // 계산은 src/core/ 함수를 호출하고, 여기서는 보여주기와 버튼 처리만 한다.
 
 import { FPS_CAPS } from '../data/display';
+import { music } from '../audio/music';
 import { sfx } from '../audio/sfx';
 import { AUTO_POTION } from '../data/potions';
 import { showTutorial } from './Tutorial';
@@ -459,6 +460,12 @@ export class Menu {
       <div class="h2">설정</div>
       <div class="kv"><span>효과음</span><input type="range" min="0" max="100" value="${Math.round(Settings.sfx * 100)}" data-set="sfx" style="width:50%"></div>
       <div class="kv"><span>배경음악</span><input type="range" min="0" max="100" value="${Math.round(Settings.music * 100)}" data-set="music" style="width:50%"></div>
+      <div class="h2">균열 음악 고르기 (임시)</div>
+      <div class="btns">
+        ${[0, 1, 2, 3].map((n) => `<button class="${Settings.riftMusic === n ? 'main' : ''}" data-a="riftMusic" data-v="${n}">${n === 0 ? '지금 곡' : `${n}번`}</button>`).join('')}
+        <button data-a="riftMusicEnd">듣기 끝</button>
+      </div>
+      <div class="dim small">누르면 바로 들려요. 창을 닫고 사냥해도 계속 나오고, 고른 곡은 균열에서도 나와요.</div>
       <div class="btns">
         <button class="${Settings.vibration ? 'main' : ''}" data-a="toggle" data-v="vibration">진동 ${Settings.vibration ? '켜짐' : '꺼짐'}</button>
         <button class="${Settings.shake ? 'main' : ''}" data-a="toggle" data-v="shake">화면 흔들림 ${Settings.shake ? '켜짐' : '꺼짐'}</button>
@@ -622,6 +629,14 @@ export class Menu {
       case 'fpsCap':
         Settings.fpsCap = Number(v) as typeof Settings.fpsCap;
         saveSettings();
+        break;
+      case 'riftMusic':
+        Settings.riftMusic = Number(v) as typeof Settings.riftMusic;
+        music.previewRift();
+        saveSettings();
+        break;
+      case 'riftMusicEnd':
+        music.endPreview();
         break;
       case 'tutorial':
         this.close();

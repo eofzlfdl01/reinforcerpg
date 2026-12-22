@@ -329,13 +329,14 @@ class Sfx {
     lfo.stop(t + 2.6);
   }
 
-  /** 지역 분위기 소리: 사막·눈 = 바람, 늪 = 거품, 지옥·균열 = 땅울림 */
+  /** 지역 분위기 소리: 사막·눈 = 바람, 늪 = 거품, 지옥 = 땅울림, 균열 = 멀리서 들리는 신음 */
   ambient(theme: string): void {
     if (!this.gate('ambient', 5000)) return;
     const v = this.vol('howl');
     if ((theme === 'desert' || theme === 'snow') && this.file('windAmb', v * 2.5)) return;
     if (theme === 'swamp' && this.file('bubbleAmb', v * 2.5)) return;
-    if ((theme === 'hell' || theme === 'rift') && this.file('hellAmb', v * 2.5, 0.6)) return;
+    if (theme === 'hell' && this.file('hellAmb', v * 2.5, 0.6)) return;
+    if (theme === 'rift' && this.file('riftAmb', v * 2.5, 0.5, 900)) return;
     if (theme === 'desert' || theme === 'snow') this.noiseBurst('bandpass', 500, 0.7, v * 1.2, 1.2, 2.5, 900);
     else if (theme === 'swamp') for (let i = 0; i < 4; i++) this.tone('sine', 180 + Math.random() * 120, 400, v * 0.8, 0.01, 0.12, i * 0.25);
     else this.tone('sawtooth', 50, 35, v * 1.5, 0.6, 2.2);
