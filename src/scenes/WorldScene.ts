@@ -676,6 +676,7 @@ export class WorldScene extends Phaser.Scene {
     p.maxMana = this.stats.maxMana;
     p.hp = Math.min(p.hp, p.maxHp);
     p.mana = Math.min(p.mana, p.maxMana);
+    this.trimMinions();
     // 장비가 바뀌면 강화 빛 효과 갱신
     const eq = this.character.equipment;
     const armorEnh = (['armor', 'helm', 'pants', 'gloves', 'boots', 'offhand'] as const).map((k) => eq[k]?.enhance ?? 0).join(',');
@@ -1497,6 +1498,18 @@ export class WorldScene extends Phaser.Scene {
       this.effects.shockwave(sx, sy, kind === 'boneGolem' ? 1.6 : 0.9, 0x60ffa0, 0.4);
       this.effects.dustBurst(sx, sy, 8);
       this.effects.elementBurst(sx, sy - 20, 'poison', 6);
+    }
+  }
+
+  /** 최대 수가 줄면(개수 옵션 장비를 벗음) 넘는 소환수는 돌려보낸다 */
+  private trimMinions(): void {
+    if (!this.minions) return;
+    const skillOf: Record<MinionKind, LearnableSkillId> = { skeleton: 'raiseSkeleton', skeletonMage: 'skeletonMage', boneGolem: 'boneGolem' };
+    for (const k of Object.keys(MINIONS) as MinionKind[]) {
+      const have = this.minions.count(k);
+      if (!have) continue;
+      const max = Math.max(1, Math.round(this.skill(skillOf[k])?.p.count ?? 1));
+      for (let i = max; i < have; i++) this.minions.removeOldest(k);
     }
   }
 

@@ -102,6 +102,7 @@ const VARIANT_LIST: V[] = [
   // 강령술사
   ['vSkelMore', 'raiseSkeleton', 'count', '해골 최대 +{v}', 1, 1, 2],
   ['vMageMore', 'skeletonMage', 'count', '해골 마법사 최대 +{v}', 1, 1, 2],
+  ['vGolemMore', 'boneGolem', 'count', '뼈 골렘 +{v}마리', 1, 1, 1],
   ['vSpearPierce', 'boneSpear', 'pierce', '뼈 창 관통 +{v}', 1, 2, 4],
   ['vCorpseMore', 'corpseExplosion', 'maxCorpses', '시체 폭발 시체 +{v}', 1, 1, 2],
   ['vWeakenRadius', 'weaken', 'radius', '쇠약 저주 범위 +{v}%', 20, 35, 60],
@@ -228,7 +229,8 @@ export const FIXED_COUNT_AFFIXES: Record<string, { each: number; cap: number }> 
   chainBounce: { each: 2, cap: 4 },
   vDoubleHits: { each: 1, cap: 2 },
   vTrapMore: { each: 1, cap: 2 },
-  vSkelMore: { each: 1, cap: 2 },
+  vSkelMore: { each: 2, cap: 4 }, // 피해가 해골·마법사·골렘으로 나뉘어서 +1은 티가 안 남 (유저 결정)
+  vGolemMore: { each: 1, cap: 1 }, // 골렘은 하나만 껴도 2마리로 끝 (몸빵 두 배)
   vMageMore: { each: 1, cap: 2 },
   vCorpseMore: { each: 1, cap: 2 },
 };

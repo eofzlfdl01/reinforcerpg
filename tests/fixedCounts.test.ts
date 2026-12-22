@@ -3,6 +3,7 @@ import { affixDef, affixText, affixValue, generateItem } from '../src/core/items
 import { SeededRng } from '../src/core/rng';
 import { createCharacter } from '../src/core/character';
 import { deriveStats } from '../src/core/stats';
+import { skillValues } from '../src/core/skillcalc';
 import { AFFIXES, FIXED_COUNT_AFFIXES } from '../src/data/affixes';
 
 describe('스킬 개수 옵션: 단계 없이 고정', () => {
@@ -12,7 +13,7 @@ describe('스킬 개수 옵션: 단계 없이 고정', () => {
       const d = affixDef(id);
       for (const tier of [1, 2, 3]) expect(affixValue({ id, roll: d.max, tier })).toBe(f.each);
       expect(affixText({ id, roll: d.min, tier: 3 })).toContain(`+${f.each}`);
-      expect(f.each * 2).toBe(f.cap);
+      if (id !== 'vGolemMore') expect(f.each * 2).toBe(f.cap); // 골렘은 하나면 끝
       const total = (n: number) => {
         const c = createCharacter('x', 'x', 'mage');
         const slots = ['ring1', 'ring2', 'amulet'] as const;
@@ -21,6 +22,11 @@ describe('스킬 개수 옵션: 단계 없이 고정', () => {
       };
       expect([total(1), total(2), total(3)]).toEqual([f.each, f.cap, f.cap]);
     }
+  });
+
+  it('강령술사 최대 군단: 해골 10 · 해골 마법사 7 · 골렘 2', () => {
+    const n = (id: 'raiseSkeleton' | 'skeletonMage' | 'boneGolem', a: string) => skillValues(id, 10, { [id]: { count: FIXED_COUNT_AFFIXES[a].cap } }).p.count;
+    expect([n('raiseSkeleton', 'vSkelMore'), n('skeletonMage', 'vMageMore'), n('boneGolem', 'vGolemMore')].map(Math.round)).toEqual([10, 7, 2]);
   });
 
   it('지진 개수 옵션은 한 종류만 새로 붙고, 두 종류를 섞어도 +6까지', () => {
