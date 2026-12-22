@@ -1,6 +1,7 @@
 // 메뉴 화면 (가방·능력치·스킬·설정). 아이템과 스킬은 아이콘으로만 보여주고, 누르면 설명이 팝업으로 뜬다.
 // 계산은 src/core/ 함수를 호출하고, 여기서는 보여주기와 버튼 처리만 한다.
 
+import { FPS_CAPS } from '../data/display';
 import { sfx } from '../audio/sfx';
 import { AUTO_POTION } from '../data/potions';
 import { showTutorial } from './Tutorial';
@@ -8,7 +9,7 @@ import { AREAS } from '../data/areas';
 import { GRADES, type EquipSlotKey, type ItemGrade } from '../data/items';
 import { SKILL_MAX_LEVEL, SKILL_TREES, SKILLS, SYNERGIES, isToggleSkill, LEARNABLE_SKILLS, type LearnableSkillId } from '../data/skills';
 import {
-  allocateStat, canEquip, canLearn, discardFromInventory, equipFromInventory, expToNext,
+  actTimeText, allocateStat, canEquip, canLearn, discardFromInventory, equipFromInventory, expToNext,
   learnSkill, setSlot, slotKeyFor, unequip, type BaseStat,
 } from '../core/character';
 import { averageHit, summaryLines, upgradeMark } from '../core/compare';
@@ -45,6 +46,7 @@ const DOLL_RIGHT: EquipSlotKey[] = ['weapon', 'offhand', 'amulet', 'ring1', 'rin
 const DOLL_BOTTOM: EquipSlotKey = 'belt';
 
 const PARAM_LABELS: Record<string, (v: number) => string> = {
+  repeatMul: (v) => `같은 적에게 여러 발 맞으면 두 발째부터 피해 ${Math.round(v * 100)}%`,
   damage: (v) => (v > 0 ? `피해 ${Math.round(v * 100)}%` : ''),
   bossMul: (v) => (v >= 1 ? `보스·정예에게 ${v}배 피해` : `보스·정예에게 ${Math.round(v * 100)}% 피해`),
   defIgnorePct: (v) => `몹 방어 ${Math.round(v)}% 무시`,
@@ -178,7 +180,7 @@ export class Menu {
   }
 
   render(): void {
-    setCellClass(this.c.className);
+    setCellClass(this.c);
     if (!this.openFlag) return;
     this.w.refreshStats();
     const c = this.c;
@@ -295,6 +297,8 @@ export class Menu {
           <div class="kv"><span>골드 획득량</span><span>+${s.goldFindPct}%</span></div>
           <div class="kv"><span>상위 등급 확률</span><span>+${s.magicFindPct}%</span></div>
           <div class="kv"><span>처치 수</span><span>${c.kills}</span></div>
+          <div class="h2">장별 걸린 시간 (${c.difficulty === 'hard' ? '어려움' : '일반'})</div>
+          ${[1, 2, 3, 4, 5].map((a) => `<div class="kv"><span>${a}장</span><span>${actTimeText(c.progress[`${c.difficulty}:${a}`])}</span></div>`).join('')}
         </div>
         ${this.bagPane()}
       </div>`;
@@ -433,6 +437,7 @@ export class Menu {
       <div>${def.desc}</div>
       <div class="dim small">요구: 캐릭터 Lv ${def.reqLevel} · 선행 스킬 ${prereq}</div>
       ${cmp}
+      <div class="dim small">앞의 숫자는 지금 무기·스탯·강화·옵션을 <b>모두 넣은 피해</b>예요 (몹 방어로 줄기 전). 괄호는 무기 피해의 몇 %인지예요.</div>
       ${ms ? `<div class="milestone">★ ${ms.at}레벨: ${ms.text}</div>` : ''}
       ${learned >= SKILL_MAX_LEVEL ? '<div class="dim">최대 레벨 (장비로 더 올릴 수 있음)</div>' : ''}
     </div>
@@ -444,12 +449,12 @@ export class Menu {
   private renderSettings(): string {
     const grades: ItemGrade[] = ['normal', 'rare', 'unique', 'set'];
     const c = this.c;
-    const progLines = [1, 2, 3, 4, 5].map((a) => `${a}장 ${c.progress[`${c.difficulty}:${a}`]?.bossKilled ? '✔' : '·'}`).join('  ');
+    const progLines = [1, 2, 3, 4, 5].map((a) => `${a}장 ${c.progress[`${c.difficulty}:${a}`]?.bossKilled ? '✔' : '·'} ${actTimeText(c.progress[`${c.difficulty}:${a}`])}`).join(' / ');
     return `<div class="col single" style="height:100%">
       <div class="h">캐릭터</div>
       <div class="btns"><button data-a="toTitle">캐릭터 선택 화면으로 (저장됨)</button></div>
       <div class="dim">현재 위치: ${AREAS[this.w.areaId].name} · 난이도 ${c.difficulty === 'hard' ? '어려움' : '일반'}${c.hardUnlocked ? '' : ' (일반 5장 보스를 잡으면 어려움 해금)'}</div>
-      <div class="dim">보스 처치: ${progLines}</div>
+      <div class="dim">보스 처치 · 걸린 시간: ${progLines}</div>
       <div class="h2">설정</div>
       <div class="kv"><span>효과음</span><input type="range" min="0" max="100" value="${Math.round(Settings.sfx * 100)}" data-set="sfx" style="width:50%"></div>
       <div class="kv"><span>배경음악</span><input type="range" min="0" max="100" value="${Math.round(Settings.music * 100)}" data-set="music" style="width:50%"></div>
@@ -458,7 +463,6 @@ export class Menu {
         <button class="${Settings.shake ? 'main' : ''}" data-a="toggle" data-v="shake">화면 흔들림 ${Settings.shake ? '켜짐' : '꺼짐'}</button>
         <button class="${Settings.showFps ? 'main' : ''}" data-a="toggle" data-v="showFps">fps 표시 ${Settings.showFps ? '켜짐' : '꺼짐'}</button>
         <button class="${Settings.autoPotion ? 'main' : ''}" data-a="toggle" data-v="autoPotion">자동 물약 ${Settings.autoPotion ? '켜짐' : '꺼짐'}</button>
-        <button class="${Settings.saver ? 'main' : ''}" data-a="toggle" data-v="saver">배터리 절약 (발열↓, 30프레임) ${Settings.saver ? '켜짐' : '꺼짐'}</button>
         <button data-a="tutorial">처음 안내 다시 보기</button>
       </div>
       <div class="dim small">자동 물약: 체력 ${Math.round(AUTO_POTION.hpPct * 100)}% · 마나 ${Math.round(AUTO_POTION.mpPct * 100)}% 아래가 되면 알아서 마셔요 (필드에서만).</div>
@@ -467,6 +471,10 @@ export class Menu {
         <button class="${Settings.quality === 'low' ? 'main' : ''}" data-a="quality" data-v="low">그래픽 낮음 (버벅일 때)</button>
       </div>
       <div class="dim small">그래픽 설정은 다음 지역 이동부터 적용돼요. 낮음 = 어둠 해상도↓, 안개 끔, 피 파티클 절반.</div>
+      <div class="btns">
+        ${FPS_CAPS.map((f) => `<button class="${Settings.fpsCap === f ? 'main' : ''}" data-a="fpsCap" data-v="${f}">화면 속도 ${f === 0 ? '최대' : f}${f === 30 ? ' (발열 가장 적음)' : ''}</button>`).join('')}
+      </div>
+      <div class="dim small">폰이 뜨거우면 60 → 30 순서로 낮춰 보세요. 최대 = 폰 화면이 낼 수 있는 만큼 (120Hz 폰은 120번). 바로 적용돼요.</div>
       <div class="h2">드랍 필터</div>
       <div class="btns">
         <button class="${Settings.lootHide === 'none' ? 'main' : ''}" data-a="lootHide" data-v="none">모두 보기</button>
@@ -605,11 +613,15 @@ export class Menu {
         }
         break;
       case 'toggle': {
-        const k = v as 'vibration' | 'shake' | 'showFps' | 'autoPotion' | 'saver';
+        const k = v as 'vibration' | 'shake' | 'showFps' | 'autoPotion';
         Settings[k] = !Settings[k];
         saveSettings();
         break;
       }
+      case 'fpsCap':
+        Settings.fpsCap = Number(v) as typeof Settings.fpsCap;
+        saveSettings();
+        break;
       case 'tutorial':
         this.close();
         showTutorial(this.w);

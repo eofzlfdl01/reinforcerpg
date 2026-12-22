@@ -4,11 +4,11 @@
 import { GUIDE_STEPS, type GuideId } from '../data/guide';
 import type { Character } from './character';
 
-function done(c: Character, id: GuideId): boolean {
+export function guideDone(c: Character, id: GuideId): boolean {
   const eq = Object.values(c.equipment);
   switch (id) {
     case 'equip':
-      return eq.filter(Boolean).length >= 3;
+      return eq.filter(Boolean).length >= 4; // 시작 무기 + 갑옷·바지·신발
     case 'skill':
       return c.slots.some(Boolean);
     case 'enhance':
@@ -33,7 +33,7 @@ export function nextGuide(c: Character): (typeof GUIDE_STEPS)[number] | null {
 /** 다음 안내를 해냈으면 보상을 주고 그 안내를 돌려준다 (한 번에 하나씩) */
 export function claimGuide(c: Character): (typeof GUIDE_STEPS)[number] | null {
   const s = nextGuide(c);
-  if (!s || !done(c, s.id)) return null;
+  if (!s || !guideDone(c, s.id)) return null;
   (c.guide ??= []).push(s.id);
   c.gold += s.reward.gold ?? 0;
   c.stones += s.reward.stones ?? 0;

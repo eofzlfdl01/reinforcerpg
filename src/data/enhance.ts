@@ -28,6 +28,9 @@ export const ENHANCE_TABLE: EnhanceStep[] = [
 
 export const ENHANCE_MAX = 9;
 
+/** 첫 강화 선물 (유저 결정: 처음 강화는 바로 +4 — 빛나는 맛을 먼저 보게). 무기 하나, 공짜·무조건 성공, 캐릭터마다 한 번 */
+export const FIRST_ENHANCE_TO = 4;
+
 /**
  * 유니크·세트 강화 골드 추가 배율 = base + perStep × 목표 단계 (유저 결정: 좋은 아이템일수록 고강 효율이 크니 더 비싸게)
  * 예: +1 1.3배 · +5 1.7배 · +9 2.1배. 노말·레어는 1배. 강화석 수는 같음.

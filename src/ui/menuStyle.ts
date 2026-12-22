@@ -393,6 +393,20 @@ export const MENU_CSS = `
 .overlay .cell.g-set { box-shadow: inset 0 0 18px rgba(60,210,90,0.6), inset 0 0 0 2px rgba(70,200,100,0.6); }
 .overlay .cell.g-rare, .overlay .cell.g-unique, .overlay .cell.g-set { background: url(${UI}ui_cell.png${V}) center / 100% 100% no-repeat, radial-gradient(#181512, #070605); }
 .overlay .cell.sel { outline: 2px solid var(--bone); outline-offset: -3px; }
+/* 세트 표시 (왼쪽 위): 세트마다 글자·색이 다름, 숫자 = 지금 낀 개수 */
+.overlay .cell .setmark { position: absolute; left: 2px; top: 2px; padding: 0 3px; font-size: 11px; line-height: 15px; font-weight: bold; color: var(--sc); background: rgba(8,6,5,0.82); border: 1px solid var(--sc); border-radius: 3px; }
+.overlay .cell .setmark b { margin-left: 2px; color: #fff; }
+/* 첫 강화 선물 */
+.overlay .av-gift { margin: 6px 0; padding: 8px 10px; border: 1px solid #c8963c; border-radius: 6px; background: rgba(200,140,40,0.14); color: #ffd890; text-align: center; }
+/* 처음 안내 따라 하기: 누를 곳만 뚫린 어둠 */
+#coach { position: fixed; inset: 0; z-index: 9; pointer-events: none; font-family: serif; }
+#coach i { position: absolute; background: rgba(4,3,2,0.66); pointer-events: auto; }
+#coach .ring { position: absolute; border: 3px solid #ffd060; border-radius: 8px; box-sizing: border-box; animation: coachring 0.8s ease-in-out infinite alternate; }
+#coach .say { position: absolute; pointer-events: auto; display: flex; align-items: center; gap: 10px; max-width: 92vw; box-sizing: border-box; padding: 8px 12px; background: #17110d; border: 1px solid #a07838; border-radius: 8px; color: #f0e0c0; font-size: 16px; }
+#coach .say b { color: #ffd060; }
+#coach .say button { flex: none; font-family: serif; font-size: 14px; color: #b0a090; background: #241a13; border: 1px solid #5a4430; border-radius: 6px; padding: 6px 10px; }
+#coach .say .go { color: #1a1008; background: #e0a848; font-weight: bold; }
+@keyframes coachring { from { box-shadow: 0 0 4px 1px rgba(255,190,60,0.5); opacity: 0.65; } to { box-shadow: 0 0 20px 6px rgba(255,190,60,0.95); opacity: 1; } }
 /* 내 직업 스킬 옵션이 붙은 아이템 ★ (왼쪽 위) */
 .overlay .cell .mine { position: absolute; left: 3px; top: 1px; color: #ffd060; font-size: 15px; text-shadow: 0 0 3px #000, 0 0 6px #ff9020; }
 .overlay .goods { border-bottom-color: #26221e; }

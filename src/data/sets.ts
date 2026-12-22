@@ -44,6 +44,16 @@ function pieces(prefix: string, names: string[], affixes: string[][]): SetData['
   return slots.map((slot, i) => ({ slot, name: `${prefix} ${names[i]}`, affixes: affixes[i] }));
 }
 
+/** 가방 칸에서 세트끼리 구분하는 표시: 첫 글자 + 색 (유저: 세트템 표시가 다 똑같음) */
+export const SET_MARK: Record<string, { ch: string; color: string }> = {
+  bloodlord: { ch: '피', color: '#ff5a4a' },
+  knight: { ch: '기', color: '#8fb8ff' },
+  hunter: { ch: '사', color: '#ffb347' },
+  plague: { ch: '역', color: '#b6e04a' },
+  shroud: { ch: '수', color: '#5fe0c8' },
+  bonelord: { ch: '뼈', color: '#d9a8ff' },
+};
+
 export const SETS: SetData[] = [
   {
     id: 'bloodlord', name: '피의 군주 (대미지·강타)',

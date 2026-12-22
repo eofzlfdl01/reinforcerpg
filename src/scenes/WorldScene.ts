@@ -32,10 +32,10 @@ import { ENHANCE_STONE, GRADES, type ItemGrade } from '../data/items';
 import { BOSS_PATTERNS, MONSTERS, type BossPatternId, type Element, type MonsterId, DEATH_BURST_JITTER } from '../data/monsters';
 import { DEATH_PENALTY, INVENTORY, PLAYER_BASE } from '../data/player';
 import { AUTO_POTION, POTIONS, POTION_COOLDOWN, type PotionKind } from '../data/potions';
-import { BASIC_ATTACK, SKILLS, SKILL_BALANCE, isToggleSkill, type LearnableSkillId, AURA_LOOK } from '../data/skills';
+import { BASIC_ATTACK, SKILLS, classSkills, SKILL_BALANCE, isToggleSkill, type LearnableSkillId, AURA_LOOK } from '../data/skills';
 import { CASTER_CLASSES, CLASSES, RANGED_BASIC } from '../data/classes';
 import { SPAWN } from '../data/spawn';
-import { actProgress, addExp, addToInventory, expPenaltyMul, levelUp, wpKey, type Character } from '../core/character';
+import { actProgress, actTimeText, tickActTime, addExp, addToInventory, expPenaltyMul, levelUp, wpKey, type Character } from '../core/character';
 import { isWalkable } from '../core/collision';
 import { computeDamage, computeSimpleDamage, type AttackInput } from '../core/combat';
 import { rollMonsterDrops } from '../core/drops';
@@ -254,6 +254,7 @@ export class WorldScene extends Phaser.Scene {
         this.effects.shockwave(sx, sy, r, color, 0.35);
         this.effects.dustBurst(sx, sy, 8);
         this.effects.sparkBurst(sx, sy - 10, 10);
+        this.punch(FEEL.shake.mySkill);
         sfx.heavyHit();
       },
       spark: (x, y, _c, kind) => {
@@ -533,8 +534,54 @@ export class WorldScene extends Phaser.Scene {
     if (lm.waypoint2) this.addInteractable('waypoint', 'waypoint2', '웨이포인트 (3구역)', lm.waypoint2.x, lm.waypoint2.y, TEX.waypoint, { flat: true, originY: 0.5 });
     if (lm.waypoint3) this.addInteractable('waypoint', 'waypoint3', '웨이포인트 (보스 제단)', lm.waypoint3.x, lm.waypoint3.y, TEX.waypoint, { flat: true, originY: 0.5 });
     this.addInteractable('altar', 'altar', '보스 제단', lm.altar.x, lm.altar.y - 2, TEX.altar, { originY: 0.8 });
-    this.addInteractable('exit', 'exit', '봉인된 길', lm.exit.x, lm.exit.y, TEX.gateArch).sprite.setTint(0x806060);
+    // 다음 장 문 (유저: 너무 멀고 초라함) → 제단 바로 옆의 큰 지옥문. 보스를 잡으면 열린다
+    const g = this.gateSpot({ x: lm.altar.x, y: lm.altar.y });
+    this.addInteractable('exit', 'exit', '봉인된 지옥문', g.x, g.y, BLENDER_PREFIX + 'act_gate_closed', { originY: 0.86 });
+    this.placeGate(g);
     this.updateAltarLabel();
+  }
+
+  /** 지옥문을 세울 자리: 기준점의 화면 오른쪽(제단 왼쪽은 웨이포인트)부터 차례로, 걸을 수 있고 다른 시설과 겹치지 않는 곳 */
+  private gateSpot(at: Vec2): Vec2 {
+    const free = (x: number, y: number) =>
+      [[0, 0], [1.4, -1.4], [-1.4, 1.4], [1, 1]].every(([a, b]) => isWalkable(this.map, x + a, y + b)) &&
+      // 문 그림이 가로 250·세로 300 이라 화면 거리로 봄: 다른 시설이 문 뒤에 가리거나 겹치지 않게
+      this.interactables.every((i) => i.kind === 'exit' || Math.abs(isoX(i.x, i.y) - isoX(x, y)) > 210 || isoY(i.x, i.y) - isoY(x, y) > 110 || isoY(i.x, i.y) - isoY(x, y) < -290);
+    for (let d = 3; d <= 9; d += 1) {
+      for (const k of [0, -1, 1, -2, 2, -3, 3, 4]) {
+        const a = -Math.PI / 4 + (k * Math.PI) / 4;
+        const x = at.x + Math.cos(a) * d;
+        const y = at.y + Math.sin(a) * d;
+        if (free(x, y)) return { x, y };
+      }
+    }
+    return this.map.landmarks.exit;
+  }
+
+  /** 지옥문 그림·이름표 자리. 문이 커서 이름표는 위가 아니라 계단 아래에 (화면 밖으로 안 나가게) */
+  private placeGate(at: Vec2): void {
+    const it = this.interactables.find((i) => i.kind === 'exit');
+    if (!it) return;
+    it.x = at.x;
+    it.y = at.y;
+    const sx = isoX(at.x, at.y);
+    const sy = isoY(at.x, at.y);
+    it.sprite.setPosition(sx, sy).setDepth(sy);
+    it.label.setPosition(sx, sy + 66);
+  }
+
+  /** 보스를 처음 잡았을 때: 지옥문이 열린다. 제단에서 먼 곳에서 잡았으면 그 옆으로 옮겨 온다 */
+  private openGate(at: Vec2): void {
+    const it = this.interactables.find((i) => i.kind === 'exit');
+    if (!it) return;
+    if (Math.hypot(it.x - at.x, it.y - at.y) > 10) this.placeGate(this.gateSpot(at));
+    this.updateAltarLabel();
+    const sx = isoX(it.x, it.y);
+    const sy = isoY(it.x, it.y);
+    this.effects.beam(sx, sy, 0xff4020);
+    this.effects.shockwave(sx, sy, 4, 0xff3010, 0.7);
+    this.effects.dustBurst(sx, sy, 24);
+    this.effects.elementBurst(sx, sy - 90, 'fire', 14);
   }
 
   private updateAltarLabel(): void {
@@ -544,8 +591,8 @@ export class WorldScene extends Phaser.Scene {
     const prog = actProgress(this.character, this.area.act);
     if (altar) altar.label.setText('보스 제단').setColor('#ff8060');
     if (exit) {
-      exit.label.setText(prog.bossKilled ? (this.area.next ? `${AREAS[this.area.next].name}(으)로` : '모든 액트를 정복했다') : '봉인된 길');
-      if (prog.bossKilled) exit.sprite.clearTint();
+      exit.label.setText(prog.bossKilled ? (this.area.next ? `${AREAS[this.area.next].name}(으)로` : '모든 액트를 정복했다') : '봉인된 지옥문 (보스를 잡으면 열림)').setColor(prog.bossKilled ? '#ffb060' : '#a09080');
+      exit.sprite.setTexture(BLENDER_PREFIX + (prog.bossKilled ? 'act_gate_open' : 'act_gate_closed'));
     }
   }
 
@@ -1063,11 +1110,20 @@ export class WorldScene extends Phaser.Scene {
     else sfx.hit();
     if (res.crushing) {
       vibrate(15);
-      const s = FEEL.shake.myHit;
-      this.cameras.main.shake(s.duration, s.intensity);
+      this.punch(FEEL.shake.myHit);
       sfx.heavyHit();
     }
     if (killed) this.onKill(m);
+  }
+
+  /** 내 공격의 화면 흔들림. 너무 자주 흔들리지 않게 쉬는 시간을 두고, 더 센 것은 바로 (유저: 강타·강력한 스킬은 조금씩, 멀미는 안 나게) */
+  private punchAt = -1;
+  private punchPow = 0;
+  private punch(s: { duration: number; intensity: number }): void {
+    if ((this.elapsed - this.punchAt) * 1000 < FEEL.shake.myGapMs && s.intensity <= this.punchPow) return;
+    this.punchAt = this.elapsed;
+    this.punchPow = s.intensity;
+    this.cameras.main.shake(s.duration, s.intensity, true);
   }
 
   private hitArea(x: number, y: number, radius: number, skillMul: number, kind: FeelKind, stun = 0, bossMul = 1): void {
@@ -1105,8 +1161,7 @@ export class WorldScene extends Phaser.Scene {
       this.effects.shockwave(isoX(tx, ty), isoY(tx, ty), Math.max(1.4, v.p.splashRadius), lv >= 20 ? 0xff5040 : 0xffb070);
       this.effects.decal(TEX.crack, isoX(tx, ty), isoY(tx, ty), 4, lv >= 20 ? 1.2 : 0.8, 0.9);
       this.effects.dustBurst(isoX(tx, ty), isoY(tx, ty), 10);
-      const s = FEEL.shake.mySkill;
-      this.cameras.main.shake(s.duration, s.intensity);
+      this.punch(FEEL.shake.mySkill);
       if (tgt) this.applyHit(tgt, v.p.damage * (this.isStrong(tgt) ? (v.p.bossMul ?? 1) : 1), 'heavy', normalize(tgt.x - p.x, tgt.y - p.y), v.p.stun);
       else sfx.heavyHit();
       if (v.p.splashRadius > 0) {
@@ -1220,8 +1275,7 @@ export class WorldScene extends Phaser.Scene {
       case 'warRoar': {
         this.effects.shockwave(sx, sy, v.p.radius, 0xffa040, 0.5);
         this.effects.dustBurst(sx, sy, 16);
-        const s = FEEL.shake.mySkill;
-        this.cameras.main.shake(s.duration * 1.5, s.intensity * 1.3);
+        this.punch(FEEL.shake.mySkill);
         this.hitArea(p.x, p.y, v.p.radius, v.p.damage, 'heavy', v.p.stun, v.p.bossMul ?? 1);
         break;
       }
@@ -1297,7 +1351,9 @@ export class WorldScene extends Phaser.Scene {
       return;
     }
     const count = Math.max(1, Math.round(P.count ?? 1));
-    const spread = ((P.spreadDeg ?? (count > 1 ? 14 : 0)) * Math.PI) / 180;
+    const spread = (((P.spreadDeg ?? (count > 1 ? 14 : 0)) + (P.spreadPerArrow ?? 0) * Math.max(0, count - 3)) * Math.PI) / 180;
+    // 멀티샷: 한 번에 쏜 화살들이 같은 몹에 겹치면 두 번째부터 약하게
+    const volley = P.repeatMul !== undefined ? { hit: new Set<Monster>(), repeatMul: P.repeatMul } : undefined;
     const base = Math.atan2(dir.y, dir.x);
     const isArrow = def.cls === 'archer';
     const el = def.element;
@@ -1314,7 +1370,7 @@ export class WorldScene extends Phaser.Scene {
         x: ox, y: oy, dir: d, speed: P.speed ?? 14, range: P.range ?? 11, radius: isArrow ? 0.3 : 0.35,
         pierce: Math.round(P.pierce ?? 0), explode: P.explodeRadius ?? 0,
         texture: isArrow || id === 'iceShard' || id === 'boneSpear' ? TEX.projArrow : TEX.projOrb, tint, glow: (isArrow && !el) || id === 'boneSpear' ? 0 : 1,
-        scale: id === 'fireball' ? 1.7 : id === 'iceShard' || id === 'boneSpear' ? 1.4 : id === 'chargedBolt' ? 0.7 : 1, spec,
+        scale: id === 'fireball' ? 1.7 : id === 'iceShard' || id === 'boneSpear' ? 1.4 : id === 'chargedBolt' ? 0.7 : 1, spec, volley,
       });
     }
     if (isArrow) {
@@ -1483,6 +1539,7 @@ export class WorldScene extends Phaser.Scene {
             this.effects.shockwave(sx, sy, P.radius, 0xfff0a0, 0.45);
             this.effects.sparkBurst(sx, sy - 20, 16);
             this.lighting.addLight(sx, sy - 30, 200, 1);
+            this.punch(FEEL.shake.myBig);
             sfx.heavyHit();
             for (const i of targetsInRadius(p, this.monsters, P.radius)) this.applySkillHit(this.monsters[i], spec, p);
           },
@@ -1561,7 +1618,7 @@ export class WorldScene extends Phaser.Scene {
           this.effects.dustBurst(sx, sy, 20);
           this.effects.sparkBurst(sx, sy - 10, 30);
           this.effects.decal(TEX.crack, sx, sy, 5, P.radius * 0.6, 0.9);
-          this.cameras.main.shake(180, 0.008);
+          this.punch(FEEL.shake.myBig);
           sfx.heavyHit();
           sfx.bossRoar();
           const spec: HitSpec = { magMin: P.magMin, magMax: P.magMax, element: 'fire', knock: 'heavy', bossMul: P.bossMul };
@@ -1629,7 +1686,7 @@ export class WorldScene extends Phaser.Scene {
               this.effects.elementBurst(ex, ey - 10, 'fire', 10);
               this.effects.decal(TEX.bloodDecal(Math.floor(Math.random() * 4)), ex, ey, 6, 0.8, 0.85);
               this.lighting.addLight(ex, ey - 20, 180, 1);
-              this.cameras.main.shake(120, 0.006);
+              this.punch(FEEL.shake.mySkill);
               sfx.heavyHit();
               sfx.gore();
               const spec: HitSpec = { magMin: dmg * 0.85, magMax: dmg * 1.15, flat: true, element: 'fire', knock: 'heavy', bossMul: P.bossMul };
@@ -1786,7 +1843,12 @@ export class WorldScene extends Phaser.Scene {
   }
   /** 대장간 +9 미리 보기 (유저: 반짝임을 한 번 체험): 몇 초 동안 모든 장비가 +9 처럼 빛남, 진짜 강화는 아님 */
   previewNine(): void {
-    this.player.setEnhanceVisuals(9, { helm: 9, armor: 9, gloves: 9, boots: 9, pants: 9 }, 9, true);
+    // 유저: 강화만 빛나지 말고 마지막 장비 모습으로 → 5단계 무기·보조, 마지막 갑옷·투구
+    const p = this.player;
+    p.setHeroWeapon(5);
+    if (this.character.equipment.offhand) p.setHeroOffhand(5);
+    p.setHeroArmor(3, 3);
+    p.setEnhanceVisuals(9, { helm: 9, armor: 9, gloves: 9, boots: 9, pants: 9 }, 9, true);
     this.time.delayedCall(NINE_PREVIEW_SEC * 1000, () => {
       this.equipKey = '';
       this.refreshStats();
@@ -1826,8 +1888,7 @@ export class WorldScene extends Phaser.Scene {
     sfx.heavyHit();
     if (id === 'leapSlam') {
       this.effects.decal(TEX.crack, sx, sy, 4, 1 + v.p.radius * 0.2, 0.9);
-      const s = FEEL.shake.mySkill;
-      this.cameras.main.shake(s.duration, s.intensity * 1.2);
+      this.punch(FEEL.shake.mySkill);
       this.hitArea(x, y, v.p.radius, v.p.damage, 'heavy', 0.3, v.p.bossMul ?? 1);
     } else {
       for (const i of targetsInRadius({ x, y }, this.monsters, v.p.radius)) {
@@ -1858,8 +1919,7 @@ export class WorldScene extends Phaser.Scene {
           this.effects.dustBurst(sx, sy, 6);
           this.effects.sparkBurst(sx, sy - 10, 6);
           this.effects.decal(TEX.crack, sx, sy, 3, 0.6 + v.p.radius * 0.2, 0.8);
-          const s = FEEL.shake.myHit;
-          this.cameras.main.shake(s.duration, s.intensity);
+          this.punch(FEEL.shake.mySkill);
           sfx.heavyHit();
           this.hitArea(x, y, v.p.radius, v.p.damage, 'basic', 0.1, v.p.bossMul ?? 1);
         },
@@ -2001,22 +2061,51 @@ export class WorldScene extends Phaser.Scene {
       this,
       '✔ 의뢰 완료',
       [`<b>${QUESTS[this.area.act].title}</b>`, '마을 <b>잡화점</b>으로 가서 보상을 받으세요.', '<span class="up">보상: 내 직업 유니크 무기</span>', '<span class="dim small">확인을 누르면 포탈로 바로 마을에 가요 (주문서는 안 써요). 포탈로 이 자리에 다시 올 수 있고, 바닥 아이템도 그대로 남아요.</span>', ...(gear ? [`<span style="color:#ffd070">아직 안 주운 장비가 ${gear}개 있어요!</span>`] : [])],
-      { ok: '확인 (마을로)', later: gear ? '아이템 먼저 줍기' : '나중에', onOk: () => this.openTownPortal(), onLater: gear ? () => this.waitQuestLoot(at) : undefined },
+      { ok: '확인 (마을로)', later: gear ? '아이템 먼저 줍기' : '나중에', onOk: () => this.openTownPortal(), onLater: gear ? () => this.waitLoot(at, () => this.questDonePopup(at)) : undefined },
     );
   }
 
   /** "아이템 먼저 줍기": 다 주우면 팝업을 다시 띄움. 안 줍고 멀리 가면 그만둠 */
-  private waitQuestLoot(at: Vec2): void {
+  private waitLoot(at: Vec2, then: () => void): void {
     this.time.delayedCall(500, () => {
       if (this.transitioning || Math.hypot(this.player.x - at.x, this.player.y - at.y) > QUEST_LOOT.leave) return;
-      if (this.groundItems.gearNear(at.x, at.y, QUEST_LOOT.near) > 0) this.waitQuestLoot(at);
-      else this.questDonePopup(at);
+      if (this.groundItems.gearNear(at.x, at.y, QUEST_LOOT.near) > 0) this.waitLoot(at, then);
+      else then();
     });
+  }
+
+  /** 장 클리어 팝업 (처음 잡았을 때만): 걸린 시간 + 바로 다음 장으로 */
+  private actClearPopup(at: Vec2): void {
+    if (this.transitioning || this.area.kind !== 'field') return;
+    if (this.paused || !this.player.alive) {
+      this.time.delayedCall(600, () => this.actClearPopup(at));
+      return;
+    }
+    const A = this.area;
+    const gear = this.groundItems.gearNear(at.x, at.y, QUEST_LOOT.near);
+    const next = A.next;
+    showGuidePopup(
+      this,
+      `${A.act}장 클리어!`,
+      [
+        `걸린 시간: <b>${actTimeText(actProgress(this.character, A.act))}</b>`,
+        next ? `지옥문이 열렸어요. 다음 장: <b>${AREAS[next].name}</b>` : '모든 장을 정복했어요! 이제 5장 마을의 <b>균열 제단</b>과 <b>어려움 난이도</b>(캐릭터 선택 화면)에 도전해 보세요.',
+        ...(gear ? [`<span class="up">바닥에 아직 안 주운 장비가 ${gear}개 있어요.</span>`] : []),
+        ...(next && gear ? ['<span class="dim small">지금 넘어가면 바닥에 있는 아이템은 사라져요.</span>'] : []),
+      ],
+      {
+        ok: next ? '다음 장으로' : '확인',
+        later: gear ? '아이템 먼저 줍기' : next ? '여기 더 있기' : undefined,
+        onOk: next ? () => this.goTo(next, 'start') : undefined,
+        onLater: gear && next ? () => this.waitLoot(at, () => this.actClearPopup(at)) : undefined,
+      },
+    );
   }
 
   private onBossKilled(m: Monster): void {
     if (this.area.kind !== 'field') return;
     const prog = actProgress(this.character, this.area.act);
+    const first = !prog.bossKilled;
     prog.bossKilled = true;
     prog.bossKills++;
     this.boss = null;
@@ -2024,10 +2113,15 @@ export class WorldScene extends Phaser.Scene {
     vibrate([80, 60, 160]);
     sfx.bossDeath();
     this.toast(`${m.data.name} 처치!`, '#ffd890');
-    if (this.area.next) this.toast('다음 액트로 가는 길이 열렸다', '#ffd890');
+    if (this.area.next) this.toast('지옥문이 열렸다', '#ffd890');
     if (this.area.act === ACT_COUNT && this.character.difficulty === 'normal' && !this.character.hardUnlocked) {
       this.character.hardUnlocked = true;
       this.toast('어려움 난이도가 열렸다! (캐릭터 선택 화면)', '#ff6040');
+    }
+    if (first) {
+      const at = { x: m.x, y: m.y };
+      this.openGate(at);
+      this.time.delayedCall(2500, () => this.actClearPopup(at));
     }
     this.updateAltarLabel();
     void Game.persist();
@@ -2571,6 +2665,30 @@ export class WorldScene extends Phaser.Scene {
     p.setWalkTo(tx, ty, it);
   }
 
+  /** 처음 안내: 마을 사람에게 걸어가기 */
+  walkToNpc(kind: string): void {
+    const it = this.interactables.find((i) => i.kind === kind);
+    if (it) this.approachInteractable(it);
+  }
+
+  /** 처음 안내: 마을 사람 이름표 자리 (게임 화면 픽셀). 화면 밖이면 null */
+  npcLabelRect(kind: string): { x: number; y: number; w: number; h: number } | null {
+    const it = this.interactables.find((i) => i.kind === kind);
+    if (!it) return null;
+    const cam = this.cameras.main;
+    const b = it.label.getBounds();
+    const x = (b.x - cam.worldView.x) * cam.zoom;
+    const y = (b.y - cam.worldView.y) * cam.zoom;
+    const w = b.width * cam.zoom;
+    const h = b.height * cam.zoom;
+    return x < 0 || y < 0 || x + w > cam.width || y + h > cam.height ? null : { x, y, w, h };
+  }
+
+  /** 처음 안내: 버튼 칸에 넣을 수 있는(켜두기가 아닌) 첫 스킬 */
+  coachSkill(ok: (id: LearnableSkillId) => boolean): LearnableSkillId | null {
+    return classSkills(this.character.className).find((id) => !isToggleSkill(id) && ok(id)) ?? null;
+  }
+
   private useInteractable(it: Interactable): void {
     const c = this.character;
     switch (it.kind) {
@@ -2592,7 +2710,7 @@ export class WorldScene extends Phaser.Scene {
         const prog = this.area.kind === 'field' ? actProgress(c, this.area.act) : null;
         if (prog?.bossKilled && this.area.kind === 'field' && this.area.next) this.goTo(this.area.next, 'start');
         else if (prog?.bossKilled) this.toast('모든 액트를 정복했다. 균열이나 어려움 난이도에 도전하세요', '#ffd890');
-        else this.toast('봉인되어 있다. 숲의 타락자를 처치해야 한다', '#a09080');
+        else this.toast('봉인되어 있다. 이 장의 보스를 처치해야 한다', '#a09080');
         return;
       }
       case 'riftAltar':
@@ -2850,6 +2968,7 @@ export class WorldScene extends Phaser.Scene {
     const dt = Math.min(delta / 1000, 0.05);
     const input = this.input2;
     const { sx: psx, sy: psy } = this.player.screenPos();
+    if (!(this.area.kind === 'field' && this.area.rift)) tickActTime(this.character, this.area.act, Math.min(delta, 1000) / 1000);
     if (this.paused) {
       input.attackPressed = false;
       input.skillPressed.fill(false);
@@ -2935,6 +3054,11 @@ export class WorldScene extends Phaser.Scene {
     for (const l of this.lightProps) this.lighting.addLight(l.sx, l.sy, l.r * (0.95 + Math.sin(this.elapsed * 9 + l.sx) * 0.05), 1);
     for (const it of this.interactables) {
       if (it.kind === 'portal' || it.kind === 'waypoint') this.lighting.addLight(isoX(it.x, it.y), isoY(it.x, it.y) - 20, 150, 0.8);
+      // 열린 지옥문: 붉은 빛이 일렁임 (닫힌 문은 어렴풋이)
+      if (it.kind === 'exit') {
+        const open = it.sprite.texture.key.endsWith('open');
+        this.lighting.addLight(isoX(it.x, it.y), isoY(it.x, it.y) - 110, open ? 260 + Math.sin(this.elapsed * 3) * 14 : 170, open ? 1 : 0.55);
+      }
       if (it.kind === 'altar' && this.altarReady()) this.lighting.addLight(isoX(it.x, it.y), isoY(it.x, it.y) - 30, 200, 0.8);
     }
     const cam = this.cameras.main;

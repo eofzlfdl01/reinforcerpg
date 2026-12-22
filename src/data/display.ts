@@ -55,4 +55,22 @@ export const FOG = {
 };
 
 /** 배터리 절약을 켰을 때 1초에 그리는 횟수 (유저: 폰 발열) */
-export const SAVER_FPS = 30;
+/** 가방 화살표(▲ ↕) 판단 (core/compare.ts) */
+export const COMPARE = {
+  /** 무기 / 방어구 / 장신구: 공격·버티기를 얼마나 중요하게 볼지 */
+  weights: { weapon: { off: 1, def: 0.35 }, armor: { off: 0.7, def: 1 }, jewel: { off: 1, def: 1 } },
+  /** 이만큼(합친 점수)은 올라야 ▲ */
+  minGain: 0.003,
+  /** 하나는 이만큼 넘게 오르고 하나는 이만큼 넘게 내리면 ↕ */
+  clash: 0.12,
+  /** 스킬 레벨 1 = 공격력 몇 배로 칠지, 저항을 얼마나 칠지 */
+  perSkillLevel: 0.06,
+  resistWeight: 0.4,
+};
+
+export const FPS_CAPS = [0, 60, 30] as const;
+/**
+ * 화면 속도 제한 여유 (ms). Phaser 는 쌓인 시간이 딱 1/60초를 넘어야 그려서, 60Hz 화면에 60 제한을 걸면 16.6 < 16.67 로 자꾸 한 장을 건너뜀 (버벅임)
+ * → 이만큼 일찍 그려도 되게 해서 화면 주사율에 딱 맞춤
+ */
+export const FPS_CAP_SLACK_MS = 3;

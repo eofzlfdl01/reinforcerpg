@@ -5,6 +5,7 @@ import Phaser from 'phaser';
 import { UI_ART } from '../data/art';
 import { POTION_COOLDOWN } from '../data/potions';
 import { showTutorial, tutorialSeen } from '../ui/Tutorial';
+import { startCoach } from '../ui/Coach';
 import { sfx } from '../audio/sfx';
 import { music } from '../audio/music';
 import { DISPLAY } from '../data/display';
@@ -243,6 +244,22 @@ export class UIScene extends Phaser.Scene {
     this.showRegionTitle(w.area.subtitle, w.area.name);
     this.startMusic();
     if (!tutorialSeen()) showTutorial(w);
+    // 처음 안내 따라 하기 (첫 캐릭터, 마을에서만)
+    const toPage = (x: number, y: number, ww: number, h: number) => {
+      const cv = this.game.canvas.getBoundingClientRect();
+      const k = cv.width / this.scale.width;
+      return new DOMRect(cv.left + x * k, cv.top + y * k, ww * k, h * k);
+    };
+    startCoach(w, {
+      quickRect: (tab) => {
+        const q = this.quick.find((b) => b.tab === tab);
+        return q ? toPage(q.x - q.r, q.y - q.r, q.r * 2, q.r * 2) : null;
+      },
+      npcRect: (kind) => {
+        const r = this.world.npcLabelRect(kind);
+        return r && toPage(r.x, r.y, r.w, r.h);
+      },
+    });
   }
 
   private startMusic(): void {

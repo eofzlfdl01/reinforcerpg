@@ -4,7 +4,7 @@
 
 import { ensureMaskChannels } from '../render/heroLoad';
 import Phaser from 'phaser';
-import { CASTER_CLASSES } from '../data/classes';
+import { MOVE_WHILE_CAST } from '../data/classes';
 import { HERO_SHEETS, type HeroAnim, type HeroSheet, heroBodyKey, heroOffKey } from '../data/art';
 import { PLAYER_BASE } from '../data/player';
 import { BASIC_ATTACK, SKILLS, type LearnableSkillId, SKILL_BALANCE } from '../data/skills';
@@ -177,6 +177,11 @@ export class Player {
   }
 
   /** 사람 모델 그림: 손에 든 무기 단계 (0 = 맨손) */
+  /** 눌러서 걸어가는 중인지 (안내가 기다리게) */
+  get isWalkingTo(): boolean {
+    return !!this.walkTo;
+  }
+
   setHeroWeapon(tier: number): void {
     if (!this.heroWeapon) return;
     const key = `hero_${this.cls}_w${tier}`;
@@ -451,8 +456,8 @@ export class Player {
     if (this.state === 'cast') {
       this.castT -= dt;
       this.moving = false;
-      // 원거리 직업은 쏘는 동안에도 걸을 수 있다 (느리게)
-      if (CASTER_CLASSES.includes(this.cls) && hasMove) this.move(w.grid, normalize(mv.x, mv.y), w.moveSpeed * RANGED_CAST_MOVE, dt);
+      // 마법사·강령술사는 쏘는 동안에도 걸을 수 있다 (느리게). 궁수는 멈춰서 쏨
+      if (MOVE_WHILE_CAST.includes(this.cls) && hasMove) this.move(w.grid, normalize(mv.x, mv.y), w.moveSpeed * RANGED_CAST_MOVE, dt);
       if (this.castT <= 0) this.state = 'normal';
       else {
         this.render();

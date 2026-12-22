@@ -48,6 +48,8 @@ interface Shot {
   radius: number;
   pierce: number;
   hit: Set<Monster>;
+  /** 한 번에 같이 쏜 화살들이 나눠 쓰는 기록: 이미 맞은 몹은 repeatMul 만큼만 */
+  volley?: { hit: Set<Monster>; repeatMul: number };
   spec: HitSpec;
   explode: number;
   glow: number;
@@ -131,7 +133,7 @@ export class PlayerAttacks {
 
   shoot(o: {
     x: number; y: number; dir: Vec2; speed: number; range: number; radius: number; pierce: number;
-    texture: string; tint: number; glow: number; scale: number; spec: HitSpec; explode?: number; onExplode?: (x: number, y: number) => void;
+    texture: string; tint: number; glow: number; scale: number; spec: HitSpec; explode?: number; onExplode?: (x: number, y: number) => void; volley?: Shot['volley'];
   }): void {
     const img = this.img(o.texture).setTint(o.tint).setScale(o.scale);
     if (o.glow) img.setBlendMode(Phaser.BlendModes.ADD);
@@ -139,7 +141,7 @@ export class PlayerAttacks {
     img.setRotation(Math.atan2(sd.y, sd.x));
     this.shots.push({
       img, x: o.x, y: o.y, vx: o.dir.x * o.speed, vy: o.dir.y * o.speed, life: o.range / o.speed, radius: o.radius,
-      pierce: o.pierce, hit: new Set(), spec: o.spec, explode: o.explode ?? 0, glow: o.glow, onExplode: o.onExplode,
+      pierce: o.pierce, hit: new Set(), spec: o.spec, explode: o.explode ?? 0, glow: o.glow, onExplode: o.onExplode, volley: o.volley,
     });
   }
 
@@ -216,7 +218,13 @@ export class PlayerAttacks {
             dead = true;
             break;
           }
-          hit(m, s.spec, { x: s.x - s.vx, y: s.y - s.vy });
+          let sp = s.spec;
+          if (s.volley) {
+            const k = s.volley.repeatMul;
+            if (s.volley.hit.has(m)) sp = { ...sp, weaponMul: sp.weaponMul && sp.weaponMul * k, magMin: sp.magMin && sp.magMin * k, magMax: sp.magMax && sp.magMax * k };
+            s.volley.hit.add(m);
+          }
+          hit(m, sp, { x: s.x - s.vx, y: s.y - s.vy });
           if (s.pierce-- <= 0) {
             dead = true;
             break;

@@ -16,18 +16,24 @@ export interface GameSettings {
   lootHide: 'none' | 'normal' | 'rare';
   /** 자동 물약: 체력·마나가 일정 비율 아래로 떨어지면 알아서 마신다 (기준은 data/potions.ts) */
   autoPotion: boolean;
-  /** 배터리 절약 (유저: 폰 발열): 화면을 1초에 30번만 그림 */
-  saver: boolean;
+  /** 화면 속도 (유저: 폰 발열 — 고르게): 0 = 최대 (화면 주사율 그대로), 60, 30 */
+  fpsCap: 0 | 60 | 30;
 }
 
 const KEY = 'darkreinforce_settings';
 
-const DEFAULTS: GameSettings = { sfx: 1, music: 0.8, vibration: true, shake: true, quality: 'high', showFps: true, lootHide: 'none', autoPotion: true, saver: false };
+const DEFAULTS: GameSettings = { sfx: 1, music: 0.8, vibration: true, shake: true, quality: 'high', showFps: true, lootHide: 'none', autoPotion: true, fpsCap: 0 };
 
 function load(): GameSettings {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return { ...DEFAULTS, ...JSON.parse(raw) };
+    if (raw) {
+      const old = JSON.parse(raw) as Partial<GameSettings> & { saver?: boolean };
+      // 예전 '배터리 절약' 켜짐 → 30
+      if (old.fpsCap === undefined && old.saver) old.fpsCap = 30;
+      delete old.saver;
+      return { ...DEFAULTS, ...old };
+    }
     // 예전 음악 끄기 설정 이어받기
     if (localStorage.getItem('darkreinforce_music') === 'off') return { ...DEFAULTS, music: 0 };
   } catch {

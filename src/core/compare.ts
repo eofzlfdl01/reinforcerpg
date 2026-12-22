@@ -1,6 +1,8 @@
 // 아이템 비교: 착용했을 때 능력치가 어떻게 바뀌는지 계산. 순수 로직.
 
-import type { EquipSlotKey } from '../data/items';
+import { JEWEL_SLOTS, type EquipSlotKey } from '../data/items';
+import { COMPARE } from '../data/display';
+import { playerDefenseMultiplier } from './combat';
 import { canEquip, slotKeyFor, type Character } from './character';
 import type { Item } from './items';
 import { deriveStats, type DerivedStats } from './stats';
@@ -43,22 +45,42 @@ export interface StatDiff {
   suffix: string;
 }
 
+/** 직업에 맞는 공격력 (초당, 강타 포함). 스킬 레벨 옵션도 어림해서 더함 */
+function offence(s: DerivedStats, c: Character): number {
+  const magic = c.className === 'mage' || c.className === 'necromancer';
+  const stat = magic ? s.magStatPct + s.magOptionPct : (c.className === 'archer' ? s.rangedStatPct : s.physStatPct) + s.physOptionPct;
+  const hit = ((s.weaponMin + s.weaponMax) / 2 + (magic ? s.magFlat : s.atkFlat)) * (1 + stat / 100) * (1 + s.finalDmgPct / 100);
+  const used = c.slots.filter((id): id is NonNullable<typeof id> => !!id);
+  const lv = s.classSkills + (used.length ? used.reduce((a, id) => a + (s.skillBonus[id] ?? 0), 0) / used.length : 0);
+  return hit * s.attacksPerSec * (1 + s.crushing * 0.5) * (1 + lv * COMPARE.perSkillLevel);
+}
+
+/** 버티는 힘: 최대 체력 ÷ (내 레벨 몹에게 받는 비율), 저항은 평균만큼 조금 */
+function toughness(s: DerivedStats, c: Character): number {
+  const r = (s.resist.fire + s.resist.cold + s.resist.light + s.resist.poison) / 4;
+  return (s.maxHp / playerDefenseMultiplier(s.defense, c.level)) * (1 + (r / 100) * COMPARE.resistWeight);
+}
+
 /**
- * 가방 칸 표시용: 'up' = 좋아지기만 함, 'mixed' = 좋아지는 것도 나빠지는 것도 있음, null = 다 나빠지거나 차이 없음.
- * 모든 비교 수치는 클수록 좋다. 반지는 두 칸 중 나은 쪽 기준.
+ * 가방 칸 표시용: 'up' = 끼면 더 셈, 'mixed' = 공격은 오르는데 방어는 크게 내려가는 식이라 취향, null = 지금 것이 나음.
+ * 유저: 레벨 높은 장비인데도 ↕ 로만 나옴 — 예전에는 12가지 수치 중 하나만 내려가도 ↕ 였음.
+ * 이제 무기는 공격력, 나머지는 버티는 힘을 중심으로 합친 점수로 판단. 반지는 두 칸 중 나은 쪽 기준.
  */
 export function upgradeMark(c: Character, item: Item): 'up' | 'mixed' | null {
   if (!canEquip(c, item, deriveStats(c)).ok) return null;
   if (item.slot === 'offhand' && c.equipment.weapon?.twoHanded) return null;
   const keys: EquipSlotKey[] = item.slot === 'ring' ? ['ring1', 'ring2'] : [slotKeyFor(c, item)];
+  const W = item.slot === 'weapon' ? COMPARE.weights.weapon : JEWEL_SLOTS.includes(item.slot) ? COMPARE.weights.jewel : COMPARE.weights.armor;
+  const now = deriveStats(c);
   let best: 'up' | 'mixed' | null = null;
   for (const k of keys) {
-    const d = compareEquip(c, item, k);
-    const up = d.some((x) => x.after > x.before);
-    const down = d.some((x) => x.after < x.before);
-    const m = up && !down ? 'up' : up ? 'mixed' : null;
-    if (m === 'up') return 'up';
-    if (m === 'mixed') best = 'mixed';
+    const s = deriveStats({ ...c, equipment: { ...c.equipment, [k]: item, ...(item.twoHanded ? { offhand: null } : {}) } });
+    const off = offence(s, c) / Math.max(0.01, offence(now, c)) - 1;
+    const def = toughness(s, c) / Math.max(0.01, toughness(now, c)) - 1;
+    const score = off * W.off + def * W.def;
+    const clash = Math.min(off, def) < -COMPARE.clash && Math.max(off, def) > COMPARE.clash;
+    if (score > COMPARE.minGain && !clash) return 'up';
+    if (clash) best = 'mixed';
   }
   return best;
 }

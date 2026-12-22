@@ -344,10 +344,14 @@ export const SKILL_BALANCE = {
   spellWeapon: { pct: { mage: 1.94, necromancer: 1.94, paladin: 1.8, archer: 1.58, berserker: 1.8 } as Record<string, number>, lvBase: 0.7, lvPer: 0.033 },
   /** 직업별·스킬별 추가 피해 배율 (잘 안 쓰이던 스킬 살리기, 광전사 하향) */
   // 큰 광역기는 쿨타임이 길어진 만큼 한 방 ×1.8 (4초) / ×1.6 (3초) / ×1.3 (2초)
-  damageMul: { whirlwind: 0.9, frostBolt: 1.3, iceShard: 1.3, fireWall: 1.3 * 1.6, divineWrath: 1.4 * 1.6, thunderStorm: 1.4 * 1.4, trap: 2, pierceShot: 1.2, warRoar: 1.3, arrowRain: 0.75 * 1.6, justiceStrike: 1.25,
-    meteor: 1.6, blizzard: 1.6, boneStorm: 1.4, earthquake: 1.6, judgmentHammer: 1.3,
+  damageMul: { whirlwind: 0.9, frostBolt: 1.3, iceShard: 1.3, fireWall: 1.3 * 1.6, divineWrath: 1.4 * 1.6, thunderStorm: 1.4 * 1.4, trap: 2, pierceShot: 1.2 * 1.35, warRoar: 1.3, arrowRain: 0.75 * 1.6, justiceStrike: 1.25,
+    meteor: 1.6, blizzard: 1.6, boneStorm: 1.4, earthquake: 1.6, judgmentHammer: 1.3 * 1.35,
+    // 앞 단계 스킬보다 약하던 것들 (유저: 다음 스킬이 더 강해야)
+    explosiveArrow: 1.5, coldArrow: 1.2, leapSlam: 1.35,
     // 신성 화염 오라: 1초마다 무기 피해의 약 30~55% 라 2~3 피해밖에 안 남 (유저) → 3배
     holyFireAura: 3 } as Partial<Record<LearnableSkillId, number>>,
+  /** 배우는 레벨 → 1레벨 피해가 10레벨 피해의 몇 배인지 (최소). 예전에는 전부 0.35~0.5 */
+  lv1Share: { 5: 0.55, 10: 0.6, 15: 0.65, 20: 0.68, 25: 0.7 } as Record<number, number>,
   /** 광역기가 준보스·보스·정예 대장에게 주는 피해 배율 (유저 결정: 일반 몹은 그대로, 보스 잡는 시간만 줄이게) */
   aoeBossMul: 1.4,
   aoeSkills: ['whirlwind', 'warRoar', 'leapSlam', 'earthquake', 'shieldCharge', 'holyFireAura', 'judgmentHammer', 'divineWrath', 'fireball', 'fireWall', 'meteor', 'blizzard', 'chainLightning', 'thunderStorm', 'multishot', 'pierceShot', 'arrowRain', 'explosiveArrow', 'trap', 'corpseExplosion'] as LearnableSkillId[],
@@ -403,13 +407,31 @@ for (const id of Object.keys(SKILLS) as LearnableSkillId[]) {
     d.mana.perLevel = (d.mana.perLevel ?? d.mana.base * 0.05) * SKILL_BALANCE.mana.perLevel;
   }
 }
+// 늦게 배우는 스킬은 1레벨부터 세게 (유저: 다음 스킬이 이전 스킬보다 강하다는 느낌이 없음). 10레벨 피해는 그대로
+for (const id of Object.keys(SKILLS) as LearnableSkillId[]) {
+  const share = SKILL_BALANCE.lv1Share[SKILLS[id].reqLevel];
+  if (!share || SKILLS[id].kind === 'aura') continue;
+  for (const k of ['damage', 'magMin', 'magMax', 'dmgMin', 'dmgMax']) {
+    const s = SKILLS[id].params[k];
+    if (!s || !s.base) continue;
+    const n = SKILL_TABLE_MAX - 1;
+    const top = s.base + (s.perLevel ?? 0) * n;
+    if (s.base >= top * share) continue;
+    s.base = top * share;
+    s.perLevel = (top - s.base) / n;
+  }
+}
 // 신성 화염 오라: 낮은 레벨을 더 세게, 10레벨은 예전과 비슷하게 (유저: 초반 성기사가 너무 약함)
 SKILLS.holyFireAura.params.magMin = { base: 110, perLevel: 3 };
 SKILLS.holyFireAura.params.magMax = { base: 160, perLevel: 5 };
 // 스킬 변형 옵션이 바꾸는 기본값 (옵션이 없으면 효과 없음)
 // 멀티샷: 기본 1마리 관통, 더 넓게 (근접 광역과 비슷하게 여럿을 맞추도록)
 SKILLS.multishot.params.pierce = { base: 1 };
-SKILLS.multishot.params.spreadDeg = { base: 70, at: { 10: 15, 20: 15 } };
+// 유저: 3발일 때 화살 사이가 너무 벌어짐 → 3발 24도로 좁게, 화살이 늘 때마다 7도씩 넓게 (11발 = 80도)
+SKILLS.multishot.params.spreadDeg = { base: 24 };
+SKILLS.multishot.params.spreadPerArrow = { base: 7 };
+// 유저: 붙어서 쏘면 화살이 전부 한 몹에게 박힘 → 같은 몹에게는 두 번째 화살부터 이만큼만
+SKILLS.multishot.params.repeatMul = { base: 0.3 };
 SKILLS.meteor.params.count = { base: 1 };
 SKILLS.meteor.params.burnMul = { base: 0.08 };
 SKILLS.chainLightning.params.bounceGrow = { base: 0 };

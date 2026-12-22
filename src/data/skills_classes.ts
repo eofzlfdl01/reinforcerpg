@@ -346,7 +346,7 @@ export const ARCHER_SKILLS: Record<string, SkillDef> = {
   multishot: {
     id: 'multishot', cls: 'archer', name: '멀티샷', tree: 'aShoot', tier: 1, prereq: 'aimedShot', reqLevel: 6,
     kind: 'projectile', aim: false,
-    desc: '부채꼴로 여러 발을 동시에 쏜다. 레벨에 따라 화살 수 3→5→7→9→11.',
+    desc: '부채꼴로 여러 발을 동시에 쏜다. 레벨에 따라 화살 수 3→5→7→9→11, 화살이 늘수록 넓게 퍼진다.',
     mana: { base: 4, perLevel: 0.3 },
     params: {
       damage: { base: 0.75, perLevel: 0.04 },

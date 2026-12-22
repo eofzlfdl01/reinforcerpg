@@ -62,6 +62,9 @@ export const CLASS_IDS: ClassId[] = ['berserker', 'paladin', 'mage', 'archer', '
 /** 지팡이를 두 손으로 드는 마법 직업 (기본 무기 두 손·이동하며 시전) */
 export const CASTER_CLASSES: ClassId[] = ['mage', 'archer', 'necromancer'];
 
+/** 쏘는 동안에도 천천히 걷는 직업 (유저 결정: 궁수는 멈춰서 쏨 — 공격이 빨라서 뛰고·쏘고를 반복) */
+export const MOVE_WHILE_CAST: ClassId[] = ['mage', 'necromancer'];
+
 /** 원거리 기본 공격 */
 export const RANGED_BASIC = {
   magicMissile: { speed: 13, range: 9, radius: 0.3, magMin: 90, magMax: 130, perLevel: 0, element: 'light' as const, tint: 0xb0a0ff },

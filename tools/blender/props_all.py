@@ -469,6 +469,188 @@ def gate_arch():
     give(sk, M('bone', (0.55, 0.52, 0.45), noise_mix=0.4, dark=0.6, bump=0.3))
 
 
+def swirl(name, inner, mid, strength):
+    """소용돌이치는 붉은 포탈 빛 (가운데가 밝고 가장자리는 검붉음)"""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    for n in list(nt.nodes):
+        if n.type != 'OUTPUT_MATERIAL':
+            nt.nodes.remove(n)
+    co = nt.nodes.new('ShaderNodeTexCoord')
+    # 중심에서 멀수록 더 돌아간 무늬
+    wave = nt.nodes.new('ShaderNodeTexWave')
+    wave.wave_type = 'RINGS'
+    wave.rings_direction = 'Y'
+    wave.inputs['Scale'].default_value = 0.7
+    wave.inputs['Distortion'].default_value = 4.0
+    wave.inputs['Detail'].default_value = 3.0
+    wave.inputs['Detail Scale'].default_value = 1.3
+    nt.links.new(co.outputs['Object'], wave.inputs['Vector'])
+    ln = nt.nodes.new('ShaderNodeVectorMath')
+    ln.operation = 'LENGTH'
+    nt.links.new(co.outputs['Object'], ln.inputs[0])
+    fall = nt.nodes.new('ShaderNodeMapRange')
+    fall.inputs['From Min'].default_value = 0.0
+    fall.inputs['From Max'].default_value = 1.7
+    fall.inputs['To Min'].default_value = 0.62
+    fall.inputs['To Max'].default_value = 0.0
+    nt.links.new(ln.outputs['Value'], fall.inputs['Value'])
+    mul = nt.nodes.new('ShaderNodeMath')
+    mul.operation = 'MULTIPLY_ADD'
+    nt.links.new(wave.outputs['Fac'], mul.inputs[0])
+    mul.inputs[1].default_value = 0.6
+    nt.links.new(fall.outputs['Result'], mul.inputs[2])
+    ramp = nt.nodes.new('ShaderNodeValToRGB')
+    cr = ramp.color_ramp
+    cr.elements[0].position = 0.2
+    cr.elements[0].color = (0.03, 0.0, 0.0, 1)
+    cr.elements[1].position = 1.25 / 1.45
+    cr.elements[1].color = (*inner, 1)
+    e2 = cr.elements.new(0.55)
+    e2.color = (*mid, 1)
+    nt.links.new(mul.outputs[0], ramp.inputs['Fac'])
+    em = nt.nodes.new('ShaderNodeEmission')
+    em.inputs['Strength'].default_value = strength
+    nt.links.new(ramp.outputs['Color'], em.inputs['Color'])
+    nt.links.new(em.outputs[0], nt.nodes['Material Output'].inputs['Surface'])
+    return m
+
+
+def tusk(pts, r0, mat):
+    """휘어진 뿔: 점을 따라 가늘어지는 막대"""
+    cu = bpy.data.curves.new('tusk', 'CURVE')
+    cu.dimensions = '3D'
+    cu.bevel_depth = r0
+    cu.bevel_resolution = 5
+    cu.resolution_u = 10
+    sp = cu.splines.new('NURBS')
+    sp.points.add(len(pts) - 1)
+    for i, p in enumerate(pts):
+        sp.points[i].co = (*p, 1)
+        sp.points[i].radius = 1 - 0.93 * i / (len(pts) - 1)
+    sp.use_endpoint_u = True
+    sp.order_u = 3
+    o = bpy.data.objects.new('Tusk', cu)
+    bpy.context.collection.objects.link(o)
+    cu.materials.append(mat)
+    return o
+
+
+def act_gate(opened):
+    """다음 장으로 가는 지옥문 (유저: 그 문 너무 초라함). opened = 붉은 소용돌이 포탈, 닫힘 = 쇠창살 + 쇠사슬.
+    앞 = -Y 로 만들고 마지막에 통째로 45도 돌려 화면을 보게 한다"""
+    rnd = random.Random(7)
+    before = set(bpy.context.scene.objects)
+    stone = M('agstone', (0.2, 0.185, 0.18), noise_scale=7, noise_mix=0.6, dark=0.4, bump=0.9)
+    dark = M('agdark', (0.12, 0.11, 0.115), noise_scale=9, noise_mix=0.5, dark=0.45, bump=0.7)
+    bone = M('agbone', (0.52, 0.46, 0.36), noise_scale=9, noise_mix=0.45, dark=0.5, bump=0.4)
+    iron = M('agiron', (0.1, 0.095, 0.1), noise_scale=14, noise_mix=0.4, dark=0.5, bump=0.4, rough=0.5)
+    black = M('agblack', (0.012, 0.009, 0.01), noise_mix=0.1, bump=0.0)
+    glow = emission('agrune', (1.0, 0.12, 0.03) if opened else (0.35, 0.03, 0.015), 5.0 if opened else 0.8)
+    # 계단
+    for i, (w, d) in enumerate([(4.3, 2.0), (3.7, 1.5)]):
+        st = cube((0, 0, 0.09 + i * 0.18), (w, d, 0.18), bevel=0.04)
+        displace(st, 0.03, 0.25, seed=300 + i)
+        give(st, stone)
+    # 기둥: 어긋나게 쌓은 돌덩이, 위로 갈수록 가늘게
+    for s in (-1, 1):
+        z = 0.36
+        for k in range(6):
+            h = 0.52
+            w = 0.78 - k * 0.045
+            b = cube((s * 1.38 + rnd.uniform(-0.03, 0.03), rnd.uniform(-0.03, 0.03), z + h / 2), (w, w, h * 0.97), rot=(0, 0, rnd.uniform(-0.08, 0.08)), bevel=0.05)
+            displace(b, 0.05, 0.22, seed=310 + k + (s > 0) * 10)
+            give(b, stone if k % 2 else dark)
+            z += h
+        # 기둥 앞 빛나는 룬
+        for k in range(4):
+            zz = 0.85 + k * 0.62
+            for dx, dz, rot in ((0, 0, 0.0), (0.07, 0.07, 0.7), (-0.06, -0.08, -0.8)):
+                r = cube((s * 1.38 + dx, -0.41 + k * 0.03, zz + dz), (0.035, 0.03, 0.2), rot=(0, rot + k * 0.4, 0))
+                give(r, glow)
+        # 기둥 바깥 가시
+        for k in range(4):
+            sp = cyl((s * 1.85, -0.05, 1.0 + k * 0.62), 0.09, 0.5, rot=(0, s * math.radians(62), 0), r2=0.004, verts=8)
+            give(sp, iron)
+        # 기둥 위로 솟는 큰 뿔
+        tusk([(s * 1.4, 0, 3.3), (s * 1.95, 0, 3.7), (s * 2.15, -0.02, 4.4), (s * 1.75, -0.05, 5.0), (s * 1.15, -0.08, 5.25)], 0.25, bone)
+        # 기둥 앞 해골 무더기
+        for k in range(3):
+            x, y = s * (1.25 + k * 0.28), -0.85 - (k % 2) * 0.12
+            sk = blob((x, y, 0.47), 0.14, scale=(0.92, 1, 0.95), sub=2, rough=0.02, seed=330 + k)
+            give(sk, bone)
+            for ex in (-0.05, 0.05):
+                give(blob((x + ex, y - 0.115, 0.48), 0.035, sub=1, rough=0.0), black)
+    # 위 가로돌 + 이빨
+    top = cube((0, 0, 3.52), (3.5, 0.85, 0.5), bevel=0.06)
+    displace(top, 0.06, 0.3, seed=340)
+    give(top, dark)
+    for k in range(9):
+        x = -0.92 + k * 0.23
+        t = cyl((x, -0.25, 3.1 - (0.07 if k % 2 else 0)), 0.075, 0.42 if k % 2 else 0.3, rot=(math.pi, 0, 0), r2=0.004, verts=8)
+        give(t, bone)
+    # 가운데 뿔 달린 큰 해골
+    head = blob((0, -0.42, 3.82), 0.46, scale=(0.9, 0.85, 1.0), sub=3, rough=0.03, seed=350)
+    give(head, bone)
+    smooth(head)
+    jaw = blob((0, -0.62, 3.46), 0.26, scale=(0.95, 0.8, 0.75), sub=3, rough=0.02, seed=351)
+    give(jaw, bone)
+    smooth(jaw)
+    eye = emission('ageye', (1.0, 0.25, 0.04) if opened else (0.3, 0.03, 0.01), 9.0 if opened else 0.7)
+    for s in (-1, 1):
+        sock = blob((s * 0.17, -0.76, 3.82), 0.12, scale=(1, 0.6, 1), sub=2, rough=0.0)
+        give(sock, black)
+        give(blob((s * 0.17, -0.83, 3.81), 0.05, sub=2, rough=0.0), eye)
+        tusk([(s * 0.3, -0.4, 4.05), (s * 0.75, -0.45, 4.25), (s * 0.95, -0.5, 4.7), (s * 0.75, -0.55, 5.1)], 0.13, dark)
+    give(cube((0, -0.84, 3.64), (0.06, 0.05, 0.11)), black)
+    for k in range(5):
+        give(cube((-0.13 + k * 0.065, -0.83, 3.42), (0.045, 0.05, 0.11), bevel=0.01), bone)
+    # 문 안
+    back = cube((0, 0.12, 1.85), (2.1, 0.04, 3.0))
+    if opened:
+        give(back, swirl('agswirl', (1.0, 0.3, 0.05), (0.5, 0.02, 0.01), 1.7))
+        back.scale = (1, 1, 1)
+        me = back.data
+        for v in me.vertices:  # 무늬가 찌그러지지 않게 크기를 꼭짓점에 직접
+            v.co.x *= 2.1
+            v.co.y *= 0.04
+            v.co.z *= 3.0
+        for s in (-1, 1):
+            bpy.ops.object.light_add(type='POINT', location=(s * 0.4, -0.9, 1.5))
+            l = bpy.context.object
+            l.data.color = (1.0, 0.2, 0.06)
+            l.data.energy = 90
+            l.data.shadow_soft_size = 0.5
+        bpy.ops.object.light_add(type='POINT', location=(0, -1.6, 3.0))
+        l = bpy.context.object
+        l.data.color = (1.0, 0.28, 0.1)
+        l.data.energy = 35
+    else:
+        give(back, black)
+        for k in range(6):
+            give(cyl((-0.85 + k * 0.34, -0.1, 1.85), 0.055, 3.0, verts=8), iron)
+        for z in (1.0, 2.5):
+            give(cube((0, -0.12, z), (2.1, 0.07, 0.12), bevel=0.01), iron)
+        # 엇갈린 쇠사슬 + 자물쇠
+        for s in (-1, 1):
+            for k in range(15):
+                u = k / 14
+                x = s * (-0.98 + 1.96 * u)
+                z = 0.75 + 2.2 * u - 0.12 * math.sin(u * math.pi)
+                bpy.ops.mesh.primitive_torus_add(major_radius=0.095, minor_radius=0.028, major_segments=12, minor_segments=6, location=(x, -0.27, z), rotation=(math.pi / 2 if k % 2 else 0.4, s * -0.85, 0))
+                give(bpy.context.object, iron)
+        give(cube((0, -0.36, 1.78), (0.36, 0.14, 0.4), bevel=0.03), M('aglock', (0.24, 0.17, 0.09), noise_mix=0.4, rough=0.5, bump=0.3))
+        give(cube((0, -0.44, 1.76), (0.05, 0.02, 0.15)), black)
+    root = bpy.data.objects.new('GateRoot', None)
+    bpy.context.collection.objects.link(root)
+    for o in set(bpy.context.scene.objects) - before:
+        if o is not root:
+            o.parent = root
+    root.rotation_euler = (0, 0, math.radians(45))
+    bpy.context.view_layer.update()
+
+
 def torch():
     pole = cyl((0, 0, 0.55), 0.04, 1.1, verts=8)
     give(pole, mat_wood())
@@ -549,6 +731,8 @@ JOBS['chest'] = (chest, 54, 44, 0.8)
 JOBS['anvil'] = (anvil, 60, 44, 0.8)
 JOBS['campfire'] = (campfire, 70, 60, 0.75)
 JOBS['gate_arch'] = (gate_arch, 120, 120, 0.92)
+JOBS['act_gate_open'] = (lambda: act_gate(True), 250, 300, 0.86)
+JOBS['act_gate_closed'] = (lambda: act_gate(False), 250, 300, 0.86)
 JOBS['torch'] = (torch, 20, 70, 0.95)
 JOBS['altar'] = (altar, 130, 100, 0.8)
 JOBS['waypoint'] = (waypoint, 110, 60, 0.5)

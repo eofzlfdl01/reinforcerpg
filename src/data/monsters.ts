@@ -215,8 +215,8 @@ export const MONSTER_SCALING = {
    * 몹 데이터의 방어 대신 이 값을 쓴다. 일반 몹 평균 약 5 → 준보스 1.4배, 보스 1.6배
    */
   bossDefBase: { subboss: 7, boss: 8 } as Record<string, number>,
-  /** 이 레벨까지는 방어를 줄여서 시작 (1레벨 = 1/8) */
-  defRampLevel: 8,
+  /** 이 레벨까지는 방어를 줄여서 시작 (1레벨 = 1/20). 유저: 2장에서 7레벨 유니크 무기 평타가 2~4 — 8레벨까지였을 때는 6~12레벨에 방어가 갑자기 6배로 뛰었음 */
+  defRampLevel: 20,
   exp: 0.35,
 };
 

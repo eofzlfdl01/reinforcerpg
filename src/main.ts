@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DISPLAY, SAVER_FPS } from './data/display';
+import { DISPLAY, FPS_CAP_SLACK_MS } from './data/display';
 import { onSettingsChange, Settings } from './game/settings';
 import { BootScene } from './scenes/BootScene';
 import { TitleScene } from './scenes/TitleScene';
@@ -43,21 +43,21 @@ const game = new Phaser.Game({
   input: { activePointers: 4 },
   render: { antialias: true, powerPreference: 'high-performance' },
   scene: [BootScene, TitleScene, WorldScene, UIScene],
-  fps: { limit: Settings.saver ? SAVER_FPS : 0 },
 });
 
-/** 배터리 절약 켜고 끄기: 그리는 횟수 제한을 바꾼 뒤 루프를 다시 시작 (유저: 폰 발열) */
+/** 화면 속도 고르기: 그리는 횟수 제한을 바꾼 뒤 루프를 다시 시작 (유저: 폰 발열) */
 function applyFpsLimit(): void {
   const l = game.loop as Phaser.Core.TimeStep & { _limitRate: number };
-  const lim = Settings.saver ? SAVER_FPS : 0;
+  const lim = Settings.fpsCap;
   if (l.fpsLimit === lim) return;
   l.fpsLimit = lim;
   l.hasFpsLimit = lim > 0;
-  l._limitRate = lim > 0 ? 1000 / lim : 0;
+  l._limitRate = lim > 0 ? 1000 / lim - FPS_CAP_SLACK_MS : 0;
   l.sleep();
   l.wake();
 }
 onSettingsChange(applyFpsLimit);
+game.events.once('ready', applyFpsLimit);
 
 let resizeTimer = 0;
 window.addEventListener('resize', () => {

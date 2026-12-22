@@ -4,7 +4,7 @@ import { AFFIX_TIERS } from '../data/affixes';
 import { CLASSES } from '../data/classes';
 import { ENHANCE_ARMOR_PEN } from '../data/enhance';
 import { GRADES, SLOT_NAMES, UNIQUE_QUALITY } from '../data/items';
-import { setById, setPiecesWorn, SET_TIERS, setTierFor } from '../data/sets';
+import { SET_MARK, setById, setPiecesWorn, SET_TIERS, setTierFor } from '../data/sets';
 import type { StatKey } from '../data/affixes';
 import { affixDef, hasClassSkillAffix } from '../core/items';
 import type { ClassId } from '../data/classes';
@@ -36,8 +36,19 @@ export function enhanceClass(item: Item): string {
 /** 아이콘만 있는 아이템 칸 */
 /** 가방 칸 ★ 표시 기준 직업 (메뉴·마을 창이 그릴 때 정함) */
 let cellCls: ClassId | null = null;
-export function setCellClass(cls: ClassId | null): void {
-  cellCls = cls;
+/** 세트 표시에 쓸 '지금 낀 개수' */
+let cellWorn: (Item | null)[] = [];
+export function setCellClass(c: Character): void {
+  cellCls = c.className;
+  cellWorn = Object.values(c.equipment);
+}
+
+/** 세트 표시: 세트마다 다른 글자·색 + 지금 낀 개수 */
+function setBadge(item: Item): string {
+  const m = item.setId ? SET_MARK[item.setId] : undefined;
+  if (!m) return '';
+  const n = setPiecesWorn(cellWorn, item.setId!);
+  return `<span class="setmark" style="--sc:${m.color}">${m.ch}${n ? `<b>${n}</b>` : ''}</span>`;
 }
 
 export function itemCell(item: Item | null, action: string, value: string, selected: boolean, emptyLabel = '', mark: 'up' | 'mixed' | null = null): string {
@@ -47,7 +58,7 @@ export function itemCell(item: Item | null, action: string, value: string, selec
   const g = GRADES[item.grade];
   return `<button class="cell ${selected ? 'sel' : ''} g-${item.grade}" data-a="${action}" data-v="${value}" style="border-color:${g.color}">
     <img class="icon ${enhanceClass(item)}" src="${itemIconUrl(item)}" alt="">
-    ${item.enhance ? `<span class="enh">+${item.enhance}</span>` : ''}${item.locked ? '<span class="lock">🔒</span>' : ''}${mark ? `<span class="mark ${mark}">${mark === 'up' ? '▲' : '↕'}</span>` : ''}${cellCls && hasClassSkillAffix(item, cellCls) ? '<span class="mine" title="내 직업 스킬 옵션">★</span>' : ''}</button>`;
+    ${item.enhance ? `<span class="enh">+${item.enhance}</span>` : ''}${item.locked ? '<span class="lock">🔒</span>' : ''}${mark ? `<span class="mark ${mark}">${mark === 'up' ? '▲' : '↕'}</span>` : ''}${cellCls && hasClassSkillAffix(item, cellCls) ? '<span class="mine" title="내 직업 스킬 옵션">★</span>' : ''}${setBadge(item)}</button>`;
 }
 
 /** 가방 일괄 처리 상태 (메뉴·상점이 각자 가진다) */

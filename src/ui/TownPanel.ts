@@ -7,14 +7,14 @@ import { sfx } from '../audio/sfx';
 import { ACT_COUNT, WAYPOINTS } from '../data/areas';
 import { DIFFICULTY } from '../data/difficulty';
 import { PRICES } from '../data/economy';
-import { ENHANCE_FX, ENHANCE_MAX, ENHANCE_TABLE } from '../data/enhance';
+import { ENHANCE_FX, ENHANCE_MAX, ENHANCE_TABLE, FIRST_ENHANCE_TO } from '../data/enhance';
 import { EQUIP_SLOT_KEYS, GRADES, type EquipSlotKey, JEWEL_SLOTS } from '../data/items';
 import { INVENTORY } from '../data/player';
 import { addToInventory, respecSkills, respecStats, slotKeyFor, wpKey } from '../core/character';
 import { buyPrice, gamble, gamblePrice, respecPrice, sellPrice, stonePrice, type GambleKind } from '../core/economy';
 import { GAMBLE } from '../data/economy';
 import { upgradeMark } from '../core/compare';
-import { canDestroy, enhanceCost, tryEnhance, type EnhanceOutcome } from '../core/enhance';
+import { applyFirstEnhance, canDestroy, enhanceCost, firstEnhanceReady, tryEnhance, type EnhanceOutcome } from '../core/enhance';
 import type { Item } from '../core/items';
 import { mathRng } from '../core/rng';
 import { claimQuest, questState, questText } from '../core/quests';
@@ -111,7 +111,7 @@ export class TownPanel {
   }
 
   render(): void {
-    setCellClass(this.c.className);
+    setCellClass(this.c);
     if (!this.openFlag) return;
     this.w.refreshStats();
     let body = '';
@@ -301,6 +301,22 @@ export class TownPanel {
       <div class="tt-name" style="color:${g.color};text-align:center">${esc(item.name)}</div>`;
     if (JEWEL_SLOTS.includes(item.slot)) return `${head}<div class="hint">장신구(반지·목걸이·허리띠)는 강화할 수 없어요.</div>${result}`;
     if (item.enhance >= ENHANCE_MAX) return `${head}<div class="hint">최대 강화(+9)에 도달했어요.</div>${result}`;
+    // 첫 강화 선물: 공짜·무조건 성공·바로 +4
+    if (firstEnhanceReady(c, item)) {
+      return `<div class="anvil">
+      <div class="av-top">
+        <div class="forge" id="forge"><img class="bigicon ${enhanceClass(item)}" src="${itemIconUrl(item)}"><div class="bigenh">+0</div></div>
+        <div class="av-info">
+          <div class="tt-name" style="color:${g.color}">${esc(item.name)}</div>
+          <div class="av-step">+0 → <b>+${FIRST_ENHANCE_TO}</b></div>
+          <div class="av-gain">${this.enhanceGain(item, FIRST_ENHANCE_TO)}</div>
+        </div>
+      </div>
+      <div class="av-gift">첫 강화 선물! <b>공짜로, 실패 없이, 바로 +${FIRST_ENHANCE_TO}</b></div>
+      ${result}
+      <button class="main big av-go" data-a="enhance">첫 강화하기 (+${FIRST_ENHANCE_TO})</button>
+    </div>`;
+    }
     const step = ENHANCE_TABLE[item.enhance];
     const cost = enhanceCost(item)!;
     const risk = canDestroy(item);
@@ -332,20 +348,20 @@ export class TownPanel {
   }
 
   /** 강화하면 바뀌는 수치: 지금 → 성공하면 (유저: 성공 시 공격력·방어력이 얼마나 오르는지 보이게) */
-  private enhanceGain(item: Item): string {
+  private enhanceGain(item: Item, to = item.enhance + 1): string {
     const e = item.enhance;
     const rows: string[] = [];
     const row = (label: string, now: string, next: string, diff: string) =>
       `<div class="kv"><span>${label}</span><span>${now} → <b class="up">${next}</b> <span class="up small">(${diff})</span></span></div>`;
     if (item.damage) {
       const m0 = enhanceMul(e);
-      const m1 = enhanceMul(e + 1);
+      const m1 = enhanceMul(to);
       const lo0 = Math.round(item.damage.min * m0), hi0 = Math.round(item.damage.max * m0);
       const lo1 = Math.round(item.damage.min * m1), hi1 = Math.round(item.damage.max * m1);
       const label = item.implicit?.stat === 'magFlat' ? '마법 공격력' : '피해';
       rows.push(row(label, `${lo0}~${hi0}`, `${lo1}~${hi1}`, `+${Math.round((lo1 + hi1) / 2 - (lo0 + hi0) / 2)}`));
       const pen0 = ENHANCE_ARMOR_PEN[Math.min(ENHANCE_ARMOR_PEN.length - 1, e)] ?? 0;
-      const pen1 = ENHANCE_ARMOR_PEN[Math.min(ENHANCE_ARMOR_PEN.length - 1, e + 1)] ?? 0;
+      const pen1 = ENHANCE_ARMOR_PEN[Math.min(ENHANCE_ARMOR_PEN.length - 1, to)] ?? 0;
       if (pen1 > pen0) rows.push(row('몹 방어 무시', `${pen0}%`, `${pen1}%`, `+${pen1 - pen0}%`));
     }
     if (item.defense) {
@@ -426,6 +442,19 @@ export class TownPanel {
     const item = this.itemAt(this.work);
     if (!item || this.busy) return;
     const c = this.c;
+    if (applyFirstEnhance(c, item)) {
+      this.busy = true;
+      this.setButtonsDisabled();
+      await Game.persist();
+      await this.animateForge(ENHANCE_FX.hammerHits);
+      sfx.enhanceSuccess();
+      this.root.querySelector('#forge')?.classList.add('success');
+      this.lastResult = `<div class="result up">강화 성공! +0 → +${item.enhance}</div>`;
+      await wait(900);
+      this.busy = false;
+      this.render();
+      return;
+    }
     const cost = enhanceCost(item);
     if (!cost || c.stones < cost.stones || c.gold < cost.gold) return;
     const protect = this.useProtect && canDestroy(item) && c.protectScrolls > 0;

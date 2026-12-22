@@ -16,6 +16,10 @@ export interface ActProgress {
   subbossKills: string[];
   bossKilled: boolean;
   bossKills: number;
+  /** 이 장에서 보낸 시간 (초, 그 장 마을 포함). 보스를 처음 잡으면 멈춤 = 클리어 시간 */
+  playSec?: number;
+  /** 시간 기록 기능이 생기기 전부터 하던 장 (처음부터 잰 게 아님) */
+  playPartial?: boolean;
 }
 
 export interface Character {
@@ -58,6 +62,8 @@ export interface Character {
   riftKeys?: Partial<Record<Difficulty, import('./riftKey').RiftCond[]>>;
   /** 첫 걸음 안내: 보상까지 받은 안내 id (data/guide.ts) */
   guide?: string[];
+  /** 첫 강화 선물(+4)을 받았는지 — core/enhance.ts */
+  firstEnhance?: boolean;
   /** 모아 둔 균열 열쇠 수 (난이도마다) */
   riftKeyCount?: Partial<Record<Difficulty, number>>;
   /** 장별 의뢰 상태 (키: "normal:1", 없으면 받은 상태) — core/quests.ts */
@@ -115,6 +121,31 @@ export function createCharacter(name = '방랑자', id = `c${Date.now().toString
 
 export function actProgress(c: Character, act: number, difficulty: Difficulty = c.difficulty): ActProgress {
   return (c.progress[`${difficulty}:${act}`] ??= { subbossKills: [], bossKilled: false, bossKills: 0 });
+}
+
+/** 장별 시간 재기 (유저: 1장이 몇 분 걸렸는지 기록). 보스를 처음 잡으면 멈춘다. 메뉴·대장간에 있는 시간도 포함 */
+export function tickActTime(c: Character, act: number, sec: number): void {
+  const p = actProgress(c, act);
+  if (p.bossKilled) return;
+  if (p.playSec === undefined) {
+    p.playSec = 0;
+    // 이 기능이 생기기 전부터 하던 장이면 표시해 둠
+    if (p.subbossKills.length || [`wp_act${act}Field`, `wp_act${act}Field_2`, `wp_act${act}Field_3`].some((id) => c.waypoints.includes(wpKey(c, id))) || (act === 1 && c.difficulty === 'normal' && c.kills > 0)) p.playPartial = true;
+  }
+  p.playSec += sec;
+}
+
+export function fmtPlayTime(sec: number): string {
+  const m = Math.floor(sec / 60);
+  if (m < 1) return `${Math.floor(sec)}초`;
+  return m < 60 ? `${m}분` : `${Math.floor(m / 60)}시간 ${m % 60}분`;
+}
+
+/** 장별 시간 글: '58분' · '12분째' · '기록 없음' */
+export function actTimeText(p: ActProgress | undefined): string {
+  if (!p || (p.playSec === undefined && !p.bossKilled)) return '-';
+  if (p.playSec === undefined) return '기록 없음';
+  return `${fmtPlayTime(p.playSec)}${p.bossKilled ? '' : '째'}${p.playPartial ? ' (중간부터 잼)' : ''}`;
 }
 
 /** 웨이포인트는 난이도마다 따로 활성화 */

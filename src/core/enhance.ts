@@ -1,9 +1,10 @@
 // 강화 판정 (설계서 10장). 순수 로직. (재련은 유저 결정으로 없앰)
 // [ONLINE] 강화 확률 판정과 결과 저장은 반드시 서버에서 한다 (결과 되돌리기·조작 방지).
 
-import { ARMOR_ENHANCE_MULTIPLIER, ARMOR_SHINE, ENHANCE_BONUS, ENHANCE_COST, ENHANCE_GLOW, ENHANCE_GLOW_MAX_COLOR, ENHANCE_MAX, ENHANCE_MULTIPLIER, ENHANCE_TABLE, ENHANCE_GRADE_GOLD } from '../data/enhance';
+import { ARMOR_ENHANCE_MULTIPLIER, ARMOR_SHINE, ENHANCE_BONUS, ENHANCE_COST, ENHANCE_GLOW, ENHANCE_GLOW_MAX_COLOR, ENHANCE_MAX, ENHANCE_MULTIPLIER, ENHANCE_TABLE, ENHANCE_GRADE_GOLD, FIRST_ENHANCE_TO } from '../data/enhance';
 import type { StatKey } from '../data/affixes';
 import type { Item } from './items';
+import type { Character } from './character';
 import { chance, type Rng } from './rng';
 
 /** 무기·보조 강화 빛 (외곽선 색·세기). +4 미만이면 null. 필드 캐릭터와 같은 표 */
@@ -50,6 +51,21 @@ export function enhanceCost(item: Item): EnhanceCost | null {
   const gradeMul = G.grades.includes(item.grade) ? G.base + G.perStep * next : 1;
   const gold = Math.round(ENHANCE_COST.goldBase * Math.pow(next, ENHANCE_COST.goldExp) * (1 + item.itemLevel * ENHANCE_COST.goldPerItemLevel) * gradeMul);
   return { stones: step.stones, gold };
+}
+
+/** 첫 강화 선물을 받을 수 있는지: 아직 강화를 한 번도 안 해 본 캐릭터의 +0 무기 */
+export function firstEnhanceReady(c: Character, item: Item): boolean {
+  if (c.firstEnhance || (c.guide ?? []).includes('enhance')) return false;
+  if (item.slot !== 'weapon' || item.enhance > 0) return false;
+  return ![...Object.values(c.equipment), ...c.inventory].some((it) => (it?.enhance ?? 0) > 0);
+}
+
+/** 첫 강화 선물: 바로 +4 */
+export function applyFirstEnhance(c: Character, item: Item): boolean {
+  if (!firstEnhanceReady(c, item)) return false;
+  item.enhance = FIRST_ENHANCE_TO;
+  c.firstEnhance = true;
+  return true;
 }
 
 export type EnhanceOutcome = 'success' | 'fail' | 'drop' | 'destroy' | 'protected';
