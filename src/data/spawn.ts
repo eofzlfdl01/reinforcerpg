@@ -36,4 +36,8 @@ export const RIFT = {
   bossDelay: 1.6,
   /** 균열 클리어 보상 골드 (유저 결정: 골드가 너무 적음) */
   clearGold: { normal: 8000, hard: 20000 } as Record<string, number>,
+  /** 군주가 꼭 주는 유니크 수 (유저 결정: 어려움 2 → 1) */
+  lordUniques: { normal: 2, hard: 1 } as Record<string, number>,
+  /** 군주가 꼭 주는 보호 주문서 수 (유저 결정: 3 → 1, 드물어야 함) */
+  lordProtects: 1,
 };

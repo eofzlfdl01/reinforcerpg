@@ -8,9 +8,10 @@ import { AFFIXES } from '../data/affixes';
 import { SKILLS, isToggleSkill } from '../data/skills';
 import { createCharacter, respecSkills, type Character } from './character';
 import type { Item } from './items';
-import { CLASS_GEAR, ITEM_BASES, LEGACY_TO, baseKind } from '../data/items';
+import { CLASS_GEAR, ITEM_BASES, LEGACY_TO, MACE_DAMAGE_MUL, baseKind } from '../data/items';
 
-export const SAVE_VERSION = 1;
+/** 2 = 둔기 피해 1.35배 (예전 저장의 둔기는 불러올 때 한 번만 올려 줌) */
+export const SAVE_VERSION = 2;
 export const CHARACTER_SLOTS = 3;
 
 export interface SaveData {
@@ -43,12 +44,23 @@ export function normalizeSave(raw: unknown): SaveData {
   const base = createEmptySave();
   if (!raw || typeof raw !== 'object') return base;
   const r = raw as Partial<SaveData>;
+  if ((r.version ?? 1) < 2) boostOldMaces(r);
   const chars = Array.isArray(r.characters) ? r.characters : [];
   base.characters = base.characters.map((_, i) => (chars[i] ? normalizeCharacter(chars[i] as Character) : null));
   if (Array.isArray(r.stash)) base.stash = base.stash.map((_, i) => cleanItem(r.stash![i] ?? null));
   base.stashGold = typeof r.stashGold === 'number' && r.stashGold > 0 ? Math.floor(r.stashGold) : 0;
   base.lastSlot = typeof r.lastSlot === 'number' ? r.lastSlot : 0;
   return base;
+}
+
+/** 저장된 둔기는 피해 숫자를 아이템이 갖고 있어서 새 배율을 직접 곱한다 (한 번만: 저장 버전 2부터는 안 함) */
+function boostOldMaces(r: Partial<SaveData>): void {
+  const items: (Item | null | undefined)[] = [...(Array.isArray(r.stash) ? r.stash : [])];
+  for (const c of Array.isArray(r.characters) ? r.characters : []) if (c) items.push(...(c.inventory ?? []), ...Object.values(c.equipment ?? {}));
+  for (const it of items) {
+    if (!it?.damage || !it.baseId || baseKind(it.baseId) !== 'mace') continue;
+    it.damage = { min: Math.round(it.damage.min * MACE_DAMAGE_MUL), max: Math.round(it.damage.max * MACE_DAMAGE_MUL) };
+  }
 }
 
 /** 없어진 옵션(예: 잠깐 있었던 '아이템 드랍 확률')은 지운다 */

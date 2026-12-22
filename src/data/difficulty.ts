@@ -7,18 +7,23 @@ export const DIFFICULTY: Record<Difficulty, {
   /** 몹 체력·피해 배율 */
   hpMul: number;
   damageMul: number;
+  /** 준보스·보스·균열의 군주에게 더 곱하는 체력·피해 (유저 결정: 어려움 보스가 몇 초 만에 죽음 → 오래 싸우되 한 방은 덜 아프게) */
+  bossHpMul: number;
+  bossDamageMul: number;
   /** 원소 저항 패널티 (%) */
   resistPenalty: number;
   /** 레어·유니크 드랍 비중 배율 */
   rareMul: number;
   uniqueMul: number;
+  /** 균열 안에서 유니크 비중에 더 곱하는 배율 (유저 결정: 유니크가 너무 쏟아짐, 세트·레어는 그대로) */
+  riftUniqueMul: number;
   /** 균열의 몹 레벨 = 이 난이도의 최고 레벨 */
   riftLevel: number;
   /** 몹 골드 배율 (유저 결정: 어려움 골드가 너무 적어서 고강을 몇 번 못 함) */
   goldMul: number;
 }> = {
-  normal: { name: '일반', hpMul: 1, damageMul: 1, resistPenalty: 0, rareMul: 1, uniqueMul: 1, riftLevel: 30, goldMul: 1 },
-  hard: { name: '어려움', hpMul: 2.0, damageMul: 2.2, resistPenalty: 30, rareMul: 1.6, uniqueMul: 2.2, riftLevel: 50, goldMul: 1.5 },
+  normal: { name: '일반', hpMul: 1, damageMul: 1, bossHpMul: 1, bossDamageMul: 1, resistPenalty: 0, rareMul: 1, uniqueMul: 1, riftUniqueMul: 1, riftLevel: 30, goldMul: 1 },
+  hard: { name: '어려움', hpMul: 3.0, damageMul: 2.2, bossHpMul: 4, bossDamageMul: 0.45, resistPenalty: 30, rareMul: 1.6, uniqueMul: 2.2, riftUniqueMul: 0.5, riftLevel: 50, goldMul: 1.5 },
 };
 
 /**
@@ -42,11 +47,12 @@ export const ACT_LEVELS: Record<Difficulty, { min: number; max: number }[]> = {
     { min: 19, max: 24 },
     { min: 25, max: 28 },
   ],
+  // 유저 결정: 어려움 1장부터 더 어렵게 (30~33 → 35~37). 일반을 깨고 균열을 한두 번 돈 레벨에 맞춤
   hard: [
-    { min: 30, max: 33 },
-    { min: 34, max: 37 },
-    { min: 38, max: 41 },
-    { min: 42, max: 45 },
-    { min: 46, max: 48 },
+    { min: 35, max: 37 },
+    { min: 38, max: 40 },
+    { min: 41, max: 43 },
+    { min: 44, max: 46 },
+    { min: 47, max: 49 },
   ],
 };

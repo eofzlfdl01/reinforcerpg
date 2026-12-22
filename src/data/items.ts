@@ -108,9 +108,12 @@ export interface ItemBase {
   legacy?: boolean;
 }
 
-const w = (id: string, name: string, levelReq: number, min: number, max: number, strReq: number): ItemBase => ({
-  id, name, slot: 'weapon', levelReq, strReq, damage: { min, max },
-});
+/** 둔기 기본 피해 배율 (유저 결정: 성기사가 한손 무기라 화력이 너무 낮음) */
+export const MACE_DAMAGE_MUL = 1.35;
+const w = (id: string, name: string, levelReq: number, min: number, max: number, strReq: number): ItemBase => {
+  const k = id.startsWith('mace') ? MACE_DAMAGE_MUL : 1;
+  return { id, name, slot: 'weapon', levelReq, strReq, damage: { min: Math.round(min * k), max: Math.round(max * k) } };
+};
 const w2 = (id: string, name: string, levelReq: number, min: number, max: number, strReq: number): ItemBase => ({
   id, name, slot: 'weapon', levelReq, strReq, damage: { min, max }, twoHanded: true,
 });

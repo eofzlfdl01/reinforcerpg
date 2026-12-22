@@ -352,7 +352,7 @@ AREAS.rift = {
   boss: null,
   subbossRespawn: { min: 1e9, max: 1e9 },
   essence: null,
-  rift: { itemRateMul: 2, stoneRateMul: 1.2, protectChance: 0.003 }, // 유저: 강화석이 거의 무한 → 2 → 1.2배
+  rift: { itemRateMul: 2, stoneRateMul: 1.2, protectChance: 0.0006 }, // 유저: 강화석이 거의 무한 → 2 → 1.2배 / 보호 주문서는 드물게 (균열당 약 8장 → 2장)
 };
 
 export const ACT_COUNT = ACTS.length;

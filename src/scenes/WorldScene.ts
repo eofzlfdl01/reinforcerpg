@@ -915,11 +915,11 @@ export class WorldScene extends Phaser.Scene {
     return ACT_LEVELS[d][Math.min(ACT_COUNT, this.area.act) - 1];
   }
 
-  /** 난이도 배율 */
-  private diffMods(): SpawnMods {
+  /** 난이도 배율 (boss = 준보스·보스·균열의 군주) */
+  private diffMods(boss = false): SpawnMods {
     const d = DIFFICULTY[this.character.difficulty];
     const a = ACT_MUL[Math.min(ACT_COUNT, this.area.act) - 1] ?? 1;
-    return { hpMul: d.hpMul * a, damageMul: d.damageMul * a };
+    return { hpMul: d.hpMul * a * (boss ? d.bossHpMul : 1), damageMul: d.damageMul * a * (boss ? d.bossDamageMul : 1) };
   }
 
   /** 몇 번째 구역인가 (0부터): 입구에서 대각선으로 얼마나 올라왔는지를 준보스 길목과 비교 */
@@ -979,7 +979,7 @@ export class WorldScene extends Phaser.Scene {
   /** hpPct = 남은 체력 비율 (포탈로 돌아왔을 때, 유저 결정: 떠날 때 자리·체력 그대로) */
   private spawnSubboss(slot: SubbossSlot, hpPct = 1): void {
     const m = this.getMonster();
-    m.spawn(MONSTERS[slot.id], slot.pos.x, slot.pos.y, -1, slot.level, this.diffMods());
+    m.spawn(MONSTERS[slot.id], slot.pos.x, slot.pos.y, -1, slot.level, this.diffMods(true));
     m.tag = slot.id;
     m.hp = Math.max(1, m.maxHp * hpPct);
     slot.monster = m;
@@ -999,7 +999,7 @@ export class WorldScene extends Phaser.Scene {
   /** 장 보스 (제단). 포탈로 돌아오면 남은 체력으로 */
   private spawnBoss(id: MonsterId, pos: Vec2, hpPct = 1): void {
     const m = this.getMonster();
-    m.spawn(MONSTERS[id], pos.x, pos.y, -1, this.levelRange().max + 2, this.diffMods());
+    m.spawn(MONSTERS[id], pos.x, pos.y, -1, this.levelRange().max + 2, this.diffMods(true));
     m.tag = id;
     m.hp = Math.max(1, m.maxHp * hpPct);
     m.alert();
@@ -1246,7 +1246,7 @@ export class WorldScene extends Phaser.Scene {
         break;
       case 'judgmentHammer':
         this.effects.shockwave(sx, sy, 2, 0xffe080, 0.4);
-        this.attacks.spawnHammers(p.x, p.y, Math.round(v.p.count), v.p.duration, v.p.radius, { magMin: v.p.magMin, magMax: v.p.magMax, element: 'light', knock: 'basic', bossMul: v.p.bossMul });
+        this.attacks.spawnHammers(p.x, p.y, Math.round(v.p.count), v.p.duration, v.p.radius, { magMin: v.p.magMin, magMax: v.p.magMax, element: 'light', knock: 'basic', bossMul: v.p.bossMul, skill: 'judgmentHammer' });
         break;
       case 'holyShield':
       case 'boneArmor':
@@ -1530,7 +1530,7 @@ export class WorldScene extends Phaser.Scene {
     const P = v.p;
     const p = this.player;
     if (id === 'divineWrath') {
-      const spec: HitSpec = { magMin: P.magMin, magMax: P.magMax, element: 'light', knock: 'heavy', bossMul: P.bossMul };
+      const spec: HitSpec = { magMin: P.magMin, magMax: P.magMax, element: 'light', knock: 'heavy', bossMul: P.bossMul, skill: 'divineWrath' };
       for (let k = 0; k < Math.round(P.count); k++) {
         this.scheduled.push({
           t: k * P.interval,
@@ -2007,7 +2007,7 @@ export class WorldScene extends Phaser.Scene {
         goldFindPct: this.stats.goldFindPct,
         goldMul: DIFFICULTY[c.difficulty].goldMul,
         rareMul: DIFFICULTY[c.difficulty].rareMul,
-        uniqueMul: DIFFICULTY[c.difficulty].uniqueMul,
+        uniqueMul: DIFFICULTY[c.difficulty].uniqueMul * (this.area.kind === 'field' && this.area.rift ? DIFFICULTY[c.difficulty].riftUniqueMul : 1),
         itemRateMul: (this.area.kind === 'field' && this.area.rift ? this.area.rift.itemRateMul : 1) * (m.elite ? (m.elite.leader ? ELITE.leader.itemRateMul : ELITE.minion.itemRateMul) : 1),
         stoneRateMul: this.area.kind === 'field' && this.area.rift ? this.area.rift.stoneRateMul : 1,
         protectChance: this.area.kind === 'field' && this.area.rift ? this.area.rift.protectChance : 0,
@@ -2019,9 +2019,9 @@ export class WorldScene extends Phaser.Scene {
     // 균열의 군주: 최고 보상
     if (m.data.id === 'riftLord') {
       this.riftBossDone = true;
-      for (let i = 0; i < 2; i++) drops.push({ kind: 'item', item: generateItem(m.level, 'unique', this.rng) });
+      for (let i = 0; i < RIFT.lordUniques[c.difficulty]; i++) drops.push({ kind: 'item', item: generateItem(m.level, 'unique', this.rng) });
       drops.push({ kind: 'item', item: generateItem(m.level, 'set', this.rng) });
-      for (let i = 0; i < 3; i++) drops.push({ kind: 'protect', count: 1 });
+      for (let i = 0; i < RIFT.lordProtects; i++) drops.push({ kind: 'protect', count: 1 });
       for (let i = 0; i < 10; i++) drops.push({ kind: 'stone', count: 1 });
       // 균열 클리어 골드 (유저 결정) // [ONLINE] 보상 지급은 서버가 확정
       drops.push({ kind: 'gold', amount: RIFT.clearGold[c.difficulty] });

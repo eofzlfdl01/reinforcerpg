@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import { normalizeSave, SAVE_VERSION } from '../src/core/save';
+import { createCharacter } from '../src/core/character';
+import { makeBaseItem } from '../src/core/items';
+import { SeededRng } from '../src/core/rng';
+import { deriveStats, spellPower } from '../src/core/stats';
+import { ACT_LEVELS, DIFFICULTY } from '../src/data/difficulty';
+import { skillValues } from '../src/core/skillcalc';
+import { SKILLS } from '../src/data/skills';
+
+describe('어려움·균열 밸런스 (2026-12-22)', () => {
+  it('어려움 레벨은 35부터 끊기지 않고 이어지고, 보스가 최고 레벨을 넘지 않게', () => {
+    const h = ACT_LEVELS.hard;
+    expect(h[0].min).toBe(35);
+    for (let i = 1; i < h.length; i++) expect(h[i].min).toBe(h[i - 1].max + 1);
+    expect(DIFFICULTY.normal.bossHpMul).toBe(1);
+    expect(DIFFICULTY.hard.hpMul * DIFFICULTY.hard.bossHpMul).toBe(12);
+  });
+
+  it('예전 저장의 둔기는 한 번만 강해지고, 다른 무기는 그대로', () => {
+    const rng = new SeededRng(3);
+    const c = createCharacter('p', 'p', 'paladin');
+    const mace = { ...makeBaseItem('mace3', rng), damage: { min: 20, max: 40 } };
+    const axe = { ...makeBaseItem('greataxe3', rng), damage: { min: 20, max: 40 } };
+    c.equipment.weapon = mace;
+    c.inventory[0] = axe;
+    const stash = [{ ...mace }];
+    const v2 = normalizeSave(JSON.parse(JSON.stringify({ version: 1, characters: [c, null, null], stash, stashGold: 0, lastSlot: 0 })));
+    expect(v2.version).toBe(SAVE_VERSION);
+    expect(v2.characters[0]!.equipment.weapon!.damage).toEqual({ min: 27, max: 54 });
+    expect(v2.stash[0]!.damage).toEqual({ min: 27, max: 54 });
+    expect(v2.characters[0]!.inventory[0]!.damage).toEqual({ min: 20, max: 40 });
+    const again = normalizeSave(JSON.parse(JSON.stringify(v2)));
+    expect(again.characters[0]!.equipment.weapon!.damage).toEqual({ min: 27, max: 54 });
+  });
+
+  it('성기사는 활력 체력이 더 많고, 심판의 망치·천벌은 힘으로도 세진다', () => {
+    const hpGain = (cls: 'paladin' | 'berserker') => {
+      const c = createCharacter('x', 'x', cls);
+      const a = deriveStats(c).maxHp;
+      c.stats.vit += 100;
+      return deriveStats(c).maxHp - a;
+    };
+    expect(hpGain('paladin') / hpGain('berserker')).toBeCloseTo(1.35, 1);
+    const p = createCharacter('p', 'p', 'paladin');
+    p.stats.str += 100;
+    const s = deriveStats(p);
+    for (const id of ['judgmentHammer', 'divineWrath']) expect(spellPower(s, id).statPct).toBeGreaterThan(spellPower(s).statPct);
+  });
+
+  it('번개 폭풍이 보스 하나에게 주는 피해는 메테오의 3배를 넘지 않는다', () => {
+    const storm = skillValues('thunderStorm', 10, {}).p;
+    const meteor = skillValues('meteor', 10, {}).p;
+    const hits = Math.ceil(Math.round(storm.count) * 0.4);
+    expect((storm.magMax * hits) / meteor.magMax).toBeLessThan(3);
+    expect(SKILLS.thunderStorm.params.count!.base).toBe(20);
+  });
+});

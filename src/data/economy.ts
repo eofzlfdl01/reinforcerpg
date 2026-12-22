@@ -5,7 +5,7 @@ export const PRICES = {
   mpPotion: 25,
   townScroll: 60,
   /** 강화석 구매 (잡화점): base + perLevel × 레벨. 골드 소비처 + 강화석 부족 해소 (유저 결정) */
-  stone: { base: 2000, perLevel: 360 },
+  stone: { base: 1000, perLevel: 180 }, // 유저: 50레벨 2만 → 1만 (골드 쓸 곳)
   /** (예전 고정가, 안 씀) 초기화 가격은 RESPEC 참고 */
   respec: 5000,
   /** 아이템을 팔 때 = 가치 × sellRate (골드가 넘쳐서 0.25 → 0.12, 유저 결정) */

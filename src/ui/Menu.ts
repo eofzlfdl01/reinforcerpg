@@ -19,6 +19,7 @@ import { Game } from '../game/state';
 import { bulkIndexes, sortInventory, takeItems } from '../core/inventory';
 import { applyLoadout, saveLoadout } from '../core/loadout';
 import { CLASSES } from '../data/classes';
+import { STAT_EFFECTS } from '../data/player';
 import { Settings, saveSettings } from '../game/settings';
 import { miscIconUrl, portraitHtml, skillIconUrl } from '../render/icons';
 import type { WorldScene } from '../scenes/WorldScene';
@@ -279,7 +280,7 @@ export class Menu {
     const rows = STAT_INFO.map((st) => {
       const bonus = derived[st.id] - c.stats[st.id];
       return `<div class="statrow">
-        <div><b>${st.name}</b> ${derived[st.id]}${bonus ? ` <span class="up">(+${bonus})</span>` : ''}<div class="dim small">${st.desc}</div></div>
+        <div><b>${st.name}</b> ${derived[st.id]}${bonus ? ` <span class="up">(+${bonus})</span>` : ''}<div class="dim small">${st.id === 'vit' ? `체력 +${+(STAT_EFFECTS.vitHp * CLASSES[c.className].vitHpMul).toFixed(1)}, 체력 회복 소폭` : st.desc}</div></div>
         <div>${c.statPoints > 0 ? `<button class="plus" data-a="stat" data-v="${st.id}">+1</button><button class="plus" data-a="stat5" data-v="${st.id}">+5</button>` : ''}</div>
       </div>`;
     }).join('');
