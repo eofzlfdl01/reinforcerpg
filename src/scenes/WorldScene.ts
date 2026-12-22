@@ -45,6 +45,7 @@ import { generateFieldMap, generateTownMap, type FieldMap } from '../core/mapgen
 import { mathRng, randInt, randRange, SeededRng } from '../core/rng';
 import { applySynergy, skillValues, synergyPct, type SkillValues } from '../core/skillcalc';
 import { Spawner, type PointSnapshot } from '../core/spawner';
+import { riftItemsToKeep, riftOnStart, type RiftRun } from '../core/riftRun';
 import { pickSpawnPoints, pickSpotInClock, reachableFrom, type Avoid, type Clock } from '../core/placement';
 import { deriveStats, skillLevelOf, spellPower, type Buffs, type DerivedStats } from '../core/stats';
 import { targetsInArc, targetsInRadius, type Targetable } from '../core/targeting';
@@ -160,6 +161,9 @@ export class WorldScene extends Phaser.Scene {
   private elapsed = 0;
   private spawnCheckT = 0;
   /** 균열: 남은 무리 수 (알림용), 군주를 불렀는지, 잡았는지 */
+  /** 이어할 균열 (없으면 null) */
+  private riftResume: RiftRun | null = null;
+  private riftSaveT = 0;
   private riftLeft = -1;
   private riftBossCalled = false;
   private riftBossDone = false;
@@ -200,6 +204,21 @@ export class WorldScene extends Phaser.Scene {
     if (!AREAS[this.areaId]) this.areaId = 'act1Town';
     this.area = AREAS[this.areaId];
     this.entry = data.entry ?? 'start';
+    // 하던 균열 이어하기 (앱이 꺼졌다 켜졌을 때만). 닫힌 균열이면 마을로
+    this.riftResume = null;
+    if (this.area.kind === 'field' && this.area.rift && this.entry === 'start') {
+      const how = riftOnStart(this.character.riftRun, this.character.difficulty, this.area.map.width);
+      if (how === 'resume') this.riftResume = this.character.riftRun!;
+      else if (how === 'closed') {
+        this.areaId = this.area.town;
+        this.area = AREAS[this.areaId];
+      }
+    }
+    // (안 지우면 같은 판에서 두 번째 균열부터 군주가 안 나왔음)
+    this.riftLeft = -1;
+    this.riftBossCalled = false;
+    this.riftBossDone = false;
+    this.riftSaveT = 0;
     // 장면을 다시 시작하면 필드 값이 남아 있으므로 초기화
     this.monsters = [];
     this.spawner = null;
@@ -290,6 +309,7 @@ export class WorldScene extends Phaser.Scene {
       // 포탈로 돌아온 경우: 떠날 때 상태 그대로
       const snap = this.entry === 'portal' && FIELD_SNAPSHOT && FIELD_SNAPSHOT.area === this.areaId && FIELD_SNAPSHOT.difficulty === c.difficulty ? FIELD_SNAPSHOT : null;
       if (!snap) FIELD_SNAPSHOT = null;
+      const run = this.riftResume;
       // 입장할 때마다 새 배치: 준보스는 3·6·9시 구역에 하나씩, 몹 무리 지점도 새로 (지형은 그대로)
       const lm = this.map.landmarks;
       const reach = reachableFrom(this.map, lm.gate);
@@ -320,6 +340,7 @@ export class WorldScene extends Phaser.Scene {
         sbPos.push(pos);
       });
       if (snap) this.map.monsterSpawnPoints = snap.points.map((p) => p.pos);
+      else if (run) this.map.monsterSpawnPoints = run.points.map((p) => p.pos);
       else if (!area.rift) {
         this.map.monsterSpawnPoints = pickSpawnPoints(this.map, area.spawn.pointCount, this.rng, reach, start, SPAWN.minDistanceFromPlayer, [
           { pos: lm.gate, dist: SPAWN.landmarkClearance },
@@ -335,19 +356,19 @@ export class WorldScene extends Phaser.Scene {
       const gate = this.map.landmarks.gate;
       this.maxSpawnDist = Math.max(1, ...this.map.monsterSpawnPoints.map((p) => Math.hypot(p.x - gate.x, p.y - gate.y)));
       this.spawnCheckT = 0; // 첫 프레임에 근처 무리 생성
-      if (snap) this.spawner.restore(snap.points);
+      if (snap ?? run) this.spawner.restore((snap ?? run)!.points);
       for (const [i, sb] of area.subbosses.entries()) {
         // 준보스: 자기 구역 몹 레벨 + 1
         const slot: SubbossSlot = { id: sb.id, pos: sbPos[i], level: snap?.subbosses[i]?.level ?? (area.rift ? this.levelRange().max : this.zoneLevel(sbPos[i])) + 1, monster: null, respawnAt: null };
         this.subbosses.push(slot);
-        if (snap?.subbosses[i]?.dead) {
+        if (snap?.subbosses[i]?.dead || run?.lordDead) {
           slot.respawnAt = Number.POSITIVE_INFINITY;
           if (area.rift) this.riftBossDone = true;
         } else if (area.rift) slot.respawnAt = Number.POSITIVE_INFINITY; // 균열의 군주는 몹을 다 잡으면 나타난다 (유저 결정)
         else this.spawnSubboss(slot, snap?.subbosses[i]?.hpPct);
       }
       // 바닥에 두고 간 아이템도 그대로 (유저: 보스 아이템을 못 줍고 마을로 가면 곤란)
-      if (snap) this.groundItems.restore(snap.items);
+      if (snap ?? run) this.groundItems.restore((snap ?? run)!.items);
       // 제단에서 깨운 장 보스도 떠날 때 자리·체력 그대로
       if (snap?.boss && area.boss) this.spawnBoss(area.boss.id, snap.boss.pos, snap.boss.hpPct);
       for (let i = 0; i < (Settings.quality === 'low' ? 0 : FOG.count); i++) {
@@ -376,8 +397,21 @@ export class WorldScene extends Phaser.Scene {
 
     // 진입 처리: 마을이면 웨이포인트 활성화 + 자동 저장
     c.lastArea = this.areaId;
+    const inRift = this.area.kind === 'field' && !!this.area.rift;
+    if (!inRift) c.riftRun = null;
+    Game.beforeSave = inRift ? () => this.captureRift() : null;
+    if (inRift) {
+      const onHide = () => {
+        if (document.hidden) void Game.persist();
+      };
+      document.addEventListener('visibilitychange', onHide);
+      this.events.once('shutdown', () => {
+        document.removeEventListener('visibilitychange', onHide);
+        Game.beforeSave = null;
+      });
+    }
     if (this.isTown) this.activateWaypoint(`wp_${this.areaId}`, false);
-    if (this.area.kind === 'field' && this.area.rift) this.toast('균열: 몹이 몰려온다!', '#d080ff');
+    if (this.area.kind === 'field' && this.area.rift) this.toast(this.riftResume ? '하던 균열을 이어서 한다' : '균열: 몹이 몰려온다!', '#d080ff');
     // 의뢰 안내: 필드에 들어오면 한 줄
     if (this.area.kind === 'field' && !this.area.rift && questState(c, this.area.act) === 'active') {
       const t = questTarget(this.area.act);
@@ -453,6 +487,8 @@ export class WorldScene extends Phaser.Scene {
       }
       return this.map.playerStart;
     }
+    const run = this.riftResume;
+    if (run && isWalkable(this.map, run.x, run.y)) return { x: run.x, y: run.y };
     const lm = this.map.landmarks;
     if (this.entry === 'portal' && c.fieldPortal && c.fieldPortal.area === this.areaId && isWalkable(this.map, c.fieldPortal.x, c.fieldPortal.y)) {
       return { x: c.fieldPortal.x, y: c.fieldPortal.y };
@@ -2021,7 +2057,7 @@ export class WorldScene extends Phaser.Scene {
       this.riftBossDone = true;
       for (let i = 0; i < RIFT.lordUniques[c.difficulty]; i++) drops.push({ kind: 'item', item: generateItem(m.level, 'unique', this.rng) });
       drops.push({ kind: 'item', item: generateItem(m.level, 'set', this.rng) });
-      for (let i = 0; i < RIFT.lordProtects; i++) drops.push({ kind: 'protect', count: 1 });
+      if (this.rng.next() < RIFT.lordProtectChance) drops.push({ kind: 'protect', count: 1 });
       for (let i = 0; i < 10; i++) drops.push({ kind: 'stone', count: 1 });
       // 균열 클리어 골드 (유저 결정) // [ONLINE] 보상 지급은 서버가 확정
       drops.push({ kind: 'gold', amount: RIFT.clearGold[c.difficulty] });
@@ -2218,6 +2254,8 @@ export class WorldScene extends Phaser.Scene {
     const c = this.character;
     const lost = Math.floor(c.gold * DEATH_PENALTY.goldPct / 100);
     c.gold -= lost;
+    // 균열에서 죽으면 균열이 닫힌다 (앱을 껐다 켜도 이어지지 않게 바로 저장)
+    if (this.areaId === 'rift') c.riftRun = null;
     void Game.persist();
     const rift = this.area.kind === 'field' && !!this.area.rift;
     this.toast(`쓰러졌습니다… 골드 ${lost}을(를) 잃었다${rift ? ' · 균열이 닫혔다' : ''}`, '#ff4040');
@@ -2784,9 +2822,9 @@ export class WorldScene extends Phaser.Scene {
 
   // ───────────── 지역 이동 ─────────────
 
-  /** 포탈로 잠깐 떠날 때 필드 상태 저장 */
-  private saveFieldSnapshot(): void {
-    if (this.area.kind !== 'field' || !this.spawner) return;
+  /** 무리 지점마다 상태 (전멸 / 남은 몹 / 아직 안 만남) */
+  private packSnapshot(): PointSnapshot[] {
+    if (!this.spawner) return [];
     const counts = new Array(this.spawner.pointCount).fill(0);
     const kind: (MonsterId | null)[] = new Array(this.spawner.pointCount).fill(null);
     for (const m of this.monsters) {
@@ -2794,6 +2832,28 @@ export class WorldScene extends Phaser.Scene {
       counts[m.pointIndex]++;
       kind[m.pointIndex] ??= m.data.id;
     }
+    return this.spawner.snapshot((i) => counts[i], (i) => kind[i]);
+  }
+
+  /** 하던 균열을 캐릭터에 담는다 (저장 직전마다, core/riftRun.ts) */
+  private captureRift(): void {
+    if (this.area.kind !== 'field' || !this.area.rift || !this.spawner || !this.player.alive || this.transitioning) return;
+    const lord = this.subbosses[0]?.monster;
+    this.character.riftRun = {
+      difficulty: this.character.difficulty,
+      size: this.area.map.width,
+      x: this.player.x,
+      y: this.player.y,
+      points: this.packSnapshot(),
+      lordDead: this.riftBossDone,
+      lordHp: lord?.alive ? lord.hp / lord.maxHp : this.riftResume?.lordHp ?? 1,
+      items: riftItemsToKeep(this.groundItems.snapshot()),
+    };
+  }
+
+  /** 포탈로 잠깐 떠날 때 필드 상태 저장 */
+  private saveFieldSnapshot(): void {
+    if (this.area.kind !== 'field' || !this.spawner) return;
     // 살아 있는 준보스·보스는 지금 자리·남은 체력까지 (벽 위로 뛰는 중이면 원래 자리)
     const at = (m: Monster, home: Vec2): Vec2 => (isWalkable(this.map, m.x, m.y) ? { x: m.x, y: m.y } : home);
     const rift = this.area.rift;
@@ -2801,7 +2861,7 @@ export class WorldScene extends Phaser.Scene {
     FIELD_SNAPSHOT = {
       area: this.areaId,
       difficulty: this.character.difficulty,
-      points: this.spawner.snapshot((i) => counts[i], (i) => kind[i]),
+      points: this.packSnapshot(),
       subbosses: this.subbosses.map((s) => ({
         pos: s.monster?.alive ? at(s.monster, s.pos) : s.pos,
         dead: rift ? this.riftBossDone : !s.monster?.alive,
@@ -2815,6 +2875,7 @@ export class WorldScene extends Phaser.Scene {
 
   goTo(area: AreaId, entry: Entry): void {
     if (this.transitioning) return;
+    if (this.areaId === 'rift') this.character.riftRun = null; // 나가면 균열이 닫힘
     const keep: Partial<Record<MinionKind, number>> = {};
     if (entry !== 'death' && this.minions) for (const k of Object.keys(MINIONS) as MinionKind[]) keep[k] = this.minions.count(k);
     this.registry.set('minionCounts', keep);
@@ -3128,7 +3189,14 @@ export class WorldScene extends Phaser.Scene {
         this.spawnPack(req.pointIndex, req.monsterId, req.positions);
         if (req.escort) this.spawnPack(req.pointIndex, req.escort.monsterId, req.escort.positions);
       }
-      if (this.area.kind === 'field' && this.area.rift) this.updateRift();
+      if (this.area.kind === 'field' && this.area.rift) {
+        this.updateRift();
+        // 하던 균열을 가끔 저장 (앱이 갑자기 꺼져도 이어지게)
+        if (this.elapsed - this.riftSaveT > RIFT.saveEvery) {
+          this.riftSaveT = this.elapsed;
+          void Game.persist();
+        }
+      }
       // 준보스 리젠 (필드는 없음: subbossRespawn이 사실상 무한)
       for (const s of this.subbosses) {
         if (s.monster || s.respawnAt === null || this.elapsed < s.respawnAt) continue;
@@ -3196,7 +3264,7 @@ export class WorldScene extends Phaser.Scene {
         this.riftBossCalled = false;
         return;
       }
-      this.spawnSubboss(slot);
+      this.spawnSubboss(slot, this.riftResume?.lordHp ?? 1);
       slot.monster?.alert();
     });
   }

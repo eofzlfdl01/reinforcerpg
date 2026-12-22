@@ -322,7 +322,7 @@ AREAS.rift = {
   id: 'rift', kind: 'field', act: 5, name: '균열', subtitle: '뒤틀린 차원', theme: 'rift',
   town: 'act5Town', next: null,
   map: {
-    ...fieldMap(7777, false, 94), // 유저: 균열 맵을 줄이고 몹 수는 그대로 (150 → 110 → 94, 몹 자리 110개가 다 들어가는 크기)
+    ...fieldMap(7777, false, 68), // 유저: 모바일인데 한 판이 너무 길다 → 94 → 68 (무리 110 → 55개, 빽빽함은 비슷하게)
     band: 0,
     chokes: [],
     landmarks: [
@@ -339,7 +339,7 @@ AREAS.rift = {
   spawn: {
     // 유저: "와.. 엄청 많다" 싶게 + 원거리·자폭은 적게 + 작은 몹은 없게 → 큰 근거리 무리가 몰려오고, 원거리는 무리에 몇 마리씩 섞임.
     // 전부 잡으면 균열의 군주 (data/spawn.ts RIFT)
-    pointCount: 110,
+    pointCount: 55, // 유저: 한 판 약 24분 → 12분 (무리 크기는 그대로)
     maxMonsters: 0,
     packWeights: { hellGhoul: 6, demon: 3, yeti: 2, bogGiant: 1, fleshMass: 1 },
     packMul: 4.0, // 유저: 균열 몹 더 많아도 좋음 (3.2 → 4)

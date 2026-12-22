@@ -15,6 +15,8 @@ class GameState {
   save: SaveData = createEmptySave();
   slot = 0;
   shop: { weapon: Item[]; armor: Item[]; refreshedAt: number; act: number } | null = null;
+  /** 저장하기 바로 전에 부르는 것 (하던 균열 상태 담기). 아이템을 주운 것과 바닥 상태가 언제나 같이 저장되게 */
+  beforeSave: (() => void) | null = null;
   private saving: Promise<void> = Promise.resolve();
   private dirty = false;
 
@@ -36,6 +38,7 @@ class GameState {
       if (!this.dirty) return;
       this.dirty = false;
       this.save.lastSlot = this.slot;
+      this.beforeSave?.();
       await this.store.save(this.save);
     });
     return this.saving;

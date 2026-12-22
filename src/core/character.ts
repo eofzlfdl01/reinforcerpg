@@ -66,6 +66,8 @@ export interface Character {
   firstEnhance?: boolean;
   /** 모아 둔 균열 열쇠 수 (난이도마다) */
   riftKeyCount?: Partial<Record<Difficulty, number>>;
+  /** 하던 균열 (앱을 껐다 켜면 이어서) — core/riftRun.ts */
+  riftRun?: import('./riftRun').RiftRun | null;
   /** 장별 의뢰 상태 (키: "normal:1", 없으면 받은 상태) — core/quests.ts */
   quests?: Record<string, 'ready' | 'done'>;
   difficulty: Difficulty;

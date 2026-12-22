@@ -415,6 +415,7 @@ export class TitleScene extends Phaser.Scene {
           c.difficulty = d;
           c.lastArea = 'act1Town';
           c.fieldPortal = null;
+          c.riftRun = null;
           void Game.persist();
         }
         break;

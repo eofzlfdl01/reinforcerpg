@@ -34,10 +34,13 @@ export const RIFT = {
   bossDist: 5,
   /** 화면이 번쩍이고 나서 군주가 나올 때까지 (초) */
   bossDelay: 1.6,
-  /** 균열 클리어 보상 골드 (유저 결정: 골드가 너무 적음) */
-  clearGold: { normal: 8000, hard: 20000 } as Record<string, number>,
+  /** 균열 클리어 보상 골드 (균열이 절반으로 짧아져서 8000/20000 → 절반) */
+  clearGold: { normal: 4000, hard: 10000 } as Record<string, number>,
   /** 군주가 꼭 주는 유니크 수 (유저 결정: 어려움 2 → 1) */
   lordUniques: { normal: 2, hard: 1 } as Record<string, number>,
-  /** 군주가 꼭 주는 보호 주문서 수 (유저 결정: 3 → 1, 드물어야 함) */
-  lordProtects: 1,
+  /** 군주가 보호 주문서 1장을 줄 확률 (유저 결정: 드물어야 함. 3장 → 1장 → 균열이 절반이라 50%) */
+  lordProtectChance: 0.5,
+  /** 하던 균열 저장 간격 (초) / 저장할 바닥 아이템 최대 수 — core/riftRun.ts */
+  saveEvery: 10,
+  saveItems: 60,
 };

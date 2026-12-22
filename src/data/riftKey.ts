@@ -6,7 +6,7 @@ export type RiftCondKind = 'subboss' | 'boss' | 'elites';
 
 export const RIFT_KEY = {
   /** 조건 개수 (서로 다른 장에서) */
-  count: 3,
+  count: 2, // 유저: 균열이 짧아진 만큼 열쇠도 빨리 (3 → 2)
   /** 조건 종류 확률 */
   kindWeights: { subboss: 45, elites: 35, boss: 20 } as Record<RiftCondKind, number>,
   /** 정예 무리 대장 몇 마리 */

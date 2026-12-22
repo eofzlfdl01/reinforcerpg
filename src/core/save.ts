@@ -5,6 +5,7 @@ import { SET_MERGE } from '../data/sets';
 import { STASH_SIZE } from '../data/economy';
 import { INVENTORY } from '../data/player';
 import { AFFIXES } from '../data/affixes';
+import { RIFT_KEY } from '../data/riftKey';
 import { SKILLS, isToggleSkill } from '../data/skills';
 import { createCharacter, respecSkills, type Character } from './character';
 import type { Item } from './items';
@@ -137,6 +138,12 @@ function normalizeCharacter(c: Character): Character {
     merged.inventory = inv;
   }
   merged.inventory = merged.inventory.map(cleanItem);
+  // 균열 열쇠 조건이 3 → 2개로 줄었으면 많이 채운 것만 남긴다
+  for (const k of Object.values(merged.riftKeys ?? {})) {
+    if (!k || k.length <= RIFT_KEY.count) continue;
+    k.sort((a, b) => b.have / b.need - a.have / a.need).length = RIFT_KEY.count;
+    k.sort((a, b) => a.act - b.act);
+  }
   // 스킬 최대 레벨이 20 → 10으로 바뀜: 예전 캐릭터는 스킬 포인트를 모두 돌려받는다
   if (c.skillScale !== 10) {
     if (Object.keys(merged.skills ?? {}).length) respecSkills(merged);

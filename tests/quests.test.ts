@@ -34,11 +34,11 @@ describe('잡화상 의뢰', () => {
 });
 
 describe('균열 열쇠', () => {
-  it('서로 다른 장에서 조건 3개, 다 채우면 열리고 새 조건이 나온다', () => {
+  it('서로 다른 장에서 조건 2개, 다 채우면 열리고 새 조건이 나온다', () => {
     const rng = new SeededRng(3);
     const key = newRiftKey(rng);
-    expect(key.length).toBe(3);
-    expect(new Set(key.map((r) => r.act)).size).toBe(3);
+    expect(key.length).toBe(2);
+    expect(new Set(key.map((r) => r.act)).size).toBe(2);
 
     const c = createCharacter('r', 'r', 'archer');
     const k = riftKey(c, rng);
