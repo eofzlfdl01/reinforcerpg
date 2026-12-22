@@ -1,0 +1,46 @@
+// 균열 보스 랜덤 + 이번 주의 균열 (유저 결정: 필드 보스가 랜덤으로 + 더 어렵게, 매주 균열이 바뀜)
+
+import type { BossPatternId, MonsterId } from './monsters';
+
+export const RIFT_BOSS = {
+  /** 이 중 하나가 나온다 */
+  pool: ['forestHorror', 'rotMother', 'tombLord', 'iceHeart', 'fallenKing', 'riftLord'] as MonsterId[],
+  /** 누가 나와도 시간 기록이 공평하게: 균열의 군주와 같은 체력·방어·피해 */
+  hp: 2400,
+  defense: 60,
+  damage: { min: 22, max: 34 },
+  /** 기술 사이 쉬는 시간 (초). 장에서 만날 때(2.6~3.2초)보다 훨씬 짧다. 체력 절반부터는 여기에 격노 배율 */
+  patternInterval: 1.6,
+  /** 훔친 기술이 나오는 비중 */
+  stealWeight: 3,
+  /** 훔칠 수 있는 기술과 이름 (그 보스가 원래 안 쓰는 것 중에서) */
+  steal: {
+    charge: '돌진', leapAt: '덮치기', pull: '끌어당기기', burrow: '땅속 기습',
+    breath: '숨결', meteorRain: '바위비', ring: '사방 구슬', rootLine: '뿌리 솟구치기',
+  } as Partial<Record<BossPatternId, string>>,
+};
+
+export interface RiftMod {
+  id: 'fast' | 'elites' | 'twins' | 'horde' | 'claws';
+  name: string;
+  desc: string;
+  /** 일반 몹 배율 */
+  hpMul?: number;
+  damageMul?: number;
+  speedMul?: number;
+  /** 무리 크기 배율 */
+  packMul?: number;
+  /** 정예 확률 배율 */
+  eliteMul?: number;
+  /** 보스가 둘: 한 마리마다 체력·피해·쉬는 시간 배율 */
+  twins?: { hpMul: number; damageMul: number; intervalMul: number };
+}
+
+/** 한 주에 하나씩 돌아가며 */
+export const RIFT_MODS: RiftMod[] = [
+  { id: 'twins', name: '두 군주', desc: '보스가 두 마리 나온다 (한 마리의 힘은 조금 약함)', twins: { hpMul: 0.55, damageMul: 0.8, intervalMul: 1.5 } },
+  { id: 'fast', name: '굶주린 무리', desc: '몹이 25% 더 빨리 달려든다', speedMul: 1.25 },
+  { id: 'elites', name: '정예의 소굴', desc: '정예 무리가 두 배로 나온다', eliteMul: 2 },
+  { id: 'horde', name: '끝없는 무리', desc: '몹이 35% 더 많다. 대신 체력이 20% 적다', packMul: 1.35, hpMul: 0.8 },
+  { id: 'claws', name: '날 선 발톱', desc: '몹이 25% 더 아프게 때린다. 대신 체력이 25% 적다', damageMul: 1.25, hpMul: 0.75 },
+];

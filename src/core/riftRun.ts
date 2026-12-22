@@ -5,6 +5,7 @@
 import type { Difficulty } from '../data/difficulty';
 import { RIFT } from '../data/spawn';
 import type { DropResult } from './drops';
+import type { RiftBoss } from './riftWeek';
 import type { PointSnapshot } from './spawner';
 
 export interface RiftItem {
@@ -21,10 +22,16 @@ export interface RiftRun {
   x: number;
   y: number;
   points: PointSnapshot[];
-  /** 군주를 이미 잡음 */
+  /** 보스를 모두 잡음 */
   lordDead: boolean;
-  /** 싸우던 군주의 남은 체력 비율 (아직 안 나왔으면 1) */
-  lordHp: number;
+  /** 옛 저장: 싸우던 군주의 남은 체력 비율 (지금은 bosses) */
+  lordHp?: number;
+  /** 이번 균열의 보스들 */
+  bosses?: RiftBoss[];
+  /** 시작한 주 (이번 주의 균열 조건) */
+  week?: number;
+  /** 지금까지 걸린 시간 (초). 없으면 재기 전의 옛 균열 → 기록 안 함 */
+  sec?: number;
   items: RiftItem[];
 }
 

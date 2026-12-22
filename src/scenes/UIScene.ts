@@ -129,6 +129,8 @@ export class UIScene extends Phaser.Scene {
   private minimap: MinimapTexture | null = null;
   private minimapImg: Phaser.GameObjects.Image | null = null;
   private minimapBig = false;
+  /** 균열 시간 (미니맵 아래) */
+  private clockText: Phaser.GameObjects.Text | null = null;
   private minimapRect = new Phaser.Geom.Rectangle();
   private revealT = 0;
   private regionTitle: Phaser.GameObjects.Text[] = [];
@@ -225,6 +227,8 @@ export class UIScene extends Phaser.Scene {
     window.addEventListener('keyup', (e) => onKey(e, false));
 
     this.game.events.on('toast', (msg: string, color: string) => this.toast(msg, color));
+    this.game.events.on('big-title', (sub: string, title: string) => this.showRegionTitle(sub, title));
+    this.clockText = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '18px', color: '#d8b8f0', stroke: '#000', strokeThickness: 4 }).setOrigin(0.5, 0).setDepth(6);
     this.game.events.on('changed', () => this.menu.render());
     this.game.events.on('open-panel', (kind: PanelKind, name?: string) => {
       this.releaseAll();
@@ -592,6 +596,9 @@ export class UIScene extends Phaser.Scene {
     this.vignette.setDisplaySize(this.scale.width, this.scale.height);
     this.vignette.setAlpha(hpRatio < 0.35 && w.player.alive ? (0.35 - hpRatio) * 2.2 * (0.75 + Math.sin(this.time.now / 180) * 0.25) : 0);
     this.revealT -= dt;
+    const clock = this.minimapBig ? null : w.riftClock();
+    this.clockText?.setVisible(!!clock).setPosition(this.minimapRect.centerX, this.minimapRect.bottom + 2);
+    if (clock && this.clockText?.text !== clock) this.clockText?.setText(clock);
     if (this.revealT <= 0 && this.minimap) {
       this.revealT = 0.3;
       this.minimap.reveal(w.player.x, w.player.y);
