@@ -78,10 +78,12 @@ class FileTrack {
   start(vol: number): void {
     if (this.stopped) return;
     window.clearTimeout(this.stopTimer);
+    this.fadeTo(vol, 2.5);
+    // 화면이 꺼져 있으면 돌아왔을 때 (Music.onVisible) 튼다
+    if (document.hidden) return;
     void this.el.play().catch(() => {
       /* 아직 터치 전 */
     });
-    this.fadeTo(vol, 2.5);
   }
 
   stop(): void {
@@ -152,7 +154,20 @@ class Music {
     else this.play(this.area.theme, this.area.town);
   }
 
+  /** 홈으로 나가거나 화면을 끄면 소리를 모두 멈추고, 돌아오면 이어서 */
+  private onVisible(): void {
+    const ctx = sfx.context;
+    if (document.hidden) {
+      this.file?.el.pause();
+      void ctx?.suspend().catch(() => undefined);
+    } else {
+      void ctx?.resume().catch(() => undefined);
+      if (this.file && Settings.music > 0) void this.file.el.play().catch(() => undefined);
+    }
+  }
+
   constructor() {
+    document.addEventListener('visibilitychange', () => this.onVisible());
     onSettingsChange(() => {
       if (this.file && Settings.music > 0) this.file.fadeTo(this.fileVol(!!this.area?.town), 0.2);
       if (this.cur && Settings.music > 0) this.cur.gain.gain.value = AUDIO.music * Settings.music;

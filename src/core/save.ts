@@ -55,6 +55,32 @@ export function normalizeSave(raw: unknown): SaveData {
   return base;
 }
 
+const BACKUP_TAG = 'darkreinforce-save';
+
+/** 저장 → 파일에 담을 글자 */
+export function exportSave(data: SaveData): string {
+  return JSON.stringify({ tag: BACKUP_TAG, save: data });
+}
+
+/** 파일 글자 → 저장. 우리 게임 파일이 아니거나 망가졌으면 이유 */
+export function importSave(text: string): { ok: true; data: SaveData } | { ok: false; reason: string } {
+  let raw: { tag?: string; save?: Partial<SaveData> } | null = null;
+  try {
+    raw = JSON.parse(text.replace(/^\uFEFF/, ''));
+  } catch {
+    /* 아래에서 처리 */
+  }
+  if (raw?.tag !== BACKUP_TAG || !raw.save || !Array.isArray(raw.save.characters)) return { ok: false, reason: '이 게임의 저장 파일이 아니에요' };
+  if ((raw.save.version ?? 1) > SAVE_VERSION) return { ok: false, reason: '더 새로운 게임에서 만든 파일이에요. 게임을 껐다 켜서 새로 받은 뒤 다시 해 주세요' };
+  try {
+    const data = normalizeSave(raw.save);
+    if (!data.characters.some(Boolean) && !data.stash.some(Boolean)) return { ok: false, reason: '파일이 비어 있어요' };
+    return { ok: true, data };
+  } catch {
+    return { ok: false, reason: '파일이 망가졌어요' };
+  }
+}
+
 /** 저장 안의 모든 아이템 (창고 + 캐릭터마다 가방·장비 + 하던 균열 바닥) */
 function allItems(r: Partial<SaveData>): (Item | null | undefined)[] {
   const items: (Item | null | undefined)[] = [...(Array.isArray(r.stash) ? r.stash : [])];

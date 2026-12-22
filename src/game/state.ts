@@ -19,6 +19,8 @@ class GameState {
   beforeSave: (() => void) | null = null;
   private saving: Promise<void> = Promise.resolve();
   private dirty = false;
+  /** 저장이 있는데 못 읽음: 이때는 저장하지 않는다 (빈 저장이 원래 것을 덮어쓰지 않게) */
+  loadFailed = false;
 
   get char(): Character {
     const c = this.save.characters[this.slot];
@@ -27,12 +29,17 @@ class GameState {
   }
 
   async load(): Promise<void> {
-    const loaded = await this.store.load();
-    if (loaded) this.save = loaded;
+    try {
+      const loaded = await this.store.load();
+      if (loaded) this.save = loaded;
+    } catch {
+      this.loadFailed = true;
+    }
   }
 
   /** 저장 (겹쳐서 불러도 순서대로 한 번씩) */
   persist(): Promise<void> {
+    if (this.loadFailed) return Promise.resolve();
     this.dirty = true;
     this.saving = this.saving.then(async () => {
       if (!this.dirty) return;

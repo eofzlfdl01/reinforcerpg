@@ -15,7 +15,10 @@ import { portraitHtml, portraitUrl } from '../render/icons';
 import { CHARACTER_SLOTS } from '../core/save';
 import { Game } from '../game/state';
 import type { Difficulty } from '../data/difficulty';
-import { makeOverlay } from '../ui/common';
+import { esc, makeOverlay } from '../ui/common';
+import { setSceneBack } from '../ui/back';
+import { exportSave, importSave, type SaveData } from '../core/save';
+import { pickTextFile, saveTextFile } from '../save/backupFile';
 import { MENU_CSS } from '../ui/menuStyle';
 
 const CLASS_LIST: { id: ClassId; desc: string }[] = [
@@ -73,6 +76,8 @@ export class TitleScene extends Phaser.Scene {
   private pickCls: ClassId = 'berserker';
   private creating = -1;
   private confirmDelete = -1;
+  /** 저장 백업 창 (load = 불러오려는 파일, 바꾸기 전에 확인) */
+  private backup: { msg: string; load: SaveData | null } | null = null;
   private sel = 0;
   private figs: Figure[] = [];
   private glow: Phaser.GameObjects.Image | null = null;
@@ -97,6 +102,7 @@ export class TitleScene extends Phaser.Scene {
     this.root.style.display = 'flex';
     this.root.classList.add('camp');
     this.root.onclick = (e) => this.onClick(e);
+    setSceneBack(() => this.goBack());
     const chars = Game.save.characters;
     this.sel = chars[Game.save.lastSlot] ? Game.save.lastSlot : Math.max(0, chars.findIndex(Boolean));
     this.buildCamp();
@@ -259,8 +265,18 @@ export class TitleScene extends Phaser.Scene {
     this.figs.push({ slot, body, wpn, off, helm, glow, label, hero, attackT: -1, phase: slot * 1.3 });
   }
 
+  /** 뒤로 가기: 열린 것(새 캐릭터·저장 창·삭제 확인)을 닫는다 */
+  private goBack(): boolean {
+    if (this.creating < 0 && !this.backup && this.confirmDelete < 0) return false;
+    this.creating = -1;
+    this.backup = null;
+    this.confirmDelete = -1;
+    this.render();
+    return true;
+  }
+
   private select(slot: number): void {
-    if (this.creating >= 0) return;
+    if (this.creating >= 0 || this.backup || Game.loadFailed) return;
     sfx.unlock();
     music.playTitle();
     if (this.sel === slot) {
@@ -329,8 +345,13 @@ export class TitleScene extends Phaser.Scene {
   private render(): void {
     const slots = Game.save.characters;
     let body: string;
-    this.root.classList.toggle('solid', this.creating >= 0);
-    if (this.creating >= 0) {
+    this.root.classList.toggle('solid', this.creating >= 0 || !!this.backup || Game.loadFailed);
+    if (Game.loadFailed) {
+      body = `<div class="h">저장을 읽지 못했어요</div>
+        <div class="dim">캐릭터는 그대로 있으니 걱정 마세요. 안전하게 지키려고 게임을 멈췄어요. 다시 시도하거나 폰을 껐다 켜 주세요.</div>
+        <div class="btns"><button class="main big" data-a="reload">다시 시도</button></div>`;
+    } else if (this.backup) body = this.renderBackup(this.backup);
+    else if (this.creating >= 0) {
       body = `
         <div class="h">새 캐릭터</div>
         <div class="classes">${CLASS_LIST.map((c) => `<button class="cls ${c.id === this.pickCls ? 'on' : ''}" data-a="pickCls" data-c="${c.id}">${portraitHtml({}, c.id, 'cpt')}<b>${CLASSES[c.id].name}</b><small>${c.desc}</small></button>`).join('')}</div>
@@ -348,11 +369,27 @@ export class TitleScene extends Phaser.Scene {
             <div class="row"><button class="main start" data-a="start" data-v="${i}">시작</button><button data-a="delete" data-v="${i}" class="del ${del ? 'bad' : ''}">${del ? '정말?' : '삭제'}</button></div>
           </div>`
         : `<div class="pick"><button class="main start" data-a="create" data-v="${i}">새 캐릭터</button></div>`;
-      body += `<div class="dim small hint2">캐릭터를 눌러 고르기 · 창고는 세 캐릭터가 함께 씁니다 · 저장은 이 기기에 됩니다</div>`;
+      body += `<div class="dim small hint2">캐릭터를 눌러 고르기 · 창고는 세 캐릭터가 함께 씁니다 · 저장은 이 기기에 됩니다 <button class="mini" data-a="backup">저장 백업</button></div>`;
     }
     this.root.innerHTML = `<div class="logo">어둠의 강화</div><div class="sub">— 다크 판타지 핵앤슬래시 —</div><div class="grow"></div>${body}`;
     if (this.creating >= 0) (this.root.querySelector('#charname') as HTMLInputElement)?.focus();
     this.placePick();
+  }
+
+  /** 저장 백업 창: 파일로 내보내기·불러오기 (불러오기는 지금 저장과 비교해서 한 번 더 물어봄) */
+  private renderBackup(b: { msg: string; load: SaveData | null }): string {
+    const list = (d: SaveData) => d.characters.filter((c) => !!c).map((c) => `${esc(c!.name)} Lv ${c!.level} ${CLASSES[c!.className ?? 'berserker'].name}`).join(', ') || '캐릭터 없음';
+    if (b.load) {
+      return `<div class="h">이 파일로 바꿀까요?</div>
+        <div>파일: <b>${list(b.load)}</b></div>
+        <div>지금: <b>${list(Game.save)}</b></div>
+        <div class="dim">지금 캐릭터와 창고는 사라지고 파일의 것으로 바뀌어요. 되돌릴 수 없어요.</div>
+        <div class="btns"><button class="main big" data-a="importDo">바꾸기</button><button data-a="cancel">취소</button></div>`;
+    }
+    return `<div class="h">저장 백업</div>
+      <div class="dim">캐릭터와 창고를 파일 하나로 내보내요. 폰을 바꾸거나 게임이 지워졌을 때 그 파일을 불러오면 이어서 할 수 있어요.</div>
+      ${b.msg ? `<div>${b.msg}</div>` : ''}
+      <div class="btns"><button class="main" data-a="export">파일로 내보내기</button><button data-a="import">파일 불러오기</button><button data-a="cancel">닫기</button></div>`;
   }
 
   /** 고르기 창을 고른 캐릭터 이름표 바로 아래에 (화면 밖으로 안 나가게) */
@@ -389,7 +426,45 @@ export class TitleScene extends Phaser.Scene {
         break;
       case 'cancel':
         this.creating = -1;
+        this.backup = null;
         break;
+      case 'reload':
+        location.reload();
+        return;
+      case 'backup':
+        this.backup = { msg: '', load: null };
+        this.confirmDelete = -1;
+        break;
+      case 'export': {
+        if (!Game.save.characters.some(Boolean) && !Game.save.stash.some(Boolean)) {
+          this.backup = { msg: '아직 내보낼 캐릭터가 없어요.', load: null };
+          break;
+        }
+        const d = new Date();
+        const p2 = (n: number) => String(n).padStart(2, '0');
+        const name = `어둠의강화_저장_${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}.txt`;
+        void saveTextFile(name, exportSave(Game.save)).then((ok) => {
+          this.backup = { msg: ok ? '내보냈어요. 드라이브나 카톡처럼 폰 밖에도 보관해 두세요.' : '취소했어요.', load: null };
+          this.render();
+        });
+        return;
+      }
+      case 'import':
+        pickTextFile((text) => {
+          const r = importSave(text);
+          this.backup = r.ok ? { msg: '', load: r.data } : { msg: r.reason, load: null };
+          this.render();
+        });
+        return;
+      case 'importDo': {
+        const load = this.backup?.load;
+        if (!load) break;
+        Game.save = load;
+        Game.slot = load.lastSlot;
+        // 새 캐릭터 그림을 처음부터 불러오게 다시 시작
+        void Game.persist().then(() => location.reload());
+        return;
+      }
       case 'pickCls': {
         // 이름 입력값을 지키면서 직업만 바꾼다
         const nm = (this.root.querySelector('#charname') as HTMLInputElement | null)?.value ?? '';

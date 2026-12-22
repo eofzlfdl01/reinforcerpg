@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { DISPLAY, FPS_CAP_SLACK_MS } from './data/display';
 import { onSettingsChange, Settings } from './game/settings';
+import { Game } from './game/state';
+import { installBack } from './ui/back';
 import { BootScene } from './scenes/BootScene';
 import { TitleScene } from './scenes/TitleScene';
 import { UIScene } from './scenes/UIScene';
@@ -85,6 +87,12 @@ function enterFullscreen(e: PointerEvent): void {
 }
 window.addEventListener('pointerdown', enterFullscreen, { passive: true });
 document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+installBack(() => {
+  if (Game.save.characters[Game.slot]) void Game.persist();
+});
+// 폰이 공간이 모자랄 때 저장을 마음대로 지우지 않게 부탁
+void navigator.storage?.persist?.().catch(() => undefined);
 
 // 개발 중 디버깅용
 if (import.meta.env.DEV) (window as unknown as { __game: Phaser.Game }).__game = game;

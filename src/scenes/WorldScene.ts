@@ -400,16 +400,15 @@ export class WorldScene extends Phaser.Scene {
     const inRift = this.area.kind === 'field' && !!this.area.rift;
     if (!inRift) c.riftRun = null;
     Game.beforeSave = inRift ? () => this.captureRift() : null;
-    if (inRift) {
-      const onHide = () => {
-        if (document.hidden) void Game.persist();
-      };
-      document.addEventListener('visibilitychange', onHide);
-      this.events.once('shutdown', () => {
-        document.removeEventListener('visibilitychange', onHide);
-        Game.beforeSave = null;
-      });
-    }
+    // 홈으로 나가거나 화면을 끄면 바로 저장
+    const onHide = () => {
+      if (document.hidden) void Game.persist();
+    };
+    document.addEventListener('visibilitychange', onHide);
+    this.events.once('shutdown', () => {
+      document.removeEventListener('visibilitychange', onHide);
+      if (inRift) Game.beforeSave = null;
+    });
     if (this.isTown) this.activateWaypoint(`wp_${this.areaId}`, false);
     if (this.area.kind === 'field' && this.area.rift) this.toast(this.riftResume ? '하던 균열을 이어서 한다' : '균열: 몹이 몰려온다!', '#d080ff');
     // 의뢰 안내: 필드에 들어오면 한 줄

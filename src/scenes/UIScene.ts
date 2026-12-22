@@ -8,6 +8,7 @@ import { showTutorial, tutorialSeen } from '../ui/Tutorial';
 import { startCoach } from '../ui/Coach';
 import { sfx } from '../audio/sfx';
 import { music } from '../audio/music';
+import { setSceneBack } from '../ui/back';
 import { DISPLAY } from '../data/display';
 import { Settings, onSettingsChange } from '../game/settings';
 import { SKILLS, classSkills, isToggleSkill, type LearnableSkillId, LEARNABLE_SKILLS } from '../data/skills';
@@ -209,6 +210,7 @@ export class UIScene extends Phaser.Scene {
     this.input.on('pointerup', this.onUp, this);
     this.input.on('pointerupoutside', this.onUp, this);
 
+    setSceneBack(this.goBack);
     this.menu = new Menu(() => this.world, () => this.releaseAll());
     this.panel = new TownPanel(() => this.world, () => this.releaseAll());
 
@@ -504,6 +506,14 @@ export class UIScene extends Phaser.Scene {
   // ───────────── 키보드 (PC 테스트) ─────────────
 
   private static SKILL_KEYS = ['KeyK', 'KeyL', 'KeyU', 'KeyI'];
+
+  /** 뒤로 가기: 창은 back.ts 가 닫고, 여기서는 큰 지도만 */
+  private readonly goBack = (): boolean => {
+    if (!this.scene.isActive() || !this.minimapBig) return false;
+    this.minimapBig = false;
+    this.layoutMinimap();
+    return true;
+  };
 
   private onKeyPress(code: string): void {
     if (!this.scene.isActive() || !Game.save.characters[Game.slot]) return;
