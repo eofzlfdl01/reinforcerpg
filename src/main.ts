@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DISPLAY, FPS_CAP_SLACK_MS } from './data/display';
+import { installErrorLog } from './game/errorLog';
 import { onSettingsChange, Settings } from './game/settings';
 import { Game } from './game/state';
 import { installBack } from './ui/back';
@@ -88,6 +89,10 @@ function enterFullscreen(e: PointerEvent): void {
 window.addEventListener('pointerdown', enterFullscreen, { passive: true });
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
+installErrorLog(game, () => {
+  const c = Game.save.characters[Game.slot];
+  return c ? `${c.className} Lv${c.level} ${c.lastArea} ${c.difficulty}` : '첫 화면';
+});
 installBack(() => {
   if (Game.save.characters[Game.slot]) void Game.persist();
 });

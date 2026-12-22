@@ -3,6 +3,8 @@
 
 import { FPS_CAPS } from '../data/display';
 import { sfx } from '../audio/sfx';
+import { TEST_TOOLS } from '../game/env';
+import { errorReport, readErrors } from '../game/errorLog';
 import { AUTO_POTION } from '../data/potions';
 import { showTutorial } from './Tutorial';
 import { GRADES, type EquipSlotKey, type ItemGrade } from '../data/items';
@@ -473,16 +475,17 @@ export class Menu {
           ${row('화면 속도', pick('fpsCap', Settings.fpsCap, FPS_CAPS.map((f) => [f, f === 0 ? '최대' : String(f)] as [number, string])), '폰이 뜨거우면 낮게')}
           ${row('화면 흔들림', sw('shake'))}
           ${row('fps 표시', sw('showFps'))}
-          <div class="btns setfoot"><button class="mini" data-a="toTitle">캐릭터 선택으로</button>${more('help', '도움말')}${more('test', '테스트 도구')}</div>
+          <div class="btns setfoot"><button class="mini" data-a="toTitle">캐릭터 선택으로</button>${more('help', '도움말')}${TEST_TOOLS ? more('test', '테스트 도구') : ''}</div>
           ${this.setMore === 'help' ? `<div class="btns"><button class="mini" data-a="tutorial">처음 안내 다시 보기</button></div>
           <div class="dim small">PC: WASD 이동 · J/스페이스 공격 · K L U I 스킬 1~4번 · M 메뉴 · 1 2 물약 · 3 귀환 주문서</div>` : ''}
-          ${this.setMore === 'test' ? `<div class="dim small">확인용이에요. 스토어에 올리기 직전에 뺄 거예요.</div>
+          ${TEST_TOOLS && this.setMore === 'test' ? `<div class="dim small">확인용이에요. 스토어 앱에는 나오지 않아요.</div>
           <div class="btns">
             ${[1, 5, 10].map((n) => `<button class="mini" data-a="dbgLevel" data-v="${n}">레벨 +${n}</button>`).join('')}
             ${grades.map((g) => `<button class="mini" data-a="dbgItem" data-v="${g}" style="color:${GRADES[g].color}">${GRADES[g].name} 5개</button>`).join('')}
             <button class="mini" data-a="dbgFill">물약·주문서 가득 + 강화석 20 + 보호 3 + 골드 20000</button>
             <button class="mini" data-a="dbgAltar">보스 제단 바로 활성화 (필드에서)</button>
             <button class="mini" data-a="dbgActs">모든 액트 보스 처치 + 정수 5종</button>
+            <button class="mini" data-a="dbgErrors">오류 기록 복사 (${readErrors().length}개)</button>
           </div>` : ''}
         </div>
       </div>
@@ -501,7 +504,11 @@ export class Menu {
     const w = this.w;
     if (a !== 'noop') sfx.click();
     if (a !== 'bulkDo' && a !== 'noop') this.bulk.confirm = false;
+    if (a.startsWith('dbg') && !TEST_TOOLS) return;
     switch (a) {
+      case 'dbgErrors':
+        void navigator.clipboard?.writeText(errorReport()).then(() => w.toast('오류 기록을 복사했어요', '#ffd890'), () => w.toast('복사하지 못했어요', '#ffb060'));
+        break;
       case 'sortInv':
         sortInventory(c);
         this.sel = null;

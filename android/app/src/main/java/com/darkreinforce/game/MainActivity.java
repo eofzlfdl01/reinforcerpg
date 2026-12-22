@@ -1,4 +1,4 @@
-package com.eofzlfdl01.darkreinforce;
+package com.darkreinforce.game;
 
 import android.os.Bundle;
 import androidx.activity.OnBackPressedCallback;
