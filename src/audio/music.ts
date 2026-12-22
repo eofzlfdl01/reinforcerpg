@@ -2,7 +2,7 @@
 // 낮게 깔리는 웅웅거림(드론) + 가끔 울리는 단조 화음 + 마을은 쓸쓸한 현 뜯는 소리, 지옥·균열은 심장 박동.
 // 음악 파일(data/audio.ts MUSIC_FILES)이 있으면 파일을 틀고, 못 불러오면 이 합성 음악으로 대신한다.
 
-import { AUDIO, MUSIC_FILES, MUSIC_FILE_VOLUME, MUSIC_GAIN } from '../data/audio';
+import { AUDIO, MUSIC_FILES, MUSIC_FILE_VOLUME } from '../data/audio';
 import type { ThemeId } from '../data/themes';
 import { sfx } from './sfx';
 import { Settings, onSettingsChange } from '../game/settings';
@@ -103,12 +103,10 @@ class Music {
   /** 지금 지역 (보스전이 끝나면 돌아갈 곡) */
   private area: { theme: ThemeId; town: boolean } | null = null;
   private boss = false;
-  /** [임시] 균열 음악 들어 보는 중 */
-  private previewing = false;
   private failedKeys = new Set<string>();
 
-  private fileVol(town: boolean, key = this.file?.key ?? ''): number {
-    return MUSIC_FILE_VOLUME * (MUSIC_GAIN[key] ?? 1) * Settings.music * (town ? 0.8 : 1);
+  private fileVol(town: boolean): number {
+    return MUSIC_FILE_VOLUME * Settings.music * (town ? 0.8 : 1);
   }
 
   /** 파일 음악 틀기. 파일이 없거나 실패한 적 있으면 false */
@@ -129,7 +127,7 @@ class Music {
       }
     });
     this.file = track;
-    track.start(this.fileVol(town, key));
+    track.start(this.fileVol(town));
     return true;
   }
 
@@ -185,37 +183,17 @@ class Music {
     window.setTimeout(() => p.nodes.forEach((n) => { try { n.stop(); } catch { /* 이미 멈춤 */ } }), 1700);
   }
 
-  /** 지역 음악. 화면을 터치할 때마다 불리므로(터치 전엔 소리를 못 틀어서) 같은 지역이면 보스 음악·들어 보기를 끊지 않는다 */
+  /** 지역 음악. 화면을 터치할 때마다 불리므로(터치 전엔 소리를 못 틀어서) 같은 지역이면 보스 음악을 끊지 않는다 */
   play(theme: ThemeId, town: boolean): void {
-    if (!this.area || this.area.theme !== theme || this.area.town !== town) {
-      this.boss = false;
-      this.previewing = false;
-    }
+    if (!this.area || this.area.theme !== theme || this.area.town !== town) this.boss = false;
     this.area = { theme, town };
     if (!this.enabled || Settings.music <= 0) return;
     if (this.boss) {
       this.playFile(this.bossKey(), false);
       return;
     }
-    if (this.playFile(this.previewing || (theme === 'rift' && !town) ? this.riftKey() : town ? 'town' : theme, town && !this.previewing)) return;
+    if (this.playFile(town ? 'town' : theme, town)) return;
     this.playSynth(theme, town);
-  }
-
-  /** [임시] 균열 음악 고르기 */
-  private riftKey(): string {
-    return Settings.riftMusic ? `rift${Settings.riftMusic}` : 'rift';
-  }
-
-  /** [임시] 고른 균열 음악을 지금 바로 들어 보기 (다른 지역으로 가면 원래 음악) */
-  previewRift(): void {
-    this.previewing = true;
-    if (this.area) this.play(this.area.theme, this.area.town);
-  }
-
-  /** [임시] 들어 보기 끝: 지금 지역 음악으로 */
-  endPreview(): void {
-    this.previewing = false;
-    if (this.area) this.play(this.area.theme, this.area.town);
   }
 
   private playSynth(theme: ThemeId, town: boolean): void {

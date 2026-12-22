@@ -18,13 +18,11 @@ export interface GameSettings {
   autoPotion: boolean;
   /** 화면 속도 (유저: 폰 발열 — 고르게): 0 = 최대 (화면 주사율 그대로), 60, 30 */
   fpsCap: 0 | 60 | 30;
-  /** [임시] 균열 음악 고르기: 0 = 지금 곡, 1~3 = 후보 */
-  riftMusic: 0 | 1 | 2 | 3;
 }
 
 const KEY = 'darkreinforce_settings';
 
-const DEFAULTS: GameSettings = { sfx: 1, music: 0.8, vibration: true, shake: true, quality: 'high', showFps: true, lootHide: 'none', autoPotion: true, fpsCap: 0, riftMusic: 0 };
+const DEFAULTS: GameSettings = { sfx: 1, music: 0.8, vibration: true, shake: true, quality: 'high', showFps: true, lootHide: 'none', autoPotion: true, fpsCap: 0 };
 
 function load(): GameSettings {
   try {

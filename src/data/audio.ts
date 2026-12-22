@@ -134,10 +134,6 @@ export const MUSIC_FILES: Record<string, string> = {
   snow: 'snow.ogg',
   hell: 'hell.mp3',
   rift: 'rift.ogg',
-  // [임시] 균열 음악 고르기 (유저가 고르면 하나만 남기고 지움)
-  rift1: 'rift1.mp3',
-  rift2: 'rift2.ogg',
-  rift3: 'rift3.mp3',
   /** 보스전 (1~4장) */
   boss: 'boss.ogg',
   /** 보스전 (지옥·균열) */
@@ -147,5 +143,3 @@ export const MUSIC_FILES: Record<string, string> = {
 };
 /** 음악 파일 볼륨 (0~1, 설정의 배경음악 크기를 곱한다) */
 export const MUSIC_FILE_VOLUME = 0.45;
-/** 원래 소리가 작은 곡을 다른 곡과 비슷한 크기로 (평균 크기를 재서 맞춤) */
-export const MUSIC_GAIN: Record<string, number> = { rift1: 2.4, rift2: 2.6, rift3: 2.8 };

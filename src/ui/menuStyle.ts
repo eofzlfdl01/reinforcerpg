@@ -202,6 +202,14 @@ export const MENU_CSS = `
 .overlay .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; height: 100%; overflow-y: auto; }
 .overlay .statrow { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #241a14; }
 .overlay .plus { min-width: 48px; }
+.overlay .setgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 0 24px; }
+.overlay .setrow { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 40px; border-bottom: 1px solid #23201c; }
+.overlay .setrow > span:first-child { white-space: nowrap; }
+.overlay .setrow i { display: block; font-style: normal; font-size: 12px; color: var(--dim); }
+.overlay .setrow .ctl { display: flex; gap: 4px; align-items: center; justify-content: flex-end; }
+.overlay .setrow input { width: 150px; }
+.overlay .setrow .mini, .overlay .setfoot .mini { min-height: 32px; }
+.overlay .setfoot { gap: 6px; margin-top: 12px; }
 .overlay .kv { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px solid #1e1612; gap: 8px; }
 
 /* 스킬 테크트리 */

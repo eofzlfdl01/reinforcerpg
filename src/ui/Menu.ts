@@ -2,11 +2,9 @@
 // 계산은 src/core/ 함수를 호출하고, 여기서는 보여주기와 버튼 처리만 한다.
 
 import { FPS_CAPS } from '../data/display';
-import { music } from '../audio/music';
 import { sfx } from '../audio/sfx';
 import { AUTO_POTION } from '../data/potions';
 import { showTutorial } from './Tutorial';
-import { AREAS } from '../data/areas';
 import { GRADES, type EquipSlotKey, type ItemGrade } from '../data/items';
 import { SKILL_MAX_LEVEL, SKILL_TREES, SKILLS, SYNERGIES, isToggleSkill, LEARNABLE_SKILLS, type LearnableSkillId } from '../data/skills';
 import {
@@ -133,6 +131,8 @@ export class Menu {
   private sel: Selection = null;
   private bulk = newBulkState();
   private loOpen = false;
+  /** 설정 맨 아래 접힌 칸 중 펼친 것 */
+  private setMore: 'help' | 'test' | null = null;
   private skillSel: LearnableSkillId | null = null;
   private openFlag = false;
 
@@ -450,58 +450,42 @@ export class Menu {
 
   private renderSettings(): string {
     const grades: ItemGrade[] = ['normal', 'rare', 'unique', 'set'];
-    const c = this.c;
-    const progLines = [1, 2, 3, 4, 5].map((a) => `${a}장 ${c.progress[`${c.difficulty}:${a}`]?.bossKilled ? '✔' : '·'} ${actTimeText(c.progress[`${c.difficulty}:${a}`])}`).join(' / ');
+    // 한 줄 = 이름 + 고르기. 설명은 꼭 필요한 것만, 가끔 쓰는 건 맨 아래 접어 둠 (유저: 설정이 너무 복잡함)
+    const row = (name: string, ctl: string, note = '') => `<div class="setrow"><span>${name}${note ? `<i>${note}</i>` : ''}</span><span class="ctl">${ctl}</span></div>`;
+    const bar = (k: 'sfx' | 'music') => `<input type="range" min="0" max="100" value="${Math.round(Settings[k] * 100)}" data-set="${k}">`;
+    const sw = (k: 'vibration' | 'shake' | 'showFps' | 'autoPotion') => `<button class="mini${Settings[k] ? ' main' : ''}" data-a="toggle" data-v="${k}">${Settings[k] ? '켜짐' : '꺼짐'}</button>`;
+    const pick = (a: string, now: string | number, opts: [string | number, string][]) => opts.map(([v, t]) => `<button class="mini${now === v ? ' main' : ''}" data-a="${a}" data-v="${v}">${t}</button>`).join('');
+    const more = (k: 'help' | 'test', t: string) => `<button class="mini${this.setMore === k ? ' main' : ''}" data-a="setMore" data-v="${k}">${t} ${this.setMore === k ? '▴' : '▾'}</button>`;
     return `<div class="col single" style="height:100%">
-      <div class="h">캐릭터</div>
-      <div class="btns"><button data-a="toTitle">캐릭터 선택 화면으로 (저장됨)</button></div>
-      <div class="dim">현재 위치: ${AREAS[this.w.areaId].name} · 난이도 ${c.difficulty === 'hard' ? '어려움' : '일반'}${c.hardUnlocked ? '' : ' (일반 5장 보스를 잡으면 어려움 해금)'}</div>
-      <div class="dim">보스 처치 · 걸린 시간: ${progLines}</div>
-      <div class="h2">설정</div>
-      <div class="kv"><span>효과음</span><input type="range" min="0" max="100" value="${Math.round(Settings.sfx * 100)}" data-set="sfx" style="width:50%"></div>
-      <div class="kv"><span>배경음악</span><input type="range" min="0" max="100" value="${Math.round(Settings.music * 100)}" data-set="music" style="width:50%"></div>
-      <div class="h2">균열 음악 고르기 (임시)</div>
-      <div class="btns">
-        ${[0, 1, 2, 3].map((n) => `<button class="${Settings.riftMusic === n ? 'main' : ''}" data-a="riftMusic" data-v="${n}">${n === 0 ? '지금 곡' : `${n}번`}</button>`).join('')}
-        <button data-a="riftMusicEnd">듣기 끝</button>
+      <div class="setgrid">
+        <div>
+          <div class="h2">소리</div>
+          ${row('효과음', bar('sfx'))}
+          ${row('배경음악', bar('music'))}
+          ${row('진동', sw('vibration'))}
+          <div class="h2">사냥</div>
+          ${row('자동 물약', sw('autoPotion'), `체력 ${Math.round(AUTO_POTION.hpPct * 100)}% · 마나 ${Math.round(AUTO_POTION.mpPct * 100)}% 아래`)}
+          ${row('장비 숨기기', pick('lootHide', Settings.lootHide, [['none', '없음'], ['normal', '노말'], ['rare', '레어까지']]), '숨긴 장비는 안 떨어져요')}
+        </div>
+        <div>
+          <div class="h2">화면</div>
+          ${row('그래픽', pick('quality', Settings.quality, [['high', '높음'], ['low', '낮음']]), '다음 지역부터 바뀌어요')}
+          ${row('화면 속도', pick('fpsCap', Settings.fpsCap, FPS_CAPS.map((f) => [f, f === 0 ? '최대' : String(f)] as [number, string])), '폰이 뜨거우면 낮게')}
+          ${row('화면 흔들림', sw('shake'))}
+          ${row('fps 표시', sw('showFps'))}
+          <div class="btns setfoot"><button class="mini" data-a="toTitle">캐릭터 선택으로</button>${more('help', '도움말')}${more('test', '테스트 도구')}</div>
+          ${this.setMore === 'help' ? `<div class="btns"><button class="mini" data-a="tutorial">처음 안내 다시 보기</button></div>
+          <div class="dim small">PC: WASD 이동 · J/스페이스 공격 · K L U I 스킬 1~4번 · M 메뉴 · 1 2 물약 · 3 귀환 주문서</div>` : ''}
+          ${this.setMore === 'test' ? `<div class="dim small">확인용이에요. 스토어에 올리기 직전에 뺄 거예요.</div>
+          <div class="btns">
+            ${[1, 5, 10].map((n) => `<button class="mini" data-a="dbgLevel" data-v="${n}">레벨 +${n}</button>`).join('')}
+            ${grades.map((g) => `<button class="mini" data-a="dbgItem" data-v="${g}" style="color:${GRADES[g].color}">${GRADES[g].name} 5개</button>`).join('')}
+            <button class="mini" data-a="dbgFill">물약·주문서 가득 + 강화석 20 + 보호 3 + 골드 20000</button>
+            <button class="mini" data-a="dbgAltar">보스 제단 바로 활성화 (필드에서)</button>
+            <button class="mini" data-a="dbgActs">모든 액트 보스 처치 + 정수 5종</button>
+          </div>` : ''}
+        </div>
       </div>
-      <div class="dim small">누르면 바로 들려요. 창을 닫고 사냥해도 계속 나오고, 고른 곡은 균열에서도 나와요.</div>
-      <div class="btns">
-        <button class="${Settings.vibration ? 'main' : ''}" data-a="toggle" data-v="vibration">진동 ${Settings.vibration ? '켜짐' : '꺼짐'}</button>
-        <button class="${Settings.shake ? 'main' : ''}" data-a="toggle" data-v="shake">화면 흔들림 ${Settings.shake ? '켜짐' : '꺼짐'}</button>
-        <button class="${Settings.showFps ? 'main' : ''}" data-a="toggle" data-v="showFps">fps 표시 ${Settings.showFps ? '켜짐' : '꺼짐'}</button>
-        <button class="${Settings.autoPotion ? 'main' : ''}" data-a="toggle" data-v="autoPotion">자동 물약 ${Settings.autoPotion ? '켜짐' : '꺼짐'}</button>
-        <button data-a="tutorial">처음 안내 다시 보기</button>
-      </div>
-      <div class="dim small">자동 물약: 체력 ${Math.round(AUTO_POTION.hpPct * 100)}% · 마나 ${Math.round(AUTO_POTION.mpPct * 100)}% 아래가 되면 알아서 마셔요 (필드에서만).</div>
-      <div class="btns">
-        <button class="${Settings.quality === 'high' ? 'main' : ''}" data-a="quality" data-v="high">그래픽 높음</button>
-        <button class="${Settings.quality === 'low' ? 'main' : ''}" data-a="quality" data-v="low">그래픽 낮음 (버벅일 때)</button>
-      </div>
-      <div class="dim small">그래픽 설정은 다음 지역 이동부터 적용돼요. 낮음 = 어둠 해상도↓, 안개 끔, 피 파티클 절반.</div>
-      <div class="btns">
-        ${FPS_CAPS.map((f) => `<button class="${Settings.fpsCap === f ? 'main' : ''}" data-a="fpsCap" data-v="${f}">화면 속도 ${f === 0 ? '최대' : f}${f === 30 ? ' (발열 가장 적음)' : ''}</button>`).join('')}
-      </div>
-      <div class="dim small">폰이 뜨거우면 60 → 30 순서로 낮춰 보세요. 최대 = 폰 화면이 낼 수 있는 만큼 (120Hz 폰은 120번). 바로 적용돼요.</div>
-      <div class="h2">드랍 필터</div>
-      <div class="btns">
-        <button class="${Settings.lootHide === 'none' ? 'main' : ''}" data-a="lootHide" data-v="none">모두 보기</button>
-        <button class="${Settings.lootHide === 'normal' ? 'main' : ''}" data-a="lootHide" data-v="normal">노말 숨김</button>
-        <button class="${Settings.lootHide === 'rare' ? 'main' : ''}" data-a="lootHide" data-v="rare">노말·레어 숨김</button>
-      </div>
-      <div class="dim small">숨긴 등급의 장비는 바닥에 떨어지지 않아요. 골드·강화석·물약·유니크·세트는 항상 떨어져요.</div>
-      <div class="h2">테스트 버튼</div>
-      <div class="dim small">확인용 기능이에요. 스토어에 올리기 직전에 뺄 거예요.</div>
-      <div class="btns">
-        <button data-a="dbgLevel" data-v="1">레벨 +1</button>
-        <button data-a="dbgLevel" data-v="5">레벨 +5</button>
-        <button data-a="dbgLevel" data-v="10">레벨 +10</button>
-      </div>
-      <div class="btns">${grades.map((g) => `<button data-a="dbgItem" data-v="${g}" style="color:${GRADES[g].color}">${GRADES[g].name} 5개</button>`).join('')}</div>
-      <div class="btns"><button data-a="dbgFill">물약·주문서 가득 + 강화석 20 + 보호 3 + 골드 20000</button></div>
-      <div class="btns"><button data-a="dbgAltar">보스 제단 바로 활성화 (필드에서)</button><button data-a="dbgActs">모든 액트 보스 처치 + 정수 5종</button></div>
-      <div class="h2">PC 조작</div>
-      <div class="dim small">WASD 이동 · J/스페이스 공격 · K L U I 스킬 1~4번 · M 메뉴 · 1 2 물약 · 3 귀환 주문서</div>
     </div>`;
   }
 
@@ -630,13 +614,8 @@ export class Menu {
         Settings.fpsCap = Number(v) as typeof Settings.fpsCap;
         saveSettings();
         break;
-      case 'riftMusic':
-        Settings.riftMusic = Number(v) as typeof Settings.riftMusic;
-        music.previewRift();
-        saveSettings();
-        break;
-      case 'riftMusicEnd':
-        music.endPreview();
+      case 'setMore':
+        this.setMore = this.setMore === v ? null : (v as 'help' | 'test');
         break;
       case 'tutorial':
         this.close();
