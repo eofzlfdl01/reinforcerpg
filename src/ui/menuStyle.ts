@@ -104,12 +104,15 @@ export const MENU_CSS = `
 .overlay .glow6 { filter: drop-shadow(0 0 3px #5aa0ff) drop-shadow(0 0 8px #3070ff); }
 .overlay .glow8 { animation: pulse8 1.1s ease-in-out infinite; }
 .overlay .glow9 { animation: pulse9 0.9s ease-in-out infinite; }
+.overlay .glow10 { animation: pulse10 1.1s ease-in-out infinite; }
+@keyframes pulse10 { 0%,100% { filter: drop-shadow(0 0 3px #ffc030) drop-shadow(0 0 7px #e09010); } 50% { filter: drop-shadow(0 0 8px #ffe080) drop-shadow(0 0 16px #ffb020); } }
 @keyframes pulse8 { 0%,100% { filter: drop-shadow(0 0 3px #b050ff) drop-shadow(0 0 6px #8030ff); } 50% { filter: drop-shadow(0 0 7px #d080ff) drop-shadow(0 0 14px #a040ff); } }
 @keyframes pulse9 { 0%,100% { filter: drop-shadow(0 0 3px #ff3050) drop-shadow(0 0 7px #ff1030); } 50% { filter: drop-shadow(0 0 8px #ff6070) drop-shadow(0 0 16px #ff2040); } }
 /* 방어구 = 부위마다 빛이 스쳐 지나감 (단계별 색·빈도) */
 .overlay .cell:has(.shine4)::after, .overlay .cell:has(.shine6)::after, .overlay .cell:has(.shine8)::after, .overlay .cell:has(.shine9)::after,
 .overlay .forge:has(.shine4)::after, .overlay .forge:has(.shine6)::after, .overlay .forge:has(.shine8)::after, .overlay .forge:has(.shine9)::after,
-.overlay .tt-iconwrap:has(.shine4)::after, .overlay .tt-iconwrap:has(.shine6)::after, .overlay .tt-iconwrap:has(.shine8)::after, .overlay .tt-iconwrap:has(.shine9)::after {
+.overlay .tt-iconwrap:has(.shine4)::after, .overlay .tt-iconwrap:has(.shine6)::after, .overlay .tt-iconwrap:has(.shine8)::after, .overlay .tt-iconwrap:has(.shine9)::after,
+.overlay :is(.cell, .forge, .tt-iconwrap):has(.shine10)::after {
   content: ''; position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,0.7) 50%, transparent 65%);
   background-size: 300% 100%; background-position: 150% 0;
@@ -118,6 +121,7 @@ export const MENU_CSS = `
 .overlay :is(.cell, .forge, .tt-iconwrap):has(.shine6)::after { animation-duration: 1.6s; background-image: linear-gradient(115deg, transparent 35%, rgba(120,180,255,0.85) 50%, transparent 65%); }
 .overlay :is(.cell, .forge, .tt-iconwrap):has(.shine8)::after { animation-duration: 1.15s; background-image: linear-gradient(115deg, transparent 35%, rgba(210,130,255,0.9) 50%, transparent 65%); }
 .overlay :is(.cell, .forge, .tt-iconwrap):has(.shine9)::after { animation-duration: 0.9s; background-image: linear-gradient(115deg, transparent 35%, rgba(255,90,110,0.95) 50%, transparent 65%); }
+.overlay :is(.cell, .forge, .tt-iconwrap):has(.shine10)::after { animation-duration: 1s; background-image: linear-gradient(115deg, transparent 32%, rgba(255,210,80,0.95) 50%, transparent 68%); }
 @keyframes shine { 0% { background-position: 150% 0; } 40%, 100% { background-position: -50% 0; } }
 
 /* 툴팁 */
@@ -301,6 +305,9 @@ export const MENU_CSS = `
 @keyframes tense { 0%,100% { transform: none; } 50% { transform: scale(1.05); filter: brightness(0.55); } }
 .overlay .forge.success { animation: success 0.9s ease-out; }
 @keyframes success { 0% { box-shadow: 0 0 0 #fff; background: radial-gradient(#fff8d0, #c08020); } 100% { box-shadow: 0 0 40px #ffd060; } }
+.overlay .forge.golden { animation: golden 2.2s ease-out; overflow: visible; }
+@keyframes golden { 0% { filter: brightness(1); box-shadow: 0 0 0 0 rgba(255,200,60,0); } 12% { filter: brightness(2.6) sepia(0.6); box-shadow: 0 0 40px 18px rgba(255,210,80,0.95), 0 0 160px 80px rgba(255,180,40,0.55); } 45% { filter: brightness(1.5); box-shadow: 0 0 30px 12px rgba(255,200,60,0.8), 0 0 110px 60px rgba(255,170,30,0.3); } 100% { filter: brightness(1); box-shadow: 0 0 0 0 rgba(255,200,60,0); } }
+.overlay .result.gold10 { color: #ffd860; text-shadow: 0 0 10px rgba(255,190,50,0.8); }
 .overlay .forge.fail { animation: fail 0.6s; filter: grayscale(0.6); }
 @keyframes fail { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
 .overlay .forge.destroy { animation: destroy 0.9s forwards; }

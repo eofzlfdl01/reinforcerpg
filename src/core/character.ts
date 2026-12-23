@@ -46,6 +46,8 @@ export interface Character {
   kills: number;
   /** 보호 주문서 수 */
   protectScrolls: number;
+  /** 황금 강화석 (+10 도전 재료) */
+  goldStones?: number;
   /** 보스의 정수 (종류별 개수) */
   essences: Record<string, number>;
   /** 스탯 초기화 무료 1회 남았는지 */

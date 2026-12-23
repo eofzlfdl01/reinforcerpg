@@ -3,7 +3,7 @@
 // 빛 스침은 부위 모양 안에서만 보이는 띠를 여러 장(프레임) 미리 그려두고 차례로 보여준다.
 
 import Phaser from 'phaser';
-import { ENHANCE_GLOW, ENHANCE_GLOW_MAX_COLOR } from '../data/enhance';
+import { ENHANCE_GLOW } from '../data/enhance';
 import type { ClassId } from '../data/classes';
 import { ellipseP, fillShaded, path, poly } from './bossArt';
 import { drawArmorDesign, uniqueAccent } from './armorArt';
@@ -312,7 +312,7 @@ export function registerPlayerParts(scene: Phaser.Scene, cls: ClassId): void {
 function shineStyle(enh: number): { color: number; every: number } | null {
   const tier = ENHANCE_GLOW.find((t) => enh >= t.from && enh <= t.to);
   if (!tier) return null;
-  const color = enh >= 9 ? ENHANCE_GLOW_MAX_COLOR : tier.weapon.color === 0xdde8ff ? 0xffffff : tier.weapon.color;
+  const color = tier.weapon.color === 0xdde8ff ? 0xffffff : tier.weapon.color;
   return { color, every: tier.armorShineEvery };
 }
 

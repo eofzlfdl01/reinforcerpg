@@ -8,7 +8,7 @@ import { armorLookOf, isLookPart, type LookPart } from '../data/armorLooks';
 import { armorIconCanvas } from './armorArt';
 import { bodyCanvas, partCanvas } from './playerParts';
 import { CASTER_CLASSES, CLASSES, type ClassId } from '../data/classes';
-import { ARMOR_SHINE, ENHANCE_GLOW, ENHANCE_GLOW_MAX_COLOR } from '../data/enhance';
+import { ARMOR_SHINE, ENHANCE_GLOW } from '../data/enhance';
 import { armorShineOf, weaponGlowOf } from '../core/enhance';
 import type { Item } from '../core/items';
 
@@ -691,7 +691,7 @@ const portraitCache = new Map<string, string>();
 function glowCss(enh: number): string {
   const t = ENHANCE_GLOW.find((x) => enh >= x.from && enh <= x.to);
   if (!t) return '';
-  const col = enh >= 9 ? ENHANCE_GLOW_MAX_COLOR : t.weapon.color === 0xdde8ff ? 0xffffff : t.weapon.color;
+  const col = t.weapon.color === 0xdde8ff ? 0xffffff : t.weapon.color;
   return '#' + col.toString(16).padStart(6, '0');
 }
 
@@ -942,7 +942,7 @@ export function portraitUrl(eq: Record<string, Item | null>, cls: ClassId = 'ber
   }
   // 강화 빛 (무기)
   const we = eq.weapon?.enhance ?? 0;
-  const glow = we >= 9 ? '#ff3050' : we >= 8 ? '#b050ff' : we >= 6 ? '#5aa0ff' : we >= 4 ? '#dde8ff' : '';
+  const glow = we >= 9 ? glowCss(we) : we >= 8 ? '#b050ff' : we >= 6 ? '#5aa0ff' : we >= 4 ? '#dde8ff' : '';
   // 무기 (오른손)
   {
     const wBase = eq.weapon?.baseId ?? CLASSES[cls].defaultWeapon;
@@ -1490,13 +1490,21 @@ export function skillIconUrl(id: LearnableSkillId): string {
 
 // ───────── 기타 ─────────
 
-export type MiscIcon = 'stone' | 'protect' | 'essence' | 'hp' | 'mp' | 'town' | 'respec' | 'gold';
+export type MiscIcon = 'stone' | 'goldstone' | 'protect' | 'essence' | 'hp' | 'mp' | 'town' | 'respec' | 'gold';
 
 function drawMisc(g: Ctx, id: MiscIcon) {
   switch (id) {
     case 'stone':
       poly(g, [32, 6, 48, 28, 32, 58, 16, 28], '#6fdcff');
       poly(g, [32, 6, 48, 28, 32, 58], '#2f8fb0');
+      break;
+    case 'goldstone':
+      g.shadowColor = '#ffb020';
+      g.shadowBlur = 8;
+      poly(g, [32, 6, 48, 28, 32, 58, 16, 28], '#ffd860');
+      g.shadowBlur = 0;
+      poly(g, [32, 6, 48, 28, 32, 58], '#b87810');
+      poly(g, [32, 10, 23, 27, 32, 28], '#fff4c0');
       break;
     case 'protect':
       g.fillStyle = '#d8c8a0';

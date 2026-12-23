@@ -1,6 +1,6 @@
 import type { StatKey } from './affixes';
 import type { EquipSlot } from './items';
-// 강화 (설계서 10장). 재료: 강화석 + 골드. 최대 +9.
+// 강화 (설계서 10장). 재료: 강화석 + 골드. 최대 +10 (황금).
 
 export interface EnhanceStep {
   /** 성공 확률 0~1 */
@@ -10,9 +10,11 @@ export interface EnhanceStep {
   /** 실패 시 파괴 확률 (하락 대신) 0~1 */
   destroyOnFail: number;
   stones: number;
+  /** 황금 강화석 (+10 만) */
+  goldStones?: number;
 }
 
-/** index 0 = +1 시도, index 8 = +9 시도 */
+/** index 0 = +1 시도, index 8 = +9 시도, index 9 = +10 시도 */
 export const ENHANCE_TABLE: EnhanceStep[] = [
   { success: 1.0, dropOnFail: false, destroyOnFail: 0, stones: 1 },
   { success: 0.95, dropOnFail: false, destroyOnFail: 0, stones: 1 },
@@ -24,9 +26,16 @@ export const ENHANCE_TABLE: EnhanceStep[] = [
   { success: 0.5, dropOnFail: true, destroyOnFail: 0.1, stones: 4 },
   { success: 0.4, dropOnFail: true, destroyOnFail: 0.2, stones: 6 },
   { success: 0.3, dropOnFail: true, destroyOnFail: 0.3, stones: 8 },
+  // +10 황금 (유저 결정 2026-12-23): +9 에 닿으면 그 뒤로는 안전. 실패해도 +9 그대로, 실패할 때마다 확률이 쌓임 (GOLD_ENHANCE.failBonus)
+  { success: 0.2, dropOnFail: false, destroyOnFail: 0, stones: 20, goldStones: 1 },
 ];
 
-export const ENHANCE_MAX = 9;
+export const ENHANCE_MAX = 10;
+
+/** +10 도전: 실패할 때마다 다음 성공 확률이 이만큼 오름 (아이템에 계속 남음) */
+export const GOLD_ENHANCE = { from: 9, failBonus: 0.05 };
+/** 황금 강화석: 어려움 균열의 주인만 가끔 (확률은 spawn.ts RIFT.lordGoldStoneChance) */
+export const GOLD_STONE = { name: '황금 강화석', color: '#ffd040' };
 
 /** 첫 강화 선물 (유저 결정: 처음 강화는 바로 +4 — 빛나는 맛을 먼저 보게). 무기 하나, 공짜·무조건 성공, 캐릭터마다 한 번 */
 export const FIRST_ENHANCE_TO = 4;
@@ -38,11 +47,11 @@ export const FIRST_ENHANCE_TO = 4;
 export const ENHANCE_GRADE_GOLD = { grades: ['unique', 'set'] as string[], base: 1.2, perStep: 0.1 };
 
 /** 강화 단계별 기본 수치 배율 (무기 피해 / 방어구 방어력). 높을수록 증가폭 큼 */
-export const ENHANCE_MULTIPLIER = [1, 1.06, 1.12, 1.19, 1.28, 1.38, 1.5, 1.65, 1.84, 2.1];
+export const ENHANCE_MULTIPLIER = [1, 1.06, 1.12, 1.19, 1.28, 1.38, 1.5, 1.65, 1.84, 2.1, 2.25];
 /** 무기 강화 단계별 몹 방어 무시 % (유저 결정: 강화해야 방어를 뚫는다. +1~+6 단계당 3%, +7~+9 단계당 6%) */
-export const ENHANCE_ARMOR_PEN = [0, 3, 6, 9, 12, 15, 18, 24, 30, 36];
+export const ENHANCE_ARMOR_PEN = [0, 3, 6, 9, 12, 15, 18, 24, 30, 36, 36];
 /** 방어구(갑옷·투구·장갑·신발·허리띠·방패) 방어력 배율: 무기보다 크게 (시뮬레이션에서 갑옷 강화 효과가 약해서) */
-export const ARMOR_ENHANCE_MULTIPLIER = [1, 1.1, 1.2, 1.32, 1.46, 1.62, 1.8, 2.0, 2.25, 2.6];
+export const ARMOR_ENHANCE_MULTIPLIER = [1, 1.1, 1.2, 1.32, 1.46, 1.62, 1.8, 2.0, 2.25, 2.6, 2.8];
 
 /** 강화 골드 비용 = goldBase × (단계)^goldExp × (1 + 아이템레벨 × goldPerItemLevel) */
 export const ENHANCE_COST = { goldBase: 60, goldExp: 1.6, goldPerItemLevel: 0.05 };
@@ -52,7 +61,10 @@ export const ENHANCE_GLOW = [
   // 무기: 외곽선 발광 색, 세기, 맥동 (유저 결정: 무기 위로 튀는 빛 알갱이는 없음, 반짝임만)
   { from: 4, to: 5, weapon: { color: 0xdde8ff, strength: 2, pulse: false }, armorShineEvery: 2.2 },
   { from: 6, to: 7, weapon: { color: 0x5aa0ff, strength: 4, pulse: false }, armorShineEvery: 1.5 },
-  { from: 8, to: 9, weapon: { color: 0xb050ff, strength: 6, pulse: true }, armorShineEvery: 1.0 },
+  { from: 8, to: 8, weapon: { color: 0xb050ff, strength: 6, pulse: true }, armorShineEvery: 1.0 },
+  // +9 붉은빛, +10 황금빛
+  { from: 9, to: 9, weapon: { color: 0xff3050, strength: 6, pulse: true }, armorShineEvery: 1.0 },
+  { from: 10, to: 10, weapon: { color: 0xffc030, strength: 7, pulse: true }, armorShineEvery: 0.9 },
 ];
 /** 사람 모델 방어구 강화 빛 띠 (유저: 두껍고 자주·너무 밝음 → 은은한 빛이 가끔 스쳐 지나가게. 특히 +4·+5 흰빛이 너무 밝음) */
 export const ARMOR_SHINE = {
@@ -97,16 +109,16 @@ export const NINE_FX = {
   /** 불씨가 나오는 곳: 캐릭터 발 기준 (화면 픽셀) */
   emberZone: { x: -32, y: -70, w: 64, h: 50 },
   auraColor: 0xc02010,
+  /** +10: 불씨와 발밑 기운이 황금색 */
+  goldEmberColors: [0xffc030, 0xffe080, 0xd89018],
+  goldAuraColor: 0xc08010,
   auraAlpha: { min: 0.18, max: 0.45 },
   auraPeriod: 2.6,
   auraW: 140,
   auraH: 52,
 };
-/** +9 는 붉은빛 */
-export const ENHANCE_GLOW_MAX_COLOR = 0xff3050;
-
 /** 연출 시간 (초) */
 export const ENHANCE_FX = { hammerHits: 3, hammerInterval: 0.35, silence: 0.7 };
 
-/** 대장간 "+9 미리 보기" 가 빛나는 시간 (초) */
+/** 대장간 "+10 미리 보기" 가 빛나는 시간 (초) */
 export const NINE_PREVIEW_SEC = 10; // 유저: 5초는 너무 짧음

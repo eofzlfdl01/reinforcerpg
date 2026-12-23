@@ -30,6 +30,7 @@ export const TEX = {
   itemArmor: 'item_armor',
   itemJewel: 'item_jewel',
   stone: 'stone',
+  goldStone: 'goldStone',
   potion: 'potion',
   beam: 'beam',
   npc: 'npc',
@@ -768,6 +769,14 @@ function makeItems(scene: Phaser.Scene) {
     g.fillStyle(0x6fdcff, 1);
     g.fillTriangle(11, 0, 0, 14, 11, 30);
     g.fillStyle(0xe8fbff, 1);
+    g.fillTriangle(11, 2, 5, 13, 11, 14);
+  });
+  gen(scene, TEX.goldStone, 22, 30, (g) => {
+    g.fillStyle(0xb87810, 1);
+    g.fillTriangle(11, 0, 22, 14, 11, 30);
+    g.fillStyle(0xffd040, 1);
+    g.fillTriangle(11, 0, 0, 14, 11, 30);
+    g.fillStyle(0xfff6d0, 1);
     g.fillTriangle(11, 2, 5, 13, 11, 14);
   });
 }

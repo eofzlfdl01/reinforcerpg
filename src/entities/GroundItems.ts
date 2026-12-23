@@ -6,6 +6,7 @@ import Phaser from 'phaser';
 import { Settings } from '../game/settings';
 import { LIGHTING } from '../data/display';
 import { DROPS } from '../data/drops';
+import { GOLD_STONE } from '../data/enhance';
 import { ENHANCE_STONE, GRADES } from '../data/items';
 import type { DropResult } from '../core/drops';
 import type { Item } from '../core/items';
@@ -42,6 +43,7 @@ export interface PickupHandlers {
   /** 벨트가 가득 찼으면 false */
   onPotion(kind: PotionKind): boolean;
   onProtect(count: number): void;
+  onGoldStone(count: number): void;
   /** 이미 가지고 있으면 false (종류별 최대 1개) */
   onEssence(id: string, name: string): boolean;
 }
@@ -57,6 +59,7 @@ function labelColor(d: DropResult): string {
     case 'stone': return ENHANCE_STONE.color;
     case 'potion': return POTIONS[d.potion].color;
     case 'protect': return '#9ad0ff';
+    case 'goldStone': return GOLD_STONE.color;
     case 'essence': return '#40ff80';
     case 'item': return GRADES[d.item.grade].color;
     default: return '#ffffff';
@@ -68,6 +71,7 @@ function labelText(d: DropResult): string {
     case 'stone': return ENHANCE_STONE.name;
     case 'potion': return POTIONS[d.potion].name;
     case 'protect': return '보호 주문서';
+    case 'goldStone': return GOLD_STONE.name;
     case 'essence': return d.name;
     case 'item': return d.item.name;
     default: return '';
@@ -101,9 +105,10 @@ export class GroundItems {
     else if (d.kind === 'stone') key = TEX.stone;
     else if (d.kind === 'potion') key = TEX.potion;
     else if (d.kind === 'protect') key = TEX.scroll;
+    else if (d.kind === 'goldStone') key = TEX.goldStone;
     else if (d.kind === 'essence') key = TEX.essence;
     const img = this.scene.add.image(isoX(ox, oy), isoY(ox, oy), key).setOrigin(0.5, 0.8);
-    if (d.kind === 'stone' || d.kind === 'essence') img.setDepth(LAYER.glowOverDark); // 어둠 속에서도 혼자 빛남
+    if (d.kind === 'stone' || d.kind === 'goldStone' || d.kind === 'essence') img.setDepth(LAYER.glowOverDark); // 어둠 속에서도 혼자 빛남
     if (d.kind === 'potion') img.setTint(POTIONS[d.potion].colorNum);
     let label: Phaser.GameObjects.Text | null = null;
     if (d.kind !== 'gold') {
@@ -199,6 +204,7 @@ export class GroundItems {
     else if (d.kind === 'potion') {
       if (!h.onPotion(d.potion)) return;
     } else if (d.kind === 'protect') h.onProtect(d.count);
+    else if (d.kind === 'goldStone') h.onGoldStone(d.count);
     else if (d.kind === 'essence') {
       if (!h.onEssence(d.id, d.name)) return;
     }
@@ -224,7 +230,7 @@ export class GroundItems {
         continue;
       }
       // 자동 습득: 골드·강화석·보호 주문서·정수·물약 (장비만 직접 줍기). 못 줍는 것(벨트 가득 등)은 끌어오지 않음
-      const auto = e.drop.kind === 'gold' || e.drop.kind === 'stone' || e.drop.kind === 'protect' || e.drop.kind === 'essence' || e.drop.kind === 'potion';
+      const auto = e.drop.kind === 'gold' || e.drop.kind === 'stone' || e.drop.kind === 'goldStone' || e.drop.kind === 'protect' || e.drop.kind === 'essence' || e.drop.kind === 'potion';
       if (auto && !e.noMagnet && alive && e.popT >= (e.drop.kind === 'gold' ? 0.3 : 0.6)) {
         const dx = px - e.x;
         const dy = py - e.y;

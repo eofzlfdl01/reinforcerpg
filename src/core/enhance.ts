@@ -1,7 +1,7 @@
 // 강화 판정 (설계서 10장). 순수 로직. (재련은 유저 결정으로 없앰)
 // [ONLINE] 강화 확률 판정과 결과 저장은 반드시 서버에서 한다 (결과 되돌리기·조작 방지).
 
-import { ARMOR_ENHANCE_MULTIPLIER, ARMOR_SHINE, ENHANCE_BONUS, ENHANCE_COST, ENHANCE_GLOW, ENHANCE_GLOW_MAX_COLOR, ENHANCE_MAX, ENHANCE_MULTIPLIER, ENHANCE_TABLE, ENHANCE_GRADE_GOLD, FIRST_ENHANCE_TO } from '../data/enhance';
+import { ARMOR_ENHANCE_MULTIPLIER, ARMOR_SHINE, ENHANCE_BONUS, ENHANCE_COST, ENHANCE_GLOW, ENHANCE_MAX, ENHANCE_MULTIPLIER, ENHANCE_TABLE, ENHANCE_GRADE_GOLD, FIRST_ENHANCE_TO, GOLD_ENHANCE } from '../data/enhance';
 import type { StatKey } from '../data/affixes';
 import type { Item } from './items';
 import type { Character } from './character';
@@ -10,15 +10,15 @@ import { chance, type Rng } from './rng';
 /** 무기·보조 강화 빛 (외곽선 색·세기). +4 미만이면 null. 필드 캐릭터와 같은 표 */
 export function weaponGlowOf(enh: number): { color: number; strength: number } | null {
   const t = ENHANCE_GLOW.find((g) => enh >= g.from && enh <= g.to);
-  return t ? { color: enh >= 9 ? ENHANCE_GLOW_MAX_COLOR : t.weapon.color, strength: 1 + t.weapon.strength * 0.35 } : null;
+  return t ? { color: t.weapon.color, strength: 1 + t.weapon.strength * 0.35 } : null;
 }
 
 /** 방어구 부위 빛 띠 (색·밝기·다시 지나가는 간격 초). +4 미만이면 null. 필드 캐릭터와 같은 표 */
 export function armorShineOf(enh: number): { color: number; alpha: number; every: number } | null {
   const t = ENHANCE_GLOW.find((g) => enh >= g.from && enh <= g.to);
   if (!t) return null;
-  const white = t.weapon.color === 0xdde8ff && enh < 9;
-  return { color: enh >= 9 ? ENHANCE_GLOW_MAX_COLOR : white ? ARMOR_SHINE.whiteColor : t.weapon.color, alpha: white ? ARMOR_SHINE.whiteAlpha : ARMOR_SHINE.alpha, every: t.armorShineEvery * ARMOR_SHINE.everyMul };
+  const white = t.weapon.color === 0xdde8ff;
+  return { color: white ? ARMOR_SHINE.whiteColor : t.weapon.color, alpha: white ? ARMOR_SHINE.whiteAlpha : ARMOR_SHINE.alpha, every: t.armorShineEvery * ARMOR_SHINE.everyMul };
 }
 
 export function armorEnhanceMul(level: number): number {
@@ -41,6 +41,19 @@ export function enhanceBonus(item: Item): { stat: StatKey; value: number; text: 
 export interface EnhanceCost {
   stones: number;
   gold: number;
+  /** 황금 강화석 (+10 도전만) */
+  goldStones: number;
+}
+
+/** 다음 강화의 성공 확률. +10 도전은 실패할 때마다 오름 */
+export function enhanceChance(item: Item): number {
+  const base = ENHANCE_TABLE[item.enhance]?.success ?? 0;
+  return item.enhance === GOLD_ENHANCE.from ? Math.min(1, base + (item.goldFails ?? 0) * GOLD_ENHANCE.failBonus) : base;
+}
+
+/** 재료가 다 있는지 */
+export function canPayEnhance(c: Character, cost: EnhanceCost): boolean {
+  return c.stones >= cost.stones && c.gold >= cost.gold && (c.goldStones ?? 0) >= cost.goldStones;
 }
 
 export function enhanceCost(item: Item): EnhanceCost | null {
@@ -50,7 +63,7 @@ export function enhanceCost(item: Item): EnhanceCost | null {
   const G = ENHANCE_GRADE_GOLD;
   const gradeMul = G.grades.includes(item.grade) ? G.base + G.perStep * next : 1;
   const gold = Math.round(ENHANCE_COST.goldBase * Math.pow(next, ENHANCE_COST.goldExp) * (1 + item.itemLevel * ENHANCE_COST.goldPerItemLevel) * gradeMul);
-  return { stones: step.stones, gold };
+  return { stones: step.stones, gold, goldStones: step.goldStones ?? 0 };
 }
 
 /** 첫 강화 선물을 받을 수 있는지: 아직 강화를 한 번도 안 해 본 캐릭터의 +0 무기 */
@@ -77,8 +90,9 @@ export type EnhanceOutcome = 'success' | 'fail' | 'drop' | 'destroy' | 'protecte
  */
 export function tryEnhance(item: Item, rng: Rng, useProtection: boolean): EnhanceOutcome {
   const step = ENHANCE_TABLE[item.enhance];
-  if (chance(rng, step.success)) {
+  if (chance(rng, enhanceChance(item))) {
     item.enhance++;
+    delete item.goldFails;
     return 'success';
   }
   if (step.destroyOnFail > 0 && chance(rng, step.destroyOnFail)) {
@@ -90,6 +104,7 @@ export function tryEnhance(item: Item, rng: Rng, useProtection: boolean): Enhanc
     item.enhance = Math.max(0, item.enhance - 1);
     return 'drop';
   }
+  if (item.enhance === GOLD_ENHANCE.from) item.goldFails = (item.goldFails ?? 0) + 1;
   return 'fail';
 }
 

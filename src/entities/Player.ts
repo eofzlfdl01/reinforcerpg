@@ -8,7 +8,7 @@ import { MOVE_WHILE_CAST } from '../data/classes';
 import { HERO_SHEETS, type HeroAnim, type HeroSheet, heroBodyKey, heroOffKey } from '../data/art';
 import { PLAYER_BASE } from '../data/player';
 import { BASIC_ATTACK, SKILLS, type LearnableSkillId, SKILL_BALANCE } from '../data/skills';
-import { ENHANCE_GLOW, ENHANCE_GLOW_MAX_COLOR, ARMOR_SHINE, NINE_FX } from '../data/enhance';
+import { ENHANCE_GLOW, ARMOR_SHINE, NINE_FX } from '../data/enhance';
 import { moveWithCollision, isWalkable, type Grid } from '../core/collision';
 import type { SkillValues } from '../core/skillcalc';
 import { pickSoftTarget, type Targetable } from '../core/targeting';
@@ -193,7 +193,21 @@ export class Player {
   private embers: Phaser.GameObjects.Particles.ParticleEmitter | null = null;
   private nineAura: Phaser.GameObjects.Image | null = null;
 
-  private setNineFx(weapon9: boolean, all9: boolean): void {
+  private nineGold = { weapon: false, all: false };
+  private setNineFx(weaponEnh: number, allMin: number): void {
+    const weapon9 = weaponEnh >= 9;
+    const all9 = allMin >= 9;
+    const gold = { weapon: weaponEnh >= 10, all: allMin >= 10 };
+    // 붉은빛 ↔ 황금빛이 바뀌면 새로 만듦
+    if (gold.weapon !== this.nineGold.weapon) {
+      this.embers?.destroy();
+      this.embers = null;
+    }
+    if (gold.all !== this.nineGold.all) {
+      this.nineAura?.destroy();
+      this.nineAura = null;
+    }
+    this.nineGold = gold;
     const scene = this.shadow.scene;
     if (!scene.textures.exists('fx_nine_ember')) {
       const c = scene.textures.createCanvas('fx_nine_ember', 8, 8)!;
@@ -222,7 +236,7 @@ export class Player {
       this.embers = scene.add.particles(0, 0, 'fx_nine_ember', {
         frequency: NINE_FX.emberEveryMs, quantity: 1, lifespan: NINE_FX.emberLifeMs,
         speedY: { min: -NINE_FX.emberRise.max, max: -NINE_FX.emberRise.min }, speedX: { min: -6, max: 6 },
-        scale: { start: NINE_FX.emberSize, end: 0 }, alpha: { start: 0.9, end: 0 }, tint: NINE_FX.emberColors, blendMode: 'ADD',
+        scale: { start: NINE_FX.emberSize, end: 0 }, alpha: { start: 0.9, end: 0 }, tint: gold.weapon ? NINE_FX.goldEmberColors : NINE_FX.emberColors, blendMode: 'ADD',
         emitZone: { type: 'random', source: new Phaser.Geom.Rectangle(z.x, z.y, z.w, z.h) } as Phaser.Types.GameObjects.Particles.EmitZoneData,
       });
     }
@@ -230,7 +244,7 @@ export class Player {
       this.embers.destroy();
       this.embers = null;
     }
-    if (all9 && !this.nineAura) this.nineAura = scene.add.image(0, 0, 'fx_nine_aura').setBlendMode(Phaser.BlendModes.ADD).setTint(NINE_FX.auraColor).setDepth(LAYER.shadow + 1);
+    if (all9 && !this.nineAura) this.nineAura = scene.add.image(0, 0, 'fx_nine_aura').setBlendMode(Phaser.BlendModes.ADD).setTint(gold.all ? NINE_FX.goldAuraColor : NINE_FX.auraColor).setDepth(LAYER.shadow + 1);
     if (!all9 && this.nineAura) {
       this.nineAura.destroy();
       this.nineAura = null;
@@ -287,9 +301,9 @@ export class Player {
   /**
    * 강화 빛 효과 (설계서 10장): 무기는 실루엣 외곽선 발광, 방어구는 표면에 빛이 스쳐 지나감
    */
-  setEnhanceVisuals(weaponEnh: number, parts: Record<ArmorPart, number> & { pants?: number }, shieldEnh: number, allNine = false): void {
+  setEnhanceVisuals(weaponEnh: number, parts: Record<ArmorPart, number> & { pants?: number }, shieldEnh: number, allMin = 0): void {
     this.weaponEnh = weaponEnh;
-    this.setNineFx(weaponEnh >= 9, allNine);
+    this.setNineFx(weaponEnh, allMin);
     // 사람 모델이면 무기 층에 빛을 입힌다
     const wfx = (this.heroWeapon ?? this.weapon).preFX;
     // 방어구: 부위마다 따로, 강화 단계별 색으로 빛이 스친다
@@ -298,8 +312,8 @@ export class Player {
     const phases: Record<GlowPart, number> = { helm: 0, armor: 0.37, gloves: 0.71, boots: 0.19, pants: 0.55 };
     for (const p of Object.keys(phases) as GlowPart[]) {
       const st = ENHANCE_GLOW.find((t) => (parts[p] ?? 0) >= t.from && (parts[p] ?? 0) <= t.to);
-      const white = !!st && st.weapon.color === 0xdde8ff && (parts[p] ?? 0) < 9;
-      const color = (parts[p] ?? 0) >= 9 ? ENHANCE_GLOW_MAX_COLOR : white ? ARMOR_SHINE.whiteColor : st ? st.weapon.color : 0;
+      const white = !!st && st.weapon.color === 0xdde8ff;
+      const color = white ? ARMOR_SHINE.whiteColor : st ? st.weapon.color : 0;
       const every = st ? st.armorShineEvery * ARMOR_SHINE.everyMul : 1;
       this.partStyle[p] = st ? { color, every, phase: phases[p] * every, alpha: white ? ARMOR_SHINE.whiteAlpha : ARMOR_SHINE.alpha } : null;
     }
@@ -311,7 +325,7 @@ export class Player {
     }
     const st = ENHANCE_GLOW.find((t) => shieldEnh >= t.from && shieldEnh <= t.to);
     this.shieldEnhLv = shieldEnh;
-    this.shieldShine = st ? { color: shieldEnh >= 9 ? ENHANCE_GLOW_MAX_COLOR : st.weapon.color, every: st.armorShineEvery } : null;
+    this.shieldShine = st ? { color: st.weapon.color, every: st.armorShineEvery } : null;
     this.shieldBase = st ? 1 + st.weapon.strength * 0.35 : 0;
     if (sfx && this.shieldShine) this.shieldGlow = sfx.addGlow(this.shieldShine.color, this.shieldBase, 0, false, 0.1, 5);
     if (wfx) {
@@ -325,7 +339,7 @@ export class Player {
       }
       const tier = ENHANCE_GLOW.find((t) => weaponEnh >= t.from && weaponEnh <= t.to);
       if (tier) {
-        const color = weaponEnh >= 9 ? ENHANCE_GLOW_MAX_COLOR : tier.weapon.color;
+        const color = tier.weapon.color;
         // 외곽선 빛: 얇게 (유저 피드백: 너무 두껍다), 늘 은은히 맥동
         this.glowBase = 1 + tier.weapon.strength * 0.35;
         this.glowFx = wfx.addGlow(color, this.glowBase, 0, false, 0.1, 5);

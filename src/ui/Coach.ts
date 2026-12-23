@@ -112,7 +112,7 @@ function findStep(w: WorldScene, hud: CoachHud): Step | null {
     if (menu) return close(menu);
     if (panel) {
       const go = inside(panel, '[data-a="preview9"]');
-      if (go) return { rect: go, text: '<b>+9까지 강화하면</b> 어떤 모습일까요?' };
+      if (go) return { rect: go, text: '<b>+10까지 강화하면</b> 어떤 모습일까요?' };
       const cell = inside(panel, '[data-a="eq"][data-v="weapon"]');
       return cell ? { rect: cell, text: '<b>내 무기</b>를 눌러요' } : close(panel);
     }

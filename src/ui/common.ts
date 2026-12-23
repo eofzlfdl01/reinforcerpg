@@ -29,7 +29,7 @@ export function fmt(v: number, d: number): string {
 export function enhanceClass(item: Item): string {
   const e = item.enhance;
   if (e < 4) return '';
-  const tier = e >= 9 ? 9 : e >= 8 ? 8 : e >= 6 ? 6 : 4;
+  const tier = e >= 10 ? 10 : e >= 9 ? 9 : e >= 8 ? 8 : e >= 6 ? 6 : 4;
   return item.slot === 'weapon' ? `glow${tier}` : `shine${tier}`;
 }
 

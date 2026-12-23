@@ -36,6 +36,8 @@ export interface Item {
   implicit?: { stat: StatKey; value: number; text: string };
   /** 강화 단계 (Phase 3) */
   enhance: number;
+  /** +10 도전에 실패한 횟수 (다음 성공 확률이 오름) */
+  goldFails?: number;
   affixes: Affix[];
   /** 세트 아이템이면 세트 id */
   setId?: string;

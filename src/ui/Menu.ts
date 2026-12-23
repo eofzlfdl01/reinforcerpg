@@ -245,6 +245,7 @@ export class Menu {
           <div class="invgrid">${inv}</div>
           <div class="mats">
             <span><img src="${miscIconUrl('stone')}">강화석 ${c.stones}</span>
+            ${c.goldStones ? `<span><img src="${miscIconUrl('goldstone')}">황금 ${c.goldStones}</span>` : ''}
             <span><img src="${miscIconUrl('protect')}">보호 ${c.protectScrolls}</span>
             <span><img src="${miscIconUrl('town')}">귀환 ${c.belt.town}</span>
             <span><img src="${miscIconUrl('essence')}">균열 열쇠 ${keyDone}/${key?.length ?? 3}</span>

@@ -144,6 +144,7 @@ class Sfx {
   }
 
   private tone(type: OscillatorType, f0: number, f1: number, vol: number, attack: number, decay: number, delay = 0) {
+    if (!this.ctx) return; // 소리가 아직 안 켜졌으면 조용히 (오류로 대장간이 멈추지 않게)
     const t = this.ctx!.currentTime + delay;
     const o = this.ctx!.createOscillator();
     o.type = type;
@@ -155,6 +156,7 @@ class Sfx {
   }
 
   private noiseBurst(filter: BiquadFilterType, freq: number, q: number, vol: number, attack: number, decay: number, freqEnd?: number) {
+    if (!this.ctx) return;
     const t = this.ctx!.currentTime;
     const src = this.ctx!.createBufferSource();
     src.buffer = this.noise;

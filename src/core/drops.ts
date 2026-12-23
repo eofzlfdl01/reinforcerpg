@@ -14,6 +14,7 @@ export type DropResult =
   | { kind: 'stone'; count: number }
   | { kind: 'potion'; potion: PotionKind }
   | { kind: 'protect'; count: number }
+  | { kind: 'goldStone'; count: number }
   | { kind: 'essence'; id: string; name: string }
   | { kind: 'item'; item: Item };
 

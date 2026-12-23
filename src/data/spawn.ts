@@ -43,6 +43,8 @@ export const RIFT = {
   lordUniques: { normal: 2, hard: 1 } as Record<string, number>,
   /** 군주가 보호 주문서 1장을 줄 확률 (유저 결정: 드물어야 함. 3장 → 1장 → 균열이 절반이라 50%) */
   lordProtectChance: 0.5,
+  /** 군주(두 마리인 주는 둘 다 잡았을 때 한 번)가 황금 강화석 1개를 줄 확률. 어려움만 (유저 결정: 세 판에 하나쯤) */
+  lordGoldStoneChance: { hard: 0.33 } as Record<string, number>,
   /** 하던 균열 저장 간격 (초) / 저장할 바닥 아이템 최대 수 — core/riftRun.ts */
   saveEvery: 10,
   saveItems: 60,
