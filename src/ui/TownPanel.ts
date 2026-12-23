@@ -5,7 +5,10 @@ import { armorEnhanceMul, enhanceMul } from '../core/enhance';
 import { ENHANCE_ARMOR_PEN, ENHANCE_BONUS } from '../data/enhance';
 import { sfx } from '../audio/sfx';
 import { ACT_COUNT, WAYPOINTS } from '../data/areas';
+import { CLASSES } from '../data/classes';
 import { DIFFICULTY } from '../data/difficulty';
+import { SKILL_MOVE } from '../data/skillMove';
+import { skillClass } from '../data/skills';
 import { PRICES } from '../data/economy';
 import { ENHANCE_FX, ENHANCE_MAX, ENHANCE_TABLE, FIRST_ENHANCE_TO, GOLD_ENHANCE, GOLD_STONE } from '../data/enhance';
 import { EQUIP_SLOT_KEYS, GRADES, type EquipSlotKey, JEWEL_SLOTS } from '../data/items';
@@ -15,7 +18,8 @@ import { buyPrice, gamble, gamblePrice, respecPrice, sellPrice, stonePrice, type
 import { GAMBLE } from '../data/economy';
 import { upgradeMark } from '../core/compare';
 import { applyFirstEnhance, canDestroy, canPayEnhance, enhanceChance, enhanceCost, firstEnhanceReady, fullSetLevel, fullSetOf, tryEnhance, type EnhanceOutcome } from '../core/enhance';
-import type { Item } from '../core/items';
+import { affixText, type Item } from '../core/items';
+import { affixSkillId, donorAffix, moveChance, moveGold, receiveBlock, skillAffix, tryMoveSkill } from '../core/skillMove';
 import { mathRng } from '../core/rng';
 import { claimQuest, questState, questText } from '../core/quests';
 import { riftCondText, riftKey, riftKeyCount, riftKeyReady } from '../core/riftKey';
@@ -43,7 +47,7 @@ const TITLES: Record<PanelKind, string> = {
   general: '잡화점',
   weapon: '무기점',
   armor: '방어구점',
-  stash: '창고 (모든 캐릭터 공유)',
+  stash: '창고',
   smith: '대장간',
   waypoint: '웨이포인트',
   rift: '균열 제단',
@@ -61,6 +65,11 @@ export class TownPanel {
   private sel: Sel = null;
   private bulk = newBulkState();
   private stashTab = 0;
+  /** 보고 있는 창고: 개인(이 캐릭터) / 계정(모든 캐릭터) */
+  private stashBox: 'mine' | 'all' = 'mine';
+  /** 대장간: 강화 / 스킬 옮기기, 고른 재료 (uid) */
+  private smithMode: 'enhance' | 'move' = 'enhance';
+  private donor: string | null = null;
   private respecConfirm: 'stat' | 'skill' | null = null;
   /** 대장간에서 작업 중인 아이템 (팝업이 아니라 오른쪽 작업대에 놓인다) */
   private work: Sel = null;
@@ -92,6 +101,11 @@ export class TownPanel {
     this.npcName = npcName;
     this.sel = null;
     this.work = null;
+    this.donor = null;
+    this.smithMode = 'enhance';
+    this.stashTab = 0;
+    // 개인창고가 비었고 계정창고에만 있으면 그쪽부터 (창고가 나뉘기 전부터 하던 사람이 놀라지 않게)
+    this.stashBox = !this.c.stash.some(Boolean) && Game.save.stash.some(Boolean) ? 'all' : 'mine';
     this.lastResult = '';
     this.openFlag = true;
     this.w.paused = true;
@@ -166,12 +180,16 @@ export class TownPanel {
     return this.kind === 'weapon' ? s.weapon : s.armor;
   }
 
+  private box(which = this.stashBox): (Item | null)[] {
+    return which === 'mine' ? this.c.stash : Game.save.stash;
+  }
+
   private itemAt(sel: Sel): Item | null {
     const c = this.c;
     if (!sel) return null;
     if (sel.where === 'inv') return c.inventory[sel.index];
     if (sel.where === 'eq') return c.equipment[sel.key];
-    if (sel.where === 'stash') return Game.save.stash[sel.index];
+    if (sel.where === 'stash') return this.box()[sel.index];
     return this.stock()[sel.index] ?? null;
   }
 
@@ -191,7 +209,7 @@ export class TownPanel {
         : `${compareSummaryHtml(c, item)}${tooltip(item, c, s)}`;
       return popup(body, `<button class="main" data-a="buy" ${c.gold < price ? 'disabled' : ''}>구매 (${price} 골드)</button>`, !!cur);
     }
-    if (where === 'stash') return popup(tooltip(item, c, s), '<button class="main" data-a="takeStash">가방으로</button>');
+    if (where === 'stash') return popup(tooltip(item, c, s), `<button class="main" data-a="takeStash">가방으로</button><button data-a="swapStash">${this.stashBox === 'mine' ? '계정창고로' : '개인창고로'}</button>`);
     if (this.kind === 'stash') return popup(tooltip(item, c, s), '<button class="main" data-a="putStash">창고에 넣기</button>');
     return popup(tooltip(item, c, s), `<button class="main" data-a="sell">팔기 (${sellPrice(item)} 골드)</button><button data-a="lock">${item.locked ? '잠금 풀기' : '🔒 잠금'}</button>`);
   }
@@ -253,7 +271,7 @@ export class TownPanel {
   // ───────── 창고 ─────────
 
   private renderStash(): string {
-    const stash = Game.save.stash;
+    const stash = this.box();
     const tabs = Math.ceil(stash.length / STASH_TAB_SIZE);
     const from = this.stashTab * STASH_TAB_SIZE;
     const tabBtns = Array.from({ length: tabs }, (_, t) => {
@@ -264,7 +282,11 @@ export class TownPanel {
       .slice(from, from + STASH_TAB_SIZE)
       .map((it, k) => itemCell(it, 'stash', String(from + k), this.sel?.where === 'stash' && this.sel.index === from + k))
       .join('');
-    return `<div class="col"><div class="h">창고 ${stash.filter(Boolean).length}/${stash.length} <span class="dim small">눌러서 꺼내기</span><span class="bagtools"><button class="mini" data-a="sortStash">전체 정렬</button></span></div>${this.stashGoldHtml()}<div class="stabs">${tabBtns}</div><div class="stashgrid">${grid}</div></div>`;
+    const boxBtn = (k: 'mine' | 'all', name: string) => {
+      const b = this.box(k);
+      return `<button class="${this.stashBox === k ? 'main' : ''}" data-a="stashBox" data-v="${k}">${name} <span class="dim small">${b.filter(Boolean).length}/${b.length}</span></button>`;
+    };
+    return `<div class="col"><div class="stabs">${boxBtn('mine', '개인창고')}${boxBtn('all', '계정창고')}</div><div class="h"><span class="dim small">${this.stashBox === 'mine' ? '이 캐릭터만 써요' : '모든 캐릭터가 같이 써요'} · 눌러서 꺼내기</span><span class="bagtools"><button class="mini" data-a="sortStash">전체 정렬</button></span></div>${this.stashBox === 'all' ? this.stashGoldHtml() : ''}${tabs > 1 ? `<div class="stabs">${tabBtns}</div>` : ''}<div class="stashgrid">${grid}</div></div>`;
   }
 
   /** 창고 골드: 모든 캐릭터가 같이 쓴다 */
@@ -288,6 +310,103 @@ export class TownPanel {
   }
 
   private renderForge(): string {
+    const tab = (k: 'enhance' | 'move', name: string) => `<button class="${this.smithMode === k ? 'main' : ''}" data-a="smithMode" data-v="${k}">${name}</button>`;
+    const tabs = `<div class="stabs">${tab('enhance', '강화')}${tab('move', '스킬 옮기기')}</div>`;
+    return tabs + (this.smithMode === 'move' ? this.moveView() : this.renderEnhance());
+  }
+
+  // ───────── 스킬 옮기기 ─────────
+
+  /** 재료로 쓸 수 있는 유니크: 가방 + 개인창고 + 계정창고 (잠금·장비 세트에 넣은 것은 빠짐) */
+  private donors(target: Item): { item: Item; from: string; box: (Item | null)[]; index: number }[] {
+    const kept = new Set(Game.save.characters.flatMap((c) => (c?.loadouts ?? []).flatMap((l) => Object.values(l ?? {}))));
+    const cls = this.c.className;
+    const own = (it: Item) => {
+      const id = affixSkillId(donorAffix(target, it)!);
+      return id && skillClass(id) === cls ? (this.c.skills[id] ? 2 : 1) : 0;
+    };
+    const places: [(Item | null)[], string][] = [[this.c.inventory, '가방'], [this.c.stash, '개인창고'], [Game.save.stash, '계정창고']];
+    return places
+      .flatMap(([box, from]) => box.flatMap((item, index) => (item && !kept.has(item.uid) && donorAffix(target, item) ? [{ item, from, box, index }] : [])))
+      .sort((a, b) => own(b.item) - own(a.item) || a.item.enhance - b.item.enhance);
+  }
+
+  private moveView(): string {
+    const target = this.itemAt(this.work);
+    const pct = (n: number) => Math.round(Math.min(1, SKILL_MOVE.base + n * SKILL_MOVE.failBonus) * 100);
+    if (!target) {
+      return `<div class="hint">스킬을 <b>받을 유니크</b>를 오른쪽에서 고르세요.<br><br>다른 유니크에 붙은 <b>스킬 옵션만</b> 떼어 와요. 품질·강화·나머지 옵션은 그대로예요.<br><br>같은 부위 유니크가 재료로 하나 사라져요 (무기는 종류가 달라도 돼요). 실패해도 내 아이템은 안전하고, 다음 확률이 올라요 (${[0, 1, 2, 3].map(pct).join(' → ')}%).</div>${this.lastResult}`;
+    }
+    const g = GRADES[target.grade];
+    const now = skillAffix(target);
+    const block = receiveBlock(target);
+    const list = block ? [] : this.donors(target);
+    const pick = list.find((d) => d.item.uid === this.donor);
+    const gain = pick ? donorAffix(target, pick.item)! : null;
+    const gold = moveGold(target);
+    const enough = this.c.gold >= gold;
+    const head = `<div class="av-top">
+        <div class="forge" id="forge"><img class="bigicon ${enhanceClass(target)}" src="${itemIconUrl(target)}">${target.enhance ? `<div class="bigenh">+${target.enhance}</div>` : ''}</div>
+        <div class="av-info">
+          <div class="tt-name" style="color:${g.color}">${esc(target.name)}</div>
+          ${now ? `<div class="mv-now ${gain ? 'off' : ''}">${esc(affixText(now))}</div>` : ''}
+          ${gain ? `<div class="mv-new">→ ${esc(affixText(gain))}</div>` : ''}
+        </div>
+      </div>`;
+    if (block) return `<div class="anvil">${head}<div class="hint">${block}</div>${this.lastResult}</div>`;
+    const odds = pick
+      ? `<div class="av-odds">
+        <div class="pill ok"><small>성공</small><b>${Math.round(moveChance(target) * 100)}%</b>${target.skillFails ? `<small>${target.skillFails}번 쌓임</small>` : ''}</div>
+        <div class="pill"><small>실패하면</small><b>재료만 잃음</b><small>${moveChance(target) < 1 ? `다음 ${pct((target.skillFails ?? 0) + 1)}%` : ''}</small></div>
+        <div class="pill ${enough ? '' : 'bad'}"><small>비용</small><b>${gold.toLocaleString()}</b><small>골드${target.skillMoves ? ` · ${target.skillMoves}번 옮김` : ''}</small></div>
+      </div>
+      <div class="small dim">재료 <b style="color:${GRADES.unique.color}">${esc(pick.item.name)}</b>${pick.item.enhance ? ` <b class="bad">+${pick.item.enhance}</b>` : ''}은(는) 성공해도 실패해도 사라져요</div>`
+      : '';
+    const go = pick ? `<button class="main big av-go" data-a="moveGo" ${enough ? '' : 'disabled'}>${enough ? '스킬 옮기기' : '골드가 부족해요'}</button>` : '';
+    const rows = list
+      .map(({ item, from }) => {
+        const a = donorAffix(target, item)!;
+        const id = affixSkillId(a);
+        const cls = id ? skillClass(id) : null;
+        return `<div class="mvrow ${item.uid === this.donor ? 'on' : ''}" data-a="donor" data-v="${item.uid}"><img src="${itemIconUrl(item)}"><div><b>${esc(affixText(a))}</b><div class="dim small">${cls ? `${CLASSES[cls].name} · ` : ''}${esc(item.name)}${item.enhance ? ` <span class="bad">+${item.enhance}</span>` : ''} · ${from}</div></div></div>`;
+      })
+      .join('');
+    return `<div class="anvil">${head}${odds}${this.lastResult}${go}
+      <div class="h2">재료 고르기 <span class="dim small">같은 부위 유니크</span></div>
+      ${rows || '<div class="hint">재료로 쓸 유니크가 없어요. 같은 부위 유니크가 가방이나 창고에 있어야 해요 (잠근 것과 장비 세트에 넣은 것은 안 나와요).</div>'}</div>`;
+  }
+
+  private async doMove(): Promise<void> {
+    const target = this.itemAt(this.work);
+    if (!target || this.busy || receiveBlock(target)) return;
+    const d = this.donors(target).find((x) => x.item.uid === this.donor);
+    const gold = moveGold(target);
+    if (!d || this.c.gold < gold) return;
+    // 강화처럼 결과를 먼저 저장하고 나서 보여 준다 // [ONLINE] 판정과 저장은 서버에서
+    this.busy = true;
+    this.setButtonsDisabled();
+    this.c.gold -= gold;
+    const ok = tryMoveSkill(target, d.item, mathRng);
+    d.box[d.index] = null;
+    this.donor = null;
+    await Game.persist();
+    await this.animateForge(ENHANCE_FX.hammerHits);
+    const forge = this.root.querySelector('#forge');
+    if (ok) {
+      sfx.enhanceSuccess();
+      forge?.classList.add('success');
+      this.lastResult = `<div class="result up">성공! <b>${esc(affixText(skillAffix(target)!))}</b></div>`;
+    } else {
+      sfx.enhanceFail();
+      forge?.classList.add('fail');
+      this.lastResult = `<div class="result bad">실패… 재료가 사라졌어요. 다음 성공 확률 <b class="up">${Math.round(moveChance(target) * 100)}%</b></div>`;
+    }
+    await wait(900);
+    this.busy = false;
+    this.render();
+  }
+
+  private renderEnhance(): string {
     const item = this.itemAt(this.work);
     const body = !item
       ? '<div class="hint">오른쪽 가방·장비에서 아이템을 고르세요.<br><br><b>강화</b>: 강화석과 골드로 무기 피해·방어구 방어력을 올려요. 무기는 몹 방어도 무시해요 (+9 = 36%). +4부터 실패하면 단계가 내려가고, +7부터는 부서질 수 있어요. +9에 닿으면 더는 안 떨어지고, <b>황금 +10</b>에 도전할 수 있어요.</div>'
@@ -422,7 +541,7 @@ export class TownPanel {
       <div class="btns"><button class="main big" data-a="openRift" ${ready ? '' : 'disabled'}>균열 열기</button></div>
       <div class="dim small">아래 조건을 모두 채울 때마다 열쇠가 1개 쌓인다 (최대 ${RIFT_KEY.maxKeys}개). 균열의 보스도 가끔 열쇠를 남긴다.</div>
       <div class="h2" style="margin-top:6px">다음 열쇠 조건</div>
-      <div class="dim">균열: 몹이 아주 많고 다시 생기지 않는다. 아이템이 2배로 떨어진다. 몹 레벨 ${DIFFICULTY[c.difficulty].riftLevel}. 모든 무리를 쓰러뜨리면 <b class="bad">여섯 보스 중 하나</b>가 다른 보스의 기술을 훔쳐서 나타난다.</div>
+      <div class="dim">균열: 몹이 아주 많고 다시 생기지 않는다. 아이템이 2배로 떨어진다. 몹 레벨 ${DIFFICULTY[c.difficulty].riftLevel}. 모든 무리를 쓰러뜨리면 <b class="bad">다섯 장 보스 중 하나</b>가 다른 보스의 기술을 훔쳐서 나타난다.</div>
       ${rows}
       <div class="dim small">균열을 열면 열쇠 1개를 쓴다. 열쇠와 조건은 난이도마다 따로.</div>
     </div>`;
@@ -563,6 +682,21 @@ export class TownPanel {
     if (a !== 'bulkDo') this.bulk.confirm = false;
     if (a !== 'respec' && a !== 'respecSkill') this.respecConfirm = null;
     switch (a) {
+      case 'stashBox':
+        this.stashBox = v as 'mine' | 'all';
+        this.stashTab = 0;
+        this.sel = null;
+        break;
+      case 'smithMode':
+        this.smithMode = v as 'enhance' | 'move';
+        this.donor = null;
+        break;
+      case 'donor':
+        this.donor = this.donor === v ? null : v;
+        break;
+      case 'moveGo':
+        void this.doMove();
+        return;
       case 'stashTab':
         this.stashTab = Number(v);
         this.sel = null;
@@ -588,7 +722,7 @@ export class TownPanel {
         break;
       }
       case 'sortStash':
-        sortItems(Game.save.stash);
+        sortItems(this.box());
         this.sel = null;
         sfx.pickup();
         void Game.persist();
@@ -640,6 +774,7 @@ export class TownPanel {
         if (!this.itemAt(s)) break;
         if (this.kind === 'smith') {
           this.work = s;
+          this.donor = null;
         } else this.sel = s;
         break;
       }
@@ -647,7 +782,7 @@ export class TownPanel {
         this.sel = { where: 'shop', index: Number(v) };
         break;
       case 'stash':
-        if (Game.save.stash[Number(v)]) this.sel = { where: 'stash', index: Number(v) };
+        if (this.box()[Number(v)]) this.sel = { where: 'stash', index: Number(v) };
         break;
       case 'buyGood': {
         const [id, n] = v.split(':');
@@ -773,9 +908,24 @@ export class TownPanel {
       }
       case 'takeStash': {
         if (this.sel?.where !== 'stash') break;
-        const item = Game.save.stash[this.sel.index];
+        const item = this.box()[this.sel.index];
         if (item && addToInventory(c, item)) {
-          Game.save.stash[this.sel.index] = null;
+          this.box()[this.sel.index] = null;
+          this.sel = null;
+          sfx.pickup();
+        } else sfx.denied();
+        break;
+      }
+      case 'swapStash': {
+        // 개인창고 ↔ 계정창고 바로 옮기기
+        if (this.sel?.where !== 'stash') break;
+        const from = this.box();
+        const to = this.box(this.stashBox === 'mine' ? 'all' : 'mine');
+        const item = from[this.sel.index];
+        const slot = to.indexOf(null);
+        if (item && slot >= 0) {
+          to[slot] = item;
+          from[this.sel.index] = null;
           this.sel = null;
           sfx.pickup();
         } else sfx.denied();
@@ -785,11 +935,11 @@ export class TownPanel {
         if (this.sel?.where !== 'inv') break;
         const item = c.inventory[this.sel.index];
         // 보고 있는 탭에 먼저, 꽉 찼으면 다른 탭에
-        const st = Game.save.stash;
+        const st = this.box();
         let slot = st.findIndex((x, i) => !x && i >= this.stashTab * STASH_TAB_SIZE && i < (this.stashTab + 1) * STASH_TAB_SIZE);
         if (slot < 0) slot = st.indexOf(null);
         if (item && slot >= 0) {
-          Game.save.stash[slot] = item;
+          st[slot] = item;
           c.inventory[this.sel.index] = null;
           this.sel = null;
           sfx.pickup();

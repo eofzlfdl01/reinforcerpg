@@ -288,6 +288,13 @@ export const MENU_CSS = `
 .overlay .pill.warn b { color: #e0b060; }
 .overlay .pill.bad b { color: #e07060; }
 .overlay .pill.bad { border-color: #6a2a20; }
+.overlay .mv-now { color: #ff9a88; font-size: 14px; }
+.overlay .mv-now.off { color: var(--dim); text-decoration: line-through; }
+.overlay .mv-new { color: #ff9a88; font-weight: bold; font-size: 15px; }
+.overlay .mvrow { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border: 1px solid #2c241c; border-radius: 6px; cursor: pointer; }
+.overlay .mvrow.on { border-color: #c8963c; background: rgba(200,140,40,0.16); }
+.overlay .mvrow img { width: 34px; height: 34px; flex: none; }
+.overlay .mvrow b { font-size: 14px; }
 .overlay .av-protect { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 15px; }
 .overlay .anvil .result { margin: 0; padding: 6px 8px; font-size: 15px; text-align: center; }
 .overlay .anvil .av-go { width: 100%; margin: 0; }

@@ -27,9 +27,9 @@ export function sortItems(slots: (Item | null)[]): void {
   for (let i = 0; i < slots.length; i++) slots[i] = items[i] ?? null;
 }
 
-/** 일괄 처리에서 빠지는 아이템: 잠금, 강화한 것 */
+/** 일괄 처리에서 빠지는 아이템: 잠금, 강화한 것, 스킬을 옮긴 것 */
 export function isBulkProtected(it: Item): boolean {
-  return !!it.locked || it.enhance > 0;
+  return !!it.locked || it.enhance > 0 || !!it.skillMoves || !!it.skillFails;
 }
 
 /** 고른 등급 중 일괄 처리 대상 칸 번호 */

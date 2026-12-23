@@ -55,8 +55,14 @@ export const GAMBLE = {
   },
 } as const;
 
-export const STASH_SIZE = 100;
-/** 창고 탭 하나의 칸 수 (100칸 = 탭 4개) */
+/** 개인창고: 캐릭터마다 (유저 결정: 처음부터 넉넉히, 안 팖) */
+export const PERSONAL_STASH_SIZE = 100;
+/**
+ * 계정창고: 모든 캐릭터가 같이. 새로 시작하면 start 칸, 나뉘기 전부터 하던 저장은 before 칸 그대로.
+ * 나중에 앱 결제로 한 탭(25칸)씩 max 까지 늘림 (유저 결정)
+ */
+export const ACCOUNT_STASH = { start: 25, before: 100, max: 200 };
+/** 창고 탭 하나의 칸 수 */
 export const STASH_TAB_SIZE = 25;
 /** 창고 골드 넣기·빼기 단위 버튼 */
 export const STASH_GOLD_STEPS = [1000, 10000];

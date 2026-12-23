@@ -69,7 +69,8 @@ describe('상점·저장', () => {
     const loaded = normalizeSave({ characters: [partial], stash: [] });
     expect(loaded.characters[0]!.name).toBe('테스트');
     expect(loaded.characters[0]!.waypoints).toEqual([]);
-    expect(loaded.stash.length).toBe(save.stash.length);
+    expect(loaded.stash.length).toBe(100); // 창고가 나뉘기 전 저장
+    expect(save.stash.length).toBe(25);
     expect(loaded.characters.length).toBe(3);
   });
 });

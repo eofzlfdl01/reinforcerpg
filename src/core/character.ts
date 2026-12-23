@@ -2,6 +2,7 @@
 // [ONLINE] 캐릭터 데이터는 서버 DB에 저장하고, 장착·스킬 배우기 같은 변경은 서버가 검증한다.
 
 import { CLASS_GEAR, EQUIP_SLOT_KEYS, baseKind, type EquipSlotKey } from '../data/items';
+import { PERSONAL_STASH_SIZE } from '../data/economy';
 import { INVENTORY, PROGRESSION } from '../data/player';
 import { SKILL_MAX_LEVEL, SKILLS, isToggleSkill, skillClass, type LearnableSkillId } from '../data/skills';
 import type { Difficulty } from '../data/difficulty';
@@ -39,6 +40,8 @@ export interface Character {
   /** 스킬 버튼 4칸 */
   slots: (LearnableSkillId | null)[];
   inventory: (Item | null)[];
+  /** 개인창고 (이 캐릭터만) */
+  stash: (Item | null)[];
   equipment: Record<EquipSlotKey, Item | null>;
   belt: { hp: number; mp: number; town: number };
   gold: number;
@@ -112,6 +115,7 @@ export function createCharacter(name = '방랑자', id = `c${Date.now().toString
     slots: [null, null, null, null],
     // 시작 장비 (유저: 첫 안내 '주운 장비 끼기'를 바로 해 보게) — 갑옷·바지·신발을 가방에 넣어 줌
     inventory: [...STARTER_ITEMS.map((id) => makeBaseItem(id, mathRng)), ...new Array(INVENTORY.size - STARTER_ITEMS.length).fill(null)],
+    stash: new Array(PERSONAL_STASH_SIZE).fill(null),
     equipment,
     belt: { hp: INVENTORY.startingPotions.hp, mp: INVENTORY.startingPotions.mp, town: INVENTORY.startingPotions.town },
     gold: 0,

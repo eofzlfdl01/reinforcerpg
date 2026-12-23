@@ -1,8 +1,8 @@
-// 저장 데이터 구조 (설계서 16장): 캐릭터 3슬롯 + 공유 창고.
+// 저장 데이터 구조 (설계서 16장): 캐릭터 3슬롯(저마다 개인창고) + 계정창고.
 // [ONLINE] SaveStore 인터페이스 구현을 서버 API로 바꾸면 온라인 저장이 된다.
 
 import { SET_MERGE } from '../data/sets';
-import { STASH_SIZE } from '../data/economy';
+import { ACCOUNT_STASH, STASH_TAB_SIZE } from '../data/economy';
 import { INVENTORY } from '../data/player';
 import { AFFIX_LEVEL_SCALE, AFFIXES, OLD_FLAT_V3 } from '../data/affixes';
 import { RIFT_KEY } from '../data/riftKey';
@@ -14,14 +14,14 @@ import { checkSeal, sealSave } from './saveSeal';
 import { SAVE_CHECK } from '../data/saveCheck';
 import { ARMOR_BASE_MUL, CLASS_GEAR, ITEM_BASES, LEGACY_TO, MACE_DAMAGE_MUL, UNIQUE_QUALITY, baseKind } from '../data/items';
 
-/** 예전 저장은 불러올 때 한 번만 고침. 2 = 둔기 피해 1.35배, 3 = 유니크 품질 0.7~1.3배 → 1.0~1.3배, 4 = 고정 방어·체력 옵션 줄임 + 방어구 본체 1.35배, 5 = 처음 안내를 캐릭터마다 기억, 6 = 저장 도장(saveSeal) */
-export const SAVE_VERSION = 6;
+/** 예전 저장은 불러올 때 한 번만 고침. 2 = 둔기 피해 1.35배, 3 = 유니크 품질 0.7~1.3배 → 1.0~1.3배, 4 = 고정 방어·체력 옵션 줄임 + 방어구 본체 1.35배, 5 = 처음 안내를 캐릭터마다 기억, 6 = 저장 도장(saveSeal), 7 = 개인창고가 생김 (그전부터 하던 저장은 계정창고 100칸 그대로) */
+export const SAVE_VERSION = 7;
 export const CHARACTER_SLOTS = 3;
 
 export interface SaveData {
   version: number;
   characters: (Character | null)[];
-  /** 3캐릭터 공유 창고 */
+  /** 계정창고 (모든 캐릭터 공유). 배열 길이 = 열린 칸 수 */
   stash: (Item | null)[];
   /** 창고 골드 (모든 캐릭터 공유: 본캐가 번 골드로 부캐 지원) */
   stashGold: number;
@@ -39,7 +39,7 @@ export function createEmptySave(): SaveData {
   return {
     version: SAVE_VERSION,
     characters: new Array(CHARACTER_SLOTS).fill(null),
-    stash: new Array(STASH_SIZE).fill(null),
+    stash: new Array(ACCOUNT_STASH.start).fill(null),
     stashGold: 0,
     lastSlot: 0,
   };
@@ -70,7 +70,11 @@ export function normalizeSave(raw: unknown): SaveData {
   }
   const chars = Array.isArray(r.characters) ? r.characters : [];
   base.characters = base.characters.map((_, i) => (chars[i] ? fixCharacter(normalizeCharacter(chars[i] as Character)) : null));
-  if (Array.isArray(r.stash)) base.stash = base.stash.map((_, i) => fixItem(cleanItem(r.stash![i] ?? null)));
+  // 계정창고 칸 수: 나뉘기 전 저장은 100칸, 그 뒤로는 저장된 만큼 (탭 단위) // [ONLINE] 산 칸 수는 결제 기록으로 확인
+  const S = ACCOUNT_STASH;
+  const old = Array.isArray(r.stash) ? r.stash : [];
+  const size = (r.version ?? 1) < 7 ? S.before : Math.max(S.start, Math.min(S.max, Math.ceil(old.length / STASH_TAB_SIZE) * STASH_TAB_SIZE));
+  base.stash = Array.from({ length: size }, (_, i) => fixItem(cleanItem(old[i] ?? null)));
   base.stashGold = Math.floor(within(r.stashGold, 0, SAVE_CHECK.maxGold));
   base.lastSlot = typeof r.lastSlot === 'number' ? r.lastSlot : 0;
   return base;
@@ -110,7 +114,7 @@ function allItems(r: Partial<SaveData>): (Item | null | undefined)[] {
   const items: (Item | null | undefined)[] = [...(Array.isArray(r.stash) ? r.stash : [])];
   for (const c of Array.isArray(r.characters) ? r.characters : []) {
     if (!c) continue;
-    items.push(...(c.inventory ?? []), ...Object.values(c.equipment ?? {}));
+    items.push(...(c.inventory ?? []), ...(c.stash ?? []), ...Object.values(c.equipment ?? {}));
     for (const g of c.riftRun?.items ?? []) if (g.drop.kind === 'item') items.push(g.drop.item);
   }
   return items;
@@ -227,6 +231,8 @@ function normalizeCharacter(c: Character): Character {
     merged.inventory = inv;
   }
   merged.inventory = merged.inventory.map(cleanItem);
+  const own = Array.isArray(c.stash) ? c.stash : [];
+  merged.stash = fresh.stash.map((_, i) => cleanItem(own[i] ?? null));
   // 균열 열쇠 조건이 3 → 2개로 줄었으면 많이 채운 것만 남긴다
   for (const k of Object.values(merged.riftKeys ?? {})) {
     if (!k || k.length <= RIFT_KEY.count) continue;

@@ -367,9 +367,11 @@ export class TitleScene extends Phaser.Scene {
             <div class="dim where">${CLASSES[c.className ?? 'berserker'].name} · ${AREAS[c.lastArea as keyof typeof AREAS]?.name ?? ''}</div>
             ${c.hardUnlocked ? `<div class="diff"><button class="${c.difficulty === 'normal' ? 'on' : ''}" data-a="diff" data-v="${i}" data-d="normal">일반</button><button class="${c.difficulty === 'hard' ? 'on' : ''}" data-a="diff" data-v="${i}" data-d="hard">어려움</button></div>` : ''}
             <div class="row"><button class="main start" data-a="start" data-v="${i}">시작</button><button data-a="delete" data-v="${i}" class="del ${del ? 'bad' : ''}">${del ? '정말?' : '삭제'}</button></div>
+            ${del ? `<div class="bad small">가방·장비${c.stash.some(Boolean) ? `와 <b>개인창고 아이템 ${c.stash.filter(Boolean).length}개</b>` : ''}도 함께 사라져요</div>` : ''}
           </div>`
         : `<div class="pick"><button class="main start" data-a="create" data-v="${i}">새 캐릭터</button></div>`;
-      body += `<div class="dim small hint2">캐릭터를 눌러 고르기 · 창고는 세 캐릭터가 함께 씁니다 · 저장은 이 기기에 됩니다 <button class="mini" data-a="backup">저장 백업</button></div>`;
+      // 지우기 확인 중에는 안내 글을 빼서 경고와 겹치지 않게
+      if (!del) body += `<div class="dim small hint2">캐릭터를 눌러 고르기 · 계정창고는 모든 캐릭터가 함께 씁니다 · 저장은 이 기기에 됩니다 <button class="mini" data-a="backup">저장 백업</button></div>`;
     }
     this.root.innerHTML = `<div class="logo">어둠의 강화</div><div class="sub">— 다크 판타지 핵앤슬래시 —</div><div class="grow"></div>${body}`;
     if (this.creating >= 0) (this.root.querySelector('#charname') as HTMLInputElement)?.focus();

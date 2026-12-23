@@ -109,8 +109,8 @@ describe('있을 수 없는 값 거르기', () => {
 
   it('도장 찍기는 순식간이다 (가득 찬 저장)', () => {
     const s = mine();
-    s.stash = s.stash.map(() => generateItem(45, 'unique', mathRng));
-    s.characters = [0, 1, 2].map((i) => ({ ...copy(mine().characters[0]!), id: 'c' + i, inventory: new Array(40).fill(0).map(() => generateItem(45, 'unique', mathRng)) }));
+    s.stash = new Array(100).fill(null).map(() => generateItem(45, 'unique', mathRng));
+    s.characters = [0, 1, 2].map((i) => ({ ...copy(mine().characters[0]!), id: 'c' + i, inventory: new Array(40).fill(0).map(() => generateItem(45, 'unique', mathRng)), stash: new Array(100).fill(0).map(() => generateItem(45, 'unique', mathRng)) }));
     sealSave(s);
     const t = performance.now();
     for (let i = 0; i < 10; i++) sealSave(s);

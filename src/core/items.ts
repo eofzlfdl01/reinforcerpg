@@ -38,6 +38,9 @@ export interface Item {
   enhance: number;
   /** +10 도전에 실패한 횟수 (다음 성공 확률이 오름) */
   goldFails?: number;
+  /** 스킬 옮기기에 실패한 횟수 (다음 성공 확률이 오름) / 성공한 횟수 (골드가 비싸짐) — core/skillMove.ts */
+  skillFails?: number;
+  skillMoves?: number;
   affixes: Affix[];
   /** 세트 아이템이면 세트 id */
   setId?: string;

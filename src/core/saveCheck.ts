@@ -6,6 +6,7 @@ import { ENHANCE_MAX } from '../data/enhance';
 import { GRADE_BASE_MUL, ITEM_BASES, ITEM_LEVEL_BASE_PCT, UNIQUE_QUALITY } from '../data/items';
 import { PROGRESSION } from '../data/player';
 import { SAVE_CHECK as K } from '../data/saveCheck';
+import { SKILL_MOVE } from '../data/skillMove';
 import { SKILL_MAX_LEVEL } from '../data/skills';
 import { expToNext, respecSkills, respecStats, type Character } from './character';
 import type { Item } from './items';
@@ -31,6 +32,8 @@ export function fixItem(it: Item | null): Item | null {
   it.itemLevel = whole(it.itemLevel, 1, K.maxItemLevel);
   it.enhance = whole(it.enhance, 0, ENHANCE_MAX);
   if (it.quality !== undefined) it.quality = within(it.quality, 0, 1);
+  if (it.skillFails !== undefined) it.skillFails = whole(it.skillFails, 0, Math.ceil((1 - SKILL_MOVE.base) / SKILL_MOVE.failBonus));
+  if (it.skillMoves !== undefined) it.skillMoves = whole(it.skillMoves, 0, K.maxCount);
   if (it.affixes.length > K.maxAffixes) it.affixes.length = K.maxAffixes;
   for (const a of it.affixes) {
     a.tier = whole(a.tier, 1, 5);
@@ -89,6 +92,7 @@ export function fixCharacter(c: Character): Character {
     for (const d of Object.keys(list ?? {}) as (keyof NonNullable<typeof list>)[]) if (!((list![d]?.sec ?? 0) >= K.minRiftSec)) delete list![d];
   }
   c.inventory.forEach(fixItem);
+  c.stash.forEach(fixItem);
   Object.values(c.equipment).forEach(fixItem);
   for (const g of c.riftRun?.items ?? []) if (g.drop.kind === 'item') fixItem(g.drop.item);
   return c;
