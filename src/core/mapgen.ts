@@ -326,6 +326,8 @@ export function generateTownMap(
       scattered[Math.floor(oy + d.y) * W + Math.floor(ox + d.x)] = 1;
     }
   }
+  // 앞쪽(화면 아래) 울타리 밖 3칸은 비움: 키 큰 나무가 출구·웨이포인트를 가리던 것
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if ((x >= ox + width && x < ox + width + 3) || (y >= oy + height && y < oy + height + 3)) scattered[y * W + x] = 1;
   addForestEdge(tiles, W, H, scattered, props, rng);
   const { decor, groundVariant } = addDecor(tiles, W, H, 0.04, rng);
   return {
