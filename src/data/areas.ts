@@ -124,9 +124,10 @@ const BASE_LANDMARKS: Landmark[] = [
   // 유저: 두 번째 웨이포인트 바로 옆에 나옴 → 제단 쪽 옆길로 (웨이포인트2에서 약 43칸, 제단에서 약 31칸)
   { id: 'sb3', fx: 0.27, fy: 0.14, radius: 6 },
   // 보스 제단 웨이포인트 (유저 요청): 3구역 준보스를 지나 제단 옆
-  { id: 'waypoint3', fx: 0.1, fy: 0.145, radius: 4 },
+  // 유저: 웨이포인트·제단·다음 장 문이 너무 붙어 있음 → 제단 가운데, 웨이포인트 왼쪽·문 오른쪽으로 약 11칸씩
+  { id: 'waypoint3', fx: 0.105, fy: 0.175, radius: 5 },
   { id: 'altar', fx: 0.12, fy: 0.12, radius: 9 },
-  { id: 'exit', fx: 0.06, fy: 0.06, radius: 4 },
+  { id: 'exit', fx: 0.14, fy: 0.07, radius: 6 },
 ];
 
 const BASE_ROUTES = [

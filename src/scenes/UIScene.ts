@@ -4,7 +4,7 @@
 import Phaser from 'phaser';
 import { UI_ART } from '../data/art';
 import { POTION_COOLDOWN } from '../data/potions';
-import { showTutorial, tutorialSeen } from '../ui/Tutorial';
+import { showTutorial } from '../ui/Tutorial';
 import { startCoach } from '../ui/Coach';
 import { sfx } from '../audio/sfx';
 import { music } from '../audio/music';
@@ -249,8 +249,8 @@ export class UIScene extends Phaser.Scene {
     this.lastDrawKey = '';
     this.showRegionTitle(w.area.subtitle, w.area.name);
     this.startMusic();
-    if (!tutorialSeen()) showTutorial(w);
-    // 처음 안내 따라 하기 (첫 캐릭터, 마을에서만)
+    if (!w.character.tutorialDone) showTutorial(w);
+    // 처음 안내 따라 하기 (새 캐릭터마다, 마을에서만)
     const toPage = (x: number, y: number, ww: number, h: number) => {
       const cv = this.game.canvas.getBoundingClientRect();
       const k = cv.width / this.scale.width;

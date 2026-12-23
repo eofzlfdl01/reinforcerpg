@@ -64,6 +64,9 @@ export interface Character {
   riftKeys?: Partial<Record<Difficulty, import('./riftKey').RiftCond[]>>;
   /** 첫 걸음 안내: 보상까지 받은 안내 id (data/guide.ts) */
   guide?: string[];
+  /** 처음 안내 5장을 봤는지 / 따라 하기 안내를 건너뛰었는지 (유저: 새 캐릭터를 만들어도 안 나옴 → 폰이 아니라 캐릭터마다) */
+  tutorialDone?: boolean;
+  coachOff?: boolean;
   /** 대장간 +9 미리 보기를 해 봄 (안내) */
   sawNine?: boolean;
   /** 첫 강화 선물(+4)을 받았는지 — core/enhance.ts */

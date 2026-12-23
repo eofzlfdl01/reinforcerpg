@@ -1,14 +1,14 @@
 // 처음 안내 "따라 하기" (유저 결정: 초반 안내가 눈에 안 띔 → 누를 곳만 깜빡이고 다른 곳은 못 누르게).
-// 첫 캐릭터가 마을에서 갑옷 입기 → 스킬 배우기 → 첫 강화까지 하는 동안만. '건너뛰기'를 누르면 이 기기에서는 다시 안 나옴.
+// 새 캐릭터가 마을에서 갑옷 입기 → 스킬 배우기 → 첫 강화까지 하는 동안만. '건너뛰기'를 누르면 그 캐릭터에서는 다시 안 나옴.
 // 상태를 따로 기억하지 않고, 지금 화면을 보고 다음에 누를 곳 하나를 고른다.
 
 import type { WorldScene } from '../scenes/WorldScene';
+import { Game } from '../game/state';
 import { guideDone, nextGuide } from '../core/guide';
 import { upgradeMark } from '../core/compare';
 import { canLearn } from '../core/character';
 import { firstEnhanceReady } from '../core/enhance';
 
-const KEY = 'darkreinforce_coach_done';
 /** 누를 곳을 다시 찾는 간격 (ms) */
 const TICK_MS = 120;
 /** 구멍 둘레 여유 (px) */
@@ -31,20 +31,11 @@ interface Step {
 let root: HTMLDivElement | null = null;
 let timer = 0;
 
-function finished(): boolean {
-  try {
-    return localStorage.getItem(KEY) === '1';
-  } catch {
-    return true;
-  }
-}
+let world: WorldScene | null = null;
 
 function finish(): void {
-  try {
-    localStorage.setItem(KEY, '1');
-  } catch {
-    /* 저장소 못 씀 */
-  }
+  if (world) world.character.coachOff = true;
+  void Game.persist();
   stopCoach();
 }
 
@@ -194,7 +185,8 @@ function draw(st: Step): void {
 /** 지역에 들어올 때마다 부름. 마을이 아니거나 이미 끝냈으면 아무것도 안 함 */
 export function startCoach(w: WorldScene, hud: CoachHud): void {
   stopCoach();
-  if (finished() || !w.isTown) return;
+  if (w.character.coachOff || !w.isTown) return;
+  world = w;
   timer = window.setInterval(() => {
     if (!w.scene.isActive() || !w.isTown) return stopCoach();
     // 팝업(안내·보상)이 떠 있으면 그것부터

@@ -70,6 +70,8 @@ export const COMPARE = {
 
 /** 지옥문 (다음 장 문) 화면 크기 배율 (유저: 너무 큼 → 60%, 캐릭터 키의 2.5배쯤) */
 export const ACT_GATE_SCALE = 0.6;
+/** 지옥문: 보스가 문에서 이보다 멀리서 죽었을 때만 그 근처로 옮김 (칸) / 옮길 때 다른 시설과 떨어질 거리 */
+export const ACT_GATE_MOVE = { ifFarther: 22, apart: 8 };
 
 export const FPS_CAPS = [0, 60, 30] as const;
 /** 마을이거나 창을 연 동안의 화면 속도 (유저: 발열). '최대'를 고른 사람은 그대로 */

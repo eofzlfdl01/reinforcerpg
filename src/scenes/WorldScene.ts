@@ -25,7 +25,7 @@ import { ACT_COUNT, AREAS, FIELD_ZONES, WAYPOINTS, type AreaId, type FieldAreaDa
 import { ACT_LEVELS, ACT_MUL, DIFFICULTY, FIELD_DENSITY } from '../data/difficulty';
 import { ELITE, ELITE_AFFIXES } from '../data/elites';
 import { THEMES } from '../data/themes';
-import { ACT_GATE_SCALE, CAMERA, FOG, LIGHTING, TOWN } from '../data/display';
+import { ACT_GATE_MOVE, ACT_GATE_SCALE, CAMERA, FOG, LIGHTING, TOWN } from '../data/display';
 import { COMBAT, CHEAT_DEATH } from '../data/combat';
 import { DROPS } from '../data/drops';
 import { FEEL } from '../data/feel';
@@ -592,20 +592,19 @@ export class WorldScene extends Phaser.Scene {
     if (lm.waypoint2) this.addInteractable('waypoint', 'waypoint2', '웨이포인트 (3구역)', lm.waypoint2.x, lm.waypoint2.y, TEX.waypoint, { flat: true, originY: 0.5 });
     if (lm.waypoint3) this.addInteractable('waypoint', 'waypoint3', '웨이포인트 (보스 제단)', lm.waypoint3.x, lm.waypoint3.y, TEX.waypoint, { flat: true, originY: 0.5 });
     this.addInteractable('altar', 'altar', '보스 제단', lm.altar.x, lm.altar.y - 2, TEX.altar, { originY: 0.8 });
-    // 다음 장 문 (유저: 너무 멀고 초라함) → 제단 바로 옆의 큰 지옥문. 보스를 잡으면 열린다
-    const g = this.gateSpot({ x: lm.altar.x, y: lm.altar.y });
+    // 다음 장 문 (유저: 너무 멀고 초라함 → 큰 지옥문, 너무 붙어 있음 → 제단 오른쪽 약 11칸). 보스를 잡으면 열린다
+    const g = lm.exit;
     this.addInteractable('exit', 'exit', '봉인된 지옥문', g.x, g.y, BLENDER_PREFIX + 'act_gate_closed', { originY: 0.86 }).sprite.setScale(ACT_GATE_SCALE);
     this.placeGate(g);
     this.updateAltarLabel();
   }
 
-  /** 지옥문을 세울 자리: 기준점의 화면 오른쪽(제단 왼쪽은 웨이포인트)부터 차례로, 걸을 수 있고 다른 시설과 겹치지 않는 곳 */
+  /** 지옥문을 옮길 자리: 기준점의 화면 오른쪽부터 차례로, 걸을 수 있고 다른 시설과 떨어진 곳 */
   private gateSpot(at: Vec2): Vec2 {
     const free = (x: number, y: number) =>
       [[0, 0], [1.4, -1.4], [-1.4, 1.4], [1, 1]].every(([a, b]) => isWalkable(this.map, x + a, y + b)) &&
-      // 문 그림이 가로 250·세로 300 × ACT_GATE_SCALE 이라 화면 거리로 봄: 다른 시설이 문 뒤에 가리거나 겹치지 않게
-      this.interactables.every((i) => i.kind === 'exit' || Math.abs(isoX(i.x, i.y) - isoX(x, y)) > 210 * ACT_GATE_SCALE + 20 || isoY(i.x, i.y) - isoY(x, y) > 110 || isoY(i.x, i.y) - isoY(x, y) < -290 * ACT_GATE_SCALE);
-    for (let d = 3; d <= 9; d += 1) {
+      this.interactables.every((i) => i.kind === 'exit' || Math.hypot(i.x - x, i.y - y) >= ACT_GATE_MOVE.apart);
+    for (let d = 4; d <= 14; d += 1) {
       for (const k of [0, -1, 1, -2, 2, -3, 3, 4]) {
         const a = -Math.PI / 4 + (k * Math.PI) / 4;
         const x = at.x + Math.cos(a) * d;
@@ -628,11 +627,11 @@ export class WorldScene extends Phaser.Scene {
     it.label.setPosition(sx, sy + 66 * ACT_GATE_SCALE + 8);
   }
 
-  /** 보스를 처음 잡았을 때: 지옥문이 열린다. 제단에서 먼 곳에서 잡았으면 그 옆으로 옮겨 온다 */
+  /** 보스를 처음 잡았을 때: 지옥문이 열린다. 문에서 아주 먼 곳에서 잡았으면 그 옆으로 옮겨 온다 */
   private openGate(at: Vec2): void {
     const it = this.interactables.find((i) => i.kind === 'exit');
     if (!it) return;
-    if (Math.hypot(it.x - at.x, it.y - at.y) > 10) this.placeGate(this.gateSpot(at));
+    if (Math.hypot(it.x - at.x, it.y - at.y) > ACT_GATE_MOVE.ifFarther) this.placeGate(this.gateSpot(at));
     this.updateAltarLabel();
     const sx = isoX(it.x, it.y);
     const sy = isoY(it.x, it.y);

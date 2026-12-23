@@ -11,8 +11,8 @@ import { createCharacter, respecSkills, type Character } from './character';
 import type { Item } from './items';
 import { ARMOR_BASE_MUL, CLASS_GEAR, ITEM_BASES, LEGACY_TO, MACE_DAMAGE_MUL, UNIQUE_QUALITY, baseKind } from '../data/items';
 
-/** 예전 저장은 불러올 때 한 번만 고침. 2 = 둔기 피해 1.35배, 3 = 유니크 품질 0.7~1.3배 → 1.0~1.3배, 4 = 고정 방어·체력 옵션 줄임 + 방어구 본체 1.35배 */
-export const SAVE_VERSION = 4;
+/** 예전 저장은 불러올 때 한 번만 고침. 2 = 둔기 피해 1.35배, 3 = 유니크 품질 0.7~1.3배 → 1.0~1.3배, 4 = 고정 방어·체력 옵션 줄임 + 방어구 본체 1.35배, 5 = 처음 안내를 캐릭터마다 기억 */
+export const SAVE_VERSION = 5;
 export const CHARACTER_SLOTS = 3;
 
 export interface SaveData {
@@ -55,6 +55,10 @@ export function normalizeSave(raw: unknown): SaveData {
       delete c.riftRecords;
       if (c.riftRun) delete c.riftRun.sec;
     }
+  }
+  if ((r.version ?? 1) < 5) {
+    // 이미 키우던 캐릭터에게는 처음 안내를 다시 띄우지 않음 (갓 만든 1레벨은 새로 보여 줌)
+    for (const c of Array.isArray(r.characters) ? r.characters : []) if (c && (c.level > 1 || c.guide?.length)) c.tutorialDone = c.coachOff = true;
   }
   const chars = Array.isArray(r.characters) ? r.characters : [];
   base.characters = base.characters.map((_, i) => (chars[i] ? normalizeCharacter(chars[i] as Character) : null));

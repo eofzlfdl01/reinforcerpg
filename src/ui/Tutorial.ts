@@ -1,9 +1,8 @@
-// 처음 안내: 첫 접속 때 한 번 보여준다 (메뉴 → 설정에서 다시 보기). 이 기기에만 "봤음"을 저장한다.
+// 처음 안내: 새 캐릭터마다 한 번 보여준다 (메뉴 → 설정에서 다시 보기).
 
 import type { WorldScene } from '../scenes/WorldScene';
+import { Game } from '../game/state';
 import { makeOverlay } from './common';
-
-const KEY = 'darkreinforce_tutorial_done';
 
 const PAGES: { title: string; lines: string[] }[] = [
   {
@@ -51,14 +50,6 @@ export function showGuidePopup(w: WorldScene, title: string, lines: string[], op
   el.style.display = 'flex';
 }
 
-export function tutorialSeen(): boolean {
-  try {
-    return localStorage.getItem(KEY) === '1';
-  } catch {
-    return true;
-  }
-}
-
 let root: HTMLDivElement | null = null;
 
 export function showTutorial(w: WorldScene): void {
@@ -71,11 +62,8 @@ export function showTutorial(w: WorldScene): void {
   const finish = () => {
     el.style.display = 'none';
     w.paused = false;
-    try {
-      localStorage.setItem(KEY, '1');
-    } catch {
-      /* 저장소 못 씀 */
-    }
+    w.character.tutorialDone = true;
+    void Game.persist();
   };
   const render = () => {
     const p = PAGES[page];
