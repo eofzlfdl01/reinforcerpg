@@ -38,24 +38,6 @@ export const FIELD_DENSITY: Record<Difficulty, number[]> = {
 /** 장이 뒤로 갈수록 몹 체력·피해 추가 배율 (1~5장, 균열은 5장 값) */
 export const ACT_MUL = [1, 1.05, 1.12, 1.2, 1.3];
 
-/**
- * 일반 난이도 준보스·장 보스에게 더 곱하는 값 (1~5장). 시뮬레이션: 뒤로 갈수록 내가 훨씬 빨리 세져서 5장 최종 보스가 4~6초 만에 죽었음
- * → 뒤 장일수록 오래 싸우되 한 방은 덜 아프게. 어려움은 bossHpMul·bossDamageMul 이 대신하고, 균열 보스에는 쓰지 않음
- */
-export const NORMAL_BOSS_MUL = {
-  bossHp: [1, 1.25, 1.5, 2.5, 3.5],
-  subbossHp: [1, 1.2, 1.3, 1.6, 1.9],
-  damage: [1, 0.95, 0.9, 0.8, 0.75],
-};
-
-/** 준보스·보스의 체력·피해 배율 (난이도 × 장). rift = 균열 안 */
-export function bossMul(d: Difficulty, act: number, rank: 'subboss' | 'boss', rift = false): { hp: number; damage: number } {
-  const D = DIFFICULTY[d];
-  if (d !== 'normal' || rift) return { hp: D.bossHpMul, damage: D.bossDamageMul };
-  const i = Math.max(0, Math.min(NORMAL_BOSS_MUL.damage.length, act) - 1);
-  return { hp: (rank === 'boss' ? NORMAL_BOSS_MUL.bossHp : NORMAL_BOSS_MUL.subbossHp)[i], damage: NORMAL_BOSS_MUL.damage[i] };
-}
-
 /** 액트별 몹 레벨 범위 (입구 근처 min → 먼 곳 max). 준보스 = max+1, 보스 = max+2 */
 export const ACT_LEVELS: Record<Difficulty, { min: number; max: number }[]> = {
   normal: [

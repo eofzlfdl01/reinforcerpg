@@ -22,7 +22,7 @@ import { FOOTSTEP_BY_THEME, FOOTSTEP_INTERVAL } from '../data/audio';
 import { music } from '../audio/music';
 import { sfx } from '../audio/sfx';
 import { ACT_COUNT, AREAS, FIELD_ZONES, WAYPOINTS, type AreaId, type FieldAreaData, type NpcData, type TownAreaData } from '../data/areas';
-import { ACT_LEVELS, ACT_MUL, DIFFICULTY, bossMul, FIELD_DENSITY } from '../data/difficulty';
+import { ACT_LEVELS, ACT_MUL, DIFFICULTY, FIELD_DENSITY } from '../data/difficulty';
 import { ELITE, ELITE_AFFIXES } from '../data/elites';
 import { THEMES } from '../data/themes';
 import { ACT_GATE_MOVE, ACT_GATE_SCALE, CAMERA, FOG, LIGHTING, TOWN } from '../data/display';
@@ -990,13 +990,12 @@ export class WorldScene extends Phaser.Scene {
     return this.riftSec === null ? null : fmtRiftTime(this.riftSec);
   }
 
-  /** 난이도 배율 (boss = 준보스·보스·균열 보스면 그 등급) */
-  private diffMods(boss?: 'subboss' | 'boss'): SpawnMods {
+  /** 난이도 배율 (boss = 준보스·보스·균열의 군주) */
+  private diffMods(boss = false): SpawnMods {
     const d = DIFFICULTY[this.character.difficulty];
     const a = ACT_MUL[Math.min(ACT_COUNT, this.area.act) - 1] ?? 1;
     const w = boss ? null : this.riftMod;
-    const b = boss ? bossMul(this.character.difficulty, this.area.act, boss, this.area.kind === 'field' && !!this.area.rift) : { hp: 1, damage: 1 };
-    return { hpMul: d.hpMul * a * b.hp * (w?.hpMul ?? 1), damageMul: d.damageMul * a * b.damage * (w?.damageMul ?? 1), speedMul: w?.speedMul ?? 1 };
+    return { hpMul: d.hpMul * a * (boss ? d.bossHpMul : 1) * (w?.hpMul ?? 1), damageMul: d.damageMul * a * (boss ? d.bossDamageMul : 1) * (w?.damageMul ?? 1), speedMul: w?.speedMul ?? 1 };
   }
 
   /** 몇 번째 구역인가 (0부터): 입구에서 대각선으로 얼마나 올라왔는지를 준보스 길목과 비교 */
@@ -1057,7 +1056,7 @@ export class WorldScene extends Phaser.Scene {
   private spawnSubboss(slot: SubbossSlot, hpPct = 1): void {
     const m = this.getMonster();
     const rb = this.riftBosses[this.subbosses.indexOf(slot)];
-    m.spawn(rb ? riftBossData(rb, this.riftMod?.twins) : MONSTERS[slot.id], slot.pos.x, slot.pos.y, -1, slot.level, this.diffMods('subboss'));
+    m.spawn(rb ? riftBossData(rb, this.riftMod?.twins) : MONSTERS[slot.id], slot.pos.x, slot.pos.y, -1, slot.level, this.diffMods(true));
     m.tag = slot.id;
     m.hp = Math.max(1, m.maxHp * hpPct);
     slot.monster = m;
@@ -1077,7 +1076,7 @@ export class WorldScene extends Phaser.Scene {
   /** 장 보스 (제단). 포탈로 돌아오면 남은 체력으로 */
   private spawnBoss(id: MonsterId, pos: Vec2, hpPct = 1): void {
     const m = this.getMonster();
-    m.spawn(MONSTERS[id], pos.x, pos.y, -1, this.levelRange().max + 2, this.diffMods('boss'));
+    m.spawn(MONSTERS[id], pos.x, pos.y, -1, this.levelRange().max + 2, this.diffMods(true));
     m.tag = id;
     m.hp = Math.max(1, m.maxHp * hpPct);
     m.alert();
