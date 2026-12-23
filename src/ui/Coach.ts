@@ -75,7 +75,7 @@ function inside(el: HTMLElement, sel: string): DOMRect | null {
 function findStep(w: WorldScene, hud: CoachHud): Step | null {
   const c = w.character;
   const g = nextGuide(c);
-  if (!g || (g.id !== 'equip' && g.id !== 'skill' && g.id !== 'enhance')) return null;
+  if (!g || (g.id !== 'equip' && g.id !== 'skill' && g.id !== 'enhance' && g.id !== 'preview9')) return null;
   const menu = shown('menu');
   const panel = shown('townpanel');
   const close = (el: HTMLElement): Step => ({ rect: inside(el, '[data-a="close"]'), text: '잘했어요! 창을 닫아요' });
@@ -104,6 +104,22 @@ function findStep(w: WorldScene, hud: CoachHud): Step | null {
     // 버튼 칸에 넣을 수 있는(켜두기가 아닌) 배울 수 있는 스킬
     const id = w.coachSkill((x) => canLearn(c, x).ok || (c.skills[x] ?? 0) > 0);
     return id ? { rect: inside(menu, `[data-a="skill"][data-v="${id}"]`), text: '<b>첫 스킬</b>을 눌러요' } : null;
+  }
+
+  // +9 미리 보기: 무기를 고르고 단추를 누르면 창이 닫히고 캐릭터가 빛남
+  if (g.id === 'preview9') {
+    if (w.previewingNine) return null;
+    if (menu) return close(menu);
+    if (panel) {
+      const go = inside(panel, '[data-a="preview9"]');
+      if (go) return { rect: go, text: '<b>+9까지 강화하면</b> 어떤 모습일까요?' };
+      const cell = inside(panel, '[data-a="eq"][data-v="weapon"]');
+      return cell ? { rect: cell, text: '<b>내 무기</b>를 눌러요' } : close(panel);
+    }
+    if (w.player.isWalkingTo) return null;
+    const smith = hud.npcRect('smith');
+    if (smith) return { rect: smith, text: '<b>대장장이</b>에게 한 번 더 가 봐요' };
+    return { rect: null, text: '<b>대장장이</b>에게 한 번 더 가 봐요', btn: { label: '대장장이에게 가기', run: () => w.walkToNpc('smith') } };
   }
 
   // 첫 강화
@@ -188,7 +204,7 @@ export function startCoach(w: WorldScene, hud: CoachHud): void {
       root?.remove();
       root = null;
       const g = nextGuide(w.character);
-      if (!g || !['equip', 'skill', 'enhance'].includes(g.id)) stopCoach();
+      if (!g || !['equip', 'skill', 'enhance', 'preview9'].includes(g.id)) stopCoach();
     }
   }, TICK_MS);
 }

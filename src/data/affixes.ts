@@ -151,9 +151,10 @@ export const AFFIXES: AffixDef[] = [
   { ...A('atkPct', 'atkPct', 'common', '공격력 +{v}%', 5, 10, 0.2), slots: ['weapon', 'offhand', 'gloves', 'ring', 'amulet'], noValueMul: true },
   { ...A('magFlat', 'magFlat', 'common', '마법공격력 +{v}', 1, 3, 0.15, 0, 6), slots: ['weapon', 'offhand', 'ring', 'amulet'] },
   { ...A('magPct', 'magPct', 'common', '마법공격력 +{v}%', 5, 10, 0.2, 0, 6), slots: ['weapon', 'offhand', 'gloves', 'ring', 'amulet'], noValueMul: true },
-  A('defFlat', 'defFlat', 'common', '방어력 +{v}', 3, 8, 0.8),
+  // 고정 방어·체력 (유저 결정: 방어 +87 은 너무 높음 — 장갑 세 개 값) → 방어 약 1/3, 체력 약 0.6배. 대신 갑옷 본체 방어(items.ts ARMOR_BASE_MUL)와 레벨당 체력(classes.ts)을 올려 전체 튼튼함은 그대로
+  A('defFlat', 'defFlat', 'common', '방어력 +{v}', 2, 5, 0.25),
   { ...A('defPct', 'defPct', 'common', '방어력 +{v}%', 5, 12, 0.2), slots: ['helm', 'armor', 'pants', 'gloves', 'boots', 'offhand'], noValueMul: true },
-  A('hpFlat', 'hpFlat', 'common', '체력 +{v}', 6, 12, 1.2),
+  A('hpFlat', 'hpFlat', 'common', '체력 +{v}', 4, 9, 0.65),
   { ...A('hpPct', 'hpPct', 'common', '체력 +{v}%', 3, 6, 0.08), slots: ['helm', 'armor', 'pants', 'belt', 'amulet'], noValueMul: true },
   A('mpFlat', 'mpFlat', 'common', '마나 +{v}', 5, 10, 0.8),
   { ...A('mpPct', 'mpPct', 'common', '마나 +{v}%', 3, 6, 0.08), slots: ['helm', 'offhand', 'ring', 'amulet'], noValueMul: true },
@@ -255,6 +256,9 @@ export const AFFIX_LEVEL_SCALE = { floor: 0.25, fullAt: 45 };
 
 /** 무작위 부위 드랍 비중 (유저 결정: 반지·목걸이가 너무 자주 나옴) */
 export const SLOT_DROP_WEIGHTS = { weapon: 14, offhand: 8, helm: 10, armor: 10, pants: 10, gloves: 10, belt: 4, boots: 10, amulet: 3, ring: 4 } as Record<string, number>;
+
+/** 줄이기 전 고정 방어·체력 (저장 버전 3까지) — 가지고 있던 아이템을 새 수치로 바꿀 때만 씀 */
+export const OLD_FLAT_V3: Record<string, { min: number; max: number; perLevel: number }> = { defFlat: { min: 3, max: 8, perLevel: 0.8 }, hpFlat: { min: 6, max: 12, perLevel: 1.2 } };
 
 /** 옵션 수치 배율 (유저 결정, 장비 개편: 옵션 수가 줄어든 만큼 하나하나를 1.5배). 스킬 레벨·스킬 강화 옵션은 그대로 */
 export const AFFIX_VALUE_MUL = 1.5;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { affixDef, generateItem } from '../src/core/items';
+import { affixDef, generateItem, type Item } from '../src/core/items';
 import { SeededRng } from '../src/core/rng';
 import { normalizeSave } from '../src/core/save';
 import { createCharacter } from '../src/core/character';
@@ -12,10 +12,12 @@ describe('유니크 품질 1.0~1.3배', () => {
     expect(UNIQUE_QUALITY.min).toBe(1);
     expect(UNIQUE_QUALITY.max).toBe(1.3);
     const rng = new SeededRng(8);
+    // 고정 방어·체력은 저장 버전 4에서 따로 줄어서 여기서는 뺌 (tests/armorRebalance.test.ts)
+    const other = (it: Item): Item => ({ ...it, affixes: it.affixes.filter((a) => a.id !== 'defFlat' && a.id !== 'hpFlat') });
     const c = createCharacter('u', 'u', 'mage');
-    const low = { ...generateItem(40, 'unique', rng, 'helm'), quality: 0 };
-    const top = { ...generateItem(40, 'unique', rng, 'ring'), quality: 1 };
-    const rare = generateItem(40, 'rare', rng, 'helm');
+    const low = { ...other(generateItem(40, 'unique', rng, 'helm')), quality: 0 };
+    const top = { ...other(generateItem(40, 'unique', rng, 'ring')), quality: 1 };
+    const rare = other(generateItem(40, 'rare', rng, 'helm'));
     c.equipment.helm = low;
     c.inventory[0] = top;
     const raw = { version: 2, characters: [c, null, null], stash: [rare], stashGold: 0, lastSlot: 0 };

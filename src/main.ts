@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DISPLAY, FPS_CAP_SLACK_MS } from './data/display';
+import { DISPLAY, FPS_CAP_SLACK_MS, FPS_IDLE } from './data/display';
 import { installErrorLog } from './game/errorLog';
 import { onSettingsChange, Settings } from './game/settings';
 import { Game } from './game/state';
@@ -51,16 +51,21 @@ const game = new Phaser.Game({
 /** 화면 속도 고르기: 그리는 횟수 제한을 바꾼 뒤 루프를 다시 시작 (유저: 폰 발열) */
 function applyFpsLimit(): void {
   const l = game.loop as Phaser.Core.TimeStep & { _limitRate: number };
-  const lim = Settings.fpsCap;
+  const w = game.scene.getScene('World') as WorldScene | null;
+  const calm = !!w?.scene.isActive() && (w.paused || w.isTown);
+  const lim = Settings.fpsCap && calm ? Math.min(Settings.fpsCap, FPS_IDLE) : Settings.fpsCap;
   if (l.fpsLimit === lim) return;
+  const was = l.fpsLimit;
   l.fpsLimit = lim;
   l.hasFpsLimit = lim > 0;
   l._limitRate = lim > 0 ? 1000 / lim - FPS_CAP_SLACK_MS : 0;
+  if (was > 0 && lim > 0) return; // 제한 값만 바뀜: 루프를 다시 켤 필요 없음
   l.sleep();
   l.wake();
 }
 onSettingsChange(applyFpsLimit);
 game.events.once('ready', applyFpsLimit);
+window.setInterval(applyFpsLimit, 250);
 
 let resizeTimer = 0;
 window.addEventListener('resize', () => {

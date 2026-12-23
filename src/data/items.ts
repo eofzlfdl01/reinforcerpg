@@ -140,8 +140,10 @@ const dagger = (id: string, name: string, levelReq: number, min: number, max: nu
 const offImp = (id: string, name: string, levelReq: number, stat: StatKey, value: number, text: string): ItemBase => ({
   id, name, slot: 'offhand', levelReq, strReq: 0, implicit: { stat, value, text },
 });
+/** 방어구 본체 방어 배율 (고정 방어 옵션을 줄인 만큼 본체와 강화가 더 값지게) */
+export const ARMOR_BASE_MUL = 1.35;
 const a = (id: string, name: string, slot: EquipSlot, levelReq: number, defense: number, strReq: number): ItemBase => ({
-  id, name, slot, levelReq, strReq, defense,
+  id, name, slot, levelReq, strReq, defense: Math.round(defense * ARMOR_BASE_MUL),
 });
 
 /** 기본 아이템 목록. 아이템 레벨이 높을수록 위 단계 아이템이 나온다. */

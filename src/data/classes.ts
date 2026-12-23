@@ -31,31 +31,31 @@ export const CLASSES: Record<ClassId, ClassData> = {
   berserker: {
     id: 'berserker', name: '광전사', desc: '근접 광역 최강',
     stats: { str: 25, dex: 15, int: 10, vit: 20 },
-    baseHp: 60, hpPerLevel: 2, baseMana: 30, manaPerLevel: 1, manaRegenPerSec: 1.2,
+    baseHp: 70, hpPerLevel: 3.5, baseMana: 30, manaPerLevel: 1, manaRegenPerSec: 1.2,
     basic: 'melee', attacksPerSec: 1.7, shieldBlockPct: 8, defaultWeapon: 'greataxe1', armorEff: 1, vitHpMul: 1,
   },
   paladin: {
     id: 'paladin', name: '수호기사', desc: '생존 최강 · 오라',
     stats: { str: 22, dex: 15, int: 15, vit: 25 },
-    baseHp: 70, hpPerLevel: 2.5, baseMana: 32, manaPerLevel: 1, manaRegenPerSec: 1.3,
+    baseHp: 80, hpPerLevel: 4, baseMana: 32, manaPerLevel: 1, manaRegenPerSec: 1.3,
     basic: 'melee', attacksPerSec: 1.5, shieldBlockPct: 20, defaultWeapon: 'mace1', armorEff: 1.3, vitHpMul: 1.35,
   },
   mage: {
     id: 'mage', name: '마법사', desc: '원거리 광역 최강 · 체력 낮음',
     stats: { str: 10, dex: 15, int: 35, vit: 15 },
-    baseHp: 40, hpPerLevel: 1.5, baseMana: 50, manaPerLevel: 2, manaRegenPerSec: 2,
+    baseHp: 50, hpPerLevel: 3, baseMana: 50, manaPerLevel: 2, manaRegenPerSec: 2,
     basic: 'magicMissile', attacksPerSec: 1.6, shieldBlockPct: 5, defaultWeapon: 'staff1', armorEff: 0.7, vitHpMul: 1,
   },
   archer: {
     id: 'archer', name: '궁수', desc: '단일 딜 최강 · 원거리 물리',
     stats: { str: 15, dex: 35, int: 15, vit: 18 },
-    baseHp: 50, hpPerLevel: 2, baseMana: 34, manaPerLevel: 1.2, manaRegenPerSec: 1.4,
+    baseHp: 60, hpPerLevel: 3.5, baseMana: 34, manaPerLevel: 1.2, manaRegenPerSec: 1.4,
     basic: 'arrow', attacksPerSec: 1.9, shieldBlockPct: 5, defaultWeapon: 'bow1', armorEff: 0.85, vitHpMul: 1,
   },
   necromancer: {
     id: 'necromancer', name: '강령술사', desc: '소환수 · 저주 · 시체 폭발',
     stats: { str: 12, dex: 15, int: 30, vit: 20 },
-    baseHp: 48, hpPerLevel: 1.8, baseMana: 44, manaPerLevel: 1.8, manaRegenPerSec: 1.8,
+    baseHp: 58, hpPerLevel: 3.3, baseMana: 44, manaPerLevel: 1.8, manaRegenPerSec: 1.8,
     basic: 'magicMissile', attacksPerSec: 1.5, shieldBlockPct: 5, defaultWeapon: 'bonedagger1', armorEff: 0.7, vitHpMul: 1,
   },
 };

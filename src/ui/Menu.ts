@@ -472,7 +472,7 @@ export class Menu {
         <div>
           <div class="h2">화면</div>
           ${row('그래픽', pick('quality', Settings.quality, [['high', '높음'], ['low', '낮음']]), '다음 지역부터 바뀌어요')}
-          ${row('화면 속도', pick('fpsCap', Settings.fpsCap, FPS_CAPS.map((f) => [f, f === 0 ? '최대' : String(f)] as [number, string])), '폰이 뜨거우면 낮게')}
+          ${row('화면 속도', pick('fpsCap', Settings.fpsCap, FPS_CAPS.map((f) => [f, f === 0 ? '최대' : String(f)] as [number, string])), '60·30은 마을과 창에서 30으로 쉬어요')}
           ${row('화면 흔들림', sw('shake'))}
           ${row('fps 표시', sw('showFps'))}
           <div class="btns setfoot"><button class="mini" data-a="toTitle">캐릭터 선택으로</button>${more('help', '도움말')}${TEST_TOOLS ? more('test', '테스트 도구') : ''}</div>

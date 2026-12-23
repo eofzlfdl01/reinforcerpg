@@ -81,6 +81,8 @@ export interface HeroSheet {
   foot: number;
   /** 무기 단계 수 (아이템 기본 단계 1~5와 같음) */
   tiers: number;
+  /** 서 있을 때 다른 동작의 장면을 빌려 씀: 동작 이름 + 장면 순서 */
+  idleFrom?: { anim: HeroAnim; seq: number[] };
   anims: Record<'idle' | 'walk' | 'attack' | 'hit' | 'death', { n: number; fps?: number }> & Partial<Record<HeroAnim, { n: number; fps?: number }>>;
   /** 보조(방패·구슬·해골·화살통) 그림 층 <atlas>_off (직업마다 한 가지 모습, 끼고 있을 때만 보임) */
   offhand?: boolean;
@@ -101,6 +103,8 @@ export interface HeroSheet {
 export const HERO_SHEETS: Partial<Record<string, HeroSheet>> = {
   berserker: {
     atlas: 'heroes/hero_berserker', frameW: 320, frameH: 340, foot: 92, tiers: 5, looks: 3, helms: true, mask: true, pmask: true,
+    // 유저: 서 있을 때 왼팔이 등 뒤로 돌아감 → 허리를 펴고 두 손으로 도끼를 든 장면으로 (숨쉬기는 살짝 늘었다 줄기)
+    idleFrom: { anim: 'hit', seq: [0] },
     anims: { idle: { n: 6, fps: 6 }, walk: { n: 8, fps: 14 }, attack: { n: 8 }, smash: { n: 8 }, leap: { n: 8 }, hit: { n: 3 }, death: { n: 6 }, spin: { n: 8 } },
     portrait: { frameW: 400, frameH: 480, foot: 48, idle: 16, idleSec: 2.5, attack: 12 },
   },

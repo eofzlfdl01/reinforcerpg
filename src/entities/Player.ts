@@ -847,7 +847,11 @@ export class Player {
     // 이 직업에 없는 동작 (도약·회전베기·내려찍기 등) → 공격 동작
     if (!S.anims[anim]) anim = 'attack';
     const n = S.anims[anim]!.n;
-    const name = `${anim}_${dir}_${Math.min(n - 1, Math.floor(k * n))}`;
+    const from = anim === 'idle' ? S.idleFrom : undefined;
+    const name = from ? `${from.anim}_${dir}_${from.seq[Math.floor(k * from.seq.length)]}` : `${anim}_${dir}_${Math.min(n - 1, Math.floor(k * n))}`;
+    // 빌린 장면은 멈춰 있으니 발을 붙인 채 아주 조금 숨쉬게
+    const breathe = 0.5 * (from ? 1 + Math.sin(this.animT * 2.4) * 0.008 : 1);
+    for (const o of [h, wpn, this.heroHelm, this.heroOff, ...Object.values(this.partGlow)]) o?.setScale(0.5, breathe);
     h.setFrame(name).setPosition(sx, sy - lift).setDepth(depth).setFlipX(flip).setRotation(0);
     if (this.hurtT > 0 || this.state === 'dead') h.setTint(this.state === 'dead' ? 0x806060 : 0xff6060);
     else h.clearTint();

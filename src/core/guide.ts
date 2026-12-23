@@ -13,6 +13,9 @@ export function guideDone(c: Character, id: GuideId): boolean {
       return c.slots.some(Boolean);
     case 'enhance':
       return [...eq, ...c.inventory].some((it) => (it?.enhance ?? 0) >= 1);
+    case 'preview9':
+      // 이미 한참 진행한 캐릭터는 건너뜀
+      return !!c.sawNine || (c.guide ?? []).includes('waypoint') || !!c.progress['normal:1']?.bossKilled;
     case 'waypoint':
       return c.waypoints.length >= 2;
     case 'portal':

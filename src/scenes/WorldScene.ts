@@ -254,6 +254,7 @@ export class WorldScene extends Phaser.Scene {
     this.hitstopT = 0;
     this.elapsed = 0;
     this.paused = false;
+    this.previewingNine = false;
     this.transitioning = false;
     this.equipKey = '';
   }
@@ -386,6 +387,7 @@ export class WorldScene extends Phaser.Scene {
       }
       // 바닥에 두고 간 아이템도 그대로 (유저: 보스 아이템을 못 줍고 마을로 가면 곤란)
       if (snap ?? run) this.groundItems.restore((snap ?? run)!.items);
+      if (area.rift && this.riftBossDone) this.time.delayedCall(300, () => this.openRiftExit(start)); // 보스를 잡은 뒤 껐다 켠 균열
       // 제단에서 깨운 장 보스도 떠날 때 자리·체력 그대로
       if (snap?.boss && area.boss) this.spawnBoss(area.boss.id, snap.boss.pos, snap.boss.hpPct);
       for (let i = 0; i < (Settings.quality === 'low' ? 0 : FOG.count); i++) {
@@ -1923,7 +1925,9 @@ export class WorldScene extends Phaser.Scene {
     }
   }
   /** 대장간 +9 미리 보기 (유저: 반짝임을 한 번 체험): 몇 초 동안 모든 장비가 +9 처럼 빛남, 진짜 강화는 아님 */
+  previewingNine = false;
   previewNine(): void {
+    this.previewingNine = true;
     // 유저: 강화만 빛나지 말고 마지막 장비 모습으로 → 5단계 무기·보조, 마지막 갑옷·투구
     const p = this.player;
     p.setHeroWeapon(5);
@@ -1933,6 +1937,9 @@ export class WorldScene extends Phaser.Scene {
     this.time.delayedCall(NINE_PREVIEW_SEC * 1000, () => {
       this.equipKey = '';
       this.refreshStats();
+      // 안내 완료는 다 보고 나서 (팝업이 빛을 가리지 않게)
+      this.previewingNine = false;
+      this.character.sawNine = true;
     });
   }
 
@@ -2116,6 +2123,7 @@ export class WorldScene extends Phaser.Scene {
       drops.push({ kind: 'gold', amount: RIFT.clearGold[c.difficulty] });
       this.toast(`균열의 주인을 쓰러뜨렸다! 보상 골드 ${RIFT.clearGold[c.difficulty]}`, '#e0a0ff');
       this.recordRiftTime();
+      this.time.delayedCall(RIFT.exitDelay * 1000, () => this.openRiftExit({ x: m.x, y: m.y }));
       // 군주가 가끔 다음 균열 열쇠를 떨어뜨림 (유저 결정: 균열을 이어서 돌 수 있게)
       if (lordRiftKey(c, this.rng)) this.time.delayedCall(1200, () => this.toast(`균열의 주인이 열쇠를 남겼다 (${riftKeyCount(c)}/${RIFT_KEY.maxKeys})`, '#e0a0ff'));
     }
@@ -2786,6 +2794,7 @@ export class WorldScene extends Phaser.Scene {
     switch (it.kind) {
       case 'gate':
         if (this.area.kind === 'town') this.goTo(this.area.field, 'gate');
+        else if (this.area.rift) this.leaveRift();
         else this.goTo(this.area.town, 'gate');
         return;
       case 'portal':
@@ -2850,6 +2859,34 @@ export class WorldScene extends Phaser.Scene {
     sfx.bossRoar();
     this.goTo('rift', 'gate');
     return true;
+  }
+
+  /** 보스를 다 잡은 자리 옆에 마을 포탈 (유저: 입구까지 걸어 나가기 번거로움) */
+  private openRiftExit(at: Vec2): void {
+    if (this.area.kind !== 'field') return;
+    let pos = at;
+    for (let t = 0; t < 32; t++) {
+      const a = (t / 16) * Math.PI * 2;
+      const r = t < 16 ? RIFT.exitDist : RIFT.exitDist / 2;
+      const q = { x: at.x + Math.cos(a) * r, y: at.y + Math.sin(a) * r };
+      if (isWalkable(this.map, q.x, q.y)) {
+        pos = q;
+        break;
+      }
+    }
+    this.addInteractable('gate', 'riftExit', `마을로 가는 포탈 (${AREAS[this.area.town].name})`, pos.x, pos.y, TEX.portal).sprite.setBlendMode(Phaser.BlendModes.ADD);
+    this.effects.shockwave(isoX(pos.x, pos.y), isoY(pos.x, pos.y), 2.5, 0x60a0ff, 0.6);
+    sfx.portal();
+  }
+
+  /** 균열에서 나가기: 되돌릴 수 없으니 두고 가는 것이 있으면 한 번 물어봄 */
+  private leaveRift(): void {
+    if (this.area.kind !== 'field') return;
+    const town = this.area.town;
+    const good = this.groundItems.snapshot().filter((g) => g.drop.kind === 'item' && (g.drop.item.grade === 'unique' || g.drop.item.grade === 'set')).length;
+    const ask = !this.riftBossDone ? '아직 보스를 잡지 않았어요. 지금 나가면 균열이 닫히고 열쇠는 돌아오지 않아요.' : good ? `줍지 않은 <b class="up">유니크·세트가 ${good}개</b> 있어요. 나가면 사라져요.` : '';
+    if (!ask) return this.goTo(town, 'gate');
+    showGuidePopup(this, '균열에서 나갈까요?', [ask], { ok: '나가기', later: '더 있기', onOk: () => this.goTo(town, 'gate') });
   }
 
   /** 균열을 깬 시간 기록. 새 기록이면 크게 알림 */
@@ -3236,6 +3273,8 @@ export class WorldScene extends Phaser.Scene {
     }
     if (simDt > 0) this.separateBodies();
 
+    // 균열 시간 (매 프레임. 아래 0.5초마다 도는 곳에 두면 느리게 감)
+    if (this.riftSec !== null && this.player.alive) this.riftSec += dt;
     this.spawnCheckT -= dt;
     if (this.spawnCheckT <= 0 && this.spawner) {
       this.spawnCheckT = 0.5;
@@ -3260,7 +3299,6 @@ export class WorldScene extends Phaser.Scene {
         if (req.escort) this.spawnPack(req.pointIndex, req.escort.monsterId, req.escort.positions);
       }
       if (this.area.kind === 'field' && this.area.rift) {
-        if (this.riftSec !== null) this.riftSec += dt;
         this.updateRift();
         // 하던 균열을 가끔 저장 (앱이 갑자기 꺼져도 이어지게)
         if (this.elapsed - this.riftSaveT > RIFT.saveEvery) {

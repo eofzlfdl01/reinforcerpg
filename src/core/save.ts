@@ -4,15 +4,15 @@
 import { SET_MERGE } from '../data/sets';
 import { STASH_SIZE } from '../data/economy';
 import { INVENTORY } from '../data/player';
-import { AFFIXES } from '../data/affixes';
+import { AFFIX_LEVEL_SCALE, AFFIXES, OLD_FLAT_V3 } from '../data/affixes';
 import { RIFT_KEY } from '../data/riftKey';
 import { SKILLS, isToggleSkill } from '../data/skills';
 import { createCharacter, respecSkills, type Character } from './character';
 import type { Item } from './items';
-import { CLASS_GEAR, ITEM_BASES, LEGACY_TO, MACE_DAMAGE_MUL, UNIQUE_QUALITY, baseKind } from '../data/items';
+import { ARMOR_BASE_MUL, CLASS_GEAR, ITEM_BASES, LEGACY_TO, MACE_DAMAGE_MUL, UNIQUE_QUALITY, baseKind } from '../data/items';
 
-/** 예전 저장은 불러올 때 한 번만 고침. 2 = 둔기 피해 1.35배, 3 = 유니크 품질 0.7~1.3배 → 1.0~1.3배 */
-export const SAVE_VERSION = 3;
+/** 예전 저장은 불러올 때 한 번만 고침. 2 = 둔기 피해 1.35배, 3 = 유니크 품질 0.7~1.3배 → 1.0~1.3배, 4 = 고정 방어·체력 옵션 줄임 + 방어구 본체 1.35배 */
+export const SAVE_VERSION = 4;
 export const CHARACTER_SLOTS = 3;
 
 export interface SaveData {
@@ -47,6 +47,15 @@ export function normalizeSave(raw: unknown): SaveData {
   const r = raw as Partial<SaveData>;
   if ((r.version ?? 1) < 2) boostOldMaces(r);
   if ((r.version ?? 1) < 3) raiseOldUniques(r);
+  if ((r.version ?? 1) < 4) {
+    rebalanceArmor(r);
+    // 하루 동안 균열 시계가 느리게 가서 잘못 남은 기록은 지움 (하던 균열은 이번 판만 안 잼)
+    for (const c of Array.isArray(r.characters) ? r.characters : []) {
+      if (!c) continue;
+      delete c.riftRecords;
+      if (c.riftRun) delete c.riftRun.sec;
+    }
+  }
   const chars = Array.isArray(r.characters) ? r.characters : [];
   base.characters = base.characters.map((_, i) => (chars[i] ? normalizeCharacter(chars[i] as Character) : null));
   if (Array.isArray(r.stash)) base.stash = base.stash.map((_, i) => cleanItem(r.stash![i] ?? null));
@@ -101,6 +110,22 @@ function raiseOldUniques(r: Partial<SaveData>): void {
     for (const a of it.affixes) {
       const st = AFFIXES.find((d) => d.id === a.id)?.stat;
       if (st && st !== 'skillLevel' && st !== 'classSkills' && st !== 'skillMod') a.roll *= k;
+    }
+  }
+}
+
+/** 가지고 있던 아이템도 새 수치로: 방어·체력 옵션은 같은 운(무작위 정도) 그대로 줄이고, 방어구 본체는 올림 (한 번만) */
+function rebalanceArmor(r: Partial<SaveData>): void {
+  for (const it of allItems(r)) {
+    if (!it || !Array.isArray(it.affixes)) continue;
+    if (it.defense) it.defense = Math.round(it.defense * ARMOR_BASE_MUL);
+    const S = AFFIX_LEVEL_SCALE;
+    const L = it.itemLevel ?? 1;
+    const mid = (d: { min: number; max: number; perLevel: number }) => ((d.min + d.max) / 2) * (S.floor + (1 - S.floor) * Math.min(1, L / S.fullAt)) + d.perLevel * L;
+    for (const a of it.affixes) {
+      const old = OLD_FLAT_V3[a.id];
+      const now = AFFIXES.find((d) => d.id === a.id);
+      if (old && now) a.roll *= mid(now) / mid(old);
     }
   }
 }
