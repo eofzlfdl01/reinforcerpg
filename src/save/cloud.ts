@@ -185,6 +185,26 @@ export class CloudSync {
 
   // ───────── 올리기 ─────────
 
+  /** 누구인지 알게 (켤 때 인터넷이 안 됐으면 이제 다시) */
+  private async known(): Promise<boolean> {
+    if (this.user) return true;
+    if (!this.link) return false;
+    try {
+      this.user = await this.auth.current();
+    } catch {
+      this.state = 'offline';
+      return false;
+    }
+    if (!this.user) this.state = 'expired';
+    return !!this.user;
+  }
+
+  /** 순위에 쓰는 로그인 정보. 저장이 갈라졌거나(고르기 전) 로그인 안 했으면 null */
+  async who(): Promise<{ uid: string; token: string } | null> {
+    if (this.ask || !(await this.known()) || !this.user || this.link?.uid !== this.user.uid) return null;
+    return { uid: this.user.uid, token: await this.auth.token() };
+  }
+
   /** 서버에 올린다 (겹쳐 불러도 차례대로). 올렸거나 올릴 게 없으면 true. force = 안 바뀌었다고 해도 확인 */
   push(force = false): Promise<boolean> {
     const run = this.queue.then(() => this.send(force));
@@ -194,20 +214,7 @@ export class CloudSync {
 
   private async send(force: boolean, again = true): Promise<boolean> {
     const l = this.link;
-    if (!l) return false;
-    if (!this.user) {
-      // 켤 때 인터넷이 안 됐으면 이제 다시
-      try {
-        this.user = await this.auth.current();
-      } catch {
-        this.state = 'offline';
-        return false;
-      }
-      if (!this.user) {
-        this.state = 'expired';
-        return false;
-      }
-    }
+    if (!l || !(await this.known()) || !this.user) return false;
     if (l.uid !== this.user.uid || this.ask || this.state === 'conflict' || this.state === 'newer') return false;
     if (!l.dirty && !force) return true;
     const mark = this.edits;

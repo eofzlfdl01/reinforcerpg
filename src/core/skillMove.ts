@@ -63,6 +63,7 @@ export function tryMoveSkill(target: Item, donor: Item, rng: Rng): boolean {
     return false;
   }
   target.affixes[target.affixes.indexOf(now)] = { ...a };
+  if (donor.test) target.test = true;
   delete target.skillFails;
   target.skillMoves = (target.skillMoves ?? 0) + 1;
   return true;

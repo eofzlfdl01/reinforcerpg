@@ -78,6 +78,8 @@ export interface Character {
   riftKeyCount?: Partial<Record<Difficulty, number>>;
   /** 하던 균열 (앱을 껐다 켜면 이어서) — core/riftRun.ts */
   riftRun?: import('./riftRun').RiftRun | null;
+  /** 테스트 도구를 쓴 적 있음 (순위에 못 올림) */
+  tested?: boolean;
   /** 균열 시간 기록 (최고·이번 주) — core/riftWeek.ts */
   riftRecords?: import('./riftWeek').RiftRecords;
   /** 장별 의뢰 상태 (키: "normal:1", 없으면 받은 상태) — core/quests.ts */

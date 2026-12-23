@@ -28,6 +28,8 @@ export interface SaveData {
   lastSlot: number;
   /** 밖에서 고친 적이 있는 저장. 게임은 그대로 되지만 [ONLINE] 순위에는 못 올림 */
   edited?: boolean;
+  /** 이번 주 순위에 이미 올린 기록 (core/rank.ts) */
+  rankSent?: { week: number; sec: number };
 }
 
 export interface SaveStore {
@@ -79,6 +81,7 @@ export function normalizeSave(raw: unknown): SaveData {
   base.stash = Array.from({ length: size }, (_, i) => fixItem(cleanItem(old[i] ?? null)));
   base.stashGold = Math.floor(within(r.stashGold, 0, SAVE_CHECK.maxGold));
   base.lastSlot = typeof r.lastSlot === 'number' ? r.lastSlot : 0;
+  if (typeof r.rankSent?.week === 'number' && typeof r.rankSent.sec === 'number') base.rankSent = { week: r.rankSent.week, sec: r.rankSent.sec };
   return base;
 }
 

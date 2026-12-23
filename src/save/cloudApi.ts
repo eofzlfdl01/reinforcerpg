@@ -21,8 +21,8 @@ export interface CloudApi {
 /** 다른 기기가 먼저 올렸음 */
 export class CloudConflict extends Error {}
 
-const NAME = `projects/${FIREBASE.projectId}/databases/(default)/documents`;
-const URL_BASE = `https://firestore.googleapis.com/v1/${NAME}`;
+export const NAME = `projects/${FIREBASE.projectId}/databases/(default)/documents`;
+export const URL_BASE = `https://firestore.googleapis.com/v1/${NAME}`;
 const GZ = 'gz1:';
 
 async function pipe(bytes: Uint8Array, t: CompressionStream | DecompressionStream): Promise<Uint8Array> {
@@ -45,7 +45,7 @@ export async function unpack(text: string): Promise<string> {
   return new TextDecoder().decode(await pipe(b, new DecompressionStream('gzip')));
 }
 
-async function call(url: string, token: string, init: RequestInit = {}): Promise<Response> {
+export async function call(url: string, token: string, init: RequestInit = {}): Promise<Response> {
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), CLOUD.timeout * 1000);
   try {

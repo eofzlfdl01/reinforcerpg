@@ -498,7 +498,7 @@ export class Menu {
           <div class="btns setfoot"><button class="mini" data-a="toTitle">캐릭터 선택으로</button>${more('help', '도움말')}${TEST_TOOLS ? more('test', '테스트 도구') : ''}</div>
           ${this.setMore === 'help' ? `<div class="btns"><button class="mini" data-a="tutorial">처음 안내 다시 보기</button></div>
           <div class="dim small">PC: WASD 이동 · J/스페이스 공격 · K L U I 스킬 1~4번 · M 메뉴 · 1 2 물약 · 3 귀환 주문서</div>` : ''}
-          ${TEST_TOOLS && this.setMore === 'test' ? `<div class="dim small">확인용이에요. 스토어 앱에는 나오지 않아요.</div>
+          ${TEST_TOOLS && this.setMore === 'test' ? `<div class="dim small">확인용이에요. 스토어 앱에는 나오지 않아요. 쓴 캐릭터는 균열 순위에 오르지 못해요.</div>
           <div class="btns">
             ${[1, 5, 10].map((n) => `<button class="mini" data-a="dbgLevel" data-v="${n}">레벨 +${n}</button>`).join('')}
             ${grades.map((g) => `<button class="mini" data-a="dbgItem" data-v="${g}" style="color:${GRADES[g].color}">${GRADES[g].name} 5개</button>`).join('')}

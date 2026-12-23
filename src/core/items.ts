@@ -52,6 +52,8 @@ export interface Item {
   look?: number;
   /** 방어구 요구 활력 (아이템마다 무작위). 없으면 단계 기본값 */
   reqVit?: number;
+  /** 테스트 도구로 받은 아이템 (끼고 세운 기록은 순위에 못 올림) */
+  test?: boolean;
 }
 
 let uidCounter = 0;

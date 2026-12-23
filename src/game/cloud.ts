@@ -5,7 +5,7 @@ import { firestoreApi } from '../save/cloudApi';
 import { googleAuth } from '../save/cloudAuth';
 import { Game } from './state';
 
-const mem = {
+export const mem = {
   getItem(k: string): string | null {
     try {
       return localStorage.getItem(k);

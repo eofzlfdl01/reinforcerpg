@@ -259,6 +259,10 @@ export const MENU_CSS = `
 .overlay .quest.ready { border-color: #c09040; box-shadow: 0 0 10px #c0904033 inset; }
 .overlay .quest.done { opacity: 0.55; padding: 4px 10px; }
 .overlay .quest .say { font-style: italic; color: #d8c8a8; margin: 4px 0 6px; line-height: 1.45; }
+.overlay .rankrow { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-bottom: 1px solid #26221e; }
+.overlay .rankrow.me { background: rgba(216,168,80,0.16); }
+.overlay .rankrow .no { width: 26px; text-align: center; }
+.overlay .rankrow .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .overlay .goods img { width: 40px; height: 40px; }
 .overlay .goods > div { flex: 1; }
 .overlay .chk { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 15px; }

@@ -52,6 +52,10 @@ import { mathRng, randInt, randRange, SeededRng } from '../core/rng';
 import { applySynergy, skillValues, synergyPct, type SkillValues } from '../core/skillcalc';
 import { Spawner, type PointSnapshot } from '../core/spawner';
 import { riftItemsToKeep, riftOnStart, type RiftRun } from '../core/riftRun';
+import { packGear, usedTest, type RankRow } from '../core/rank';
+import { STATUES } from '../data/rank';
+import { Rank } from '../game/rank';
+import { statueTexture } from '../render/statue';
 import { fmtRiftTime, recordRift, riftBossData, riftMod, riftWeek, rollIntruder, rollRiftBosses, type RiftBoss } from '../core/riftWeek';
 import { RIFT_BOSS, RIFT_INTRUDER, type RiftMod } from '../data/riftWeek';
 import { pickSpawnPoints, pickSpotInClock, reachableFrom, type Avoid, type Clock } from '../core/placement';
@@ -102,7 +106,7 @@ interface Scheduled {
 
 export interface Interactable {
   id: string;
-  kind: NpcData['id'] | 'altar' | 'exit' | 'chest';
+  kind: NpcData['id'] | 'altar' | 'exit' | 'chest' | 'statue';
   x: number;
   y: number;
   label: Phaser.GameObjects.Text;
@@ -180,6 +184,9 @@ export class WorldScene extends Phaser.Scene {
   private riftWeekNo = 0;
   /** 걸린 시간 (초). null = 재지 않음 */
   private riftSec: number | null = null;
+  /** 앞 장면을 그린 진짜 시각 (균열 시간은 게임이 느려져도 진짜 시간으로) */
+  private realAt = 0;
+  private realDt = 0;
   private sleepCheckT = 0;
   private whirlAngle = 0;
   private noManaT = 0;
@@ -473,7 +480,7 @@ export class WorldScene extends Phaser.Scene {
   // ───────────── 지역 만들기 ─────────────
 
   private buildTown(area: TownAreaData): void {
-    const blocked = area.npcs.filter((n) => n.id !== 'gate' && n.id !== 'waypoint').map((n) => ({ x: n.x, y: n.y }));
+    const blocked = [...area.npcs.filter((n) => n.id !== 'gate' && n.id !== 'waypoint').map((n) => ({ x: n.x, y: n.y })), ...this.statueSpots(area)];
     this.map = generateTownMap(area.width, area.height, area.spawn, blocked, area.decos, new SeededRng(area.act * 101));
   }
 
@@ -489,6 +496,50 @@ export class WorldScene extends Phaser.Scene {
       },
       new SeededRng(area.map.seed),
     );
+  }
+
+  // ───────────── 균열 순위 동상 (data/rank.ts, save/rank.ts) ─────────────
+
+  /** 1·2·3등 자리 (마을 좌표): 가운데 1등, 화면 왼쪽 2등, 오른쪽 3등 */
+  private statueSpots(area: TownAreaData): Vec2[] {
+    const { x, y } = area.statues;
+    const g = STATUES.gap;
+    return [{ x, y }, { x: x - g, y }, { x: x + g, y }];
+  }
+
+  private buildStatues(area: TownAreaData): void {
+    const o = this.townOrigin();
+    const its = this.statueSpots(area).map((s, i) => {
+      const it = this.addInteractable('statue', `statue${i}`, '', o.x + s.x, o.y + s.y, statueTexture(this, i, null).key);
+      it.label.setFontSize(14).setPadding(6, 1).setColor(STATUES.label[i]);
+      return it;
+    });
+    const show = (rows: RankRow[], last: boolean) => {
+      its.forEach((it, i) => {
+        const r = rows[i] ?? null;
+        const t = statueTexture(this, i, r);
+        it.sprite.setTexture(t.key).setOrigin(0.5, t.originY).setScale(t.scale);
+        it.label.setText(r ? `${last ? '지난주 ' : ''}${i + 1}등 ${r.name}` : `${i + 1}등`).setY(isoY(it.x, it.y) - t.height - 8);
+      });
+      // 이름이 길면 가운데(1등) 이름표를 위로
+      const mid = its[0].label;
+      for (const it of its.slice(1)) {
+        const b = it.label.getBounds();
+        if (Phaser.Geom.Intersects.RectangleToRectangle(mid.getBounds(), b)) mid.setY(b.top - 3);
+      }
+    };
+    show([], false);
+    const alive = () => its[0].sprite.active;
+    const load = () => Rank.statues().then((s) => alive() && show(s.rows, s.last)).catch(() => {}); // 로그인 전·인터넷 없음: 빈 받침
+    // 못 올린 기록이 있으면 여기서 다시
+    void Rank.submit().then((place) => {
+      if (alive()) void load();
+      if (place) this.rankToast(place);
+    });
+  }
+
+  private rankToast(place: number): void {
+    if (this.sys.isActive()) this.toast(`이번 주 균열 순위 ${place}등!`, '#ffd870');
   }
 
   /** 마을 NPC: 숨쉬듯 흔들리고, 마을 가운데를 보다가 플레이어가 가까이 오면 플레이어를 본다 (유저 요청) */
@@ -735,6 +786,7 @@ export class WorldScene extends Phaser.Scene {
     const c = this.character;
     if (this.area.kind === 'town') {
       const o = this.townOrigin();
+      this.buildStatues(this.area);
       for (const n of this.area.npcs) {
         const x = o.x + n.x;
         const y = o.y + n.y;
@@ -3044,6 +3096,9 @@ export class WorldScene extends Phaser.Scene {
       case 'riftAltar':
         this.game.events.emit('open-panel', 'rift');
         return;
+      case 'statue':
+        this.game.events.emit('open-panel', 'rank');
+        return;
       default:
         this.game.events.emit('open-panel', it.kind, it.label.text);
     }
@@ -3122,12 +3177,12 @@ export class WorldScene extends Phaser.Scene {
   private recordRiftTime(): void {
     if (this.riftSec === null) return;
     const c = this.character;
-    const t = { sec: this.riftSec, bosses: this.riftBosses.map((b) => b.id) };
+    const t = { sec: this.riftSec, bosses: this.riftBosses.map((b) => b.id), lv: c.level, gear: packGear(c.equipment), ...(usedTest(c) ? { test: true } : {}) };
     this.riftSec = null;
-    // [ONLINE] 기록은 서버가 확인하고 순위에 올린다
     const r = recordRift((c.riftRecords ??= {}), c.difficulty, t, this.riftWeekNo, riftWeek(Date.now()));
     this.game.events.emit('big-title', r.best ? (r.prev === undefined ? '첫 기록' : `새 기록! 전 기록 ${fmtRiftTime(r.prev)}`) : r.week ? '이번 주 새 기록!' : `최고 기록 ${fmtRiftTime(r.prev!)}`, `균열 클리어 ${fmtRiftTime(t.sec)}`);
     void Game.persist();
+    void Rank.submit().then((place) => place && this.time.delayedCall(2500, () => this.rankToast(place))); // 큰 글자가 지나간 뒤
   }
 
   private useAltar(): void {
@@ -3267,7 +3322,7 @@ export class WorldScene extends Phaser.Scene {
   markers(): MapMarker[] {
     const out: MapMarker[] = [];
     for (const it of this.interactables) {
-      if (it.kind === 'chest') continue; // 숨은 상자는 미니맵에 안 보임 (찾는 재미)
+      if (it.kind === 'chest' || it.kind === 'statue') continue; // 숨은 상자는 미니맵에 안 보임 (찾는 재미)
       const kind = it.kind === 'altar' ? (this.altarReady() ? 'altarActive' : 'altar') : it.kind === 'exit' ? 'exit' : it.kind === 'waypoint' ? 'waypoint' : it.kind === 'gate' ? 'gate' : it.kind === 'portal' ? 'portal' : 'npc';
       out.push({ x: it.x, y: it.y, kind });
     }
@@ -3305,6 +3360,7 @@ export class WorldScene extends Phaser.Scene {
   // ───────────── 테스트 버튼 ─────────────
 
   debugLevelUp(n: number): void {
+    this.character.tested = true;
     let gained = 0;
     for (let i = 0; i < n; i++) {
       const before = this.character.level;
@@ -3318,7 +3374,8 @@ export class WorldScene extends Phaser.Scene {
   debugGiveItems(grade: ItemGrade, count: number): void {
     const lv = Math.max(1, this.character.level);
     let given = 0;
-    for (let i = 0; i < count; i++) if (addToInventory(this.character, generateItem(lv, grade, this.rng))) given++;
+    this.character.tested = true;
+    for (let i = 0; i < count; i++) if (addToInventory(this.character, { ...generateItem(lv, grade, this.rng), test: true })) given++;
     this.toast(`${GRADES[grade].name} 아이템 ${given}개 받음`, GRADES[grade].color);
     this.game.events.emit('changed');
     void Game.persist();
@@ -3326,6 +3383,7 @@ export class WorldScene extends Phaser.Scene {
 
   debugFill(): void {
     const c = this.character;
+    c.tested = true;
     c.belt.hp = c.belt.mp = INVENTORY.beltMax;
     c.belt.town = Math.max(c.belt.town, 5);
     c.stones += 20;
@@ -3340,6 +3398,7 @@ export class WorldScene extends Phaser.Scene {
   /** 테스트: 현재 난이도의 모든 액트 보스 처치 + 웨이포인트 + 정수 5종 */
   debugClearActs(): void {
     const c = this.character;
+    c.tested = true;
     for (let a = 1; a <= ACT_COUNT; a++) {
       const p = actProgress(c, a);
       p.bossKilled = true;
@@ -3360,6 +3419,7 @@ export class WorldScene extends Phaser.Scene {
       this.toast('필드에서 눌러 주세요', '#a09080');
       return;
     }
+    this.character.tested = true;
     actProgress(this.character, this.area.act).subbossKills = this.area.subbosses.map((s) => s.id);
     this.updateAltarLabel();
     this.toast('보스 제단 활성화 (테스트)', '#ff8060');
@@ -3369,6 +3429,9 @@ export class WorldScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     const dt = Math.min(delta / 1000, 0.05);
+    // 진짜 흐른 시간 (화면이 꺼져 있던 건 1초까지만)
+    this.realDt = Math.min(1, (performance.now() - this.realAt) / 1000);
+    this.realAt = performance.now();
     const input = this.input2;
     const { sx: psx, sy: psy } = this.player.screenPos();
     if (!(this.area.kind === 'field' && this.area.rift)) tickActTime(this.character, this.area.act, Math.min(delta, 1000) / 1000);
@@ -3517,7 +3580,7 @@ export class WorldScene extends Phaser.Scene {
     if (simDt > 0) this.separateBodies();
 
     // 균열 시간 (매 프레임. 아래 0.5초마다 도는 곳에 두면 느리게 감)
-    if (this.riftSec !== null && this.player.alive) this.riftSec += dt;
+    if (this.riftSec !== null && this.player.alive) this.riftSec += Math.max(dt, this.realDt);
     this.spawnCheckT -= dt;
     if (this.spawnCheckT <= 0 && this.spawner) {
       this.spawnCheckT = 0.5;

@@ -2,18 +2,58 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // 저장 백업: 한 사람당 문서 하나, 본인만 읽고 쓸 수 있음. 여기 없는 자리는 모두 막힘
+    // 구글로 로그인한 사람만 (익명 계정을 잔뜩 만들어 서버를 채우거나 가짜 기록을 올리는 것 막기)
+    function google() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+
+    // 저장: 한 사람당 문서 하나, 본인만 읽고 쓸 수 있음. 여기 없는 자리는 모두 막힘
     match /saves/{uid} {
       function mine() {
-        return request.auth != null && request.auth.uid == uid;
+        return google() && request.auth.uid == uid;
       }
       allow get, delete: if mine();
       allow create, update: if mine()
         && request.resource.data.keys().hasOnly(['save', 'version', 'at'])
         && request.resource.data.save is string
-        && request.resource.data.save.size() < 900000
+        && request.resource.data.save.size() < 300000
         && request.resource.data.version is int
         && request.resource.data.at == request.time;
+    }
+
+    // 균열 주간 순위 (어려움): ranks/{몇째 주}/hard/{uid}. 숫자는 src/data/rank.ts 와 같게
+    match /ranks/{week}/hard/{uid} {
+      // 한국 시간 월요일 0시에 바뀜 (src/core/riftWeek.ts riftWeek 과 같은 셈). 폰 시계를 바꿔도 소용없게 서버 시간으로
+      function thisWeek() {
+        return int((request.time.toMillis() - 313200000) / 604800000);
+      }
+      function fine(d) {
+        return d.keys().hasOnly(['name', 'cls', 'lv', 'sec', 'gear', 'v', 'at'])
+          && d.name is string && d.name.size() >= 1 && d.name.size() <= 12
+          && d.cls in ['berserker', 'paladin', 'mage', 'archer', 'necromancer']
+          && d.lv is int && d.lv >= 30 && d.lv <= 50
+          && d.sec is number && d.sec >= 120 && d.sec <= 7200
+          && d.gear is string && d.gear.size() <= 300
+          // 기록이 잘못 나오는 버그가 있던 옛 게임은 이 숫자를 올려서 막는다
+          && d.v is int && d.v >= 1
+          && d.at == request.time;
+      }
+      // 더 빠를 때만 바뀌고, 지난번 기록 뒤로 진짜 그만큼 시간이 지났어야 함
+      function better() {
+        return request.resource.data.sec < resource.data.sec
+          && request.time >= resource.data.at + duration.value(int(request.resource.data.sec), 's');
+      }
+      function allowed() {
+        return google() && request.auth.uid == uid
+          && week == string(thisWeek())
+          && fine(request.resource.data)
+          // 막은 사람: Firebase 에서 bans 에 그 사람 uid 로 빈 문서를 만들면 끝
+          && !exists(/databases/$(database)/documents/bans/$(uid));
+      }
+      allow get: if google() && request.auth.uid == uid;
+      allow list: if google() && request.query.limit <= 20;
+      allow create: if allowed();
+      allow update: if allowed() && better();
     }
   }
 }

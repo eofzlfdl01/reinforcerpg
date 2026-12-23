@@ -20,6 +20,8 @@ import { upgradeMark } from '../core/compare';
 import { applyFirstEnhance, canDestroy, canPayEnhance, enhanceChance, enhanceCost, firstEnhanceReady, fullSetLevel, fullSetOf, tryEnhance, type EnhanceOutcome } from '../core/enhance';
 import { affixText, type Item } from '../core/items';
 import { CLOUD } from '../data/online';
+import type { RankRow } from '../core/rank';
+import { Rank } from '../game/rank';
 import { CAN_LOGIN, Cloud, cloudStatus } from '../game/cloud';
 import { affixSkillId, donorAffix, moveChance, moveGold, receiveBlock, skillAffix, tryMoveSkill } from '../core/skillMove';
 import { mathRng } from '../core/rng';
@@ -27,6 +29,7 @@ import { claimQuest, questState, questText } from '../core/quests';
 import { riftCondText, riftKey, riftKeyCount, riftKeyReady } from '../core/riftKey';
 import { fmtRiftTime, riftMod, riftWeek, riftWeekDaysLeft, weekTime } from '../core/riftWeek';
 import { RIFT_KEY } from '../data/riftKey';
+import { STATUES } from '../data/rank';
 import { QUESTS } from '../data/quests';
 import { Game } from '../game/state';
 import type { ItemGrade } from '../data/items';
@@ -36,7 +39,7 @@ import { itemIconUrl, miscIconUrl, type MiscIcon } from '../render/icons';
 import type { WorldScene } from '../scenes/WorldScene';
 import { setCellClass, compareHtml, compareSummaryHtml, sideBySide, enhanceClass, esc, itemCell, makeOverlay, popup, tooltip, bagTools, bulkBar, newBulkState, renderKeepScroll } from './common';
 
-export type PanelKind = 'general' | 'weapon' | 'armor' | 'stash' | 'smith' | 'waypoint' | 'rift';
+export type PanelKind = 'general' | 'weapon' | 'armor' | 'stash' | 'smith' | 'waypoint' | 'rift' | 'rank';
 
 type Sel =
   | { where: 'inv'; index: number }
@@ -53,6 +56,7 @@ const TITLES: Record<PanelKind, string> = {
   smith: '대장간',
   waypoint: '웨이포인트',
   rift: '균열 제단',
+  rank: '균열 순위',
 };
 
 const GENERAL_GOODS: { id: 'hp' | 'mp' | 'town'; name: string; price: number; icon: MiscIcon }[] = [
@@ -72,6 +76,8 @@ export class TownPanel {
   /** 대장간: 강화 / 스킬 옮기기, 고른 재료 (uid) */
   private smithMode: 'enhance' | 'move' = 'enhance';
   private donor: string | null = null;
+  /** 순위판: null = 읽는 중, 글자 = 못 읽은 까닭 */
+  private ranks: RankRow[] | string | null = null;
   private respecConfirm: 'stat' | 'skill' | null = null;
   /** 대장간에서 작업 중인 아이템 (팝업이 아니라 오른쪽 작업대에 놓인다) */
   private work: Sel = null;
@@ -114,6 +120,7 @@ export class TownPanel {
     this.root.style.display = 'flex';
     sfx.menuOpen();
     if (kind === 'weapon' || kind === 'armor') Game.shopStock(this.w.area.act);
+    if (kind === 'rank') void this.loadRanks();
     this.render();
   }
 
@@ -151,6 +158,9 @@ export class TownPanel {
         break;
       case 'rift':
         body = this.renderRift();
+        break;
+      case 'rank':
+        body = this.renderRank();
         break;
     }
     const c = this.c;
@@ -522,6 +532,36 @@ export class TownPanel {
     return `<div class="wplist"><div class="h">이동할 곳 · ${DIFFICULTY[c.difficulty].name}</div>${acts.join('')}<div class="dim small">한 번 가본 웨이포인트로 바로 이동할 수 있어요.</div></div>`;
   }
 
+  private async loadRanks(): Promise<void> {
+    this.ranks = Cloud.link ? null : CAN_LOGIN ? '구글로 로그인하면 볼 수 있어요.' : '아직 볼 수 없어요.';
+    if (this.ranks) return;
+    try {
+      await Rank.submit(); // 못 올린 기록이 있으면 먼저
+      this.ranks = await Rank.board();
+    } catch {
+      this.ranks = `${cloudStatus() || '서버에 연결되지 않았어요'}.`;
+    }
+    if (this.openFlag && this.kind === 'rank') this.render();
+  }
+
+  private renderRank(): string {
+    const now = Date.now();
+    const list = this.ranks;
+    const me = Cloud.user?.uid;
+    let body: string;
+    if (!list) body = '<div class="dim">불러오는 중…</div>';
+    else if (typeof list === 'string') body = `<div class="dim">${esc(list)}</div>`;
+    else if (!list.length) body = '<div class="dim">아직 기록이 없어요. 첫 번째가 되어 보세요!</div>';
+    else
+      body = list
+        .map((r, i) => `<div class="rankrow${r.uid === me ? ' me' : ''}"><b class="no" style="color:${STATUES.label[i] ?? '#a89c8c'}">${i + 1}</b><span class="nm">${esc(r.name)}</span><span class="dim small">${CLASSES[r.cls].name} Lv.${r.lv}${r.gear.enhance ? ` · 무기 +${r.gear.enhance}` : ''}</span><b class="tm">${fmtRiftTime(r.sec)}</b></div>`)
+        .join('');
+    return `<div class="wplist">
+      <div class="h">이번 주 어려움 균열 <span class="dim small">${riftWeekDaysLeft(now)}일 뒤 새로 시작</span></div>
+      <div>${body}</div>
+    </div>`;
+  }
+
   private renderRift(): string {
     const c = this.c;
     // 균열 열쇠: 매번 다른 장의 조건 (core/riftKey.ts)
@@ -539,7 +579,7 @@ export class TownPanel {
     return `<div class="wplist">
       <div class="h">이번 주의 균열: <b class="bad">${mod.name}</b> <span class="dim small">${riftWeekDaysLeft(now)}일 뒤 바뀜</span></div>
       <div>${mod.desc}</div>
-      <div>내 기록 (${DIFFICULTY[c.difficulty].name}) · 이번 주 ${time(week)} · 최고 ${time(best)}</div>
+      <div>내 기록 (${DIFFICULTY[c.difficulty].name}) · 이번 주 ${time(week)} · 최고 ${time(best)} <button class="mini" data-a="rank">순위 보기</button></div>
       <div class="h">균열 열쇠 <b class="${keys ? 'up' : 'dim'}">${keys} / ${RIFT_KEY.maxKeys}</b> 개 보유</div>
       <div class="btns"><button class="main big" data-a="openRift" ${ready ? '' : 'disabled'}>균열 열기</button></div>
       <div class="dim small">아래 조건을 모두 채울 때마다 열쇠가 1개 쌓인다 (최대 ${RIFT_KEY.maxKeys}개). 균열의 보스도 가끔 열쇠를 남긴다.</div>
@@ -985,6 +1025,9 @@ export class TownPanel {
         this.getWorld().previewNine();
         return;
       }
+      case 'rank':
+        this.open('rank');
+        return;
       case 'openRift':
         this.openFlag = false;
         this.root.style.display = 'none';

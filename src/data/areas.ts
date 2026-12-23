@@ -96,6 +96,8 @@ export interface TownAreaData {
   spawn: { x: number; y: number };
   npcs: NpcData[];
   decos: TownDeco[];
+  /** 균열 순위 동상 셋의 가운데 자리 (data/rank.ts STATUES) */
+  statues: { x: number; y: number };
 }
 
 // ───────── 필드 맵 틀 ─────────
@@ -209,8 +211,9 @@ const ACTS: ActDef[] = [
 ];
 
 /** 액트별 마을: NPC 이름·모습·위치, 장식이 모두 다르다. 출구(아래)와 웨이포인트(오른쪽 위)는 멀리 떨어뜨린다 */
-const TOWNS: Record<number, { npcs: NpcData[]; decos: TownDeco[] }> = {
+const TOWNS: Record<number, { npcs: NpcData[]; decos: TownDeco[]; statues: { x: number; y: number } }> = {
   1: {
+    statues: { x: 9, y: 1 },
     npcs: [
       { id: 'stash', name: '창고', x: 4, y: 4 },
       { id: 'general', name: '잡화상 오른', x: 9, y: 4.5, tint: 0x9aa0c0 },
@@ -227,6 +230,7 @@ const TOWNS: Record<number, { npcs: NpcData[]; decos: TownDeco[] }> = {
     ],
   },
   2: {
+    statues: { x: 9.5, y: 1 },
     npcs: [
       { id: 'stash', name: '창고', x: 10, y: 3 },
       { id: 'general', name: '늪지기 메라', x: 3, y: 3.5, tint: 0x80a070 },
@@ -243,6 +247,7 @@ const TOWNS: Record<number, { npcs: NpcData[]; decos: TownDeco[] }> = {
     ],
   },
   3: {
+    statues: { x: 9, y: 1 },
     npcs: [
       { id: 'stash', name: '창고', x: 7, y: 2.5 },
       { id: 'general', name: '향신료 상인 아잠', x: 2.5, y: 5, tint: 0xd0a060 },
@@ -259,6 +264,7 @@ const TOWNS: Record<number, { npcs: NpcData[]; decos: TownDeco[] }> = {
     ],
   },
   4: {
+    statues: { x: 9, y: 1 },
     npcs: [
       { id: 'stash', name: '창고', x: 2.5, y: 10.5 },
       { id: 'general', name: '약초꾼 잉가', x: 9.5, y: 6, tint: 0xa0c0b0 },
@@ -275,6 +281,7 @@ const TOWNS: Record<number, { npcs: NpcData[]; decos: TownDeco[] }> = {
     ],
   },
   5: {
+    statues: { x: 9, y: 1 },
     npcs: [
       { id: 'stash', name: '창고', x: 6.5, y: 10.5 },
       { id: 'general', name: '타락한 수녀 엘리스', x: 3, y: 3, tint: 0x6a6a7a },
@@ -287,7 +294,7 @@ const TOWNS: Record<number, { npcs: NpcData[]; decos: TownDeco[] }> = {
     ],
     decos: [
       { kind: 'deadTree', x: 1, y: 1, block: true }, { kind: 'deadTree', x: 1, y: 12.8, block: true }, { kind: 'deadTree', x: 12.8, y: 7, block: true },
-      { kind: 'rock', x: 4.5, y: 12.6, block: true }, { kind: 'rock', x: 8.5, y: 0.8, block: true },
+      { kind: 'rock', x: 4.5, y: 12.6, block: true }, { kind: 'rock', x: 1, y: 4.8, block: true },
       { kind: 'torch', x: 5, y: 6 }, { kind: 'torch', x: 8, y: 6 }, { kind: 'torch', x: 0.6, y: 6 }, { kind: 'torch', x: 13.4, y: 10 },
     ],
   },
@@ -302,7 +309,7 @@ for (const a of ACTS) {
   const npcs = town.npcs.map((n) => (n.id === 'gate' ? { ...n, name: `${a.fieldName}(으)로 나가기` } : { ...n }));
   AREAS[townId] = {
     id: townId, kind: 'town', act: a.act, name: a.townName, subtitle: `제${a.act}장 · 마을`, theme: a.theme,
-    field: fieldId, width: 14, height: 14, spawn: { x: 7, y: 7.5 }, npcs, decos: town.decos,
+    field: fieldId, width: 14, height: 14, spawn: { x: 7, y: 7.5 }, npcs, decos: town.decos, statues: town.statues,
   };
   AREAS[fieldId] = {
     id: fieldId, kind: 'field', act: a.act, name: a.fieldName, subtitle: `제${a.act}장`, theme: a.theme,
