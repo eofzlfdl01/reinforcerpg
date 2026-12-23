@@ -467,6 +467,7 @@ export const MENU_CSS = `
 #title.camp { background: transparent; justify-content: flex-start; pointer-events: none; overflow: hidden; }
 #title.camp > * { pointer-events: auto; }
 #title.camp .logo, #title.camp .sub, #title.camp .grow, #title.camp .hint2 { pointer-events: none; }
+#title.camp .hint2 button { pointer-events: auto; }
 #title.camp .logo { margin-top: 6px; }
 #title.camp .grow { flex: 1; }
 #title.camp .pick { position: absolute; transform: translateX(-50%); padding: 5px 6px; display: flex; flex-direction: column; align-items: center; gap: 3px; background: rgba(6, 5, 4, 0.6); border: 1px solid rgba(216, 192, 144, 0.22); border-radius: 4px; }
