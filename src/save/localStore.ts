@@ -4,6 +4,7 @@
 //          ② 저장이 있는데 못 읽었으면 '새 게임'으로 넘어가지 않고 오류를 낸다 (빈 저장이 원래 캐릭터를 덮어쓰는 것 방지)
 
 import { normalizeSave, type SaveData, type SaveStore } from '../core/save';
+import { sealSave } from '../core/saveSeal';
 
 const DB_NAME = 'darkreinforce';
 const STORE = 'save';
@@ -129,7 +130,7 @@ export class LocalSaveStore implements SaveStore {
   }
 
   async save(data: SaveData): Promise<void> {
-    const json = JSON.parse(JSON.stringify(data));
+    const json = sealSave(data);
     if (this.kv) {
       try {
         await this.kv.put(KEY, json);
