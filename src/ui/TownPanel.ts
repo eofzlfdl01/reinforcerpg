@@ -19,6 +19,8 @@ import { GAMBLE } from '../data/economy';
 import { upgradeMark } from '../core/compare';
 import { applyFirstEnhance, canDestroy, canPayEnhance, enhanceChance, enhanceCost, firstEnhanceReady, fullSetLevel, fullSetOf, tryEnhance, type EnhanceOutcome } from '../core/enhance';
 import { affixText, type Item } from '../core/items';
+import { CLOUD } from '../data/online';
+import { CAN_LOGIN, Cloud, cloudStatus } from '../game/cloud';
 import { affixSkillId, donorAffix, moveChance, moveGold, receiveBlock, skillAffix, tryMoveSkill } from '../core/skillMove';
 import { mathRng } from '../core/rng';
 import { claimQuest, questState, questText } from '../core/quests';
@@ -390,6 +392,7 @@ export class TownPanel {
     d.box[d.index] = null;
     this.donor = null;
     await Game.persist();
+    void Cloud.push();
     await this.animateForge(ENHANCE_FX.hammerHits);
     const forge = this.root.querySelector('#forge');
     if (ok) {
@@ -589,6 +592,8 @@ export class TownPanel {
     const cost = enhanceCost(item);
     if (!cost || !canPayEnhance(c, cost)) return;
     const protect = this.useProtect && canDestroy(item) && c.protectScrolls > 0;
+    const golden = item.enhance === GOLD_ENHANCE.from;
+    if (golden && !(await this.goldReady())) return;
     // 화면은 그대로 둔 채(결과가 미리 보이지 않게) 결과를 계산하고 즉시 저장한다
     // [ONLINE] 이 판정과 저장은 서버에서
     this.busy = true;
@@ -599,13 +604,15 @@ export class TownPanel {
     const before = item.enhance;
     const fullBefore = fullSetOf(fullSetLevel(Object.values(c.equipment)));
     // 실패해도 단계가 안 내려가는 구간은 연출 없이 바로 (유저 결정: 쪼는 맛은 하락 구간부터)
-    const golden = before === GOLD_ENHANCE.from;
     const quick = !golden && !ENHANCE_TABLE[before].dropOnFail && ENHANCE_TABLE[before].destroyOnFail === 0;
     const outcome: EnhanceOutcome = tryEnhance(item, mathRng, protect);
     // 유저 결정: 켜고 강화하면 파괴가 아니어도 무조건 1장 소모
     if (protect) c.protectScrolls--;
     if (outcome === 'destroy') this.removeAt(this.work);
     await Game.persist();
+    // 높은 강화는 결과를 바로 서버에도 (되돌리기 막기, 유저 결정). +10 은 서버에 닿은 뒤에 결과를 보여 준다
+    const sent = before >= CLOUD.enhanceFrom ? Cloud.push() : null;
+    if (golden) await sent;
 
     if (!quick) await this.animateForge(ENHANCE_FX.hammerHits);
     else sfx.hammer();
@@ -658,6 +665,25 @@ export class TownPanel {
     this.busy = false;
     this.lastResult = msg;
     this.render();
+  }
+
+  /** +10 도전 전: 로그인돼 있고 서버에 닿아야 함 (되돌리기 막기, 유저 결정). 안 되면 이유를 보여 주고 아무것도 안 씀 */
+  private async goldReady(): Promise<boolean> {
+    if (!CAN_LOGIN) return true;
+    let why = '';
+    if (!Cloud.link) why = '황금 강화는 로그인해야 할 수 있어요. 첫 화면에서 구글로 로그인해 주세요.';
+    else {
+      this.busy = true;
+      this.setButtonsDisabled();
+      if (!(await Cloud.push(true))) why = `서버에 닿지 않아서 황금 강화를 할 수 없어요. ${cloudStatus()}. 재료는 그대로예요.`;
+      this.busy = false;
+    }
+    if (!why) return true;
+    this.lastResult = `<div class="result bad">${why}</div>`;
+    this.render();
+    // 폰에서는 결과 칸이 화면 아래에 있어서 보이게 올려 줌
+    this.root.querySelector('.result')?.scrollIntoView({ block: 'center' });
+    return false;
   }
 
   private removeAt(s: Sel): void {

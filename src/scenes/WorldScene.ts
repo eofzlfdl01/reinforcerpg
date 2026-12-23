@@ -444,13 +444,8 @@ export class WorldScene extends Phaser.Scene {
     const inRift = this.area.kind === 'field' && !!this.area.rift;
     if (!inRift) c.riftRun = null;
     Game.beforeSave = inRift ? () => this.captureRift() : null;
-    // 홈으로 나가거나 화면을 끄면 바로 저장
-    const onHide = () => {
-      if (document.hidden) void Game.persist();
-    };
-    document.addEventListener('visibilitychange', onHide);
+    // 홈으로 나가거나 화면을 끄면 바로 저장하는 일은 main.ts 가 함 (이 기기 + 서버)
     this.events.once('shutdown', () => {
-      document.removeEventListener('visibilitychange', onHide);
       if (inRift) Game.beforeSave = null;
     });
     if (this.isTown) this.activateWaypoint(`wp_${this.areaId}`, false);

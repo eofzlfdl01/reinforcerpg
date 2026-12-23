@@ -14,6 +14,8 @@ import { CLASSES, type ClassId } from '../data/classes';
 import { portraitHtml, portraitUrl } from '../render/icons';
 import { CHARACTER_SLOTS } from '../core/save';
 import { Game } from '../game/state';
+import { CAN_LOGIN, Cloud, cloudStatus } from '../game/cloud';
+import { inAppBrowser, loginError, warmLogin } from '../save/cloudAuth';
 import type { Difficulty } from '../data/difficulty';
 import { esc, makeOverlay } from '../ui/common';
 import { setSceneBack } from '../ui/back';
@@ -78,6 +80,10 @@ export class TitleScene extends Phaser.Scene {
   private confirmDelete = -1;
   /** 저장 백업 창 (load = 불러오려는 파일, 바꾸기 전에 확인) */
   private backup: { msg: string; load: SaveData | null } | null = null;
+  /** 로그인·서버에 보내는 중 (단추 막음) */
+  private wait = '';
+  /** 로그아웃 확인 */
+  private confirmLogout = false;
   private sel = 0;
   private figs: Figure[] = [];
   private glow: Phaser.GameObjects.Image | null = null;
@@ -107,6 +113,7 @@ export class TitleScene extends Phaser.Scene {
     this.sel = chars[Game.save.lastSlot] ? Game.save.lastSlot : Math.max(0, chars.findIndex(Boolean));
     this.buildCamp();
     this.render();
+    if (CAN_LOGIN && !Cloud.user) warmLogin();
     this.scale.on('resize', this.layout, this);
     this.events.once('shutdown', () => {
       this.root.style.display = 'none';
@@ -267,8 +274,10 @@ export class TitleScene extends Phaser.Scene {
 
   /** 뒤로 가기: 열린 것(새 캐릭터·저장 창·삭제 확인)을 닫는다 */
   private goBack(): boolean {
+    if (this.wait || Cloud.ask) return true;
     if (this.creating < 0 && !this.backup && this.confirmDelete < 0) return false;
     this.creating = -1;
+    this.confirmLogout = false;
     this.backup = null;
     this.confirmDelete = -1;
     this.render();
@@ -276,7 +285,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private select(slot: number): void {
-    if (this.creating >= 0 || this.backup || Game.loadFailed) return;
+    if (this.creating >= 0 || this.backup || this.wait || Cloud.ask || Game.loadFailed) return;
     sfx.unlock();
     music.playTitle();
     if (this.sel === slot) {
@@ -345,12 +354,14 @@ export class TitleScene extends Phaser.Scene {
   private render(): void {
     const slots = Game.save.characters;
     let body: string;
-    this.root.classList.toggle('solid', this.creating >= 0 || !!this.backup || Game.loadFailed);
+    this.root.classList.toggle('solid', this.creating >= 0 || !!this.backup || !!this.wait || !!Cloud.ask || Game.loadFailed);
     if (Game.loadFailed) {
       body = `<div class="h">저장을 읽지 못했어요</div>
         <div class="dim">캐릭터는 그대로 있으니 걱정 마세요. 안전하게 지키려고 게임을 멈췄어요. 다시 시도하거나 폰을 껐다 켜 주세요.</div>
         <div class="btns"><button class="main big" data-a="reload">다시 시도</button></div>`;
-    } else if (this.backup) body = this.renderBackup(this.backup);
+    } else if (this.wait) body = `<div class="h">${this.wait}</div>`;
+    else if (Cloud.ask) body = this.renderAsk(Cloud.ask);
+    else if (this.backup) body = this.renderBackup(this.backup);
     else if (this.creating >= 0) {
       body = `
         <div class="h">새 캐릭터</div>
@@ -371,11 +382,66 @@ export class TitleScene extends Phaser.Scene {
           </div>`
         : `<div class="pick"><button class="main start" data-a="create" data-v="${i}">새 캐릭터</button></div>`;
       // 지우기 확인 중에는 안내 글을 빼서 경고와 겹치지 않게
-      if (!del) body += `<div class="dim small hint2">캐릭터를 눌러 고르기 · 계정창고는 모든 캐릭터가 함께 씁니다 · 저장은 이 기기에 됩니다 <button class="mini" data-a="backup">저장 백업</button></div>`;
+      if (!del) body += `<div class="dim small hint2">캐릭터를 눌러 고르기 · ${CAN_LOGIN ? cloudStatus() : '저장은 이 기기에 됩니다'} ${CAN_LOGIN && !Cloud.user ? '<button class="mini main" data-a="login">구글로 로그인</button> ' : ''}<button class="mini" data-a="backup">저장 관리</button></div>`;
     }
     this.root.innerHTML = `<div class="logo">어둠의 강화</div><div class="sub">— 다크 판타지 핵앤슬래시 —</div><div class="grow"></div>${body}`;
     if (this.creating >= 0) (this.root.querySelector('#charname') as HTMLInputElement)?.focus();
     this.placePick();
+  }
+
+  /** 이 기기와 서버가 따로 진행됐을 때만: 어느 쪽으로 이어할지 */
+  private renderAsk(a: NonNullable<typeof Cloud.ask>): string {
+    const list = (d: SaveData) => d.characters.filter((c) => !!c).map((c) => `${esc(c!.name)} Lv ${c!.level} ${CLASSES[c!.className ?? 'berserker'].name}`).join(', ') || '캐릭터 없음';
+    const when = (t: number) => (t ? new Date(t).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '언제인지 모름');
+    if (!a.server) {
+      return `<div class="h">이 캐릭터를 이 계정에 저장할까요?</div>
+        <div>${esc(Cloud.user?.label ?? '')}</div>
+        <div>이 기기: <b>${list(Game.save)}</b></div>
+        <div class="dim">다른 계정으로 하던 캐릭터예요. 이 계정에는 아직 저장이 없어요.</div>
+        <div class="btns"><button class="main big" data-a="pickLocal">이 계정에 저장</button><button data-a="askCancel">취소</button></div>`;
+    }
+    return `<div class="h">어느 쪽으로 이어할까요?</div>
+      <div class="dim">두 기기에서 따로 진행해서 하나만 남길 수 있어요. 고르지 않은 쪽은 사라져요.</div>
+      <div>서버 (다른 기기): <b>${list(a.server)}</b> <span class="dim small">${when(a.serverAt)}</span></div>
+      <div>이 기기: <b>${list(Game.save)}</b> <span class="dim small">${when(a.localAt)}</span></div>
+      ${Cloud.canKeepLocal ? '' : '<div class="dim small">파일로 불러온 저장은 서버 저장을 덮을 수 없어요.</div>'}
+      <div class="btns"><button class="main" data-a="pickServer">서버 것으로</button>${Cloud.canKeepLocal ? '<button class="main" data-a="pickLocal">이 기기 것으로</button>' : ''}<button data-a="askCancel">나중에</button></div>`;
+  }
+
+  /** 로그인·보내기처럼 기다리는 일: 그동안 단추를 막고, 끝나면 다시 그림 */
+  private async busyDo(text: string, job: () => Promise<string | void>): Promise<void> {
+    if (this.wait) return;
+    this.wait = text;
+    this.render();
+    let msg: string | void = '';
+    try {
+      msg = await job();
+    } catch (e) {
+      msg = loginError(e);
+    }
+    this.wait = '';
+    this.backup = msg ? { msg, load: null } : null;
+    this.render();
+  }
+
+  private login(): void {
+    if (inAppBrowser()) {
+      this.backup = { msg: '여기서는 구글이 로그인을 막아요. 크롬이나 사파리로 게임을 열어 주세요.', load: null };
+      this.render();
+      return;
+    }
+    void this.busyDo('구글 로그인 창에서 계정을 골라 주세요…', async () => {
+      const act = await Cloud.login();
+      if (act === 'download') {
+        // 받은 캐릭터의 그림을 처음부터 불러오게
+        location.reload();
+        return;
+      }
+      if (act === null || Cloud.state === 'offline') return '로그인은 됐는데 서버에 닿지 않아요. 잠시 뒤 다시 해 주세요.';
+      if (act === 'newer') return '게임이 옛 버전이에요. 껐다 켜 주세요.';
+      if (act === 'ask') return;
+      return '로그인했어요. 이제 서버에도 자동으로 저장돼요.';
+    });
   }
 
   /** 저장 백업 창: 파일로 내보내기·불러오기 (불러오기는 지금 저장과 비교해서 한 번 더 물어봄) */
@@ -388,10 +454,26 @@ export class TitleScene extends Phaser.Scene {
         <div class="dim">지금 캐릭터와 창고는 사라지고 파일의 것으로 바뀌어요. 되돌릴 수 없어요.</div>
         <div class="btns"><button class="main big" data-a="importDo">바꾸기</button><button data-a="cancel">취소</button></div>`;
     }
-    return `<div class="h">저장 백업</div>
-      <div class="dim">캐릭터와 창고를 파일 하나로 내보내요. 폰을 바꾸거나 게임이 지워졌을 때 그 파일을 불러오면 이어서 할 수 있어요.</div>
+    if (this.confirmLogout) {
+      return `<div class="h">로그아웃할까요?</div>
+        <div class="dim">서버에 저장한 뒤 이 기기에서는 캐릭터가 안 보여요. 다시 로그인하면 그대로 돌아와요.</div>
+        <div class="btns"><button class="main" data-a="logoutDo">로그아웃</button><button data-a="cancel">취소</button></div>`;
+    }
+    const on = !!Cloud.link;
+    const cloud = !CAN_LOGIN
+      ? ''
+      : Cloud.user
+        ? `<div>${esc(Cloud.user.label)} · ${cloudStatus()}</div>
+          <div class="dim">게임을 나갈 때와 30분마다 서버에 저장돼요. 폰을 바꿔도 같은 계정으로 로그인하면 이어서 할 수 있어요.</div>
+          <div class="btns"><button class="main" data-a="cloudSave">지금 서버에 저장</button><button data-a="logout">로그아웃</button></div>`
+        : `<div class="dim" style="text-align:center">${on ? cloudStatus() : '로그인하면 서버에 자동으로 저장돼요. 폰을 바꿔도 이어서 할 수 있어요.<br>+10 황금 강화도 로그인해야 할 수 있어요.'}</div>
+          <div class="btns"><button class="main" data-a="login">구글로 로그인</button></div>`;
+    // 로그인한 사람은 파일 불러오기를 못 씀 (강화 되돌리기 막기, 유저 결정)
+    return `<div class="h">저장 관리</div>
       ${b.msg ? `<div>${b.msg}</div>` : ''}
-      <div class="btns"><button class="main" data-a="export">파일로 내보내기</button><button data-a="import">파일 불러오기</button><button data-a="cancel">닫기</button></div>`;
+      ${cloud}
+      <div class="dim small">${on ? '파일로도 하나 남겨 둘 수 있어요 (로그인 중에는 파일을 불러올 수 없어요).' : '로그인하지 않아도 파일로 내보내고 불러올 수 있어요.'}</div>
+      <div class="btns"><button data-a="export">파일로 내보내기</button>${on ? '' : '<button data-a="import">파일 불러오기</button>'}<button data-a="cancel">닫기</button></div>`;
   }
 
   /** 고르기 창을 고른 캐릭터 이름표 바로 아래에 (화면 밖으로 안 나가게) */
@@ -421,7 +503,36 @@ export class TitleScene extends Phaser.Scene {
     if (!el) return;
     const a = el.dataset.a!;
     const i = Number(el.dataset.v ?? -1);
+    if (this.wait) return;
     switch (a) {
+      case 'login':
+        this.login();
+        return;
+      case 'cloudSave':
+        void this.busyDo('서버에 저장하는 중…', async () => ((await Cloud.push(true)) ? '서버에 저장했어요.' : `저장하지 못했어요. ${cloudStatus()}.`));
+        return;
+      case 'logout':
+        this.confirmLogout = true;
+        break;
+      case 'logoutDo':
+        this.confirmLogout = false;
+        void this.busyDo('서버에 저장하고 로그아웃하는 중…', async () => {
+          if (!(await Cloud.logout())) return `서버에 저장하지 못해서 로그아웃하지 않았어요. ${cloudStatus()}.`;
+          location.reload();
+        });
+        return;
+      case 'pickServer':
+        void this.busyDo('불러오는 중…', async () => {
+          await Cloud.resolve('server');
+          location.reload();
+        });
+        return;
+      case 'pickLocal':
+        void this.busyDo('서버에 저장하는 중…', async () => ((await Cloud.resolve('local')) ? '서버에 저장했어요. 이제 이 기기 것으로 이어져요.' : `저장하지 못했어요. ${cloudStatus()}.`));
+        return;
+      case 'askCancel':
+        void this.busyDo('잠시만요…', () => Cloud.cancelLogin());
+        return;
       case 'create':
         this.creating = i;
         this.confirmDelete = -1;
@@ -429,6 +540,7 @@ export class TitleScene extends Phaser.Scene {
       case 'cancel':
         this.creating = -1;
         this.backup = null;
+        this.confirmLogout = false;
         break;
       case 'reload':
         location.reload();
@@ -460,7 +572,7 @@ export class TitleScene extends Phaser.Scene {
         return;
       case 'importDo': {
         const load = this.backup?.load;
-        if (!load) break;
+        if (!load || Cloud.link) break;
         Game.save = load;
         Game.slot = load.lastSlot;
         // 새 캐릭터 그림을 처음부터 불러오게 다시 시작

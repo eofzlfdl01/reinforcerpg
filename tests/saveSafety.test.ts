@@ -77,7 +77,7 @@ describe('저장 파일', () => {
   it('내보낸 파일을 불러오면 똑같다', () => {
     const mine = mySave();
     const r = importSave(exportSave(mine));
-    expect(r.ok && r.data).toEqual(JSON.parse(JSON.stringify(mine)));
+    expect(r.ok && r.data).toEqual({ ...JSON.parse(JSON.stringify(mine)), imported: true });
   });
 
   it('다른 파일·망가진 파일·더 새로운 파일·빈 파일은 받지 않는다', () => {

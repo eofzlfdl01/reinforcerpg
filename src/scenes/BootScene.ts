@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { Game } from '../game/state';
+import { Cloud } from '../game/cloud';
 import { LEARNABLE_SKILLS } from '../data/skills';
 import { generateAllTextures } from '../render/textures';
 import { setHeroPortrait, setHeroPortraitPart } from '../render/icons';
@@ -154,6 +155,14 @@ export class BootScene extends Phaser.Scene {
       partCache.set(pk, url);
       return url;
     });
-    void Game.load().then(() => this.scene.start('Title'));
+    void Game.load().then(async () => {
+      // 로그인해 둔 사람이면 서버와 맞춘 뒤 시작 (인터넷이 느리면 몇 초만 기다림)
+      if (!Game.loadFailed && Cloud.link) {
+        const { width, height } = this.scale;
+        this.add.text(width / 2, height / 2, '저장을 맞추는 중…', { fontFamily: 'serif', fontSize: '22px', color: '#b8a58a' }).setOrigin(0.5);
+        await Cloud.start().catch(() => null);
+      }
+      this.scene.start('Title');
+    });
   }
 }

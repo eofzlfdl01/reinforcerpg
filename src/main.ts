@@ -3,6 +3,7 @@ import { DISPLAY, FPS_CAP_SLACK_MS, FPS_IDLE } from './data/display';
 import { installErrorLog } from './game/errorLog';
 import { onSettingsChange, Settings } from './game/settings';
 import { Game } from './game/state';
+import { Cloud } from './game/cloud';
 import { installBack } from './ui/back';
 import { BootScene } from './scenes/BootScene';
 import { TitleScene } from './scenes/TitleScene';
@@ -101,6 +102,16 @@ installErrorLog(game, () => {
 installBack(() => {
   if (Game.save.characters[Game.slot]) void Game.persist();
 });
+// 서버 저장: 다른 앱으로 나가거나 끌 때 + 오래 켜 두면 30분마다 (data/online.ts CLOUD)
+const inWorld = () => game.scene.isActive('World');
+const onLeavePage = () => {
+  if (inWorld()) void Game.persist();
+  Cloud.hide();
+};
+document.addEventListener('visibilitychange', () => document.hidden && onLeavePage());
+window.addEventListener('pagehide', onLeavePage);
+window.setInterval(() => Cloud.tick(), 60000);
+Cloud.notice = (msg) => inWorld() && (game.scene.getScene('World') as WorldScene).toast(msg, '#ffb060');
 // 폰이 공간이 모자랄 때 저장을 마음대로 지우지 않게 부탁
 void navigator.storage?.persist?.().catch(() => undefined);
 

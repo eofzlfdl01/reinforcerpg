@@ -28,11 +28,15 @@ export interface SaveData {
   lastSlot: number;
   /** 밖에서 고친 적이 있는 저장. 게임은 그대로 되지만 [ONLINE] 순위에는 못 올림 */
   edited?: boolean;
+  /** 파일로 불러온 뒤 아직 서버에 안 올린 저장. 서버에 저장이 있으면 그걸 덮지 못함 (강화 되돌리기 막기) */
+  imported?: boolean;
 }
 
 export interface SaveStore {
   load(): Promise<SaveData | null>;
   save(data: SaveData): Promise<void>;
+  /** 통째로 바꾸기 전 저장을 남겨 둠 */
+  keep?(data: SaveData): Promise<void>;
 }
 
 export function createEmptySave(): SaveData {
@@ -53,6 +57,7 @@ export function normalizeSave(raw: unknown): SaveData {
   // 도장이 안 맞음 = 게임 밖에서 고침 (아래에서 옛 저장을 고치기 전에 확인). 도장은 버전 6부터 언제나 있음
   const seal = checkSeal(r);
   if (r.edited || seal === 'bad' || (seal === 'none' && (r.version ?? 1) >= 6)) base.edited = true;
+  if (r.imported) base.imported = true;
   if ((r.version ?? 1) < 2) boostOldMaces(r);
   if ((r.version ?? 1) < 3) raiseOldUniques(r);
   if ((r.version ?? 1) < 4) {
@@ -103,6 +108,7 @@ export function importSave(text: string): { ok: true; data: SaveData } | { ok: f
   try {
     const data = normalizeSave(raw.save);
     if (!data.characters.some(Boolean) && !data.stash.some(Boolean)) return { ok: false, reason: '파일이 비어 있어요' };
+    data.imported = true;
     return { ok: true, data };
   } catch {
     return { ok: false, reason: '파일이 망가졌어요' };

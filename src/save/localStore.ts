@@ -1,5 +1,5 @@
 // 브라우저 안에 저장 (IndexedDB, 안 되면 localStorage).
-// [ONLINE] 온라인화 시 이 파일 대신 서버 저장 구현(SaveStore)을 쓴다.
+// 서버 저장(save/cloud.ts)을 켜도 평소에는 여기에 먼저 저장한다. // [ONLINE]
 // 안전장치: ① 켤 때마다 지난 저장을 하나 더 남겨 둠(backup) — 저장이 망가졌으면 그걸로 되살림
 //          ② 저장이 있는데 못 읽었으면 '새 게임'으로 넘어가지 않고 오류를 낸다 (빈 저장이 원래 캐릭터를 덮어쓰는 것 방지)
 
@@ -10,6 +10,8 @@ const DB_NAME = 'darkreinforce';
 const STORE = 'save';
 const KEY = 'main';
 const BACKUP = 'backup';
+/** 서버 것으로 바뀌기 전의 저장 (만일을 위해) */
+const REPLACED = 'replaced';
 /** 이 기기에 저장한 적이 있다는 표시 */
 const MARK = `${DB_NAME}_saved`;
 const LS_KEY = `${DB_NAME}_${KEY}`;
@@ -127,6 +129,10 @@ export class LocalSaveStore implements SaveStore {
     }
     if (failed && ls.get(MARK)) throw new SaveLoadError('저장을 읽지 못함');
     return null;
+  }
+
+  async keep(data: SaveData): Promise<void> {
+    await this.kv?.put(REPLACED, sealSave(data)).catch(() => undefined);
   }
 
   async save(data: SaveData): Promise<void> {

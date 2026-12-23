@@ -1,6 +1,6 @@
 // 게임 전체 상태: 저장 데이터, 지금 플레이 중인 캐릭터, 상점 목록.
 // 장면(마을↔필드)이 바뀌어도 유지된다.
-// [ONLINE] 온라인화 시 store를 서버 저장 구현으로 바꾸고, persist()는 서버에 변경을 보낸다.
+// 저장은 언제나 이 기기에 먼저. 서버에는 game/cloud.ts 가 가끔 올린다 // [ONLINE]
 
 import type { Character } from '../core/character';
 import { generateShopStock } from '../core/economy';
@@ -17,6 +17,8 @@ class GameState {
   shop: { weapon: Item[]; armor: Item[]; refreshedAt: number; act: number } | null = null;
   /** 저장하기 바로 전에 부르는 것 (하던 균열 상태 담기). 아이템을 주운 것과 바닥 상태가 언제나 같이 저장되게 */
   beforeSave: (() => void) | null = null;
+  /** 저장할 때마다 알림 (서버 저장이 씀) */
+  onPersist: (() => void) | null = null;
   private saving: Promise<void> = Promise.resolve();
   private dirty = false;
   /** 저장이 있는데 못 읽음: 이때는 저장하지 않는다 (빈 저장이 원래 것을 덮어쓰지 않게) */
@@ -41,6 +43,7 @@ class GameState {
   persist(): Promise<void> {
     if (this.loadFailed) return Promise.resolve();
     this.dirty = true;
+    this.onPersist?.();
     this.saving = this.saving.then(async () => {
       if (!this.dirty) return;
       this.dirty = false;
@@ -49,6 +52,15 @@ class GameState {
       await this.store.save(this.save);
     });
     return this.saving;
+  }
+
+  /** 저장을 통째로 바꿈 (서버 것을 받을 때·로그아웃). 지금 것은 따로 하나 남겨 둔다 */
+  async replace(s: SaveData): Promise<void> {
+    await this.saving;
+    await this.store.keep?.(this.save);
+    this.save = s;
+    this.slot = s.lastSlot;
+    await this.store.save(s);
   }
 
   /** 무기점·방어구점 목록 (일정 시간이 지나거나 액트를 옮기면 갱신) */
