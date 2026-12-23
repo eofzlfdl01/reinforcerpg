@@ -10,6 +10,7 @@ import { RIFT_KEY } from '../data/riftKey';
 import { GUIDE_CHECK_SEC } from '../data/guide';
 import { claimGuide, nextGuide } from '../core/guide';
 import { showGuidePopup } from '../ui/Tutorial';
+import { fullSetLevel } from '../core/enhance';
 import { GOLD_STONE, NINE_PREVIEW_SEC } from '../data/enhance';
 import { QUESTS, QUEST_LOOT } from '../data/quests';
 import { MinionManager, type Minion } from '../entities/Minions';
@@ -24,7 +25,7 @@ import { ACT_COUNT, AREAS, FIELD_ZONES, WAYPOINTS, type AreaId, type FieldAreaDa
 import { ACT_LEVELS, ACT_MUL, DIFFICULTY, FIELD_DENSITY } from '../data/difficulty';
 import { ELITE, ELITE_AFFIXES } from '../data/elites';
 import { THEMES } from '../data/themes';
-import { CAMERA, FOG, LIGHTING, TOWN } from '../data/display';
+import { ACT_GATE_SCALE, CAMERA, FOG, LIGHTING, TOWN } from '../data/display';
 import { COMBAT, CHEAT_DEATH } from '../data/combat';
 import { DROPS } from '../data/drops';
 import { FEEL } from '../data/feel';
@@ -593,7 +594,7 @@ export class WorldScene extends Phaser.Scene {
     this.addInteractable('altar', 'altar', '보스 제단', lm.altar.x, lm.altar.y - 2, TEX.altar, { originY: 0.8 });
     // 다음 장 문 (유저: 너무 멀고 초라함) → 제단 바로 옆의 큰 지옥문. 보스를 잡으면 열린다
     const g = this.gateSpot({ x: lm.altar.x, y: lm.altar.y });
-    this.addInteractable('exit', 'exit', '봉인된 지옥문', g.x, g.y, BLENDER_PREFIX + 'act_gate_closed', { originY: 0.86 });
+    this.addInteractable('exit', 'exit', '봉인된 지옥문', g.x, g.y, BLENDER_PREFIX + 'act_gate_closed', { originY: 0.86 }).sprite.setScale(ACT_GATE_SCALE);
     this.placeGate(g);
     this.updateAltarLabel();
   }
@@ -602,8 +603,8 @@ export class WorldScene extends Phaser.Scene {
   private gateSpot(at: Vec2): Vec2 {
     const free = (x: number, y: number) =>
       [[0, 0], [1.4, -1.4], [-1.4, 1.4], [1, 1]].every(([a, b]) => isWalkable(this.map, x + a, y + b)) &&
-      // 문 그림이 가로 250·세로 300 이라 화면 거리로 봄: 다른 시설이 문 뒤에 가리거나 겹치지 않게
-      this.interactables.every((i) => i.kind === 'exit' || Math.abs(isoX(i.x, i.y) - isoX(x, y)) > 210 || isoY(i.x, i.y) - isoY(x, y) > 110 || isoY(i.x, i.y) - isoY(x, y) < -290);
+      // 문 그림이 가로 250·세로 300 × ACT_GATE_SCALE 이라 화면 거리로 봄: 다른 시설이 문 뒤에 가리거나 겹치지 않게
+      this.interactables.every((i) => i.kind === 'exit' || Math.abs(isoX(i.x, i.y) - isoX(x, y)) > 210 * ACT_GATE_SCALE + 20 || isoY(i.x, i.y) - isoY(x, y) > 110 || isoY(i.x, i.y) - isoY(x, y) < -290 * ACT_GATE_SCALE);
     for (let d = 3; d <= 9; d += 1) {
       for (const k of [0, -1, 1, -2, 2, -3, 3, 4]) {
         const a = -Math.PI / 4 + (k * Math.PI) / 4;
@@ -624,7 +625,7 @@ export class WorldScene extends Phaser.Scene {
     const sx = isoX(at.x, at.y);
     const sy = isoY(at.x, at.y);
     it.sprite.setPosition(sx, sy).setDepth(sy);
-    it.label.setPosition(sx, sy + 66);
+    it.label.setPosition(sx, sy + 66 * ACT_GATE_SCALE + 8);
   }
 
   /** 보스를 처음 잡았을 때: 지옥문이 열린다. 제단에서 먼 곳에서 잡았으면 그 옆으로 옮겨 온다 */
@@ -638,7 +639,7 @@ export class WorldScene extends Phaser.Scene {
     this.effects.beam(sx, sy, 0xff4020);
     this.effects.shockwave(sx, sy, 4, 0xff3010, 0.7);
     this.effects.dustBurst(sx, sy, 24);
-    this.effects.elementBurst(sx, sy - 90, 'fire', 14);
+    this.effects.elementBurst(sx, sy - 90 * ACT_GATE_SCALE, 'fire', 14);
   }
 
   private updateAltarLabel(): void {
@@ -739,8 +740,8 @@ export class WorldScene extends Phaser.Scene {
           pants: eq.pants?.enhance ?? 0,
         },
         eq.offhand?.enhance ?? 0,
-        // 장비 전부 +9 (무기·투구·갑옷·바지·장갑·신발) → 발밑 붉은 기운, 전부 +10 → 황금 기운
-        Math.min(...[eq.weapon, eq.helm, eq.armor, eq.pants, eq.gloves, eq.boots].map((it) => it?.enhance ?? 0)),
+        // 여섯 부위 중 가장 낮은 단계 → 발밑 기운 (+8 보라 · +9 붉은 · +10 황금)
+        fullSetLevel(Object.values(eq)),
       );
     }
   }
@@ -3237,7 +3238,7 @@ export class WorldScene extends Phaser.Scene {
       // 열린 지옥문: 붉은 빛이 일렁임 (닫힌 문은 어렴풋이)
       if (it.kind === 'exit') {
         const open = it.sprite.texture.key.endsWith('open');
-        this.lighting.addLight(isoX(it.x, it.y), isoY(it.x, it.y) - 110, open ? 260 + Math.sin(this.elapsed * 3) * 14 : 170, open ? 1 : 0.55);
+        this.lighting.addLight(isoX(it.x, it.y), isoY(it.x, it.y) - 110 * ACT_GATE_SCALE, open ? 180 + Math.sin(this.elapsed * 3) * 10 : 125, open ? 1 : 0.55);
       }
       if (it.kind === 'altar' && this.altarReady()) this.lighting.addLight(isoX(it.x, it.y), isoY(it.x, it.y) - 30, 200, 0.8);
     }

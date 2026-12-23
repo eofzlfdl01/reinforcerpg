@@ -8,6 +8,7 @@ import { MOVE_WHILE_CAST } from '../data/classes';
 import { HERO_SHEETS, type HeroAnim, type HeroSheet, heroBodyKey, heroOffKey } from '../data/art';
 import { PLAYER_BASE } from '../data/player';
 import { BASIC_ATTACK, SKILLS, type LearnableSkillId, SKILL_BALANCE } from '../data/skills';
+import { fullSetOf } from '../core/enhance';
 import { ENHANCE_GLOW, ARMOR_SHINE, NINE_FX } from '../data/enhance';
 import { moveWithCollision, isWalkable, type Grid } from '../core/collision';
 import type { SkillValues } from '../core/skillcalc';
@@ -193,12 +194,13 @@ export class Player {
   private embers: Phaser.GameObjects.Particles.ParticleEmitter | null = null;
   private nineAura: Phaser.GameObjects.Image | null = null;
 
-  private nineGold = { weapon: false, all: false };
+  private nineGold = { weapon: false, all: 0 };
+  private auraMul = 1;
   private setNineFx(weaponEnh: number, allMin: number): void {
     const weapon9 = weaponEnh >= 9;
-    const all9 = allMin >= 9;
-    const gold = { weapon: weaponEnh >= 10, all: allMin >= 10 };
-    // 붉은빛 ↔ 황금빛이 바뀌면 새로 만듦
+    const full = fullSetOf(allMin);
+    const gold = { weapon: weaponEnh >= 10, all: full?.from ?? 0 };
+    // 빛 색이 바뀌면 새로 만듦
     if (gold.weapon !== this.nineGold.weapon) {
       this.embers?.destroy();
       this.embers = null;
@@ -244,8 +246,9 @@ export class Player {
       this.embers.destroy();
       this.embers = null;
     }
-    if (all9 && !this.nineAura) this.nineAura = scene.add.image(0, 0, 'fx_nine_aura').setBlendMode(Phaser.BlendModes.ADD).setTint(gold.all ? NINE_FX.goldAuraColor : NINE_FX.auraColor).setDepth(LAYER.shadow + 1);
-    if (!all9 && this.nineAura) {
+    this.auraMul = full?.auraMul ?? 1;
+    if (full && !this.nineAura) this.nineAura = scene.add.image(0, 0, 'fx_nine_aura').setBlendMode(Phaser.BlendModes.ADD).setTint(full.aura).setDepth(LAYER.shadow + 1);
+    if (!full && this.nineAura) {
       this.nineAura.destroy();
       this.nineAura = null;
     }
@@ -1033,7 +1036,7 @@ export class Player {
     if (this.nineAura) {
       const k = 0.5 + 0.5 * Math.sin((this.animT / NINE_FX.auraPeriod) * Math.PI * 2);
       this.nineAura.setPosition(isoX(this.x, this.y), isoY(this.x, this.y)).setDisplaySize(NINE_FX.auraW, NINE_FX.auraH)
-        .setAlpha(this.state === 'dead' ? 0 : NINE_FX.auraAlpha.min + (NINE_FX.auraAlpha.max - NINE_FX.auraAlpha.min) * k);
+        .setAlpha(this.state === 'dead' ? 0 : (NINE_FX.auraAlpha.min + (NINE_FX.auraAlpha.max - NINE_FX.auraAlpha.min) * k) * this.auraMul);
     }
     if (this.glowFx && this.glowPulse) {
       const amp = this.weaponEnh >= 8 ? 0.6 : 0.3;

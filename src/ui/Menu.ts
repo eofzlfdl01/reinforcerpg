@@ -1,6 +1,8 @@
 // 메뉴 화면 (가방·능력치·스킬·설정). 아이템과 스킬은 아이콘으로만 보여주고, 누르면 설명이 팝업으로 뜬다.
 // 계산은 src/core/ 함수를 호출하고, 여기서는 보여주기와 버튼 처리만 한다.
 
+import { fullSetLevel, fullSetOf } from '../core/enhance';
+import { FULL_SET, FULL_SET_SLOTS } from '../data/enhance';
 import { FPS_CAPS } from '../data/display';
 import { sfx } from '../audio/sfx';
 import { TEST_TOOLS } from '../game/env';
@@ -302,11 +304,24 @@ export class Menu {
           <div class="kv"><span>골드 획득량</span><span>+${s.goldFindPct}%</span></div>
           <div class="kv"><span>상위 등급 확률</span><span>+${s.magicFindPct}%</span></div>
           <div class="kv"><span>처치 수</span><span>${c.kills}</span></div>
+          ${this.fullSetView()}
           <div class="h2">장별 걸린 시간 (${c.difficulty === 'hard' ? '어려움' : '일반'})</div>
           ${[1, 2, 3, 4, 5].map((a) => `<div class="kv"><span>${a}장</span><span>${actTimeText(c.progress[`${c.difficulty}:${a}`])}</span></div>`).join('')}
         </div>
         ${this.bagPane()}
       </div>`;
+  }
+
+  /** 풀세트 강화: 지금 효과와 다음 단계까지 남은 부위 */
+  private fullSetView(): string {
+    const items = Object.values(this.c.equipment);
+    const lv = fullSetLevel(items);
+    const rows = [...FULL_SET].reverse().map((f) => {
+      const n = FULL_SET_SLOTS.filter((s) => (items.find((it) => it?.slot === s)?.enhance ?? 0) >= f.from).length;
+      const on = fullSetOf(lv) === f;
+      return `<div class="kv ${on ? '' : 'dim'}"><span style="${on ? `color:${f.color}` : ''}">${on ? '★ ' : ''}모두 +${f.from} (${n}/${FULL_SET_SLOTS.length})</span><span>최종 피해 +${f.finalDmg}% · 받는 피해 -${f.finalTaken}%</span></div>`;
+    }).join('');
+    return `<div class="h2">풀세트 강화 <span class="dim small">무기·투구·갑옷·바지·장갑·신발</span></div>${rows}`;
   }
 
   // ───────── 스킬 (테크트리) ─────────

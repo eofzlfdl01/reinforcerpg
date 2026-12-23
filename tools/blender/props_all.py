@@ -11,6 +11,7 @@ import sys
 
 import bpy
 import bmesh
+import mathutils
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import style  # noqa: E402
@@ -537,6 +538,64 @@ def tusk(pts, r0, mat):
     return o
 
 
+def demon_skull(at, size, black, eye, horn):
+    """무서운 악마 해골 (유저: 예전 것은 너무 귀여움): 치켜뜬 깊은 눈구멍, 튀어나온 눈썹뼈·광대, 길쭉한 턱, 긴 송곳니. 얼굴 = -Y"""
+    bone = M('dsbone', (0.4, 0.33, 0.235), noise_scale=9, noise_mix=0.6, dark=0.35, bump=0.6)
+    made = set(bpy.context.scene.objects)
+    slant = math.radians(27)
+    P = [
+        blob((0, 0.12, 0.2), 0.42, scale=(0.8, 0.95, 0.66), sub=3, rough=0.0),
+        cyl((0, -0.17, -0.27), 0.15, 0.6, r2=0.27, verts=10),
+    ]
+    for s in (-1, 1):
+        P.append(cube((s * 0.2, -0.3, 0.14), (0.4, 0.2, 0.12), rot=(0, -s * slant, 0)))
+        P.append(blob((s * 0.3, -0.2, -0.13), 0.15, scale=(1.0, 1.1, 0.55), sub=2, rough=0.0))
+        P.append(cube((s * 0.23, 0.02, -0.5), (0.09, 0.2, 0.5), rot=(0, s * 0.12, 0)))
+    P.append(cube((0, -0.2, -0.86), (0.34, 0.26, 0.13)))
+    P.append(cyl((0, -0.27, -0.97), 0.12, 0.2, rot=(math.pi, 0, 0), r2=0.03, verts=8))
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in P:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = P[0]
+    bpy.ops.object.convert(target='MESH')
+    bpy.ops.object.join()
+    head = bpy.context.object
+    rm = head.modifiers.new('Remesh', 'REMESH')
+    rm.mode = 'VOXEL'
+    rm.voxel_size = 0.028
+    sm = head.modifiers.new('Smooth', 'SMOOTH')
+    sm.factor = 0.5
+    sm.iterations = 2
+    displace(head, 0.03, 0.12, seed=350)
+    give(head, bone)
+    # 벌린 입 속
+    give(cube((0, -0.12, -0.68), (0.34, 0.26, 0.26)), black)
+    for s in (-1, 1):
+        sock = blob((s * 0.175, -0.385, -0.0), 0.135, scale=(1.2, 0.5, 0.72), sub=3, rough=0.0)
+        sock.rotation_euler = (0, -s * slant, 0)
+        give(sock, black)
+        e = blob((s * 0.15, -0.455, -0.012), 0.042, scale=(1.5, 0.6, 0.7), sub=2, rough=0.0)
+        e.rotation_euler = (0, -s * slant, 0)
+        give(e, eye)
+        # 콧구멍 (뒤집힌 V), 패인 볼
+        give(cube((s * 0.045, -0.41, -0.24), (0.05, 0.08, 0.17), rot=(0, s * 0.35, 0)), black)
+        give(blob((s * 0.235, -0.26, -0.33), 0.085, scale=(0.6, 0.8, 1.3), sub=2, rough=0.0), black)
+        # 뿔
+        tusk([(s * 0.26, 0.0, 0.36), (s * 0.62, -0.02, 0.5), (s * 0.84, -0.08, 0.86), (s * 0.66, -0.14, 1.2)], 0.12, horn)
+    fang = M('dsfang', (0.62, 0.55, 0.42), noise_mix=0.3, dark=0.5, bump=0.2)
+    for k, ln in enumerate((0.2, 0.34, 0.15, 0.13, 0.13, 0.15, 0.34, 0.2)):
+        x = -0.175 + k * 0.05
+        give(cyl((x, -0.31 + abs(x) * 0.4, -0.55 - ln / 2), 0.03, ln, rot=(math.pi, 0, 0), r2=0.002, verts=6), fang)
+    for k, ln in enumerate((0.24, 0.1, 0.1, 0.1, 0.24)):
+        x = -0.13 + k * 0.065
+        give(cyl((x, -0.33 + abs(x) * 0.3, -0.81 + ln / 2), 0.03, ln, r2=0.002, verts=6), fang)
+    # 위에서 내려다보는 카메라라 얼굴을 살짝 들어 이마가 덜 보이게
+    T = mathutils.Matrix.Translation(at) @ mathutils.Matrix.Rotation(math.radians(-20), 4, 'X') @ mathutils.Matrix.Scale(size, 4)
+    bpy.context.view_layer.update()
+    for o in set(bpy.context.scene.objects) - made:
+        o.matrix_basis = T @ o.matrix_basis
+
+
 def act_gate(opened):
     """다음 장으로 가는 지옥문 (유저: 그 문 너무 초라함). opened = 붉은 소용돌이 포탈, 닫힘 = 쇠창살 + 쇠사슬.
     앞 = -Y 로 만들고 마지막에 통째로 45도 돌려 화면을 보게 한다"""
@@ -575,13 +634,6 @@ def act_gate(opened):
             give(sp, iron)
         # 기둥 위로 솟는 큰 뿔
         tusk([(s * 1.4, 0, 3.3), (s * 1.95, 0, 3.7), (s * 2.15, -0.02, 4.4), (s * 1.75, -0.05, 5.0), (s * 1.15, -0.08, 5.25)], 0.25, bone)
-        # 기둥 앞 해골 무더기
-        for k in range(3):
-            x, y = s * (1.25 + k * 0.28), -0.85 - (k % 2) * 0.12
-            sk = blob((x, y, 0.47), 0.14, scale=(0.92, 1, 0.95), sub=2, rough=0.02, seed=330 + k)
-            give(sk, bone)
-            for ex in (-0.05, 0.05):
-                give(blob((x + ex, y - 0.115, 0.48), 0.035, sub=1, rough=0.0), black)
     # 위 가로돌 + 이빨
     top = cube((0, 0, 3.52), (3.5, 0.85, 0.5), bevel=0.06)
     displace(top, 0.06, 0.3, seed=340)
@@ -590,22 +642,9 @@ def act_gate(opened):
         x = -0.92 + k * 0.23
         t = cyl((x, -0.25, 3.1 - (0.07 if k % 2 else 0)), 0.075, 0.42 if k % 2 else 0.3, rot=(math.pi, 0, 0), r2=0.004, verts=8)
         give(t, bone)
-    # 가운데 뿔 달린 큰 해골
-    head = blob((0, -0.42, 3.82), 0.46, scale=(0.9, 0.85, 1.0), sub=3, rough=0.03, seed=350)
-    give(head, bone)
-    smooth(head)
-    jaw = blob((0, -0.62, 3.46), 0.26, scale=(0.95, 0.8, 0.75), sub=3, rough=0.02, seed=351)
-    give(jaw, bone)
-    smooth(jaw)
-    eye = emission('ageye', (1.0, 0.25, 0.04) if opened else (0.3, 0.03, 0.01), 9.0 if opened else 0.7)
-    for s in (-1, 1):
-        sock = blob((s * 0.17, -0.76, 3.82), 0.12, scale=(1, 0.6, 1), sub=2, rough=0.0)
-        give(sock, black)
-        give(blob((s * 0.17, -0.83, 3.81), 0.05, sub=2, rough=0.0), eye)
-        tusk([(s * 0.3, -0.4, 4.05), (s * 0.75, -0.45, 4.25), (s * 0.95, -0.5, 4.7), (s * 0.75, -0.55, 5.1)], 0.13, dark)
-    give(cube((0, -0.84, 3.64), (0.06, 0.05, 0.11)), black)
-    for k in range(5):
-        give(cube((-0.13 + k * 0.065, -0.83, 3.42), (0.045, 0.05, 0.11), bevel=0.01), bone)
+    # 가운데 뿔 달린 악마 해골
+    eye = emission('ageye', (1.0, 0.22, 0.03) if opened else (0.6, 0.04, 0.01), 12.0 if opened else 1.6)
+    demon_skull((0, -0.55, 3.86), 1.28, black, eye, dark)
     # 문 안
     back = cube((0, 0.12, 1.85), (2.1, 0.04, 3.0))
     if opened:

@@ -68,6 +68,9 @@ export const COMPARE = {
   resistWeight: 0.4,
 };
 
+/** 지옥문 (다음 장 문) 화면 크기 배율 (유저: 너무 큼 → 60%, 캐릭터 키의 2.5배쯤) */
+export const ACT_GATE_SCALE = 0.6;
+
 export const FPS_CAPS = [0, 60, 30] as const;
 /** 마을이거나 창을 연 동안의 화면 속도 (유저: 발열). '최대'를 고른 사람은 그대로 */
 export const FPS_IDLE = 30;

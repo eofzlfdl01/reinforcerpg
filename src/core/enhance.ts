@@ -1,7 +1,7 @@
 // 강화 판정 (설계서 10장). 순수 로직. (재련은 유저 결정으로 없앰)
 // [ONLINE] 강화 확률 판정과 결과 저장은 반드시 서버에서 한다 (결과 되돌리기·조작 방지).
 
-import { ARMOR_ENHANCE_MULTIPLIER, ARMOR_SHINE, ENHANCE_BONUS, ENHANCE_COST, ENHANCE_GLOW, ENHANCE_MAX, ENHANCE_MULTIPLIER, ENHANCE_TABLE, ENHANCE_GRADE_GOLD, FIRST_ENHANCE_TO, GOLD_ENHANCE } from '../data/enhance';
+import { ARMOR_ENHANCE_MULTIPLIER, ARMOR_SHINE, ENHANCE_BONUS, ENHANCE_COST, ENHANCE_GLOW, ENHANCE_MAX, ENHANCE_MULTIPLIER, ENHANCE_TABLE, FULL_SET, FULL_SET_SLOTS, ENHANCE_GRADE_GOLD, FIRST_ENHANCE_TO, GOLD_ENHANCE } from '../data/enhance';
 import type { StatKey } from '../data/affixes';
 import type { Item } from './items';
 import type { Character } from './character';
@@ -36,6 +36,16 @@ export function enhanceBonus(item: Item): { stat: StatKey; value: number; text: 
   if (!b) return null;
   const value = item.enhance >= 9 ? b.at9 : b.at8;
   return { stat: b.stat, value, text: b.text.replace('{v}', String(value)), full: item.enhance >= 9 };
+}
+
+/** 여섯 부위 중 가장 낮은 강화 단계 (빈 부위가 있으면 0) */
+export function fullSetLevel(items: (Item | null | undefined)[]): number {
+  return Math.min(...FULL_SET_SLOTS.map((s) => items.find((it) => it?.slot === s)?.enhance ?? 0));
+}
+
+/** 풀세트 강화 효과. +8 미만이면 null */
+export function fullSetOf(level: number): (typeof FULL_SET)[number] | null {
+  return FULL_SET.find((f) => level >= f.from) ?? null;
 }
 
 export interface EnhanceCost {

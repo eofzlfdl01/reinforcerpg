@@ -103,8 +103,8 @@ export interface HeroSheet {
 export const HERO_SHEETS: Partial<Record<string, HeroSheet>> = {
   berserker: {
     atlas: 'heroes/hero_berserker', frameW: 320, frameH: 340, foot: 92, tiers: 5, looks: 3, helms: true, mask: true, pmask: true,
-    // 유저: 서 있을 때 왼팔이 등 뒤로 돌아감 → 허리를 펴고 두 손으로 도끼를 든 장면으로 (숨쉬기는 살짝 늘었다 줄기)
-    idleFrom: { anim: 'hit', seq: [0] },
+    // 유저: 서 있을 때 왼팔이 등 뒤로 돌아감 → 맞는 첫 장면은 몸이 뒤로 젖혀짐 → 강타를 끝내고 두 손으로 도끼를 들고 선 장면 (숨쉬기는 살짝 늘었다 줄기)
+    idleFrom: { anim: 'smash', seq: [7] },
     anims: { idle: { n: 6, fps: 6 }, walk: { n: 8, fps: 14 }, attack: { n: 8 }, smash: { n: 8 }, leap: { n: 8 }, hit: { n: 3 }, death: { n: 6 }, spin: { n: 8 } },
     portrait: { frameW: 400, frameH: 480, foot: 48, idle: 16, idleSec: 2.5, attack: 12 },
   },

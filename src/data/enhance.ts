@@ -96,9 +96,19 @@ export const ENHANCE_BONUS: Partial<Record<EquipSlot, { stat: StatKey; at8: numb
   offhand: { stat: 'dmgReduce', at8: 2, at9: 5, text: '받는 피해 -{v}%' },
 };
 /**
+ * 풀세트 강화 효과 (유저 결정 2026-12-23): 여섯 부위 중 가장 낮은 강화 단계 기준 → 다 +8 이고 한두 개만 +9 면 +8 효과.
+ * 최종 피해·받는 최종 피해라 무기·갑옷 완성 옵션과 더해진 뒤 맨 끝에 곱함
+ */
+export const FULL_SET_SLOTS: EquipSlot[] = ['weapon', 'helm', 'armor', 'pants', 'gloves', 'boots'];
+export const FULL_SET: { from: number; finalDmg: number; finalTaken: number; aura: number; auraMul: number; color: string }[] = [
+  { from: 10, finalDmg: 10, finalTaken: 10, aura: 0xc08010, auraMul: 1, color: '#ffd860' },
+  { from: 9, finalDmg: 6, finalTaken: 6, aura: 0xc02010, auraMul: 1, color: '#ff7080' },
+  { from: 8, finalDmg: 3, finalTaken: 3, aura: 0x7030c0, auraMul: 0.75, color: '#c890ff' },
+];
+/**
  * +9 자랑 효과 (유저 결정: 안 촌스럽게 — 작고, 어둡고, 가끔만).
  * 무기 +9 = 무기 쪽에서 작은 불씨가 가끔 떠올라 사라짐 (모닥불 불티처럼)
- * 장비 전부 +9 (무기·투구·갑옷·장갑·신발) = 발밑에 옅은 붉은 기운이 숨 쉬듯 밝아졌다 어두워짐 (또렷한 원·문양 없음)
+ * 장비 전부 +8 이상 = 발밑에 옅은 기운이 (+8 보라 · +9 붉은 · +10 황금) 숨 쉬듯 밝아졌다 어두워짐 (또렷한 원·문양 없음)
  */
 export const NINE_FX = {
   emberEveryMs: 380,
@@ -108,10 +118,8 @@ export const NINE_FX = {
   emberColors: [0xff6a2a, 0xd84018, 0xffa040],
   /** 불씨가 나오는 곳: 캐릭터 발 기준 (화면 픽셀) */
   emberZone: { x: -32, y: -70, w: 64, h: 50 },
-  auraColor: 0xc02010,
-  /** +10: 불씨와 발밑 기운이 황금색 */
+  /** +10: 불씨가 황금색 (발밑 기운 색은 FULL_SET) */
   goldEmberColors: [0xffc030, 0xffe080, 0xd89018],
-  goldAuraColor: 0xc08010,
   auraAlpha: { min: 0.18, max: 0.45 },
   auraPeriod: 2.6,
   auraW: 140,

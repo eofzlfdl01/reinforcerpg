@@ -7,7 +7,7 @@ import type { LearnableSkillId } from '../data/skills';
 import { SETS, setPiecesWorn, setTierFor } from '../data/sets';
 import { CLASSES, type ClassId } from '../data/classes';
 import type { Character } from './character';
-import { armorEnhanceMul, enhanceBonus, enhanceMul } from './enhance';
+import { armorEnhanceMul, enhanceBonus, enhanceMul, fullSetLevel, fullSetOf } from './enhance';
 import { ENHANCE_ARMOR_PEN, ENHANCE_MAX } from '../data/enhance';
 import { affixDef, affixValue, itemRequirement, softDefenseMul, type Item } from './items';
 import { REQUIREMENTS } from '../data/items';
@@ -140,6 +140,12 @@ export function sumAffixes(items: (Item | null)[], cls: ClassId = 'berserker'): 
   for (const s of SETS) {
     const tier = setTierFor(setPiecesWorn(items, s.id));
     if (tier) for (const b of s.bonuses[tier]) totals[b.stat] = (totals[b.stat] ?? 0) + b.value;
+  }
+  // 풀세트 강화 (+8·+9·+10)
+  const full = fullSetOf(fullSetLevel(items));
+  if (full) {
+    totals.finalDmg = (totals.finalDmg ?? 0) + full.finalDmg;
+    totals.finalTaken = (totals.finalTaken ?? 0) + full.finalTaken;
   }
   return { totals, skillBonus, skillMods };
 }

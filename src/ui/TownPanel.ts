@@ -14,7 +14,7 @@ import { addToInventory, respecSkills, respecStats, slotKeyFor, wpKey } from '..
 import { buyPrice, gamble, gamblePrice, respecPrice, sellPrice, stonePrice, type GambleKind } from '../core/economy';
 import { GAMBLE } from '../data/economy';
 import { upgradeMark } from '../core/compare';
-import { applyFirstEnhance, canDestroy, canPayEnhance, enhanceChance, enhanceCost, firstEnhanceReady, tryEnhance, type EnhanceOutcome } from '../core/enhance';
+import { applyFirstEnhance, canDestroy, canPayEnhance, enhanceChance, enhanceCost, firstEnhanceReady, fullSetLevel, fullSetOf, tryEnhance, type EnhanceOutcome } from '../core/enhance';
 import type { Item } from '../core/items';
 import { mathRng } from '../core/rng';
 import { claimQuest, questState, questText } from '../core/quests';
@@ -446,7 +446,8 @@ export class TownPanel {
   }
 
   private setButtonsDisabled(): void {
-    this.root.querySelectorAll('button').forEach((b) => ((b as HTMLButtonElement).disabled = true));
+    // 가방·장비 칸은 그대로 둠 (유저: 강화할 때 오른쪽 칸이 회색으로 사라짐). 누르는 건 onClick 이 busy 로 막음
+    this.root.querySelectorAll('button:not(.cell)').forEach((b) => ((b as HTMLButtonElement).disabled = true));
   }
 
   private async doEnhance(): Promise<void> {
@@ -477,6 +478,7 @@ export class TownPanel {
     c.gold -= cost.gold;
     if (cost.goldStones) c.goldStones = (c.goldStones ?? 0) - cost.goldStones;
     const before = item.enhance;
+    const fullBefore = fullSetOf(fullSetLevel(Object.values(c.equipment)));
     // 실패해도 단계가 안 내려가는 구간은 연출 없이 바로 (유저 결정: 쪼는 맛은 하락 구간부터)
     const golden = before === GOLD_ENHANCE.from;
     const quick = !golden && !ENHANCE_TABLE[before].dropOnFail && ENHANCE_TABLE[before].destroyOnFail === 0;
@@ -530,6 +532,9 @@ export class TownPanel {
         this.work = null;
         break;
     }
+    // 이 강화로 풀세트 효과가 새로 켜지거나 올랐으면 알림
+    const full = fullSetOf(fullSetLevel(Object.values(c.equipment)));
+    if (full && full.from > (fullBefore?.from ?? 0)) msg += `<div class="result" style="color:${full.color}">★ 풀세트 +${full.from}! 최종 피해 +${full.finalDmg}% · 받는 최종 피해 -${full.finalTaken}%</div>`;
     await wait(quick ? 250 : golden && outcome === 'success' ? 2200 : 900);
     this.busy = false;
     this.lastResult = msg;
