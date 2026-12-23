@@ -24,7 +24,7 @@ import { applyLoadout, saveLoadout } from '../core/loadout';
 import { CLASSES } from '../data/classes';
 import { STAT_EFFECTS } from '../data/player';
 import { Settings, saveSettings } from '../game/settings';
-import { CAN_LOGIN, Cloud, cloudStatus } from '../game/cloud';
+import { Cloud, cloudStatus } from '../game/cloud';
 import { miscIconUrl, portraitHtml, skillIconUrl } from '../render/icons';
 import type { WorldScene } from '../scenes/WorldScene';
 import { setCellClass, compareHtml, compareSummaryHtml, sideBySide, esc, fmt, itemCell, makeOverlay, popup, tooltip, bagTools, bulkBar, newBulkState, renderKeepScroll } from './common';
@@ -492,7 +492,7 @@ export class Menu {
           ${row('화면 속도', pick('fpsCap', Settings.fpsCap, FPS_CAPS.map((f) => [f, f === 0 ? '최대' : String(f)] as [number, string])), '60·30은 마을과 창에서 30으로 쉬어요')}
           ${row('화면 흔들림', sw('shake'))}
           ${row('fps 표시', sw('showFps'))}
-          ${CAN_LOGIN ? row('서버 저장', Cloud.link ? '<button class="mini" data-a="cloudSave">지금 저장</button>' : '', Cloud.link ? cloudStatus() : '첫 화면에서 구글로 로그인하면 켜져요') : ''}
+          ${Cloud.link ? row('서버 저장', '<button class="mini" data-a="cloudSave">지금 저장</button>', cloudStatus().replace('서버 저장: ', '')) : ''}
           <div class="btns setfoot"><button class="mini" data-a="toTitle">캐릭터 선택으로</button>${more('help', '도움말')}${TEST_TOOLS ? more('test', '테스트 도구') : ''}</div>
           ${this.setMore === 'help' ? `<div class="btns"><button class="mini" data-a="tutorial">처음 안내 다시 보기</button></div>
           <div class="dim small">PC: WASD 이동 · J/스페이스 공격 · K L U I 스킬 1~4번 · M 메뉴 · 1 2 물약 · 3 귀환 주문서</div>` : ''}

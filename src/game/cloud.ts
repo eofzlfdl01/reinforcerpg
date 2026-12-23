@@ -48,15 +48,15 @@ export const CAN_LOGIN = !(window as unknown as { Capacitor?: { isNativePlatform
 export function cloudStatus(): string {
   switch (Cloud.state) {
     case 'guest':
-      return '게스트로 하는 중 (이 기기에만 저장돼요)';
+      return '';
     case 'offline':
-      return '인터넷이 안 돼서 이 기기에만 저장 중이에요';
+      return '서버에 연결되지 않았어요';
     case 'expired':
-      return '다시 로그인해야 서버에 저장돼요';
+      return '다시 로그인해 주세요';
     case 'conflict':
-      return '다른 기기에서도 진행했어요. 게임을 껐다 켜 주세요';
+      return '다른 기기에서도 진행했어요. 껐다 켜 주세요';
     case 'newer':
-      return '게임이 옛 버전이에요. 껐다 켜 주세요';
+      return '새 버전이 나왔어요. 껐다 켜 주세요';
     case 'ok': {
       const m = Math.floor((Date.now() - Cloud.syncedAt) / 60000);
       return `서버 저장: ${m < 1 ? '방금' : m < 60 ? `${m}분 전` : `${Math.floor(m / 60)}시간 전`}`;

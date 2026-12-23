@@ -381,7 +381,7 @@ export class TitleScene extends Phaser.Scene {
           </div>`
         : `<div class="pick"><button class="main start" data-a="create" data-v="${i}">새 캐릭터</button></div>`;
       // 지우기 확인 중에는 안내 글을 빼서 경고와 겹치지 않게
-      if (!del) body += `<div class="dim small hint2">캐릭터를 눌러 고르기 · ${CAN_LOGIN ? cloudStatus() : '저장은 이 기기에 됩니다'} ${!CAN_LOGIN ? '' : Cloud.user ? '<button class="mini" data-a="backup">저장 관리</button>' : '<button class="mini main" data-a="login">구글로 로그인</button>'}</div>`;
+      if (!del) body += `<div class="dim small hint2">${CAN_LOGIN && Cloud.state !== 'ok' ? cloudStatus() : ''} ${!CAN_LOGIN ? '' : Cloud.user ? '<button class="mini" data-a="backup">저장 관리</button>' : '<button class="mini main" data-a="login">구글로 로그인</button>'}</div>`;
     }
     this.root.innerHTML = `<div class="logo">어둠의 강화</div><div class="sub">— 다크 판타지 핵앤슬래시 —</div><div class="grow"></div>${body}`;
     if (this.creating >= 0) (this.root.querySelector('#charname') as HTMLInputElement)?.focus();
@@ -400,7 +400,7 @@ export class TitleScene extends Phaser.Scene {
         <div class="btns"><button class="main big" data-a="pickLocal">이 계정에 저장</button><button data-a="askCancel">취소</button></div>`;
     }
     return `<div class="h">어느 쪽으로 이어할까요?</div>
-      <div class="dim">두 기기에서 따로 진행해서 하나만 남길 수 있어요. 고르지 않은 쪽은 사라져요.</div>
+      <div class="dim">고르지 않은 쪽은 사라져요.</div>
       <div>서버 (다른 기기): <b>${list(a.server)}</b> <span class="dim small">${when(a.serverAt)}</span></div>
       <div>이 기기: <b>${list(Game.save)}</b> <span class="dim small">${when(a.localAt)}</span></div>
       <div class="btns"><button class="main" data-a="pickServer">서버 것으로</button><button class="main" data-a="pickLocal">이 기기 것으로</button><button data-a="askCancel">나중에</button></div>`;
@@ -438,7 +438,7 @@ export class TitleScene extends Phaser.Scene {
       if (act === null || Cloud.state === 'offline') return '로그인은 됐는데 서버에 닿지 않아요. 잠시 뒤 다시 해 주세요.';
       if (act === 'newer') return '게임이 옛 버전이에요. 껐다 켜 주세요.';
       if (act === 'ask') return;
-      return '로그인했어요. 이제 서버에도 자동으로 저장돼요.';
+      return '로그인했어요.';
     });
   }
 
@@ -446,16 +446,14 @@ export class TitleScene extends Phaser.Scene {
   private renderBackup(b: { msg: string }): string {
     if (this.confirmLogout) {
       return `<div class="h">로그아웃할까요?</div>
-        <div class="dim">서버에 저장한 뒤 이 기기에서는 캐릭터가 안 보여요. 다시 로그인하면 그대로 돌아와요.</div>
+        <div class="dim">다시 로그인하면 캐릭터가 돌아와요.</div>
         <div class="btns"><button class="main" data-a="logoutDo">로그아웃</button><button data-a="cancel">취소</button></div>`;
     }
     const close = '<button data-a="cancel">닫기</button>';
     const cloud = Cloud.user
       ? `<div>${esc(Cloud.user.label)} · ${cloudStatus()}</div>
-        <div class="dim">게임을 나갈 때와 30분마다 서버에 저장돼요. 폰을 바꿔도 같은 계정으로 로그인하면 이어서 할 수 있어요.</div>
         <div class="btns"><button class="main" data-a="cloudSave">지금 서버에 저장</button><button data-a="logout">로그아웃</button>${close}</div>`
-      : `<div class="dim" style="text-align:center">${Cloud.link ? cloudStatus() : '로그인하면 서버에 자동으로 저장돼요. 폰을 바꿔도 이어서 할 수 있어요.<br>+10 황금 강화도 로그인해야 할 수 있어요.'}</div>
-        <div class="btns"><button class="main" data-a="login">구글로 로그인</button>${close}</div>`;
+      : `<div class="btns"><button class="main" data-a="login">구글로 로그인</button>${close}</div>`;
     return `<div class="h">저장 관리</div>
       ${b.msg ? `<div>${b.msg}</div>` : ''}
       ${cloud}`;
@@ -513,7 +511,7 @@ export class TitleScene extends Phaser.Scene {
         });
         return;
       case 'pickLocal':
-        void this.busyDo('서버에 저장하는 중…', async () => ((await Cloud.resolve('local')) ? '서버에 저장했어요. 이제 이 기기 것으로 이어져요.' : `저장하지 못했어요. ${cloudStatus()}.`));
+        void this.busyDo('서버에 저장하는 중…', async () => ((await Cloud.resolve('local')) ? '서버에 저장했어요.' : `저장하지 못했어요. ${cloudStatus()}.`));
         return;
       case 'askCancel':
         void this.busyDo('잠시만요…', () => Cloud.cancelLogin());

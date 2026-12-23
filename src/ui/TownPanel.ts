@@ -671,11 +671,11 @@ export class TownPanel {
   private async goldReady(): Promise<boolean> {
     if (!CAN_LOGIN) return true;
     let why = '';
-    if (!Cloud.link) why = '황금 강화는 로그인해야 할 수 있어요. 첫 화면에서 구글로 로그인해 주세요.';
+    if (!Cloud.link) why = '황금 강화는 구글로 로그인해야 할 수 있어요.';
     else {
       this.busy = true;
       this.setButtonsDisabled();
-      if (!(await Cloud.push(true))) why = `서버에 닿지 않아서 황금 강화를 할 수 없어요. ${cloudStatus()}. 재료는 그대로예요.`;
+      if (!(await Cloud.push(true))) why = `${cloudStatus() || '서버에 연결되지 않았어요'}. 재료는 그대로예요.`;
       this.busy = false;
     }
     if (!why) return true;
