@@ -104,8 +104,8 @@ export const HERO_SHEETS: Partial<Record<string, HeroSheet>> = {
   berserker: {
     atlas: 'heroes/hero_berserker', frameW: 320, frameH: 340, foot: 92, tiers: 5, looks: 3, helms: true, mask: true, pmask: true,
     // 유저: 서 있을 때 왼팔이 등 뒤로 돌아감. idle·smash·hit·leap 끝 장면은 모두 왼손이 등 뒤에 붙어 있어서 쓰면 안 됨
-    // → 두 팔이 앞으로 나와 도끼를 세워 쥔 attack 3번 (숨쉬기는 살짝 늘었다 줄기)
-    idleFrom: { anim: 'attack', seq: [3] },
+    // → 유저: 편안해 보이는 자세로. 쓰러지기 직전 장면(death 0번) = 왼팔은 옆에 내리고 오른손에만 도끼를 든 편한 서기 (숨쉬기는 살짝 늘었다 줄기)
+    idleFrom: { anim: 'death', seq: [0] },
     anims: { idle: { n: 6, fps: 6 }, walk: { n: 8, fps: 14 }, attack: { n: 8 }, smash: { n: 8 }, leap: { n: 8 }, hit: { n: 3 }, death: { n: 6 }, spin: { n: 8 } },
     portrait: { frameW: 400, frameH: 480, foot: 48, idle: 16, idleSec: 2.5, attack: 12 },
   },
