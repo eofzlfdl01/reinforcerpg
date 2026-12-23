@@ -451,10 +451,11 @@ BOSSES = {
 }
 
 
-def hold(arm, w):
+def hold(arm, w, along=0.8, across=0.6):
+    """along = 팔을 따라 늘어뜨린 만큼, across = 앞으로 눕힌 만큼 (긴 칼은 눕혀야 끝이 땅에 안 박힘)"""
     bm = arm.matrix_world @ arm.pose.bones['hand_r'].matrix
     x, y, z = (bm.to_3x3().col[i].normalized() for i in range(3))
-    shaft = (y * 0.8 + z * 0.6).normalized()
+    shaft = (y * along + z * across).normalized()
     fwd = z - shaft * z.dot(shaft)  # 날이 앞(걷는 쪽)을 봄
     fwd.normalize()
     side = shaft.cross(fwd)
@@ -510,8 +511,9 @@ def steady():
 def main(bosses):
     d = bosses[BOSS]
     H.FRAME_W, H.FRAME_H, H.FOOT, H.PXU = d.get('frame', (210, 200, 56, 62))
-    setup(2.0)
-    load_actions({a[1] for a in d['anims'] + d.get('move', [])})
+    probe = next((a[6:].split(',') for a in sys.argv if a.startswith('probe=')), [])
+    setup(0.8 if probe else 2.0)
+    load_actions({a[1] for a in d['anims'] + d.get('move', [])} | set(probe))
     arm, weapon, grip = d['make']()
     act = H.find_action(d['anims'][0][1])
     H.play(arm, act, act.frame_range[0])
@@ -519,10 +521,22 @@ def main(bosses):
     if weapon:
         H.attach_weapons(arm, [weapon], False, upright=grip == 'up')
         if grip != 'up':
-            hold(arm, weapon)  # 팔을 따라 아래로 늘어뜨려 쥠 (손가락 쪽 + 주먹을 가로지르는 쪽 사이)
+            hold(arm, weapon, *((0.5, 0.86) if grip == 'long' else ()))  # 팔을 따라 아래로 늘어뜨려 쥠 (손가락 쪽 + 주먹을 가로지르는 쪽 사이)
     steady()
     H.camera()
     face = d.get('face', 125)
+    if probe:  # 어떤 동작이 어울리는지 작게 훑어보기
+        arm.rotation_euler.z = C.FACE + math.radians(face)
+        for an in probe:
+            act = H.find_action(an)
+            f0, f1 = act.frame_range
+            for i in range(7):
+                H.play(arm, act, f0 + (f1 - f0) * i / 6)
+                bpy.context.view_layer.update()
+                style.render_to(os.path.join(OUT, 'probe', f'{an}_{i}.png'))
+            print('LEN', an, round((f1 - f0) / bpy.context.scene.render.fps, 2))
+        print('DONE')
+        return
     if any(a == 'move' for a in sys.argv):
         want = next((a[5:].split(',') for a in sys.argv if a.startswith('only=')), None)
         for nm, an, n, s0, s1, loop in d['move']:

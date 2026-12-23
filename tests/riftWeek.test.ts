@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { fmtRiftTime, recordRift, riftBossData, riftMod, riftWeek, riftWeekDaysLeft, rollRiftBosses, weekTime, type RiftRecords } from '../src/core/riftWeek';
 import { SeededRng } from '../src/core/rng';
 import { MONSTERS } from '../src/data/monsters';
-import { RIFT_BOSS, RIFT_MODS } from '../src/data/riftWeek';
+import { RIFT_BOSS, RIFT_INTRUDER, RIFT_MODS } from '../src/data/riftWeek';
 
 describe('균열 보스 랜덤 · 이번 주의 균열', () => {
-  it('여섯 보스가 모두 나오고, 원래 안 쓰는 기술 하나를 훔친다', () => {
+  it('장 보스 다섯이 모두 나오고 (균열의 군주는 난입 보스라 빠짐), 원래 안 쓰는 기술 하나를 훔친다', () => {
     const rng = new SeededRng(3);
     const seen = new Set<string>();
     for (let i = 0; i < 300; i++) {
@@ -21,7 +21,8 @@ describe('균열 보스 랜덤 · 이번 주의 균열', () => {
       }
     }
     expect(seen.size).toBe(RIFT_BOSS.pool.length);
-    expect(MONSTERS.forestHorror.hp).toBe(900); // 장에서 만나는 보스는 그대로
+    expect(seen.has(RIFT_INTRUDER.id)).toBe(false);
+    expect(MONSTERS.butcher.hp).toBe(900); // 장에서 만나는 보스는 그대로
   });
 
   it('한국 시간 월요일 0시에 바뀌고, 다섯 주에 한 바퀴', () => {

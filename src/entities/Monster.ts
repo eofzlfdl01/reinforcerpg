@@ -5,6 +5,8 @@
 
 import Phaser from 'phaser';
 import { BLENDER_PREFIX } from '../data/art';
+import { BOSS_ANIM_FALLBACK, BOSS_FRAME, BOSS_SHEETS, bossSheetKey, type BossAnim, type BossSheet } from '../data/bossArt';
+import type { BossNormal } from '../data/bossSkills';
 import { FEEL } from '../data/feel';
 import { BOSS_ENGAGE_SEC, BOSS_MOVE, type BossMovement, MONSTER_SCALING, monsterDefense, RANGED_RETREAT, BOSS_PATTERNS, type BossPatternId, type Element, type MonsterData, type MonsterId } from '../data/monsters';
 import type { EliteAffix } from '../data/elites';
@@ -54,6 +56,8 @@ export interface MonsterWorld {
   onMonsterAttack(m: Monster): void;
   /** 원거리·마법 공격 발사 */
   onRangedAttack(m: Monster): void;
+  /** 사람꼴 보스의 일반 공격: 준비가 끝난 순간 (모양대로 맞았는지는 장면이 판정) */
+  onBossNormal(m: Monster, n: BossNormal, dir: Vec2): void;
   /** 소환 */
   onSummon(m: Monster): void;
   /** 준보스·보스 패턴 시작. 걸리는 시간과 (있다면) 이동을 돌려준다 */
@@ -143,6 +147,21 @@ export class Monster implements Targetable {
   /** 저주: 받는 피해 +% / 주는 피해 -% / 나를 때리면 플레이어 회복 % (남은 시간) */
   curse = { dmgTakenPct: 0, weakPct: 0, siphonPct: 0, t: 0 };
   private facingLeft = false;
+  /** 뒷모습 (화면 위쪽을 봄) — 사람꼴 보스만 */
+  private facingBack = false;
+  /** 사람꼴 보스 그림 묶음 (data/bossArt.ts). 없으면 예전처럼 그림 한 장 */
+  private sheet: BossSheet | null = null;
+  private act: { name: BossAnim; t: number; dur: number; loop: boolean } | null = null;
+  private normal: { n: BossNormal; dir: Vec2 } | null = null;
+  private lastNormal: BossNormal | null = null;
+  private lastPattern: BossPatternId | null = null;
+  /** 사라져 있음 (땅속·하늘): 안 맞고 안 부딪힘 */
+  gone = false;
+  /** 땅속으로 가라앉은 정도 0~1 / 하늘로 떠오른 높이 px (기술이 정함) */
+  sink = 0;
+  rise = 0;
+  /** 그림자 없음 (가짜 여왕을 알아보는 단서) */
+  noShadow = false;
   /** 그림이 오른쪽을 보고 그려졌는지 (Blender 그림은 오른쪽, 옛 코드 그림은 늑대만 오른쪽) */
   private artFacesRight = false;
   private lift = 0;
@@ -172,6 +191,56 @@ export class Monster implements Targetable {
 
   get isBossLike(): boolean {
     return this.data.rank !== 'normal';
+  }
+
+  /** 사람꼴 보스 동작 하나 (dur초 동안 한 번, loop 면 되풀이) */
+  play(name: BossAnim, dur: number, loop = false): void {
+    if (!this.sheet) return;
+    let k: BossAnim = name;
+    while (!this.sheet.anims[k] && BOSS_ANIM_FALLBACK[k]) k = BOSS_ANIM_FALLBACK[k]!;
+    if (this.sheet.anims[k]) this.act = { name: k, t: 0, dur: Math.max(0.05, dur), loop };
+  }
+
+  /** 한 장면으로 멈춰 있기 (frac = 동작의 어디쯤, 0~1) */
+  pose(name: BossAnim, frac: number): void {
+    this.play(name, 1000);
+    if (this.act) this.act.t = Math.min(0.99, frac) * 1000;
+  }
+
+  /** 때리는 순간이 windup초 뒤에 오도록 동작을 시작 */
+  strike(name: BossAnim, windup: number): void {
+    const a = this.sheet?.anims[name] ?? this.sheet?.anims[BOSS_ANIM_FALLBACK[name] ?? 'a1'];
+    this.play(name, windup / (a?.hit ?? 0.6));
+  }
+
+  /** 기술 시간을 더 끈다 (sec초 뒤에 끝남) */
+  hold(sec: number): void {
+    if (this.state === 'pattern') this.stateT = sec;
+  }
+
+  /** 다음 특별 기술까지 적어도 sec초 (오래 남는 기술과 겹치지 않게) */
+  rest(sec: number): void {
+    this.patternT = Math.max(this.patternT, sec);
+  }
+
+  /** 움직이는 사람꼴 보스 그림을 쓰는 중 */
+  get animated(): boolean {
+    return !!this.sheet;
+  }
+
+  /** sec초 동안 가만히 (등장 연출) */
+  daze(sec: number): void {
+    this.state = 'recover';
+    this.stateT = sec;
+  }
+
+  /** 월드 방향을 바라봄 */
+  look(dx: number, dy: number): void {
+    const sd = worldDirToScreen(dx, dy);
+    const l = Math.hypot(sd.x, sd.y);
+    if (l < 0.1) return;
+    if (Math.abs(sd.x) > 0.1) this.facingLeft = sd.x < 0;
+    if (Math.abs(sd.y) > l * 0.12) this.facingBack = sd.y < 0;
   }
 
   /** 화면 위 큰 체력바에 보여줄 이름 */
@@ -209,6 +278,11 @@ export class Monster implements Targetable {
     this.attackCd = 0;
     this.summonT = data.summon ? data.summon.interval * 0.3 : 0;
     this.healT = data.heal ? data.heal.interval * 0.5 : 0;
+    this.act = null;
+    this.normal = this.lastNormal = null;
+    this.lastPattern = null;
+    this.gone = this.noShadow = this.facingBack = false;
+    this.sink = this.rise = 0;
     this.hiddenT = 0;
     this.engagedT = 0;
     this.leanNow = 0;
@@ -236,7 +310,12 @@ export class Monster implements Targetable {
     this.lift = 0;
     const tex = this.body.scene.textures;
     this.artFacesRight = data.texture === TEX.wolf || data.texture.startsWith(BLENDER_PREFIX) || tex.exists(BLENDER_PREFIX + data.texture);
-    this.body.setTexture(data.texture).setOrigin(0.5, 0.95).setVisible(true).setAlpha(0).setRotation(0).setScale(data.scale * this.scaleMul);
+    const sheetId = data.sheet ?? data.id;
+    this.sheet = tex.exists(bossSheetKey(sheetId)) ? BOSS_SHEETS[sheetId] ?? null : null;
+    this.body.setCrop();
+    const box = this.sheet?.frame ?? BOSS_FRAME;
+    if (this.sheet) this.body.setTexture(bossSheetKey(sheetId), 'idle_f_0').setOrigin(0.5, 1 - box.foot / box.h).setVisible(true).setAlpha(0).setRotation(0).setScale(this.sheet.scale * this.scaleMul);
+    else this.body.setTexture(data.texture).setOrigin(0.5, 0.95).setVisible(true).setAlpha(0).setRotation(0).setScale(data.scale * this.scaleMul);
     this.applyBaseTint();
     const shadowScale = Math.max(1, this.radius / 0.34);
     this.shadow.setVisible(true).setScale(shadowScale * 1.05, shadowScale);
@@ -258,7 +337,7 @@ export class Monster implements Targetable {
   }
 
   takeHit(amount: number, kbDir: Vec2, kbSpeed: number, stun: number): boolean {
-    if (!this.alive) return false;
+    if (!this.alive || this.gone) return false;
     this.hp -= amount;
     if (this.isBossLike) this.engagedT = BOSS_ENGAGE_SEC;
     if (this.flashCd <= 0) {
@@ -332,6 +411,16 @@ export class Monster implements Targetable {
     this.hpFill.setVisible(false);
     this.aura.setVisible(false);
     this.nameLabel.setVisible(false);
+    if (this.sheet) {
+      // 사람꼴 보스: 돌리지 않고 쓰러지는 동작으로
+      this.sink = this.rise = 0;
+      this.gone = false;
+      this.body.setCrop().clearTint().setAlpha(1);
+      this.play('death', 1.5);
+      this.drawSheet(isoX(this.x, this.y), isoY(this.x, this.y), false);
+      this.shadow.setVisible(false);
+      return;
+    }
     this.body
       .setTint(0x5a3030)
       .setRotation(this.facingLeft ? -1.35 : 1.35)
@@ -346,17 +435,30 @@ export class Monster implements Targetable {
 
     if (this.state === 'dead') {
       this.corpseT -= dt;
+      if (this.sheet && this.act) {
+        this.act.t += dt;
+        this.drawSheet(isoX(this.x, this.y), isoY(this.x, this.y), false);
+        if (this.act.t > this.act.dur) this.body.setDepth(LAYER.corpse).setTint(0xa89898);
+      }
       if (this.corpseT < 1) this.body.setAlpha(Math.max(0, this.corpseT));
       if (this.corpseT <= 0) this.release();
       return;
     }
 
     this.age += dt;
+    if (this.act) {
+      this.act.t += dt;
+      if (!this.act.loop && this.act.t >= this.act.dur && this.state !== 'pattern' && this.state !== 'windup') this.act = null;
+    }
     if (this.engagedT > 0) this.engagedT -= dt;
     if (this.hiddenT > 0) {
       this.hiddenT -= dt;
       this.body.setAlpha(0.12);
-    } else if (this.body.alpha < 1) this.body.setAlpha(Math.min(1, this.body.alpha + dt * 2));
+    } else {
+      const full = (this.sheet || this.data.prop) && this.covers(w.player) ? 0.5 : 1;
+      const a = this.body.alpha;
+      if (a !== full) this.body.setAlpha(a < full ? Math.min(full, a + dt * 2) : Math.max(full, a - dt * 3));
+    }
     // 격노 (2페이즈)
     if (!this.enraged && this.data.rank !== 'normal' && this.data.patterns && this.hp < this.maxHp * BOSS_PATTERNS.enrage.hpPct) {
       this.enraged = true;
@@ -421,8 +523,8 @@ export class Monster implements Targetable {
     let speed = this.data.moveSpeed * this.speedMul * (1 - this.slowPct);
     const p = this.target && this.target.alive ? this.target : w.player;
     const dPlayer = dist(this, p);
-    const reach = this.data.attackRange + p.radius + this.radius;
     const d = this.data;
+    const reach = d.normals ? Math.max(...d.normals.map((n) => n.range)) * 0.9 + p.radius : d.attackRange + p.radius + this.radius;
 
     if (this.state === 'pattern') {
       this.updatePattern(dt, w);
@@ -467,6 +569,7 @@ export class Monster implements Targetable {
           break;
         }
         case 'chase': {
+          if (d.attackRange <= 0) break; // 알·석관·얼음 벽: 가만히
           if (!p.alive || (this.engagedT <= 0 && dist(this, { x: this.homeX, y: this.homeY }) > d.leashRange)) {
             this.state = 'return';
             break;
@@ -550,8 +653,12 @@ export class Monster implements Targetable {
             if (this.attackCd <= 0) {
               this.state = 'windup';
               this.stateT = d.attackWindup;
+              if (d.normals) this.startNormal(d.normals, p, dPlayer);
+              break;
             }
-            break;
+            // 사람꼴 보스는 다음 공격을 기다리는 동안에도 다가옴 (멀뚱히 서 있지 않게)
+            if (!d.normals || dPlayer <= d.attackRange + p.radius + this.radius) break;
+            speed *= 0.6;
           }
           const v = this.chaseDir(w);
           moveX = v.x;
@@ -565,12 +672,15 @@ export class Monster implements Targetable {
               w.onSummon(this);
             } else if (d.ranged) {
               if (p.alive) w.onRangedAttack(this);
+            } else if (this.normal && !(this.target && this.target.alive)) {
+              w.onBossNormal(this, this.normal.n, this.normal.dir);
             } else if (p.alive && dPlayer <= reach + 0.35) {
               w.onMonsterAttack(this);
             }
             this.attackCd = d.attackInterval / this.speedMul;
             this.state = 'recover';
-            this.stateT = 0.2;
+            this.stateT = this.normal ? this.normal.n.recover : 0.2;
+            this.normal = null;
             // 두 번 베기: 곧바로 한 번 더
             if (d.doubleHit && !this.pendingSummon) {
               if (this.comboLeft <= 0) {
@@ -620,16 +730,27 @@ export class Monster implements Targetable {
     if (moveX !== 0 || moveY !== 0) {
       moveWithCollision(w.grid, this, moveX * speed * dt, moveY * speed * dt, this.radius);
       const sd = worldDirToScreen(moveX, moveY);
-      if (Math.abs(sd.x) > 0.1) this.facingLeft = sd.x < 0;
+      if (this.sheet) this.look(moveX, moveY);
+      else if (Math.abs(sd.x) > 0.1) this.facingLeft = sd.x < 0;
     }
-    if (this.state === 'windup' || (this.state === 'chase' && moveX === 0 && moveY === 0)) {
-      const sd = worldDirToScreen(p.x - this.x, p.y - this.y);
-      if (Math.abs(sd.x) > 0.1) this.facingLeft = sd.x < 0;
-    }
+    if ((this.state === 'windup' && !this.normal) || (this.state === 'chase' && moveX === 0 && moveY === 0)) this.look(p.x - this.x, p.y - this.y);
     this.render(moveX !== 0 || moveY !== 0, dt);
   }
 
   private pendingSummon = false;
+
+  /** 거리에 맞는 일반 공격 고르기 (같은 것만 계속 하지 않게) */
+  private startNormal(list: BossNormal[], p: Vec2, d: number): void {
+    const fit = list.filter((n) => d <= n.range + 0.5);
+    const pool = fit.length ? fit : list;
+    const n = pool.find((x) => x !== this.lastNormal) ?? pool[0];
+    this.lastNormal = n;
+    const dir = normalize(p.x - this.x, p.y - this.y);
+    this.normal = { n, dir };
+    this.stateT = n.windup;
+    this.look(dir.x, dir.y);
+    this.strike(n.anim, n.windup);
+  }
 
   private chaseDir(w: MonsterWorld): Vec2 {
     if (this.target && this.target.alive) return normalize(this.target.x - this.x, this.target.y - this.y);
@@ -639,7 +760,9 @@ export class Monster implements Targetable {
   }
 
   private startPattern(w: MonsterWorld, forced?: BossPatternId): void {
-    const list = this.curPatterns.length ? this.curPatterns : this.data.patterns!;
+    let list = this.curPatterns.length ? this.curPatterns : this.data.patterns!;
+    // 사람꼴 보스: 같은 기술을 두 번 이어서 쓰지 않음
+    if (this.data.normals && list.some((p) => p.id !== this.lastPattern)) list = list.filter((p) => p.id !== this.lastPattern);
     const total = list.reduce((s, p) => s + p.weight, 0);
     let r = w.rng.next() * total;
     let id = forced ?? list[0].id;
@@ -652,13 +775,16 @@ export class Monster implements Targetable {
         }
       }
     }
+    this.lastPattern = id;
+    this.normal = null;
+    this.act = null;
+    this.look(w.player.x - this.x, w.player.y - this.y);
+    this.patternT = (this.data.patternInterval ?? 3) * this.patternMul;
     const res = w.onPattern(this, id);
+    if (this.sheet && !this.act) this.play('s1', Math.min(1.2, res.duration)); // 다른 보스와 같이 쓰는 기술
     this.state = 'pattern';
     this.stateT = res.duration;
     this.motion = res.motion ?? null;
-    this.patternT = (this.data.patternInterval ?? 3) * this.patternMul;
-    const sd = worldDirToScreen(w.player.x - this.x, w.player.y - this.y);
-    if (Math.abs(sd.x) > 0.1) this.facingLeft = sd.x < 0;
   }
 
   private updatePattern(dt: number, w: MonsterWorld): void {
@@ -681,10 +807,14 @@ export class Monster implements Targetable {
       this.state = 'chase';
       this.motion = null;
       this.lift = 0;
+      this.act = null;
+      // 기술이 길어도 끝난 뒤에 쉬는 시간이 있게 (그동안 일반 공격)
+      if (this.data.normals) this.patternT = Math.max(this.patternT, (this.data.patternInterval ?? 3) * this.patternMul * 0.8);
     }
   }
 
   separate(other: Monster): void {
+    if (this.gone || other.gone || this.data.prop === 'wall' || other.data.prop === 'wall') return;
     const dx = other.x - this.x;
     const dy = other.y - this.y;
     const min = this.radius + other.radius;
@@ -707,9 +837,49 @@ export class Monster implements Targetable {
   private leanNow = 0;
   private stretchNow = 1;
 
+  /** 큰 보스가 앞에 서서 플레이어를 가리는가 (가릴 때만 비치게) */
+  private covers(p: Vec2): boolean {
+    const dy = isoY(this.x, this.y) - isoY(p.x, p.y);
+    return this.rise === 0 && dy > 0 && dy < this.bodyHeight() * 0.8 && Math.abs(isoX(this.x, this.y) - isoX(p.x, p.y)) < 58;
+  }
+
+  /** 사람꼴 보스: 지금 상태에 맞는 장면 */
+  private drawSheet(sx: number, sy: number, moving: boolean): void {
+    const S = this.sheet!;
+    const a = this.act;
+    const name: BossAnim = a ? a.name : moving ? 'walk' : 'idle';
+    const def = S.anims[name]!;
+    let i: number;
+    if (a && !a.loop) i = Math.min(def.n - 1, Math.floor((a.t / a.dur) * def.n));
+    else {
+      const t = (a ? a.t : this.animT) * (def.fps ?? 6) * (name === 'walk' ? Math.max(0.7, this.speedMul) : 1);
+      // 지친 자세는 왔다 갔다 (숨 고르기)
+      i = name === 'tired' ? [0, 1, 2, 1][Math.floor(t) % 4] : Math.floor(t) % def.n;
+    }
+    const dir = name === 'death' || !this.facingBack ? 'f' : 'b';
+    const s = S.scale * this.scaleMul;
+    this.body.setFrame(`${name}_${dir}_${i}`).setFlipX(this.facingLeft).setRotation(0).setScale(s);
+    const down = this.sink * (S.tall + 30);
+    this.body.setPosition(sx, sy - this.lift - this.rise + down * s).setDepth(depthOf(this.x, this.y));
+    const box = S.frame ?? BOSS_FRAME;
+    if (this.sink > 0) this.body.setCrop(0, 0, box.w, Math.max(1, box.h - box.foot + 24 * (1 - this.sink) - down));
+    else if (this.body.isCropped) this.body.setCrop();
+  }
+
   private render(moving: boolean, dt = 0): void {
     const sx = isoX(this.x, this.y);
     const sy = isoY(this.x, this.y);
+    if (this.sheet) {
+      this.drawSheet(sx, sy, moving);
+      this.shadow.setPosition(sx, sy).setVisible(!this.noShadow && this.sink < 0.5);
+      this.aura.setVisible(!this.noShadow && this.isBossLike && !this.gone).setPosition(sx, sy).setAlpha(0.4 + Math.sin(this.animT * 3) * 0.15);
+      if (this.flashT > 0) this.body.setTint(FEEL.flashColor);
+      else if (this.slowT > 0) this.body.setTint(0x90c0ff);
+      else if (this.enraged) this.body.setTint(0xffb8a8);
+      else this.body.clearTint();
+      this.renderHpBar(sx, sy);
+      return;
+    }
     const s = this.data.scale * this.scaleMul;
     this.shadow.setPosition(sx, sy);
     if (this.aura.visible) this.aura.setPosition(sx, sy).setAlpha(0.5 + Math.sin(this.animT * 3) * 0.2);
@@ -753,12 +923,16 @@ export class Monster implements Targetable {
     else if (this.enraged) this.body.setTint(0xff7060);
     else this.applyBaseTint();
 
-    // 일반 몹만 머리 위 체력바 (준보스·보스는 화면 위 큰 체력바)
+    this.renderHpBar(sx, sy);
+  }
+
+  /** 일반 몹만 머리 위 체력바 (준보스·보스는 화면 위 큰 체력바) */
+  private renderHpBar(sx: number, sy: number): void {
     if (this.elite?.leader) {
-      this.nameLabel.setPosition(sx, sy - this.body.displayHeight - 14).setDepth(this.body.depth + 3).setVisible(true);
+      this.nameLabel.setPosition(sx, sy - this.bodyHeight() - 14).setDepth(this.body.depth + 3).setVisible(true);
     }
     if (this.hp < this.maxHp && !this.isBossLike && !this.elite?.leader) {
-      const top = sy - this.body.displayHeight - 8;
+      const top = sy - this.bodyHeight() - 8;
       const ratio = Math.max(0, this.hp / this.maxHp);
       this.hpBg.setPosition(sx, top).setDepth(this.body.depth + 1).setVisible(true);
       this.hpFill.setPosition(sx - 19, top).setSize(38 * ratio, 3).setDepth(this.body.depth + 2).setVisible(true);
@@ -824,6 +998,12 @@ export class Monster implements Targetable {
     this.hpFill.setVisible(false);
   }
 
+  /** 살살 사라지는 물건용 (얼음 벽 자리 옮기기) */
+  place(x: number, y: number): void {
+    this.x = this.homeX = x;
+    this.y = this.homeY = y;
+  }
+
   /** 완전히 제거 (지역 이동 시) */
   destroy(): void {
     this.body.destroy();
@@ -839,6 +1019,7 @@ export class Monster implements Targetable {
   }
 
   bodyHeight(): number {
+    if (this.sheet) return this.sheet.tall * this.sheet.scale * this.scaleMul;
     return this.body.displayHeight;
   }
 }

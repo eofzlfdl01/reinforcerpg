@@ -28,6 +28,8 @@ export interface RiftRun {
   lordHp?: number;
   /** 이번 균열의 보스들 */
   bosses?: RiftBoss[];
+  /** 난입 보스가 아직 남아 있음 (data/riftWeek.ts RIFT_INTRUDER) */
+  intruder?: boolean;
   /** 시작한 주 (이번 주의 균열 조건) */
   week?: number;
   /** 지금까지 걸린 시간 (초). 없으면 재기 전의 옛 균열 → 기록 안 함 */

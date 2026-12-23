@@ -184,12 +184,12 @@ const ACTS: ActDef[] = [
   {
     act: 1, theme: 'forest', fieldName: '타락한 숲', townName: '잿빛 야영지', seed: 1337, mirror: false,
     packWeights: { ghoul: 4, wolf: 3, skeleton: 2, archer: 1, cultist: 1, bloater: 1, troll: 1, shaman: 1, crow: 2 }, // 유저: 초반 원거리가 너무 많음 (궁수·광신도 2 → 1)
-    subbosses: ['butcher', 'wolfLord', 'witch'], boss: 'forestHorror', essence: '타락한 숲의 정수',
+    subbosses: ['forestHorror', 'wolfLord', 'witch'], boss: 'butcher', essence: '타락한 숲의 정수',
   },
   {
     act: 2, theme: 'swamp', fieldName: '썩은 늪', townName: '썩은 나루터', seed: 2477, mirror: true,
     packWeights: { bogGhoul: 4, plagueRat: 3, spitter: 2, bogWitch: 2, plagueCorpse: 1, bogGiant: 1, insectShaman: 1, leech: 2 },
-    subbosses: ['giantToad', 'plagueLord', 'swampQueen'], boss: 'rotMother', essence: '썩은 늪의 정수',
+    subbosses: ['giantToad', 'plagueLord', 'rotMother'], boss: 'swampQueen', essence: '썩은 늪의 정수',
   },
   {
     act: 3, theme: 'desert', fieldName: '저주받은 사막', townName: '모래 무덤 마을', seed: 3613, mirror: false,
@@ -199,7 +199,7 @@ const ACTS: ActDef[] = [
   {
     act: 4, theme: 'snow', fieldName: '얼어붙은 봉우리', townName: '눈보라 요새', seed: 4789, mirror: true,
     packWeights: { frozenGhoul: 4, snowWolf: 3, iceArcher: 2, frostWitch: 2, frozenCorpse: 1, yeti: 1, iceShaman: 1, iceSpirit: 2 },
-    subbosses: ['yetiKing', 'frostWolf', 'frostQueen'], boss: 'iceHeart', essence: '얼어붙은 봉우리의 정수',
+    subbosses: ['yetiKing', 'frostWolf', 'iceHeart'], boss: 'frostQueen', essence: '얼어붙은 봉우리의 정수',
   },
   {
     act: 5, theme: 'hell', fieldName: '지옥', townName: '최후의 보루', seed: 5923, mirror: false,

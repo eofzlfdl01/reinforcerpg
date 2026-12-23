@@ -1,10 +1,10 @@
-// 균열 보스 랜덤 + 이번 주의 균열 (유저 결정: 필드 보스가 랜덤으로 + 더 어렵게, 매주 균열이 바뀜)
+// 균열 보스 랜덤 + 난입 보스 + 이번 주의 균열 (유저 결정: 필드 보스가 랜덤으로 + 더 어렵게, 매주 균열이 바뀜)
 
 import type { BossPatternId, MonsterId } from './monsters';
 
 export const RIFT_BOSS = {
   /** 이 중 하나가 나온다 */
-  pool: ['forestHorror', 'rotMother', 'tombLord', 'iceHeart', 'fallenKing', 'riftLord'] as MonsterId[],
+  pool: ['butcher', 'swampQueen', 'tombLord', 'frostQueen', 'fallenKing'] as MonsterId[],
   /** 누가 나와도 시간 기록이 공평하게: 균열의 군주와 같은 체력·방어·피해 */
   hp: 2400,
   defense: 60,
@@ -15,9 +15,25 @@ export const RIFT_BOSS = {
   stealWeight: 3,
   /** 훔칠 수 있는 기술과 이름 (그 보스가 원래 안 쓰는 것 중에서) */
   steal: {
-    charge: '돌진', leapAt: '덮치기', pull: '끌어당기기', burrow: '땅속 기습',
-    breath: '숨결', meteorRain: '바위비', ring: '사방 구슬', rootLine: '뿌리 솟구치기',
+    // 다른 보스의 대표 기술 (균열의 군주가 나눠 준 힘)
+    hook: '갈고리 사슬', tripleChop: '세 번 찍기', sink: '가라앉기', sandstorm: '모래폭풍', freezeGround: '얼어붙는 땅', skyDrop: '하늘에서 내리꽂기', judgment: '왕의 심판',
   } as Partial<Record<BossPatternId, string>>,
+};
+
+/**
+ * 난입 보스 (유저 결정: 균열의 군주는 랜덤에서 빼고, 보스를 다 잡으면 가끔 하늘을 찢고 나온다. 확률은 나중에 조정).
+ * 균열 보상·시간 기록은 이미 끝난 뒤라 져도 손해가 없다. 힘은 균열 보스와 같다
+ */
+export const RIFT_INTRUDER = {
+  id: 'riftLord' as MonsterId,
+  chance: 0.15,
+  /** 보스를 다 잡고 나서 하늘이 갈라지기까지 / 갈라지고 내려오기까지 (초) */
+  delay: 5,
+  tear: 2.2,
+  /** 유니크·세트·황금 강화석이 바닥에 남아 있으면 주울 때까지 기다려 줌 (최대 초) */
+  lootWait: 40,
+  /** 이기면 주는 덤 */
+  reward: { uniques: 1, stones: 5 },
 };
 
 export interface RiftMod {

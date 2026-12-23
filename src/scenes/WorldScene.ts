@@ -18,6 +18,8 @@ import { MINIONS, type MinionKind } from '../data/minions';
 import { armorLookOf } from '../data/armorLooks';
 import { heroHelmOf, heroLookOf } from '../data/art';
 import { queueHeroAtlases, queuePortraitMasks } from '../render/heroLoad';
+import { queueBossSheets } from '../render/bossLoad';
+import { BossSkills } from './bossSkills';
 import { FOOTSTEP_BY_THEME, FOOTSTEP_INTERVAL } from '../data/audio';
 import { music } from '../audio/music';
 import { sfx } from '../audio/sfx';
@@ -50,8 +52,8 @@ import { mathRng, randInt, randRange, SeededRng } from '../core/rng';
 import { applySynergy, skillValues, synergyPct, type SkillValues } from '../core/skillcalc';
 import { Spawner, type PointSnapshot } from '../core/spawner';
 import { riftItemsToKeep, riftOnStart, type RiftRun } from '../core/riftRun';
-import { fmtRiftTime, recordRift, riftBossData, riftMod, riftWeek, rollRiftBosses, type RiftBoss } from '../core/riftWeek';
-import { RIFT_BOSS, type RiftMod } from '../data/riftWeek';
+import { fmtRiftTime, recordRift, riftBossData, riftMod, riftWeek, rollIntruder, rollRiftBosses, type RiftBoss } from '../core/riftWeek';
+import { RIFT_BOSS, RIFT_INTRUDER, type RiftMod } from '../data/riftWeek';
 import { pickSpawnPoints, pickSpotInClock, reachableFrom, type Avoid, type Clock } from '../core/placement';
 import { deriveStats, skillLevelOf, spellPower, type Buffs, type DerivedStats } from '../core/stats';
 import { targetsInArc, targetsInRadius, type Targetable } from '../core/targeting';
@@ -194,6 +196,12 @@ export class WorldScene extends Phaser.Scene {
   private maxSpawnDist = 1;
   private equipKey = '';
 
+  /** 사람꼴 보스 기술 */
+  private bossSkills!: BossSkills;
+  /** 이번 균열에 난입 보스가 아직 남아 있음 / 지금 나온 난입 보스 */
+  private intruder = false;
+  private intruderMob: Monster | null = null;
+
   private playerWorld!: PlayerWorld;
   private monsterWorld!: MonsterWorld;
   private pickupHandlers!: PickupHandlers;
@@ -232,8 +240,11 @@ export class WorldScene extends Phaser.Scene {
     this.riftSaveT = 0;
     this.riftBosses = [];
     this.riftSec = null;
+    this.intruder = false;
+    this.intruderMob = null;
     if (this.area.kind === 'field' && this.area.rift) {
       const run = this.riftResume;
+      this.intruder = run ? !!run.intruder : rollIntruder(this.rng);
       // [ONLINE] 몇째 주인지는 서버 시간으로
       this.riftWeekNo = run?.week ?? riftWeek(Date.now());
       this.riftBosses = run ? run.bosses?.map((b) => ({ ...b })) ?? [{ id: 'riftLord', hp: run.lordDead ? 0 : run.lordHp ?? 1 }] : rollRiftBosses(this.rng, this.riftMod!.twins ? 2 : 1);
@@ -269,6 +280,9 @@ export class WorldScene extends Phaser.Scene {
     queueHeroAtlases(this, this.character.className, false);
     // 가방 초상화 강화 빛 (갑옷을 바꿀 수 있으니 3모습 다)
     queuePortraitMasks(this, this.character.className, [1, 2, 3]);
+    // 사람꼴 보스: 이번에 싸울 보스 것만
+    const A = this.area;
+    queueBossSheets(this, A.kind !== 'field' ? [] : A.rift ? [...this.riftBosses.map((b) => b.id), ...(this.intruder ? [RIFT_INTRUDER.id] : [])] : A.boss ? [A.boss.id] : []);
   }
 
   create(): void {
@@ -288,6 +302,8 @@ export class WorldScene extends Phaser.Scene {
     }
     this.effects = new Effects(this);
     this.hazards = new Hazards(this);
+    this.bossSkills = this.makeBossSkills();
+    this.events.once('shutdown', () => this.bossSkills.clear());
     this.attacks = new PlayerAttacks(this, {
       burst: (x, y, r, color) => {
         const sx = isoX(x, y);
@@ -393,7 +409,10 @@ export class WorldScene extends Phaser.Scene {
       // 바닥에 두고 간 아이템도 그대로 (유저: 보스 아이템을 못 줍고 마을로 가면 곤란)
       if (snap ?? run) this.groundItems.restore((snap ?? run)!.items);
       if (!area.rift) this.setupFieldEvents(reach, start, snap);
-      if (area.rift && this.riftBossDone) this.time.delayedCall(300, () => this.openRiftExit(start)); // 보스를 잡은 뒤 껐다 켠 균열
+      if (area.rift && this.riftBossDone) {
+        this.time.delayedCall(300, () => this.openRiftExit(start)); // 보스를 잡은 뒤 껐다 켠 균열
+        this.time.delayedCall(RIFT_INTRUDER.delay * 1000, () => this.callIntruder());
+      }
       // 제단에서 깨운 장 보스도 떠날 때 자리·체력 그대로
       if (snap?.boss && area.boss) this.spawnBoss(area.boss.id, snap.boss.pos, snap.boss.hpPct);
       for (let i = 0; i < (Settings.quality === 'low' ? 0 : FOG.count); i++) {
@@ -1024,6 +1043,7 @@ export class WorldScene extends Phaser.Scene {
       player: this.player,
       onMonsterAttack: (m) => this.onMonsterAttack(m),
       onRangedAttack: (m) => this.onRangedAttack(m),
+      onBossNormal: (m, n, dir) => this.bossSkills.normal(m, n, dir),
       onSummon: (m) => this.summonMinions(m, m.data.summon?.id ?? 'skeleton', m.data.summon?.count ?? 2, m.data.summon?.max ?? 5),
       onPattern: (m, id) => this.onPattern(m, id),
       onEnrage: (m) => {
@@ -1320,6 +1340,7 @@ export class WorldScene extends Phaser.Scene {
   private cheatDeathReadyAt = 0;
 
   private dealDamage(m: Monster, amount: number, crushing: boolean, kind: FeelKind, kbDir: Vec2, stun = 0, element?: Element, light = false): void {
+    if (m.gone) return; // 땅속·하늘에 있는 보스
     // 무기 +8·+9 완성 옵션: 최종 피해
     if (this.stats.finalDmgPct) amount = Math.round(amount * (1 + this.stats.finalDmgPct / 100));
     // 공포의 외침: 달아나는 적은 피해를 더 받는다
@@ -2193,6 +2214,10 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private onKill(m: Monster): void {
+    if (m.data.prop) {
+      this.bossSkills.propBroken(m);
+      return;
+    }
     sfx.monsterDeath();
     const c = this.character;
     c.kills++;
@@ -2253,8 +2278,10 @@ export class WorldScene extends Phaser.Scene {
         if (!prog.subbossKills.includes(slot.id)) prog.subbossKills.push(slot.id);
         // 의뢰 대상이면: 마을 잡화상에게 돌아가면 보상
         if (onQuestKill(c, this.area.act, slot.id)) this.time.delayedCall(1500, () => this.questDonePopup({ x: m.x, y: m.y }));
-        this.toast(`${m.data.name} 처치! (${prog.subbossKills.length}/${this.area.subbosses.length})`, '#ffb060');
-        if (prog.subbossKills.length >= this.area.subbosses.length) this.toast('보스 제단이 깨어났다', '#ff6040');
+        // 보스 자리가 바뀌기 전에 잡은 기록도 있을 수 있어서, 지금 이 필드의 준보스만 센다
+        const got = this.area.subbosses.filter((s) => prog.subbossKills.includes(s.id)).length;
+        this.toast(`${m.data.name} 처치! (${got}/${this.area.subbosses.length})`, '#ffb060');
+        if (got >= this.area.subbosses.length) this.toast('보스 제단이 깨어났다', '#ff6040');
         this.updateAltarLabel();
         void Game.persist();
       }
@@ -2284,8 +2311,20 @@ export class WorldScene extends Phaser.Scene {
       this.rng,
     );
     // (보스의 정수는 균열 열쇠 조건으로 바뀌어 더 이상 떨어지지 않음 — 유저 결정 C)
+    // 난입 보스 (하늘을 찢고 나온 균열의 군주): 덤 보상 // [ONLINE] 보상 지급은 서버가 확정
+    const intruded = m === this.intruderMob;
+    if (intruded) {
+      this.intruderMob = null;
+      this.intruder = false;
+      const R = RIFT_INTRUDER.reward;
+      for (let i = 0; i < R.uniques; i++) drops.push({ kind: 'item', item: generateItem(m.level, 'unique', this.rng) });
+      for (let i = 0; i < R.stones; i++) drops.push({ kind: 'stone', count: 1 });
+      this.cameras.main.flash(600, 200, 150, 255);
+      sfx.bossDeath();
+      this.game.events.emit('big-title', '하늘이 다시 닫힌다', '균열의 군주를 쓰러뜨렸다!');
+    }
     // 균열 보스: 모두 잡으면 최고 보상
-    if (m.tag && this.area.kind === 'field' && this.area.rift) {
+    if (!intruded && m.tag && this.area.kind === 'field' && this.area.rift) {
       const i = this.subbosses.findIndex((s) => s.monster === m);
       if (i >= 0) {
         this.subbosses[i].monster = null;
@@ -2294,7 +2333,7 @@ export class WorldScene extends Phaser.Scene {
       this.riftBossDone = this.riftBosses.every((b) => b.hp <= 0);
       if (!this.riftBossDone) this.toast(`${m.data.name} 처치! 한 마리 남았다`, '#e0a0ff');
     }
-    if (m.tag && this.riftBossDone) {
+    if (!intruded && m.tag && this.riftBossDone) {
       for (let i = 0; i < RIFT.lordUniques[c.difficulty]; i++) drops.push({ kind: 'item', item: generateItem(m.level, 'unique', this.rng) });
       drops.push({ kind: 'item', item: generateItem(m.level, 'set', this.rng) });
       if (this.rng.next() < RIFT.lordProtectChance) drops.push({ kind: 'protect', count: 1 });
@@ -2305,6 +2344,7 @@ export class WorldScene extends Phaser.Scene {
       this.toast(`균열의 주인을 쓰러뜨렸다! 보상 골드 ${RIFT.clearGold[c.difficulty]}`, '#e0a0ff');
       this.recordRiftTime();
       this.time.delayedCall(RIFT.exitDelay * 1000, () => this.openRiftExit({ x: m.x, y: m.y }));
+      this.time.delayedCall(RIFT_INTRUDER.delay * 1000, () => this.callIntruder());
       // 군주가 가끔 다음 균열 열쇠를 떨어뜨림 (유저 결정: 균열을 이어서 돌 수 있게)
       if (lordRiftKey(c, this.rng)) this.time.delayedCall(1200, () => this.toast(`균열의 주인이 열쇠를 남겼다 (${riftKeyCount(c)}/${RIFT_KEY.maxKeys})`, '#e0a0ff'));
     }
@@ -2496,13 +2536,14 @@ export class WorldScene extends Phaser.Scene {
     sfx.playerDeath();
     // [ONLINE] 사망 패널티는 서버가 확정
     const c = this.character;
-    const lost = Math.floor(c.gold * DEATH_PENALTY.goldPct / 100);
+    // 난입 보스에게 지면 골드를 잃지 않음 (유저 결정: 져도 손해 없음)
+    const lost = this.intruderMob?.alive ? 0 : Math.floor(c.gold * DEATH_PENALTY.goldPct / 100);
     c.gold -= lost;
     // 균열에서 죽으면 균열이 닫힌다 (앱을 껐다 켜도 이어지지 않게 바로 저장)
     if (this.areaId === 'rift') c.riftRun = null;
     void Game.persist();
     const rift = this.area.kind === 'field' && !!this.area.rift;
-    this.toast(`쓰러졌습니다… 골드 ${lost}을(를) 잃었다${rift ? ' · 균열이 닫혔다' : ''}`, '#ff4040');
+    this.toast(`쓰러졌습니다…${lost ? ` 골드 ${lost}을(를) 잃었다` : ''}${rift ? (lost ? ' · ' : ' ') + '균열이 닫혔다' : ''}`, '#ff4040');
     this.time.delayedCall(PLAYER_BASE.respawnDelay * 1000, () => this.goTo(this.isTown ? this.areaId : (this.area as FieldAreaData).town, 'death'));
   }
 
@@ -2594,6 +2635,8 @@ export class WorldScene extends Phaser.Scene {
     const p = this.player;
     const P = BOSS_PATTERNS;
     const el = m.element;
+    const own = this.bossSkills.start(m, id);
+    if (own) return own;
     const boom = (x: number, y: number, r: number, color: number) => {
       this.effects.shockwave(isoX(x, y), isoY(x, y), r, color, 0.4);
       this.effects.dustBurst(isoX(x, y), isoY(x, y), 10);
@@ -2623,6 +2666,7 @@ export class WorldScene extends Phaser.Scene {
         const fx = m.x;
         const fy = m.y;
         const dur = Math.max(0.1, len / c.speed);
+        m.strike('a1', c.warn + dur * 0.6);
         this.hazards.telegraph(circles, c.warn, () => {
           sfx.monsterCast();
           // 돌진 경로 위에 있으면 피해 (돌진이 끝날 때 판정)
@@ -2642,6 +2686,7 @@ export class WorldScene extends Phaser.Scene {
         const c = P.leapAt;
         const tx = p.x;
         const ty = p.y;
+        m.strike('a2', c.warn);
         this.hazards.telegraph([{ x: tx, y: ty, r: c.radius }], c.warn, () => {
           boom(tx, ty, c.radius, 0xffa040);
           if (this.playerInside(tx, ty, c.radius)) this.damagePlayer(this.patternDamage(m, c.damageMul), 'physical', m.level);
@@ -2769,6 +2814,7 @@ export class WorldScene extends Phaser.Scene {
       }
       case 'breath': {
         const c = P.breath;
+        m.strike('s2', c.warn);
         const base = Math.atan2(p.y - m.y, p.x - m.x);
         const spread = (c.spreadDeg * Math.PI) / 180;
         const circles: { x: number; y: number; r: number }[] = [];
@@ -3138,6 +3184,7 @@ export class WorldScene extends Phaser.Scene {
       y: this.player.y,
       points: this.packSnapshot(),
       lordDead: this.riftBossDone,
+      intruder: this.intruder || undefined,
       bosses: this.riftBosses.map((b) => ({ ...b })),
       week: this.riftWeekNo,
       sec: this.riftSec ?? undefined,
@@ -3376,6 +3423,7 @@ export class WorldScene extends Phaser.Scene {
     }
 
     if (!this.isTown) this.updateMonsters(dt, simDt);
+    if (simDt > 0) this.bossSkills.update(simDt, this.monsters.some((m) => m.alive && m.data.id === 'riftLord'));
 
     this.attacks.update(simDt, this.monsters, this.map, (m, spec, from) => this.applySkillHit(m, spec, from), this.lighting);
     this.updateMinions(simDt);
@@ -3427,6 +3475,12 @@ export class WorldScene extends Phaser.Scene {
     const cy = cam.scrollY + cam.height / 2;
     for (const gp of this.glowPools) {
       if (Math.abs(gp.sx - cx) < cam.width * 0.6 && Math.abs(gp.sy - cy) < cam.height * 0.6) this.lighting.addLight(gp.sx, gp.sy, 90, 0.55);
+    }
+    // 사람꼴 보스는 어둠 속에서도 몸짓이 보이게 은은한 빛 (공격을 보고 피해야 함)
+    for (const m of this.monsters) {
+      if (!m.alive || !m.animated || m.gone || m.noShadow) continue;
+      const q = m.screenPos();
+      this.lighting.addLight(q.sx, q.sy - m.bodyHeight() * 0.45, 170, 0.65);
     }
     if (this.curseT > 0) this.lighting.addLight(sx, sy - 30, 60, 0.3);
     this.lighting.render(dt, sx, sy - 30, this.isTown ? TOWN.darkness : THEMES[this.area.theme].darkness);
@@ -3573,8 +3627,71 @@ export class WorldScene extends Phaser.Scene {
         const b = this.riftBosses[this.subbosses.indexOf(slot)];
         this.spawnSubboss(slot, b.hp);
         slot.monster?.alert();
-        if (b.steal) this.toast(`${MONSTERS[b.id].name}: ${RIFT_BOSS.steal[b.steal]} 기술을 훔쳤다!`, '#ff9070');
+        if (b.steal && RIFT_BOSS.steal[b.steal]) this.toast(`${MONSTERS[b.id].name}: ${RIFT_BOSS.steal[b.steal]} 기술을 훔쳤다!`, '#ff9070');
       }
+    });
+  }
+
+  /** 균열의 군주 난입 (유저 결정): 보스를 다 잡은 뒤 가끔 하늘을 찢고 내려온다 */
+  private callIntruder(waited = 0): void {
+    if (!this.intruder || this.intruderMob || !this.player.alive || this.transitioning || this.area.kind !== 'field') return;
+    if (this.paused) {
+      this.time.delayedCall(800, () => this.callIntruder(waited));
+      return;
+    }
+    // 져도 손해가 없게: 좋은 것을 다 주운 뒤에
+    const loot = this.groundItems.snapshot().some((g) => g.drop.kind === 'goldStone' || (g.drop.kind === 'item' && (g.drop.item.grade === 'unique' || g.drop.item.grade === 'set')));
+    if (loot && waited < RIFT_INTRUDER.lootWait) {
+      this.time.delayedCall(1000, () => this.callIntruder(waited + 1));
+      return;
+    }
+    const p = this.player;
+    let pos: Vec2 = { x: p.x, y: p.y };
+    for (let t = 0; t < 24; t++) {
+      const a = -Math.PI * 0.75 + (t % 2 ? 1 : -1) * (t / 24) * Math.PI; // 되도록 화면 위쪽
+      const q = { x: p.x + Math.cos(a) * 2.6, y: p.y + Math.sin(a) * 2.6 };
+      if (!isWalkable(this.map, q.x, q.y)) continue;
+      pos = q;
+      break;
+    }
+    this.toast('하늘이 갈라진다…!', '#e0a0ff');
+    this.bossSkills.tearSky(pos.x, pos.y, RIFT_INTRUDER.tear, () => {
+      const m = this.getMonster();
+      m.spawn(riftBossData({ id: RIFT_INTRUDER.id, hp: 1 }), pos.x, pos.y, -1, this.levelRange().max + 1, this.diffMods(true));
+      m.tag = RIFT_INTRUDER.id;
+      m.alert();
+      this.intruderMob = m;
+      this.game.events.emit('big-title', '하늘을 찢고 나타났다', '균열의 군주');
+      return m;
+    });
+  }
+
+  /** 사람꼴 보스 기술이 쓰는 것들 (scenes/bossSkills.ts) */
+  private makeBossSkills(): BossSkills {
+    const self = this;
+    return new BossSkills({
+      scene: this,
+      grid: this.map,
+      rng: this.rng,
+      effects: this.effects,
+      hazards: this.hazards,
+      get player() {
+        return self.player;
+      },
+      spawn: (data, x, y, by) => {
+        const e = this.getMonster();
+        e.spawn(data, x, y, -1, by.level, this.diffMods(data.prop === 'shade'));
+        e.summoner = by;
+        return e;
+      },
+      inside: (x, y, r) => this.playerInside(x, y, r),
+      hurt: (m, mul, el) => this.damagePlayer(this.patternDamage(m, mul) * (1 - m.curse.weakPct / 100), el, m.level),
+      chill: (pct, sec) => this.chillPlayer(pct, sec),
+      toast: (text, color) => this.toast(text, color),
+      shake: (big) => {
+        const s = big ? FEEL.shake.heavy : FEEL.shake.mySkill;
+        this.cameras.main.shake(s.duration, s.intensity);
+      },
     });
   }
 
@@ -3682,7 +3799,7 @@ export class WorldScene extends Phaser.Scene {
     const passThrough = p.isChanneling || p.isAirborne;
     for (let i = 0; i < ms.length; i++) {
       const a = ms[i];
-      if (!a.alive || a.asleep) continue;
+      if (!a.alive || a.asleep || a.gone || a.data.prop === 'wall') continue;
       for (let j = i + 1; j < ms.length; j++) {
         const b = ms[j];
         if (b.alive && !b.asleep) a.separate(b);

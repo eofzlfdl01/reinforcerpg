@@ -3,7 +3,7 @@
 
 import type { Difficulty } from '../data/difficulty';
 import { MONSTERS, type BossPatternId, type MonsterData, type MonsterId } from '../data/monsters';
-import { RIFT_BOSS, RIFT_MODS, type RiftMod } from '../data/riftWeek';
+import { RIFT_BOSS, RIFT_INTRUDER, RIFT_MODS, type RiftMod } from '../data/riftWeek';
 import type { Rng } from './rng';
 
 /** 이번 균열의 보스 하나 */
@@ -41,6 +41,9 @@ export function rollRiftBosses(rng: Rng, count: number): RiftBoss[] {
   return out;
 }
 
+/** 난입 보스가 나올 균열인가 (들어갈 때 미리 정함: 그림을 그때 불러오려고) */
+export const rollIntruder = (rng: Rng): boolean => rng.next() < RIFT_INTRUDER.chance;
+
 /** 균열판 보스: 힘은 모두 같게, 훔친 기술은 어느 단계에서나 */
 export function riftBossData(b: RiftBoss, twins?: RiftMod['twins']): MonsterData {
   const m = MONSTERS[b.id];
@@ -48,6 +51,7 @@ export function riftBossData(b: RiftBoss, twins?: RiftMod['twins']): MonsterData
   const dm = twins?.damageMul ?? 1;
   return {
     ...m,
+    rank: 'boss', // 예전에 저장된 균열의 보스가 준보스로 내려갔어도
     hp: RIFT_BOSS.hp * (twins?.hpMul ?? 1),
     defense: RIFT_BOSS.defense,
     damage: { min: RIFT_BOSS.damage.min * dm, max: RIFT_BOSS.damage.max * dm },

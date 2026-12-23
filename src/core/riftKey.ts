@@ -39,8 +39,18 @@ export function newRiftKey(rng: Rng): RiftCond[] {
 /** 지금 난이도의 열쇠 (없으면 새로) */
 export function riftKey(c: Character, rng: Rng): RiftCond[] {
   const keys = (c.riftKeys ??= {});
+  for (const r of keys[c.difficulty] ?? []) fixCond(r);
   return (keys[c.difficulty] ??= newRiftKey(rng));
 }
+
+/** 보스와 준보스 자리가 바뀐 업데이트 전의 조건: 지금 그 자리에 있는 이름으로 (안 고치면 못 채우는 조건이 됨) */
+function fixCond(r: RiftCond): void {
+  const f = field(r.act);
+  if (!f?.boss || r.kind === 'elites') return;
+  if (r.kind === 'boss') r.id = f.boss.id;
+  else if (!f.subbosses.some((s) => s.id === r.id)) r.id = f.subbosses.find((s) => s.id in OLD_BOSSES)?.id ?? f.subbosses[0].id;
+}
+const OLD_BOSSES: Record<MonsterId, true> = { forestHorror: true, rotMother: true, iceHeart: true };
 
 export function riftCondText(r: RiftCond): string {
   if (r.kind === 'elites') return `${r.act}장 · 정예 무리 대장 ${r.need}마리 처치`;
@@ -51,6 +61,7 @@ export function riftCondText(r: RiftCond): string {
 export function riftKeyOnKill(c: Character, act: number, ev: { kind: 'subboss' | 'boss'; id: MonsterId } | { kind: 'elite' }): RiftCond | null {
   const key = c.riftKeys?.[c.difficulty];
   if (!key) return null;
+  key.forEach(fixCond);
   for (const r of key) {
     if (r.act !== act || r.have >= r.need) continue;
     const hit = ev.kind === 'elite' ? r.kind === 'elites' : r.kind === ev.kind && r.id === ev.id;

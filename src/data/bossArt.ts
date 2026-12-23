@@ -1,0 +1,44 @@
+// 사람꼴 보스 그림 묶음 (유저 결정: 필드 보스 5종 + 균열의 군주는 사람 모습으로, 캐릭터처럼 움직이게).
+// 만들기: tools/blender/boss_sheet.py → public/art/bosses/boss_<id>.json + _<쪽>.webp. 장 수(n)는 그 파일의 SHEETS 와 같아야 한다.
+// 장면 이름 = <동작>_<방향>_<번호>, f = 오른쪽 아래 앞모습, b = 오른쪽 위 뒷모습 (왼쪽은 뒤집기). death 는 f 만.
+
+export type BossAnim = 'idle' | 'walk' | 'a1' | 'a2' | 's1' | 's2' | 'land' | 'tired' | 'death';
+
+export interface BossAnimDef {
+  n: number;
+  /** 되풀이 동작의 빠르기 */
+  fps?: number;
+  /** 때리는 순간이 동작의 몇 %인가 (0~1): 공격 준비 시간에 맞춰 이 장면이 나온다 */
+  hit?: number;
+}
+
+export interface BossSheet {
+  /** 화면에 그리는 배율 */
+  scale: number;
+  /** 서 있을 때 키 (그림 px, 이름표·피해 숫자 자리) */
+  tall: number;
+  /** 칸 크기·발 위치가 다르면 (장검이 긴 왕) */
+  frame?: { w: number; h: number; foot: number };
+  anims: Partial<Record<BossAnim, BossAnimDef>>;
+}
+
+/** 칸 크기와 발 위치 (그림 px, frame 을 따로 적지 않은 보스) */
+export const BOSS_FRAME = { w: 620, h: 500, foot: 150 };
+
+const idle = { n: 6, fps: 5 };
+const tired = { n: 3, fps: 3 };
+const death = { n: 7 };
+
+export const BOSS_SHEETS: Partial<Record<string, BossSheet>> = {
+  butcher: { scale: 1, tall: 200, anims: { idle, walk: { n: 8, fps: 8 }, a1: { n: 7, hit: 0.71 }, a2: { n: 6, hit: 0.5 }, s1: { n: 6, hit: 0.5 }, s2: { n: 6, hit: 0.5 }, tired, death } },
+  swampQueen: { scale: 1, tall: 215, anims: { idle, walk: { n: 8, fps: 8 }, a1: { n: 7, hit: 0.57 }, a2: { n: 6, hit: 0.66 }, s1: { n: 5, hit: 0.8 }, tired, death } },
+  tombLord: { scale: 1, tall: 215, anims: { idle, walk: { n: 8, fps: 8 }, a1: { n: 6, hit: 0.66 }, a2: { n: 6, hit: 0.5 }, s1: { n: 4, hit: 0.75 }, s2: { n: 6, hit: 0.5 }, tired, death } },
+  frostQueen: { scale: 1, tall: 200, anims: { idle, walk: { n: 8, fps: 8 }, a1: { n: 6, hit: 0.34 }, a2: { n: 7, hit: 0.71 }, s1: { n: 6, hit: 0.5 }, s2: { n: 5, hit: 0.8 }, tired, death } },
+  fallenKing: { scale: 1.19, tall: 195, frame: { w: 840, h: 700, foot: 220 }, anims: { idle, walk: { n: 8, fps: 9 }, a1: { n: 6, hit: 0.66 }, a2: { n: 6, hit: 0.34 }, s1: { n: 4, hit: 0.5 }, land: { n: 4, hit: 0.25 }, s2: { n: 9, hit: 0.88 }, tired, death } },
+  riftLord: { scale: 1.1, tall: 210, anims: { idle, walk: { n: 8, fps: 8 }, a1: { n: 6, hit: 0.34 }, a2: { n: 7, hit: 0.57 }, s1: { n: 5, hit: 0.8 }, s2: { n: 5, hit: 0.6 }, tired, death } },
+};
+
+/** 그 동작이 없는 보스는 이걸로 (훔친 기술을 쓸 때) */
+export const BOSS_ANIM_FALLBACK: Partial<Record<BossAnim, BossAnim>> = { s2: 's1', land: 'a2', a2: 'a1', s1: 'a1', tired: 'idle' };
+
+export const bossSheetKey = (id: string): string => `bossa_${id}`;

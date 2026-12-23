@@ -30,6 +30,10 @@ interface Telegraph {
   warn: number;
   color: number;
   onFire: () => void;
+  /** 부채꼴 (왕의 심판·모래폭풍 등): 가운데·반지름·방향·반각 */
+  sector?: { x: number; y: number; r: number; a: number; half: number };
+  /** 안전한 자리 (푸른 고리, 금 없음) */
+  safe?: boolean;
   /** 금 모양 (원마다 갈래별 꺾인 점들, 0~1 비율) */
   cracks: { a: number; pts: { r: number; o: number }[] }[][];
 }
@@ -98,6 +102,16 @@ export class Hazards {
   /** 바닥 경고 영역: warn초 동안 차오른 뒤 onFire 호출 */
   telegraph(circles: { x: number; y: number; r: number }[], warn: number, onFire: () => void, color = 0xff3020): void {
     this.telegraphs.push({ circles, t: 0, warn, color, onFire, cracks: circles.map(() => makeCracks()) });
+  }
+
+  /** 부채꼴 경고 (dir = 월드 방향 라디안, half = 반각 라디안) */
+  telegraphSector(x: number, y: number, r: number, a: number, half: number, warn: number, onFire: () => void, color = 0xff3020): void {
+    this.telegraphs.push({ circles: [], t: 0, warn, color, onFire, cracks: [], sector: { x, y, r, a, half } });
+  }
+
+  /** 여기로 숨으라는 표시 */
+  safeSpot(circles: { x: number; y: number; r: number }[], sec: number): void {
+    this.telegraphs.push({ circles, t: 0, warn: sec, color: 0x70c8ff, onFire: () => {}, cracks: circles.map(() => []), safe: true });
   }
 
   /** 아무 웅덩이 안의 무작위 점 (거품 연출용, 없으면 null) */
@@ -194,7 +208,36 @@ export class Hazards {
       const k = Math.min(1, tg.t / tg.warn);
       const hot = Math.max(0, (k - 0.6) / 0.4); // 마지막 40% 동안 달아오름
       const crack = dim(tg.color, 0.35 + 0.45 * hot);
-      tg.circles.forEach((c, ci) => {
+      if (tg.sector) {
+        const s = tg.sector;
+        const fan = (r: number) => {
+          g.beginPath();
+          g.moveTo(isoX(s.x, s.y), isoY(s.x, s.y));
+          const n = 28;
+          for (let q = 0; q <= n; q++) {
+            const a = s.a - s.half + (2 * s.half * q) / n;
+            g.lineTo(isoX(s.x + Math.cos(a) * r, s.y + Math.sin(a) * r), isoY(s.x + Math.cos(a) * r, s.y + Math.sin(a) * r));
+          }
+          g.closePath();
+        };
+        g.fillStyle(0x000000, 0.16 + 0.2 * k);
+        fan(s.r);
+        g.fillPath();
+        g.fillStyle(dim(tg.color, 0.5), 0.1 + 0.28 * k);
+        fan(s.r * k);
+        g.fillPath();
+        g.lineStyle(2, dim(tg.color, 0.55 + 0.4 * hot), 0.5 + 0.4 * k);
+        fan(s.r);
+        g.strokePath();
+      }
+      if (tg.safe) {
+        for (const c of tg.circles) {
+          const w = c.r * ISO_UNIT;
+          const pulse = 0.6 + Math.sin(tg.t * 9) * 0.25;
+          g.fillStyle(tg.color, 0.1 + 0.1 * pulse).fillEllipse(isoX(c.x, c.y), isoY(c.x, c.y), w * 2, w);
+          g.lineStyle(2.5, tg.color, 0.45 + 0.4 * pulse).strokeEllipse(isoX(c.x, c.y), isoY(c.x, c.y), w * 2, w);
+        }
+      } else tg.circles.forEach((c, ci) => {
         const w = c.r * ISO_UNIT;
         const sx = isoX(c.x, c.y);
         const sy = isoY(c.x, c.y);

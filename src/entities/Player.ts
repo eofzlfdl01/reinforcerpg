@@ -795,6 +795,16 @@ export class Player {
     if (this.shield.texture.key !== TEX.axe) this.shield.setVisible(true);
   }
 
+  /** 지금 몸 장면 (과거의 나: 균열의 군주 기술) */
+  ghost(): { key: string; frame: string | number; flip: boolean; scale: number } | null {
+    const h = this.hero;
+    return h?.visible ? { key: h.texture.key, frame: h.frame.name, flip: h.flipX, scale: h.scaleX } : null;
+  }
+
+  ghostOrigin(): { x: number; y: number } {
+    return { x: this.hero?.originX ?? 0.5, y: this.hero?.originY ?? 1 };
+  }
+
   screenPos(): { sx: number; sy: number } {
     return { sx: isoX(this.x, this.y), sy: isoY(this.x, this.y) };
   }

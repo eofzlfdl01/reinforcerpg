@@ -1,0 +1,79 @@
+// 사람꼴 보스 6종의 일반 공격과 특별 기술 수치 (유저: 탄막 피하기처럼 미사일만 날리지 말고, 보스마다 특별한 기술과 일반 공격을).
+// 규칙: 큰 공격 앞에는 몸짓과 바닥 표시, 끝나면 지쳐서 틈(tired)이 생긴다. 움직임은 scenes/bossSkills.ts.
+// 피해 배수는 보스 피해(BOSS_TUNING)에 곱한다. 시간 = 초, 거리 = 칸.
+
+import type { BossAnim } from './bossArt';
+import type { MonsterId } from './monsters';
+
+export interface BossNormal {
+  anim: BossAnim;
+  /** 때리기까지 (초) */
+  windup: number;
+  /** 때린 뒤 굳는 시간 */
+  recover: number;
+  /** arc 앞쪽 부채꼴 · line 앞으로 곧게 · spot 앞쪽 한 자리 · around 둘레 */
+  shape: 'arc' | 'line' | 'spot' | 'around';
+  /** 닿는 거리 (칸) */
+  range: number;
+  /** arc = 벌어진 각도, line = 폭, spot = 반지름 */
+  size?: number;
+  damageMul: number;
+  /** 맞으면 느려짐 % */
+  chill?: number;
+  fx?: 'blood' | 'poison' | 'fire' | 'cold' | 'sand' | 'rift';
+}
+
+/** 보스마다 두 가지 일반 공격 (거리에 맞는 것 중에서 번갈아) */
+export const BOSS_NORMALS: Record<MonsterId, BossNormal[]> = {
+  butcher: [
+    { anim: 'a1', windup: 0.7, recover: 0.45, shape: 'spot', range: 2.3, size: 1.1, damageMul: 1.15, fx: 'blood' }, // 식칼로 내려찍기
+    { anim: 'a2', windup: 0.55, recover: 0.4, shape: 'arc', range: 2.5, size: 150, damageMul: 0.9, fx: 'blood' }, // 크게 휘두르기
+  ],
+  swampQueen: [
+    { anim: 'a1', windup: 0.55, recover: 0.35, shape: 'arc', range: 2.3, size: 130, damageMul: 0.9, fx: 'poison' }, // 손톱으로 할퀴기
+    { anim: 'a2', windup: 0.75, recover: 0.4, shape: 'line', range: 4.6, size: 1.1, damageMul: 1.0, fx: 'poison' }, // 땅을 짚어 앞으로 손들이 솟음
+  ],
+  tombLord: [
+    { anim: 'a1', windup: 0.6, recover: 0.4, shape: 'arc', range: 2.8, size: 190, damageMul: 0.9, fx: 'sand' }, // 큰 도끼로 돌려 베기
+    { anim: 'a2', windup: 0.8, recover: 0.5, shape: 'spot', range: 2.6, size: 1.5, damageMul: 1.2, fx: 'sand' }, // 내려찍기
+  ],
+  frostQueen: [
+    { anim: 'a1', windup: 0.55, recover: 0.35, shape: 'line', range: 3.8, size: 1.0, damageMul: 0.95, chill: 25, fx: 'cold' }, // 지팡이 찌르기
+    { anim: 'a2', windup: 0.75, recover: 0.45, shape: 'around', range: 2.3, damageMul: 0.9, chill: 35, fx: 'cold' }, // 지팡이를 휘둘러 둘레를 얼림
+  ],
+  fallenKing: [
+    { anim: 'a1', windup: 0.65, recover: 0.4, shape: 'arc', range: 3.6, size: 160, damageMul: 0.95, fx: 'fire' }, // 장검으로 넓게 베기
+    { anim: 'a2', windup: 0.7, recover: 0.45, shape: 'line', range: 5.0, size: 1.1, damageMul: 1.1, fx: 'fire' }, // 장검 찌르기
+  ],
+  riftLord: [
+    { anim: 'a1', windup: 0.5, recover: 0.35, shape: 'line', range: 3.4, size: 1.1, damageMul: 0.9, fx: 'rift' }, // 긴 팔로 꿰뚫기
+    { anim: 'a2', windup: 0.6, recover: 0.4, shape: 'arc', range: 2.7, size: 150, damageMul: 0.95, fx: 'rift' }, // 두 손으로 찢기
+  ],
+};
+
+export const BOSS_SKILLS = {
+  /** 도살자 — 갈고리 사슬: 맞으면 끌려가 큰 칼질. 빗나가면 비틀거림 */
+  hook: { length: 8.5, width: 1.2, warn: 0.85, damageMul: 0.7, pullTo: 1.6, pullSec: 0.28, chopWarn: 0.75, chopRadius: 2.0, chopMul: 1.8, tired: 1.4 },
+  /** 도살자 — 세 번 찍기: 따라오며 세 번, 마지막에 칼이 땅에 박힘 */
+  tripleChop: { hits: 3, warn: 0.8, next: 0.6, step: 2.0, reach: 1.5, radius: 1.7, damageMul: 1.35, tired: 2.2 },
+  /** 늪의 여왕 — 가라앉기: 물결이 쫓아오다 멈추면 죽은 손들이 솟구침 */
+  sink: { down: 0.6, chase: 1.8, speed: 4.1, lock: 0.6, radius: 2.0, damageMul: 1.9, up: 0.35, tired: 1.2 },
+  /** 늪의 여왕 — 세 명의 여왕: 가짜는 그림자가 없고, 잡으면 독이 터짐 */
+  threeQueens: { cast: 0.8, dist: 3.8, fakes: 2, life: 9, hpPct: 0.03, fakeDamage: 0.45, poolRadius: 1.6, poolWarn: 0.6, poolSec: 3.5, poolDps: 0.4 },
+  /** 무덤의 군주 — 모래폭풍: 솟은 석관 뒤에 숨어야 함 */
+  sandstorm: { warn: 2.6, coffins: 2, dist: 3.2, behind: 1.25, safe: 1.3, radius: 13, /** 석관을 세울 데가 없는 좁은 곳: 대신 뛰어서 벗어날 수 있는 넓이 */ narrow: 5, damageMul: 2.2, push: 2, tired: 1.4 },
+  /** 무덤의 군주 — 석관 깨우기: 빨리 부수지 않으면 미라가 나옴 */
+  wakeCoffins: { cast: 0.8, count: 2, dist: 3 },
+  /** 서리 여왕 — 얼어붙는 땅: 밟고 있는 자리가 계속 얼어 솟음 (멈추지 말고 걷기) */
+  freezeGround: { cast: 0.6, count: 8, gap: 0.42, warn: 0.62, radius: 1.2, damageMul: 0.8, chill: 30, chillSec: 1.2, tired: 1.0 },
+  /** 서리 여왕 — 얼음 감옥: 좁혀 오는 얼음 벽, 한쪽을 부수고 나가야 함 */
+  icePrison: { cast: 0.6, walls: 8, radius: 3.3, end: 1.3, close: 3.8, hpPct: 0.015, gap: 0.6, damageMul: 2.2, chill: 50, chillSec: 2, tired: 1.6 },
+  /** 타락의 왕 — 하늘에서 내리꽂기: 그림자가 쫓아오고, 떨어지면 땅이 갈라짐 */
+  skyDrop: { rise: 0.55, chase: 1.6, speed: 4.2, lock: 0.6, radius: 2.4, damageMul: 2.1, cracks: 6, crackLen: 3, crackStep: 1.4, crackRadius: 0.75, crackWarn: 0.6, crackMul: 1.0, tired: 1.4 },
+  /** 타락의 왕 — 왕의 심판: 앞쪽 절반을 벤다. 등 뒤로 돌아가야 함 */
+  judgment: { warn: 1.45, radius: 6.5, halfDeg: 95, damageMul: 2.5, tired: 1.5 },
+  /** 균열의 군주 — 과거의 나: 몇 초 전의 내가 나타나 지나간 자리를 터뜨림 */
+  pastMe: { cast: 0.6, delay: 2.5, gap: 0.55, count: 8, warn: 0.6, radius: 1.3, damageMul: 1.0, lastRadius: 2.3, lastMul: 1.7 },
+  /** 균열의 군주 — 공간 붕괴: 가운데로 빨려 들다가 터짐 (바깥으로 뛰기) */
+  collapse: { warn: 2.5, pull: 2.3, range: 11, radius: 3.3, damageMul: 2.2, tired: 1.4 },
+};

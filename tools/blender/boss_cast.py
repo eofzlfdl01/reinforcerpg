@@ -596,24 +596,23 @@ def frost_queen():
 
 # ───────────── 5장: 타락의 왕 ─────────────
 def king_sword():
-    iron = H.metal('ks_iron', (0.075, 0.06, 0.06), 0.45, rough=0.55, scratch=0.1)
-    edge = H.metal('ks_edge', (0.34, 0.27, 0.25), 0.55, rough=0.4, scratch=0.4)
-    lava = H.glow('ks_lava', (1.0, 0.16, 0.02), 2.2)
+    """사람 키보다 긴 곧은 장검 (유저: 톱니 말고 긴 장검 느낌): 검은 쇠, 날카로운 양날, 가운데 홈을 따라 흐르는 붉은 불"""
+    iron = H.metal('ks_iron', (0.055, 0.045, 0.048), 0.55, rough=0.42, scratch=0.05)
+    edge = H.metal('ks_edge', (0.42, 0.36, 0.35), 0.62, rough=0.3, scratch=0.15)
+    lava = H.glow('ks_lava', (1.0, 0.1, 0.01), 1.5)
     grip = H.mat('ks_grip', (0.05, 0.02, 0.018))
-    P = [C.limb(V((0, 0, -0.26)), V((0, 0, 0.16)), 0.026, 0.026, grip, sub=0, verts=10)] + H.wrap(-0.22, 0.14, 0.031, grip, 9)
-    P += [C.ball(V((0, 0, -0.29)), 0.045, iron, sub=1)]
+    P = [C.limb(V((0, 0, -0.4)), V((0, 0, 0.16)), 0.024, 0.026, grip, sub=0, verts=10)] + H.wrap(-0.36, 0.14, 0.03, grip, 13)
+    P += [C.ball(V((0, 0, -0.42)), 0.042, iron, sub=1), C.limb(V((0, 0, -0.44)), V((0, 0, -0.53)), 0.026, 0.002, iron, sub=0, verts=6)]
+    P += [C.ball(V((0, 0, 0.18)), 0.05, iron, scale=(1, 0.8, 0.9), sub=2)]
     for s in (1, -1):
-        P += [C.limb(V((0, 0, 0.18)), V((s * 0.2, 0, 0.2)), 0.036, 0.026, iron, sub=0, verts=8), C.limb(V((s * 0.19, 0, 0.19)), V((s * 0.29, 0, 0.32)), 0.027, 0.002, iron, sub=0, verts=7)]
-        side = [(0.0, 0.2), (0.1, 0.2), (0.075, 0.32), (0.105, 0.42), (0.085, 0.52), (0.11, 0.66), (0.09, 0.74), (0.112, 0.88), (0.09, 0.98), (0.1, 1.12), (0.0, 1.46)]
+        # 길고 곧은 코등이, 끝만 날 쪽으로 살짝 휨
+        P += [tube([V((0, 0, 0.18)), V((s * 0.14, 0, 0.175)), V((s * 0.25, 0, 0.2)), V((s * 0.3, 0, 0.27))], [0.034, 0.027, 0.019, 0.001], iron, n=8)]
+        side = [(0.0, 0.2), (0.066, 0.2), (0.07, 0.3), (0.064, 0.9), (0.056, 1.5), (0.046, 1.95), (0.03, 2.14), (0.0, 2.3)]
         P += H.blade([(x * s, z) for x, z in side], 0.04, iron, edge, 'kb')
-    # 날 가운데 갈라진 틈으로 새어 나오는 불
-    pts = [V((0.012 * math.sin(i * 2.1), 0, 0.26 + i * 0.085)) for i in range(12)]
-    P += [tube(pts, [0.013 - 0.0007 * i for i in range(12)], lava, n=6)]
-    for a in (2, 5, 8):
-        P += [tube([pts[a], pts[a] + V((0.035 * (-1) ** a, 0, 0.05)), pts[a] + V((0.055 * (-1) ** a, 0, 0.07))], [0.013, 0.012, 0.004], lava, n=5)]
-    for o in P[-4:]:
-        o.scale.y = 1.9
-    return H.join(P, 'king_sword')
+    n = 24
+    core = tube([V((0.0025 * math.sin(i * 1.7), 0, 0.27 + i * 0.062)) for i in range(n)], [0.0095 * (1 - (i / n) ** 3) + 0.001 for i in range(n)], lava, n=6)
+    core.scale.y = 2.4
+    return H.join(P + [core], 'king_sword')
 
 
 def cracked(name, base, col, power, scale=5.0, width=0.03, rough=0.7):
@@ -706,7 +705,7 @@ def fallen_king():
     arm, ms, body = person('Male')
     reshape(arm, ms, {'upperarm': 1.42, 'lowerarm': 1.4, 'hand': 1.35, 'thumb': 1.35, 'index': 1.35, 'middle': 1.35, 'ring': 1.35, 'pinky': 1.35, 'spine': 1.24, 'pelvis': 1.12, 'thigh': 1.32, 'calf': 1.28, 'foot': 1.25, 'clavicle': 1.25, 'neck': 1.5}, head=1.0, hump=0.05)
     lo, hi = head_box(body)
-    E = light_eyes(arm, ms, (1.0, 0.2, 0.02), 3.6, r=0.015)
+    E, _ = eyes(ms)
     flesh = cracked('demonskin', (0.12, 0.035, 0.028), (1.0, 0.14, 0.015), 1.7, scale=5.5, width=0.05)
     for o in ms:
         if o.name.lower().startswith('superhero'):
@@ -759,46 +758,96 @@ def fallen_king():
             tag(C.limb(e + d * t, e + d * (t + 0.022), 0.097 - 0.05 * t, 0.095 - 0.05 * t, trim, sub=0, verts=16), arm, 'lowerarm_' + s)
         spikes(arm, 'lowerarm_' + s, [(e + d * (0.07 + 0.06 * i) + V((0, 0.03, 0.06)), e + d * (0.03 + 0.06 * i) + V((0, 0.07, 0.17)), 0.022) for i in range(3)], horn)
     claws(arm, horn, 0.07, 0.015)
-    # 투구: 얼굴만 뚫린 쇠 + 그 안의 어둠과 타는 눈
+    # 투구: 각지고 길쭉한 쇠 얼굴. 치켜 올라간 가는 눈구멍과 송곳니 입, 안에서 새는 붉은 불
     c = V((0, (lo.y + hi.y) / 2, (E[0].z + hi.z) / 2 - 0.02))
-    helm = C.ball(c, 1.0, plate, scale=((hi.x - lo.x) / 2 + 0.03, (hi.y - lo.y) / 2 + 0.03, 0.17), sub=3)
-    bpy.context.view_layer.objects.active = helm
-    bpy.ops.object.select_all(action='DESELECT')
-    helm.select_set(True)
-    bpy.ops.object.convert(target='MESH')
-    bpy.ops.object.transform_apply(location=True, rotation=False, scale=True)
+    ez = E[0].z
+    hw, hd = (hi.x - lo.x) / 2 + 0.026, (hi.y - lo.y) / 2 + 0.026
+
+    def carve(o):
+        """공 → 앞은 칼등처럼 서고, 턱은 좁고 길고, 정수리는 뒤로 솟은 투구"""
+        for v in o.data.vertices:
+            p = v.co - c
+            front = max(0, -p.y / hd)
+            p.y -= 0.045 * front * max(0, 1 - abs(p.x) / (hw * 0.75))
+            if p.z < 0:
+                t = min(1, -p.z / 0.17)
+                p.x *= 1 - 0.42 * t * t
+                p.z -= 0.05 * t * front
+                p.y += 0.02 * t * front
+            else:
+                t = p.z / 0.17
+                p.x *= 1 - 0.3 * t * t
+                p.z += 0.055 * t * t
+                p.y += 0.035 * t * t
+            if front > 0.3 and 0.03 < p.z < 0.075:
+                p.y -= 0.02 * (front - 0.3)  # 눈두덩이 처마처럼 튀어나옴
+            v.co = c + p
+
+    def shape(mat_, k):
+        o = C.ball(c, 1.0, mat_, scale=(hw * k, hd * k, 0.17 * k), sub=3)
+        bpy.context.view_layer.objects.active = o
+        bpy.ops.object.select_all(action='DESELECT')
+        o.select_set(True)
+        bpy.ops.object.convert(target='MESH')
+        bpy.ops.object.transform_apply(location=True, rotation=False, scale=True)
+        carve(o)
+        return o
+    helm = shape(plate, 1.0)
+    slit = lambda x: ez + 0.006 + (x - 0.03) * 0.62  # 바깥으로 갈수록 치켜 올라감
     bm = bmesh.new()
     bm.from_mesh(helm.data)
-    ez = E[0].z
 
     def opening(p):
-        if p.y > c.y - 0.03:
-            return p.z < ez - 0.09
-        eye_slit = abs(p.z - ez) < 0.028 + 0.25 * max(0, abs(p.x) - 0.02) * 0.3 and abs(p.x) < 0.085
-        nose = abs(p.x) < 0.016 + 0.12 * max(0, ez - p.z) and p.z < ez
-        return eye_slit or nose
+        x = abs(p.x)
+        if p.y > c.y - 0.02:
+            return False
+        if 0.016 < x < 0.088 and abs(p.z - slit(x)) < 0.0125 * min(1, (0.095 - x) / 0.03):
+            return True
+        # 톱니처럼 벌어진 입
+        tooth = 0.018 * abs(((x / 0.024) % 1) * 2 - 1)
+        return x < 0.056 and ez - 0.128 + tooth < p.z < ez - 0.072 - tooth * 0.8 - x * 0.12
     bmesh.ops.delete(bm, geom=[f for f in bm.faces if opening(f.calc_center_median())], context='FACES')
     bm.to_mesh(helm.data)
     bm.free()
     sd = helm.modifiers.new('Thick', 'SOLIDIFY')
-    sd.thickness = 0.014
+    sd.thickness = 0.012
     sd.offset = 1
     tag(helm, arm, 'Head')
-    tag(C.ball(c + V((0, 0.012, -0.01)), 1.0, dark, scale=((hi.x - lo.x) / 2 + 0.012, (hi.y - lo.y) / 2 + 0.012, 0.15), sub=2), arm, 'Head')
-    for e_ in E:
-        tag(C.ball(V((e_.x * 1.05, lo.y - 0.012 + 0.018, ez)), 0.017, bpy.data.materials['eye'], scale=(1.35, 0.6, 0.75), sub=1), arm, 'Head')
+    tag(shape(dark, 0.93), arm, 'Head')
+    ember = H.glow('kember', (1.0, 0.045, 0.004), 1.5)
+    hot = H.glow('khot', (1.0, 0.3, 0.04), 1.6)
+    probe = helm.data.vertices
+    face_y = lambda x, z: min((v.co.y for v in probe if abs(v.co.x - x) < 0.014 and abs(v.co.z - z) < 0.016), default=lo.y)
+    for sg in (1, -1):
+        q = [V((sg * x, face_y(sg * x, slit(x)) + 0.004, slit(x))) for x in (0.018, 0.04, 0.062, 0.084)]
+        tag(tube(q, [0.004, 0.0095, 0.0085, 0.002], ember, n=6), arm, 'Head')
+        tag(tube([q[0].lerp(q[1], 0.5) + V((0, -0.006, 0)), q[1] + V((0, -0.008, 0)), q[2] + V((0, -0.006, 0))], [0.001, 0.0045, 0.001], hot, n=5), arm, 'Head')
+        # 처마 같은 눈썹 쇠와 볼을 따라 내려오는 엄니
+        b = [V((sg * x, face_y(sg * x, slit(x) + 0.02) - 0.012, slit(x) + 0.021)) for x in (0.008, 0.045, 0.09)]
+        tag(tube(b + [b[-1] + V((sg * 0.05, 0.03, 0.055))], [0.013, 0.016, 0.014, 0.001], trim, n=6), arm, 'Head')
+        j = V((sg * 0.066, face_y(sg * 0.06, ez - 0.1) + 0.01, ez - 0.1))
+        tag(tube([j, j + V((sg * 0.025, -0.045, -0.035)), j + V((sg * 0.012, -0.085, 0.015))], [0.02, 0.015, 0.001], horn, n=7), arm, 'Head')
+    tag(tube([V((x, face_y(x, ez - 0.1) + 0.012, ez - 0.1)) for x in (-0.05, -0.02, 0.02, 0.05)], [0.012, 0.019, 0.019, 0.012], ember, n=6), arm, 'Head')
+    for x in (-0.042, -0.018, 0.018, 0.042):
+        y = face_y(x, ez - 0.08) - 0.006
+        spikes(arm, 'Head', [((x, y, ez - 0.066), (x * 0.95, y - 0.006, ez - 0.118 + 0.4 * abs(x)), 0.009)], bone_m, verts=5)
+        spikes(arm, 'Head', [((x * 0.75, y, ez - 0.14), (x * 0.75, y - 0.006, ez - 0.103), 0.007)], bone_m, verts=5)
+    # 이마에서 뒤로 넘어가는 볏
+    for i in range(6):
+        t = i / 5
+        p = c + V((0, -hd * 0.8 + t * hd * 1.7, 0.12 + 0.09 * math.sin(math.pi * min(1, t * 1.25 + 0.15))))
+        spikes(arm, 'Head', [(p - V((0, 0, 0.03)), p + V((0, 0.05, 0.075 + 0.05 * math.sin(math.pi * t))), 0.02)], trim, verts=4)
     # 관 모양 가시와 휘어 오른 큰 뿔
     band = [c + V((math.cos(a) * ((hi.x - lo.x) / 2 + 0.042), math.sin(a) * ((hi.y - lo.y) / 2 + 0.042), 0.062)) for a in [i / 24 * math.tau for i in range(25)]]
     tag(tube(band, 0.016, trim, n=6), arm, 'Head')
     for i in range(0, 24, 3):
         p = band[i]
         out = V((p.x, p.y - c.y, 0)).normalized()
-        spikes(arm, 'Head', [(p, p + out * 0.035 + V((0, 0, 0.15 if i == 18 else 0.09)), 0.02)], trim, verts=5)
-    tag(C.ball(band[18] + V((0, -0.014, 0)), 0.018, fire, sub=1), arm, 'Head')
+        spikes(arm, 'Head', [(p, p + out * 0.035 + V((0, 0, 0.0 if i == 18 else 0.1 + 0.05 * (i % 2))), 0.02)], trim, verts=5)
     for sg in (1, -1):
         b = c + V((sg * 0.1, 0.0, 0.06))
-        P = [b, b + V((sg * 0.12, 0.05, 0.03)), b + V((sg * 0.22, 0.06, 0.12)), b + V((sg * 0.25, 0.02, 0.27)), b + V((sg * 0.19, -0.05, 0.4)), b + V((sg * 0.12, -0.1, 0.47))]
-        tag(tube(P, [0.05, 0.048, 0.041, 0.031, 0.018, 0.001], horn, n=9), arm, 'Head')
+        P = [b, b + V((sg * 0.13, 0.06, 0.0)), b + V((sg * 0.25, 0.05, 0.07)), b + V((sg * 0.31, -0.03, 0.22)), b + V((sg * 0.27, -0.13, 0.39)), b + V((sg * 0.2, -0.2, 0.52))]
+        tag(tube(P, [0.056, 0.053, 0.046, 0.034, 0.02, 0.001], horn, n=9), arm, 'Head')
         for i in range(1, 4):  # 뿔 마디
             q = P[i].lerp(P[i + 1], 0.3)
             d = (P[i + 1] - P[i]).normalized()
@@ -807,7 +856,7 @@ def fallen_king():
     arm.data.pose_position = 'POSE'
     lean(arm, {'spine_03': 4, 'neck_01': -6, 'thigh_l': ((0, 1, 0), -6), 'thigh_r': ((0, 1, 0), 6), 'upperarm_l': ((0, 1, 0), -14), 'upperarm_r': ((0, 1, 0), 14)})
     stare(arm, up=22, tilt=0, hold=0.92)
-    return arm, king_sword(), 'down'
+    return arm, king_sword(), 'long'
 
 
 # ───────────── 균열의 군주 ─────────────
@@ -885,7 +934,7 @@ BOSSES = {
     'swampQueen': dict(make=swamp_queen, frame=(260, 260, 44, 112), anims=[('idle', 'Idle_Loop', 0.0), ('cast', 'Spell_Simple_Shoot', 0.35)]),
     'tombLord': dict(make=tomb_lord, frame=(260, 260, 44, 104), anims=[('idle', 'Idle_Loop', 0.0), ('smash', 'Sword_Regular_C', 0.25)]),
     'frostQueen': dict(make=frost_queen, frame=(260, 260, 44, 98), anims=[('idle', 'Idle_Loop', 0.0), ('cast', 'Spell_Simple_Shoot', 0.35)]),
-    'fallenKing': dict(make=fallen_king, frame=(300, 300, 60, 92), anims=[('idle', 'Sword_Idle', 0.0), ('smash', 'Sword_Regular_C', 0.25)]),
+    'fallenKing': dict(make=fallen_king, frame=(400, 400, 90, 100), anims=[('idle', 'Sword_Idle', 0.0), ('smash', 'Sword_Regular_C', 0.25)]),
     'riftLord': dict(make=rift_lord, frame=(260, 260, 44, 98), anims=[('idle', 'Idle_Loop', 0.0), ('claw', 'Zombie_Scratch', 0.4)]),
 }
 
