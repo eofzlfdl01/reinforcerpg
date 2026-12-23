@@ -3,7 +3,7 @@ import { createCharacter } from '../src/core/character';
 import { decideSync, type CloudLink } from '../src/core/cloudSync';
 import { generateItem } from '../src/core/items';
 import { mathRng } from '../src/core/rng';
-import { SAVE_VERSION, createEmptySave, exportSave, importSave, normalizeSave, type SaveData } from '../src/core/save';
+import { SAVE_VERSION, createEmptySave, normalizeSave, type SaveData } from '../src/core/save';
 import { sealSave } from '../src/core/saveSeal';
 import { CloudSync } from '../src/save/cloud';
 import { CloudConflict, firestoreApi, pack, unpack, type CloudApi, type CloudDoc } from '../src/save/cloudApi';
@@ -215,23 +215,15 @@ describe('서버 저장: 어느 쪽을 쓸지', () => {
 });
 
 describe('서버 저장: 되돌리기 막기 · 아껴 쓰기', () => {
-  it('파일로 불러온 옛 저장은 서버 저장을 덮지 못한다', async () => {
-    const sv = new FakeServer();
-    const p = new Phone(sv);
+  it('로그아웃하면 이 기기는 비고, 다시 로그인하면 돌아온다', async () => {
+    const p = new Phone(new FakeServer());
     p.play(5);
-    const file = exportSave(p.save);
     await p.cloud.login();
     p.play(6);
     expect(await p.cloud.logout()).toBe(true);
-    expect([p.level, p.cloud.link]).toEqual([0, null]);
-    const r = importSave(file);
-    if (!r.ok) throw new Error(r.reason);
-    p.save = r.data;
-    p.boot(); // 껐다 켜도 표시가 남음
-    expect(await p.cloud.login()).toBe('ask');
-    expect(p.cloud.canKeepLocal).toBe(false);
-    expect(await p.cloud.resolve('local')).toBe(false);
-    expect(await p.cloud.resolve('server')).toBe(true);
+    expect([p.level, p.cloud.link, p.cloud.state]).toEqual([0, null, 'guest']);
+    p.boot();
+    expect(await p.cloud.login()).toBe('download');
     expect(p.level).toBe(6);
   });
 

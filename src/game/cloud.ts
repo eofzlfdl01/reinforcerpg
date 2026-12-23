@@ -48,7 +48,7 @@ export const CAN_LOGIN = !(window as unknown as { Capacitor?: { isNativePlatform
 export function cloudStatus(): string {
   switch (Cloud.state) {
     case 'guest':
-      return '이 기기에만 저장돼요';
+      return '게스트로 하는 중 (이 기기에만 저장돼요)';
     case 'offline':
       return '인터넷이 안 돼서 이 기기에만 저장 중이에요';
     case 'expired':

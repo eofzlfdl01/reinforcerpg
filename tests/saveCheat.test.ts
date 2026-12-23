@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createCharacter, levelUp } from '../src/core/character';
 import { generateItem, type Item } from '../src/core/items';
-import { SAVE_VERSION, createEmptySave, exportSave, importSave, normalizeSave, type SaveData } from '../src/core/save';
+import { SAVE_VERSION, createEmptySave, normalizeSave, type SaveData } from '../src/core/save';
 import { fixItem } from '../src/core/saveCheck';
 import { sealSave } from '../src/core/saveSeal';
 import { LocalSaveStore, type Kv } from '../src/save/localStore';
@@ -36,18 +36,9 @@ describe('저장 도장', () => {
     expect(normalizeSave(cut).edited).toBe(true);
   });
 
-  it('도장이 생기기 전 저장과 파일은 그대로 받는다', () => {
+  it('도장이 생기기 전 저장은 그대로 받는다', () => {
     const old = { ...copy(mine()), version: 5 };
     expect(normalizeSave(copy(old)).edited).toBeUndefined();
-    const r = importSave(JSON.stringify({ tag: 'darkreinforce-save', save: old }));
-    expect(r.ok && r.data.edited).toBeUndefined();
-    expect(r.ok).toBe(true);
-  });
-
-  it('고친 파일은 불러오지 않는다', () => {
-    const t = exportSave(mine());
-    expect(importSave(t).ok).toBe(true);
-    expect(importSave(t.replace('"gold":5000', '"gold":5000000')).ok).toBe(false);
   });
 
   it('기기 저장도 도장이 찍히고, 고치면 표시된다', async () => {

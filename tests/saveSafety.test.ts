@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createCharacter } from '../src/core/character';
-import { SAVE_VERSION, createEmptySave, exportSave, importSave } from '../src/core/save';
+import { SAVE_VERSION, createEmptySave } from '../src/core/save';
 import { LocalSaveStore, SaveLoadError, type Kv } from '../src/save/localStore';
 
 class FakeKv implements Kv {
@@ -70,19 +70,5 @@ describe('저장 안전장치', () => {
     expect(Game.loadFailed).toBe(true);
     await Game.persist();
     expect((kv.data.get('main') as { stashGold: number }).stashGold).toBe(777);
-  });
-});
-
-describe('저장 파일', () => {
-  it('내보낸 파일을 불러오면 똑같다', () => {
-    const mine = mySave();
-    const r = importSave(exportSave(mine));
-    expect(r.ok && r.data).toEqual({ ...JSON.parse(JSON.stringify(mine)), imported: true });
-  });
-
-  it('다른 파일·망가진 파일·더 새로운 파일·빈 파일은 받지 않는다', () => {
-    const newer = JSON.parse(exportSave(mySave()));
-    newer.save.version = SAVE_VERSION + 1;
-    for (const t of ['', '안녕', '{}', 'null', exportSave(mySave()).slice(0, 200), JSON.stringify(newer), exportSave(createEmptySave())]) expect(importSave(t).ok).toBe(false);
   });
 });

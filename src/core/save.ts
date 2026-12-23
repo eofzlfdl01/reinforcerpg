@@ -10,7 +10,7 @@ import { SKILLS, isToggleSkill } from '../data/skills';
 import { createCharacter, respecSkills, type Character } from './character';
 import type { Item } from './items';
 import { fixCharacter, fixItem, within } from './saveCheck';
-import { checkSeal, sealSave } from './saveSeal';
+import { checkSeal } from './saveSeal';
 import { SAVE_CHECK } from '../data/saveCheck';
 import { ARMOR_BASE_MUL, CLASS_GEAR, ITEM_BASES, LEGACY_TO, MACE_DAMAGE_MUL, UNIQUE_QUALITY, baseKind } from '../data/items';
 
@@ -28,8 +28,6 @@ export interface SaveData {
   lastSlot: number;
   /** 밖에서 고친 적이 있는 저장. 게임은 그대로 되지만 [ONLINE] 순위에는 못 올림 */
   edited?: boolean;
-  /** 파일로 불러온 뒤 아직 서버에 안 올린 저장. 서버에 저장이 있으면 그걸 덮지 못함 (강화 되돌리기 막기) */
-  imported?: boolean;
 }
 
 export interface SaveStore {
@@ -57,7 +55,6 @@ export function normalizeSave(raw: unknown): SaveData {
   // 도장이 안 맞음 = 게임 밖에서 고침 (아래에서 옛 저장을 고치기 전에 확인). 도장은 버전 6부터 언제나 있음
   const seal = checkSeal(r);
   if (r.edited || seal === 'bad' || (seal === 'none' && (r.version ?? 1) >= 6)) base.edited = true;
-  if (r.imported) base.imported = true;
   if ((r.version ?? 1) < 2) boostOldMaces(r);
   if ((r.version ?? 1) < 3) raiseOldUniques(r);
   if ((r.version ?? 1) < 4) {
@@ -83,36 +80,6 @@ export function normalizeSave(raw: unknown): SaveData {
   base.stashGold = Math.floor(within(r.stashGold, 0, SAVE_CHECK.maxGold));
   base.lastSlot = typeof r.lastSlot === 'number' ? r.lastSlot : 0;
   return base;
-}
-
-const BACKUP_TAG = 'darkreinforce-save';
-
-/** 저장 → 파일에 담을 글자 */
-export function exportSave(data: SaveData): string {
-  return JSON.stringify({ tag: BACKUP_TAG, save: sealSave(data) });
-}
-
-/** 파일 글자 → 저장. 우리 게임 파일이 아니거나 망가졌으면 이유 */
-export function importSave(text: string): { ok: true; data: SaveData } | { ok: false; reason: string } {
-  let raw: { tag?: string; save?: Partial<SaveData> } | null = null;
-  try {
-    raw = JSON.parse(text.replace(/^\uFEFF/, ''));
-  } catch {
-    /* 아래에서 처리 */
-  }
-  if (raw?.tag !== BACKUP_TAG || !raw.save || !Array.isArray(raw.save.characters)) return { ok: false, reason: '이 게임의 저장 파일이 아니에요' };
-  if ((raw.save.version ?? 1) > SAVE_VERSION) return { ok: false, reason: '더 새로운 게임에서 만든 파일이에요. 게임을 껐다 켜서 새로 받은 뒤 다시 해 주세요' };
-  // 버전 5까지는 도장이 없었음 → 그대로 받음
-  const seal = checkSeal(raw.save);
-  if (seal === 'bad' || (seal === 'none' && (raw.save.version ?? 1) >= 6)) return { ok: false, reason: '내용이 바뀐 파일이에요. 게임에서 내보낸 파일 그대로여야 해요' };
-  try {
-    const data = normalizeSave(raw.save);
-    if (!data.characters.some(Boolean) && !data.stash.some(Boolean)) return { ok: false, reason: '파일이 비어 있어요' };
-    data.imported = true;
-    return { ok: true, data };
-  } catch {
-    return { ok: false, reason: '파일이 망가졌어요' };
-  }
 }
 
 /** 저장 안의 모든 아이템 (창고 + 캐릭터마다 가방·장비 + 하던 균열 바닥) */

@@ -168,16 +168,10 @@ export class CloudSync {
     this.syncedAt = this.now();
   }
 
-  /** 이 기기 저장으로 서버 것을 덮어도 되는지: 파일로 불러온 저장은 안 됨 (강화 되돌리기 막기) */
-  get canKeepLocal(): boolean {
-    return !(this.ask?.server && this.host.get().imported);
-  }
-
   /** 둘 중 하나를 고름. 서버 것을 고르면 게임을 다시 불러와야 함 */
   async resolve(pick: 'server' | 'local'): Promise<boolean> {
     const a = this.ask;
     if (!a || !this.user) return false;
-    if (pick === 'local' && !this.canKeepLocal) return false;
     this.ask = null;
     this.state = 'ok';
     if (pick === 'server') {
@@ -219,7 +213,6 @@ export class CloudSync {
     const mark = this.edits;
     this.host.before();
     const save = this.host.get();
-    delete save.imported;
     const sealed = sealSave(save);
     if (sealed.seal === l.seal && l.rev) {
       this.setLink({ ...l, dirty: this.edits !== mark });
