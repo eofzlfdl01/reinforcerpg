@@ -832,7 +832,8 @@ def sheet(key, d, frames):
     print('ANIMS', [(an['name'], an['n']) for an in d['anims']] + ([('spin', d['spin']['n'])] if d.get('spin') else []))
 
 
-d, frames = render_class(CLS)
-if not PEEK:
-    sheet(CLS, d, frames)
-print('DONE')
+if __name__ == '__main__':  # boss_real.py 가 도구만 가져다 쓸 때는 찍지 않음
+    d, frames = render_class(CLS)
+    if not PEEK:
+        sheet(CLS, d, frames)
+    print('DONE')
