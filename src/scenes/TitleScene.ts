@@ -77,12 +77,10 @@ export class TitleScene extends Phaser.Scene {
   private pickCls: ClassId = 'berserker';
   private creating = -1;
   private confirmDelete = -1;
-  /** 로그인·저장 관리 창 (msg = 방금 한 일의 결과) */
+  /** 알림 창 (로그인 결과) */
   private backup: { msg: string } | null = null;
   /** 로그인·서버에 보내는 중 (단추 막음) */
   private wait = '';
-  /** 로그아웃 확인 */
-  private confirmLogout = false;
   private sel = 0;
   private figs: Figure[] = [];
   private glow: Phaser.GameObjects.Image | null = null;
@@ -276,7 +274,6 @@ export class TitleScene extends Phaser.Scene {
     if (this.wait || Cloud.ask) return true;
     if (this.creating < 0 && !this.backup && this.confirmDelete < 0) return false;
     this.creating = -1;
-    this.confirmLogout = false;
     this.backup = null;
     this.confirmDelete = -1;
     this.render();
@@ -381,7 +378,7 @@ export class TitleScene extends Phaser.Scene {
           </div>`
         : `<div class="pick"><button class="main start" data-a="create" data-v="${i}">새 캐릭터</button></div>`;
       // 지우기 확인 중에는 안내 글을 빼서 경고와 겹치지 않게
-      if (!del) body += `<div class="dim small hint2">${CAN_LOGIN && Cloud.state !== 'ok' ? cloudStatus() : ''} ${!CAN_LOGIN ? '' : Cloud.user ? '<button class="mini" data-a="backup">저장 관리</button>' : '<button class="mini main" data-a="login">구글로 로그인</button>'}</div>`;
+      if (!del) body += `<div class="dim small hint2">${cloudStatus()} ${CAN_LOGIN && !Cloud.user ? '<button class="mini main" data-a="login">구글로 로그인</button>' : ''}</div>`;
     }
     this.root.innerHTML = `<div class="logo">어둠의 강화</div><div class="sub">— 다크 판타지 핵앤슬래시 —</div><div class="grow"></div>${body}`;
     if (this.creating >= 0) (this.root.querySelector('#charname') as HTMLInputElement)?.focus();
@@ -442,21 +439,10 @@ export class TitleScene extends Phaser.Scene {
     });
   }
 
-  /** 로그인·저장 관리 창 */
+  /** 알림 창: 한 일의 결과 (로그인이 안 됐으면 다시 누를 수 있게) */
   private renderBackup(b: { msg: string }): string {
-    if (this.confirmLogout) {
-      return `<div class="h">로그아웃할까요?</div>
-        <div class="dim">다시 로그인하면 캐릭터가 돌아와요.</div>
-        <div class="btns"><button class="main" data-a="logoutDo">로그아웃</button><button data-a="cancel">취소</button></div>`;
-    }
-    const close = '<button data-a="cancel">닫기</button>';
-    const cloud = Cloud.user
-      ? `<div>${esc(Cloud.user.label)} · ${cloudStatus()}</div>
-        <div class="btns"><button class="main" data-a="cloudSave">지금 서버에 저장</button><button data-a="logout">로그아웃</button>${close}</div>`
-      : `<div class="btns"><button class="main" data-a="login">구글로 로그인</button>${close}</div>`;
-    return `<div class="h">저장 관리</div>
-      ${b.msg ? `<div>${b.msg}</div>` : ''}
-      ${cloud}`;
+    return `<div class="h">${b.msg}</div>
+      <div class="btns">${CAN_LOGIN && !Cloud.user ? '<button class="main" data-a="login">구글로 로그인</button>' : ''}<button data-a="cancel">닫기</button></div>`;
   }
 
   /** 고르기 창을 고른 캐릭터 이름표 바로 아래에 (화면 밖으로 안 나가게) */
@@ -491,19 +477,6 @@ export class TitleScene extends Phaser.Scene {
       case 'login':
         this.login();
         return;
-      case 'cloudSave':
-        void this.busyDo('서버에 저장하는 중…', async () => ((await Cloud.push(true)) ? '서버에 저장했어요.' : `저장하지 못했어요. ${cloudStatus()}.`));
-        return;
-      case 'logout':
-        this.confirmLogout = true;
-        break;
-      case 'logoutDo':
-        this.confirmLogout = false;
-        void this.busyDo('서버에 저장하고 로그아웃하는 중…', async () => {
-          if (!(await Cloud.logout())) return `서버에 저장하지 못해서 로그아웃하지 않았어요. ${cloudStatus()}.`;
-          location.reload();
-        });
-        return;
       case 'pickServer':
         void this.busyDo('불러오는 중…', async () => {
           await Cloud.resolve('server');
@@ -511,7 +484,7 @@ export class TitleScene extends Phaser.Scene {
         });
         return;
       case 'pickLocal':
-        void this.busyDo('서버에 저장하는 중…', async () => ((await Cloud.resolve('local')) ? '서버에 저장했어요.' : `저장하지 못했어요. ${cloudStatus()}.`));
+        void this.busyDo('서버에 저장하는 중…', async () => ((await Cloud.resolve('local')) ? '' : `저장하지 못했어요. ${cloudStatus()}.`));
         return;
       case 'askCancel':
         void this.busyDo('잠시만요…', () => Cloud.cancelLogin());
@@ -523,15 +496,10 @@ export class TitleScene extends Phaser.Scene {
       case 'cancel':
         this.creating = -1;
         this.backup = null;
-        this.confirmLogout = false;
         break;
       case 'reload':
         location.reload();
         return;
-      case 'backup':
-        this.backup = { msg: '' };
-        this.confirmDelete = -1;
-        break;
       case 'pickCls': {
         // 이름 입력값을 지키면서 직업만 바꾼다
         const nm = (this.root.querySelector('#charname') as HTMLInputElement | null)?.value ?? '';

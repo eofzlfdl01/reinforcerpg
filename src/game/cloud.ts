@@ -44,10 +44,11 @@ Game.onPersist = () => Cloud.onPersist();
 /** 폰 앱에서는 아직 로그인을 못 함 (구글이 앱 속 로그인 창을 막음). 출시 준비 때 앱 전용 로그인을 붙이고 이 줄을 없앤다 */
 export const CAN_LOGIN = !(window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.();
 
-/** 지금 서버 저장이 어떤지 한 줄로 */
+/** 서버 저장에 문제가 있으면 한 줄로 (잘 되면 빈 글자) */
 export function cloudStatus(): string {
   switch (Cloud.state) {
     case 'guest':
+    case 'ok':
       return '';
     case 'offline':
       return '서버에 연결되지 않았어요';
@@ -57,9 +58,5 @@ export function cloudStatus(): string {
       return '다른 기기에서도 진행했어요. 껐다 켜 주세요';
     case 'newer':
       return '새 버전이 나왔어요. 껐다 켜 주세요';
-    case 'ok': {
-      const m = Math.floor((Date.now() - Cloud.syncedAt) / 60000);
-      return `서버 저장: ${m < 1 ? '방금' : m < 60 ? `${m}분 전` : `${Math.floor(m / 60)}시간 전`}`;
-    }
   }
 }

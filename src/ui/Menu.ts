@@ -136,6 +136,8 @@ export class Menu {
   private sel: Selection = null;
   private bulk = newBulkState();
   private loOpen = false;
+  /** 로그아웃 확인 */
+  private outAsk = false;
   /** 설정 맨 아래 접힌 칸 중 펼친 것 */
   private setMore: 'help' | 'test' | null = null;
   private skillSel: LearnableSkillId | null = null;
@@ -492,7 +494,7 @@ export class Menu {
           ${row('화면 속도', pick('fpsCap', Settings.fpsCap, FPS_CAPS.map((f) => [f, f === 0 ? '최대' : String(f)] as [number, string])), '60·30은 마을과 창에서 30으로 쉬어요')}
           ${row('화면 흔들림', sw('shake'))}
           ${row('fps 표시', sw('showFps'))}
-          ${Cloud.link ? row('서버 저장', '<button class="mini" data-a="cloudSave">지금 저장</button>', cloudStatus().replace('서버 저장: ', '')) : ''}
+          ${Cloud.user ? row('구글 로그인', `<button class="mini${this.outAsk ? ' bad' : ''}" data-a="logout">${this.outAsk ? '정말?' : '로그아웃'}</button>`, cloudStatus() || esc(Cloud.user.label)) : ''}
           <div class="btns setfoot"><button class="mini" data-a="toTitle">캐릭터 선택으로</button>${more('help', '도움말')}${TEST_TOOLS ? more('test', '테스트 도구') : ''}</div>
           ${this.setMore === 'help' ? `<div class="btns"><button class="mini" data-a="tutorial">처음 안내 다시 보기</button></div>
           <div class="dim small">PC: WASD 이동 · J/스페이스 공격 · K L U I 스킬 1~4번 · M 메뉴 · 1 2 물약 · 3 귀환 주문서</div>` : ''}
@@ -522,6 +524,7 @@ export class Menu {
     const w = this.w;
     if (a !== 'noop') sfx.click();
     if (a !== 'bulkDo' && a !== 'noop') this.bulk.confirm = false;
+    if (a !== 'logout') this.outAsk = false;
     if (a.startsWith('dbg') && !TEST_TOOLS) return;
     switch (a) {
       case 'dbgErrors':
@@ -670,14 +673,30 @@ export class Menu {
         Settings.quality = v as 'high' | 'low';
         saveSettings();
         break;
-      case 'cloudSave':
+      case 'logout': {
+        if (!this.outAsk) {
+          this.outAsk = true;
+          break;
+        }
+        this.outAsk = false;
+        // 서버에 올리고 이 기기를 비우는 동안 게임을 멈춤 (비운 뒤 하던 캐릭터를 찾다가 오류가 나지 않게)
+        const loop = w.game.loop;
+        loop.sleep();
         void Game.persist()
-          .then(() => Cloud.push(true))
+          .then(() => Cloud.logout())
+          .catch(() => false)
           .then((ok) => {
-            w.toast(ok ? '서버에 저장했어요' : cloudStatus(), ok ? '#ffd890' : '#ffb060');
-            if (this.isOpen) this.render();
+            if (ok) {
+              Game.beforeSave = null;
+              location.reload();
+              return;
+            }
+            loop.wake();
+            w.toast(cloudStatus() || '서버에 연결되지 않았어요', '#ffb060');
+            this.render();
           });
         return;
+      }
       case 'toTitle':
         this.close();
         void Game.persist().then(() => location.reload());
