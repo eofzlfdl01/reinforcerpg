@@ -13,7 +13,7 @@ export const GUIDE_STEPS: { id: GuideId; text: string; reward: { gold?: number; 
   // 유저: 웨이포인트와 포탈의 차이(맵이 그대로냐 새로냐)를 한 번 알려주기
   { id: 'portal', text: '필드에서 마을 귀환 주문서(포탈)를 써 보세요 (벨트 칸). 포탈로 다시 나가면 떠날 때 그대로(몬스터·맵 그대로), 웨이포인트·출구로 가면 맵이 새로 만들어져요', reward: { gold: 500 } },
   { id: 'boss', text: '1장 보스를 쓰러뜨려 보세요 (필드 끝 제단)', reward: { stones: 3, gold: 2000 } },
-  { id: 'rift', text: '5장 마을 균열 제단에서 균열 열쇠 조건을 확인해 보세요', reward: { stones: 2, gold: 1500 } },
+  { id: 'rift', text: '5장 마을 균열 문에서 균열 열쇠 조건을 확인해 보세요', reward: { stones: 2, gold: 1500 } },
 ];
 
 /** 안내를 확인하는 간격 (초) */

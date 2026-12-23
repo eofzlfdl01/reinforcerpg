@@ -7,7 +7,8 @@ import { isoX, isoY } from './iso';
 import { LAYER } from './layers';
 import { TEX } from './textures';
 import { THEMES, type ThemeId } from '../data/themes';
-import { ART_SHEETS, THEME_ART } from '../data/art';
+import { ART_SHEETS, BLENDER_PREFIX, THEME_ART } from '../data/art';
+import { TOWN_ART } from '../data/townArt';
 
 interface Placed {
   key: string;
@@ -22,6 +23,8 @@ interface Placed {
   tint?: number;
   flipX: boolean;
   alpha: number;
+  /** 캐릭터를 가리는 폭의 절반 (화면 픽셀) */
+  half?: number;
 }
 
 const BUCKET = 256; // 화면 픽셀 단위 격자 크기
@@ -54,6 +57,13 @@ export class PropRenderer {
       return true;
     };
     for (const p of props) {
+      const own = p.art ? TOWN_ART[p.art] : undefined;
+      if (own && scene.textures.exists(BLENDER_PREFIX + p.art)) {
+        const sy = isoY(p.x, p.y);
+        this.add({ key: BLENDER_PREFIX + p.art, sx: isoX(p.x, p.y), sy, scale: 0.5, originY: own.originY, depth: own.flat ? LAYER.decor : sy, flipX: false, alpha: 1, half: own.half });
+        continue;
+      }
+      if (p.kind === 'build') continue;
       if (art?.deadTree && p.kind === 'deadTree' && useArt(art.deadTree, p)) continue;
       if (art?.tree && p.kind === 'tree' && useArt(art.tree, p)) continue;
       if (art?.scatter && (p.kind === 'rock' || p.kind === 'stump') && hash(p.x, p.y, 4) < art.scatter.chance && useArt(art.scatter.sheets, p)) continue;
@@ -141,7 +151,7 @@ export class PropRenderer {
       const p = this.items[i];
       if (p.depth < 0) continue; // 바닥 장식
       const occludes =
-        p.depth > py && Math.abs(p.sx - px) < 45 * p.scale && py > p.sy - img.displayHeight * p.originY;
+        p.depth > py && Math.abs(p.sx - px) < (p.half ?? 45 * p.scale) && py > p.sy - img.displayHeight * p.originY;
       const target = occludes ? 0.35 : p.alpha;
       if (img.alpha !== target) img.setAlpha(Phaser.Math.Linear(img.alpha, target, 0.25));
     }

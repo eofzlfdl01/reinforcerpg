@@ -53,7 +53,7 @@ const game = new Phaser.Game({
 function applyFpsLimit(): void {
   const l = game.loop as Phaser.Core.TimeStep & { _limitRate: number };
   const w = game.scene.getScene('World') as WorldScene | null;
-  const calm = !!w?.scene.isActive() && (w.paused || w.isTown);
+  const calm = !!w && !!game.scene.isActive('World') && (w.paused || w.isTown);
   const lim = Settings.fpsCap && calm ? Math.min(Settings.fpsCap, FPS_IDLE) : Settings.fpsCap;
   if (l.fpsLimit === lim) return;
   const was = l.fpsLimit;

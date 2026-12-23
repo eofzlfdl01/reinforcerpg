@@ -828,7 +828,7 @@ JOBS['torch'] = (torch, 20, 70, 0.95)
 JOBS['altar'] = (altar, 130, 100, 0.8)
 JOBS['waypoint'] = (waypoint, 110, 60, 0.5)
 
-for key, (build, w, h, origin_y) in JOBS.items():
+for key, (build, w, h, origin_y) in (JOBS.items() if __name__ == '__main__' else ()):  # 다른 스크립트가 도우미만 빌려 쓸 때는 찍지 않음
     if ONLY and key not in ONLY:
         continue
     style.reset()
@@ -838,4 +838,5 @@ for key, (build, w, h, origin_y) in JOBS.items():
     build()
     style.add_camera(w, h, h * (1 - origin_y))
     style.render_to(os.path.join(OUT, f'{key}.png'), final_scale=0.5)
-print('DONE', len(JOBS))
+if __name__ == '__main__':
+    print('DONE', len(JOBS))

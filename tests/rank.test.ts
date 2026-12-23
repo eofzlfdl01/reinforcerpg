@@ -1,17 +1,20 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createCharacter } from '../src/core/character';
 import { generateItem, makeBaseItem } from '../src/core/items';
 import { SeededRng } from '../src/core/rng';
-import { packGear, rankEntry, rankName, readGear, readRow, usedTest, type RankEntry } from '../src/core/rank';
+import { packGear, podiumLine, rankEntry, rankName, readGear, readRow, usedTest, type RankEntry } from '../src/core/rank';
 import { riftWeek } from '../src/core/riftWeek';
 import { createEmptySave, normalizeSave, type SaveData } from '../src/core/save';
 import { isWalkable } from '../src/core/collision';
 import { generateTownMap } from '../src/core/mapgen';
-import { AREAS, type TownAreaData } from '../src/data/areas';
+import { AREAS, PODIUM, type TownAreaData } from '../src/data/areas';
+import { townArtOf, townBlocks } from '../src/core/town';
+import { TOWN_ART } from '../src/data/townArt';
+import { EQUIP_SLOT_KEYS, ITEM_BASES } from '../src/data/items';
 import { CLASSES } from '../src/data/classes';
 import { PROGRESSION } from '../src/data/player';
-import { RANK, STATUES } from '../src/data/rank';
+import { PODIUM_LINES, RANK } from '../src/data/rank';
 import { RankBoard } from '../src/save/rank';
 import { RankDenied, type RankApi, type RawRow } from '../src/save/rankApi';
 
@@ -73,8 +76,35 @@ describe('받은 기록 다듬기', () => {
     c.equipment.armor = makeBaseItem('armor1', new SeededRng(1));
     c.equipment.weapon!.enhance = 9;
     const g = readGear(packGear(c.equipment));
-    expect(g).toMatchObject({ weapon: c.equipment.weapon!.baseId, armor: 'armor1', enhance: 9 });
-    expect(readGear('weapon=armor1+3,helm=<img>+1,armor=nope+2,weapon=x+999')).toEqual({ enhance: 0 });
+    expect(g).toMatchObject({ weapon: { baseId: c.equipment.weapon!.baseId, enhance: 9 }, armor: { baseId: 'armor1' } });
+    expect(readGear('weapon=armor1+3,helm=<img>+1,armor=nope+2,weapon=x+999,toString=armor1+1,ring=ring1+0')).toEqual({});
+    expect(readGear('armor=armor1+99u77').armor).toMatchObject({ enhance: 10, grade: 'unique' });
+  });
+  it('장비 글자: 등급·유니크 이름·세트까지 그대로, 다 껴도 서버가 받는 길이', () => {
+    const rng = new SeededRng(5);
+    for (const grade of ['rare', 'unique', 'set'] as const) {
+      const c = createCharacter('a', 'a', 'paladin');
+      for (const k of EQUIP_SLOT_KEYS) {
+        const slot = k.startsWith('ring') ? 'ring' : k;
+        c.equipment[k] = { ...generateItem(50, grade, rng, slot as 'ring'), enhance: 10 };
+      }
+      const text = packGear(c.equipment);
+      expect(text.length).toBeLessThanOrEqual(RANK.gearMax);
+      const g = readGear(text);
+      for (const k of EQUIP_SLOT_KEYS) {
+        const it = c.equipment[k]!;
+        expect(g[k], k).toMatchObject({ baseId: it.baseId, enhance: 10, grade: it.grade });
+        if (it.grade === 'unique' || it.grade === 'set') expect(g[k]!.name).toBe(it.name);
+      }
+    }
+    const longest = EQUIP_SLOT_KEYS.map((k) => `${k}=${ITEM_BASES.filter((b) => b.slot === (k.startsWith('ring') ? 'ring' : k)).sort((a, b) => b.id.length - a.id.length)[0].id}+10u3`).join(',');
+    expect(longest.length).toBeLessThanOrEqual(RANK.gearMax);
+  });
+  it('단상에서 하는 말', () => {
+    const row = readRow('u', { name: 'a', cls: 'mage', lv: 40, sec: 245.6, gear: '' })!;
+    expect(podiumLine(row, 0, { me: false, last: false }, 0)).toBe('4분 5초. 따라올 수 있겠나?');
+    expect(podiumLine(row, 0, { me: true, last: false }, 0.9)).toBe(PODIUM_LINES.me[0]);
+    for (const c of Object.keys(CLASSES)) for (let p = 0; p < 3; p++) for (const last of [true, false]) for (const x of [0, 0.5, 0.999]) expect(podiumLine({ ...row, cls: c as 'mage' }, p, { me: false, last }, x)).not.toMatch(/undefined|\{/);
   });
   it('이름: 나쁜 말·이상한 글자', () => {
     expect(rankName('철수')).toBe('철수');
@@ -161,7 +191,7 @@ describe('올리고 받기', () => {
     for (let i = 0; i < 6; i++) await b.board.submit();
     expect(b.api.writes).toBe(3);
   });
-  it('동상: 이번 주가 비면 지난주, 받은 건 잠시 다시 씀', async () => {
+  it('단상: 이번 주가 비면 지난주, 받은 건 잠시 다시 씀', async () => {
     const { api, board, clock } = setup(createEmptySave());
     api.data.set(`${WEEK - 1}/x`, other(200));
     expect(await board.statues()).toMatchObject({ last: true, rows: [{ uid: 'x' }] });
@@ -194,14 +224,20 @@ describe('서버 규칙과 숫자가 같은지', () => {
   });
 });
 
-describe('동상 자리', () => {
-  it('마을마다 동상 앞에 설 수 있고, 시작한 곳에서 모든 시설로 걸어갈 수 있음', () => {
+describe('명예의 단상과 마을 물건', () => {
+  it('쓰는 그림이 모두 있음', () => {
+    for (const a of Object.values(AREAS)) {
+      if (a.kind !== 'town') continue;
+      for (const k of townArtOf(a)) {
+        expect(TOWN_ART[k], k).toBeTruthy();
+        expect(existsSync(`public/art/town/${k}.png`), k).toBe(true);
+      }
+    }
+  });
+  it('마을마다 단상 앞에 설 수 있고, 시작한 곳에서 모든 시설로 걸어갈 수 있음', () => {
     for (let a = 1; a <= 5; a++) {
       const t = AREAS[`act${a}Town`] as TownAreaData;
-      const g = STATUES.gap;
-      const st = [t.statues, { x: t.statues.x - g, y: t.statues.y }, { x: t.statues.x + g, y: t.statues.y }];
-      const block = [...t.npcs.filter((n) => n.id !== 'gate' && n.id !== 'waypoint'), ...st];
-      const map = generateTownMap(t.width, t.height, t.spawn, block, t.decos, new SeededRng(a * 101));
+      const map = generateTownMap(t.width, t.height, t.spawn, townBlocks(t), t.decos, new SeededRng(a * 101), t);
       const o = map.landmarks.origin;
       const seen = new Set<string>();
       const q = [[Math.floor(map.playerStart.x), Math.floor(map.playerStart.y)]];
@@ -211,7 +247,8 @@ describe('동상 자리', () => {
         seen.add(`${x},${y}`);
         q.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
       }
-      for (const n of [...t.npcs, ...st]) {
+      for (const n of [...t.npcs, ...PODIUM]) {
+        // 서서 쓸 수 있는 거리 (TOWN.useRange 1.8)
         const near = [...seen].some((k) => {
           const [x, y] = k.split(',').map(Number);
           return Math.hypot(x + 0.5 - o.x - n.x, y + 0.5 - o.y - n.y) <= 1.6;

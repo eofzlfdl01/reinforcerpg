@@ -5,6 +5,7 @@ import { generateItem } from '../src/core/items';
 import { SeededRng } from '../src/core/rng';
 import { deriveStats } from '../src/core/stats';
 import { AREAS, type FieldAreaData } from '../src/data/areas';
+import { townBlocks } from '../src/core/town';
 import { MONSTERS } from '../src/data/monsters';
 import { SETS } from '../src/data/sets';
 
@@ -85,8 +86,7 @@ describe('마을 지도', () => {
   it('모닥불 위에 숲 가장자리 나무가 심어지지 않는다', () => {
     for (const a of Object.values(AREAS)) {
       if (a.kind !== 'town') continue;
-      const blocked = a.npcs.filter((n) => n.id !== 'gate' && n.id !== 'waypoint').map((n) => ({ x: n.x, y: n.y }));
-      const map = generateTownMap(a.width, a.height, a.spawn, blocked, a.decos, new SeededRng(a.act * 101));
+      const map = generateTownMap(a.width, a.height, a.spawn, townBlocks(a), a.decos, new SeededRng(a.act * 101), a);
       const fire = map.props.find((p) => p.kind === 'campfire')!;
       const near = map.props.filter((p) => (p.kind === 'tree' || p.kind === 'deadTree') && Math.hypot(p.x - fire.x, p.y - fire.y) < 1.5);
       expect(near, a.id).toEqual([]);

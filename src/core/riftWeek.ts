@@ -67,7 +67,7 @@ export interface RiftTime {
   /** 걸린 시간 (초, 창을 연 시간 제외) */
   sec: number;
   bosses: MonsterId[];
-  /** 깼을 때의 레벨·장비 (순위와 동상, core/rank.ts) */
+  /** 깼을 때의 레벨·장비 (순위와 단상, core/rank.ts) */
   lv?: number;
   gear?: string;
   /** 테스트 도구를 쓴 기록 (순위에 못 올림) */

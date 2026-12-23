@@ -48,6 +48,9 @@ export const TOWN = {
   useRange: 1.8,
 };
 
+/** 명예의 단상에 가까이 가면 화면을 올리는 양 (픽셀), 다 올리는 거리·올리기 시작하는 거리 (칸) */
+export const PODIUM_VIEW = { lift: 55, near: 5, far: 9 };
+
 export const FOG = {
   count: 14,
   alpha: 0.07,

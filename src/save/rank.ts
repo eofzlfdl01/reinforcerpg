@@ -69,7 +69,7 @@ export class RankBoard {
     return this.load('board', riftWeek(this.now()), RANK.top, RANK.boardCache);
   }
 
-  /** 동상: 이번 주 1·2·3등. 아직 아무도 없으면 지난주 */
+  /** 단상: 이번 주 1·2·3등. 아직 아무도 없으면 지난주 */
   async statues(): Promise<{ rows: RankRow[]; last: boolean }> {
     const week = riftWeek(this.now());
     const rows = await this.load('statue', week, STATUES.count, RANK.statueCache);

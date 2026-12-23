@@ -10,7 +10,7 @@ import type { Vec2 } from './vec';
 export const TILE_FOREST = 0; // 막힘
 export const TILE_GROUND = 1; // 걸을 수 있음
 
-export type PropKind = 'tree' | 'deadTree' | 'rock' | 'stump' | 'fence' | 'tent' | 'crate' | 'campfire' | 'torch';
+export type PropKind = 'tree' | 'deadTree' | 'rock' | 'stump' | 'fence' | 'tent' | 'crate' | 'campfire' | 'torch' | 'build';
 export type DecorKind = 'grass' | 'bones' | 'pebbles' | 'blood';
 
 export interface MapProp {
@@ -19,6 +19,8 @@ export interface MapProp {
   y: number;
   scale: number;
   variant: number;
+  /** 마을마다 다른 그림 (data/townArt.ts) */
+  art?: string;
 }
 
 export interface MapDecor {
@@ -284,8 +286,9 @@ export function generateTownMap(
   height: number,
   spawn: Vec2,
   blocked: Vec2[],
-  decos: { kind: PropKind; x: number; y: number; block?: boolean }[],
+  decos: { kind: PropKind; x: number; y: number; block?: boolean; art?: string }[],
   rng: Rng,
+  own: { hearth?: string; fence?: string } = {},
 ): FieldMap {
   const W = width + 8;
   const H = height + 8;
@@ -297,12 +300,12 @@ export function generateTownMap(
   const scattered = new Uint8Array(W * H);
   // 울타리
   for (let i = 0; i < width; i++) {
-    props.push({ kind: 'fence', x: ox + i + 0.5, y: oy - 0.3, scale: 1, variant: 0 });
-    props.push({ kind: 'fence', x: ox + i + 0.5, y: oy + height + 0.3, scale: 1, variant: 0 });
+    props.push({ kind: 'fence', x: ox + i + 0.5, y: oy - 0.3, scale: 1, variant: 0, art: own.fence && `${own.fence}_fence_0` });
+    props.push({ kind: 'fence', x: ox + i + 0.5, y: oy + height + 0.3, scale: 1, variant: 0, art: own.fence && `${own.fence}_fence_0` });
   }
   for (let i = 0; i < height; i++) {
-    props.push({ kind: 'fence', x: ox - 0.3, y: oy + i + 0.5, scale: 1, variant: 1 });
-    props.push({ kind: 'fence', x: ox + width + 0.3, y: oy + i + 0.5, scale: 1, variant: 1 });
+    props.push({ kind: 'fence', x: ox - 0.3, y: oy + i + 0.5, scale: 1, variant: 1, art: own.fence && `${own.fence}_fence_1` });
+    props.push({ kind: 'fence', x: ox + width + 0.3, y: oy + i + 0.5, scale: 1, variant: 1, art: own.fence && `${own.fence}_fence_1` });
   }
   // NPC·시설 자리는 막는다 (걸어서 통과 못하게)
   for (const b of blocked) {
@@ -312,12 +315,12 @@ export function generateTownMap(
     scattered[ty * W + tx] = 1;
   }
   // 장식: 천막, 상자, 횃불, 모닥불
-  props.push({ kind: 'campfire', x: ox + spawn.x, y: oy + spawn.y - 1.5, scale: 1, variant: 0 });
+  props.push({ kind: 'campfire', x: ox + spawn.x, y: oy + spawn.y - 1.5, scale: 1, variant: 0, art: own.hearth });
   tiles[Math.floor(oy + spawn.y - 1.5) * W + Math.floor(ox + spawn.x)] = TILE_FOREST;
   // 모닥불 칸은 숲이 아니다 (가장자리 나무가 모닥불 위에 심어지던 문제)
   scattered[Math.floor(oy + spawn.y - 1.5) * W + Math.floor(ox + spawn.x)] = 1;
   for (const d of decos) {
-    props.push({ kind: d.kind, x: ox + d.x, y: oy + d.y, scale: d.kind === 'tent' ? 1 : randRange(rng, 0.85, 1.1), variant: randInt(rng, 0, 1) });
+    props.push({ kind: d.kind, x: ox + d.x, y: oy + d.y, scale: d.kind === 'tent' || d.art ? 1 : randRange(rng, 0.85, 1.1), variant: randInt(rng, 0, 1), art: d.art });
     if (d.block) {
       tiles[Math.floor(oy + d.y) * W + Math.floor(ox + d.x)] = TILE_FOREST;
       scattered[Math.floor(oy + d.y) * W + Math.floor(ox + d.x)] = 1;

@@ -77,10 +77,13 @@ export interface NpcData {
 
 /** 마을 장식 (천막·무덤·바위 등). block = 지나갈 수 없음 */
 export interface TownDeco {
-  kind: 'tent' | 'crate' | 'campfire' | 'torch' | 'deadTree' | 'rock' | 'tree' | 'stump';
+  /** build = art 그림만 (천막 말고 집·수레 같은 것) */
+  kind: 'tent' | 'crate' | 'campfire' | 'torch' | 'deadTree' | 'rock' | 'tree' | 'stump' | 'build';
   x: number;
   y: number;
   block?: boolean;
+  /** 그 마을만의 그림. 막는 칸은 data/townArt.ts 에 */
+  art?: string;
 }
 
 export interface TownAreaData {
@@ -96,9 +99,19 @@ export interface TownAreaData {
   spawn: { x: number; y: number };
   npcs: NpcData[];
   decos: TownDeco[];
-  /** 균열 순위 동상 셋의 가운데 자리 (data/rank.ts STATUES) */
-  statues: { x: number; y: number };
+  /** 가운데 모닥불 그림 */
+  hearth: string;
+  /** 울타리 그림 (<이름>_fence_0·1). 없으면 기본 나무 울타리 */
+  fence?: string;
 }
+
+/** 명예의 단상 (균열 주간 순위): 마을 뒤쪽 가운데. 1·2·3등 자리, 모든 마을이 같음 */
+export const PODIUM = [{ x: 2.5, y: 2.5 }, { x: 1.5, y: 4.5 }, { x: 4.5, y: 1.5 }];
+const PODIUM_DECOS: TownDeco[] = [
+  { kind: 'build', art: 'plaza', x: 3, y: 3 },
+  { kind: 'build', art: 'banner', x: 0.5, y: 1.7 }, { kind: 'build', art: 'banner', x: 1.7, y: 0.5 },
+  { kind: 'torch', art: 'brazier', x: 1.5, y: 6.5 }, { kind: 'torch', art: 'brazier', x: 6.5, y: 1.5 },
+];
 
 // ───────── 필드 맵 틀 ─────────
 
@@ -211,94 +224,134 @@ const ACTS: ActDef[] = [
 ];
 
 /** 액트별 마을: NPC 이름·모습·위치, 장식이 모두 다르다. 출구(아래)와 웨이포인트(오른쪽 위)는 멀리 떨어뜨린다 */
-const TOWNS: Record<number, { npcs: NpcData[]; decos: TownDeco[]; statues: { x: number; y: number } }> = {
+const TOWNS: Record<number, { npcs: NpcData[]; decos: TownDeco[]; hearth: string; fence?: string }> = {
   1: {
-    statues: { x: 9, y: 1 },
     npcs: [
-      { id: 'stash', name: '창고', x: 4, y: 4 },
-      { id: 'general', name: '잡화상 오른', x: 9, y: 4.5, tint: 0x9aa0c0 },
-      { id: 'weapon', name: '무기상 브란', x: 3.5, y: 9.5, tint: 0xc09070 },
-      { id: 'armor', name: '방어구상 헤일', x: 6, y: 2.5, tint: 0x90a890 },
-      { id: 'smith', name: '대장장이 고르', x: 2.5, y: 6.5, tint: 0xc07050, scale: 1.15 },
-      { id: 'waypoint', name: '웨이포인트', x: 11.5, y: 2.5 },
-      { id: 'gate', name: '', x: 12.3, y: 12.3 },
+      { id: 'stash', name: '창고', x: 9, y: 9 },
+      { id: 'general', name: '잡화상 오른', x: 14, y: 9.5, tint: 0x9aa0c0 },
+      { id: 'weapon', name: '무기상 브란', x: 8.5, y: 14.5, tint: 0xc09070 },
+      { id: 'armor', name: '방어구상 헤일', x: 11, y: 7.5, tint: 0x90a890 },
+      { id: 'smith', name: '대장장이 고르', x: 7.5, y: 11.5, tint: 0xc07050, scale: 1.15 },
+      { id: 'waypoint', name: '웨이포인트', x: 16.5, y: 7.5 },
+      { id: 'gate', name: '', x: 17.3, y: 17.3 },
     ],
+    hearth: 'forest_cauldron',
     decos: [
-      { kind: 'tent', x: 1.5, y: 1.5, block: true }, { kind: 'tent', x: 8, y: 12.5, block: true }, { kind: 'tent', x: 1.5, y: 12, block: true },
-      { kind: 'torch', x: 0.6, y: 6 }, { kind: 'torch', x: 13.4, y: 6 }, { kind: 'torch', x: 6, y: 0.6 }, { kind: 'torch', x: 6, y: 13.4 },
-      { kind: 'crate', x: 10, y: 7 }, { kind: 'crate', x: 5, y: 11 }, { kind: 'stump', x: 12, y: 9 },
+      { kind: 'build', art: 'forest_hut', x: 12.7, y: 1.2 },
+      { kind: 'build', art: 'forest_tent', x: 1.5, y: 10.5 }, { kind: 'build', art: 'forest_tent', x: 1.5, y: 16.4 },
+      { kind: 'build', art: 'forest_wagon', x: 17.3, y: 11.5 }, { kind: 'build', art: 'forest_woodpile', x: 1.4, y: 13.4 },
+      { kind: 'build', art: 'supplies', x: 15.5, y: 8.5 }, { kind: 'build', art: 'supplies', x: 10.5, y: 17.5 },
+      { kind: 'torch', art: 'forest_lantern', x: 15.4, y: 2.8 }, { kind: 'torch', art: 'forest_lantern', x: 3.6, y: 13.4 },
+      { kind: 'torch', art: 'forest_lantern', x: 13, y: 17.6 }, { kind: 'torch', art: 'forest_lantern', x: 17.6, y: 14.6 },
+      { kind: 'stump', x: 17, y: 1.2 }, { kind: 'stump', x: 7.5, y: 17.6 },
     ],
   },
   2: {
-    statues: { x: 9.5, y: 1 },
     npcs: [
-      { id: 'stash', name: '창고', x: 10, y: 3 },
-      { id: 'general', name: '늪지기 메라', x: 3, y: 3.5, tint: 0x80a070 },
-      { id: 'weapon', name: '작살장이 투르', x: 9.5, y: 9.5, tint: 0x709070, scale: 1.1 },
-      { id: 'armor', name: '가죽장이 올가', x: 2.5, y: 8, tint: 0xa09060 },
-      { id: 'smith', name: '녹슨 망치 브롬', x: 6, y: 2, tint: 0x8a6a50, scale: 1.2 },
-      { id: 'waypoint', name: '웨이포인트', x: 12, y: 3.5 },
-      { id: 'gate', name: '', x: 12.3, y: 12.3 },
+      { id: 'stash', name: '창고', x: 15, y: 8 },
+      { id: 'general', name: '늪지기 메라', x: 8, y: 8.5, tint: 0x80a070 },
+      { id: 'weapon', name: '작살장이 투르', x: 14.5, y: 14.5, tint: 0x709070, scale: 1.1 },
+      { id: 'armor', name: '가죽장이 올가', x: 7.5, y: 13, tint: 0xa09060 },
+      { id: 'smith', name: '녹슨 망치 브롬', x: 11, y: 7, tint: 0x8a6a50, scale: 1.2 },
+      { id: 'waypoint', name: '웨이포인트', x: 17, y: 8.5 },
+      { id: 'gate', name: '', x: 17.3, y: 17.3 },
     ],
+    hearth: 'swamp_fire',
+    fence: 'swamp',
     decos: [
-      { kind: 'tent', x: 1.5, y: 12.5, block: true }, { kind: 'tent', x: 12.5, y: 7.5, block: true },
-      { kind: 'deadTree', x: 0.8, y: 0.8, block: true }, { kind: 'deadTree', x: 7, y: 12.8, block: true }, { kind: 'tree', x: 13, y: 0.8, block: true },
-      { kind: 'torch', x: 5, y: 6 }, { kind: 'torch', x: 9, y: 6 }, { kind: 'crate', x: 4, y: 11 }, { kind: 'stump', x: 11, y: 11 },
+      { kind: 'build', art: 'swamp_hut', x: 13, y: 1.4 },
+      { kind: 'build', art: 'swamp_dock', x: 2, y: 10 },
+      { kind: 'build', art: 'swamp_boat', x: 1.8, y: 12.8 }, { kind: 'build', art: 'swamp_nets', x: 9.6, y: 1.5 },
+      { kind: 'build', art: 'swamp_hut', x: 1.6, y: 16.3 },
+      { kind: 'build', art: 'swamp_stakes', x: 17.2, y: 1.4 }, { kind: 'build', art: 'swamp_stakes', x: 17.5, y: 12.6 },
+      { kind: 'build', art: 'supplies', x: 13, y: 8.6 }, { kind: 'build', art: 'supplies', x: 10.3, y: 17.5 },
+      { kind: 'torch', art: 'swamp_lantern', x: 15.4, y: 3.2 }, { kind: 'torch', art: 'swamp_lantern', x: 4, y: 14.4 },
+      { kind: 'torch', art: 'swamp_lantern', x: 13.4, y: 17.6 }, { kind: 'torch', art: 'swamp_lantern', x: 17.6, y: 14.6 },
+      { kind: 'deadTree', x: 0.8, y: 0.8, block: true }, { kind: 'deadTree', x: 7, y: 17.8, block: true },
     ],
   },
   3: {
-    statues: { x: 9, y: 1 },
     npcs: [
-      { id: 'stash', name: '창고', x: 7, y: 2.5 },
-      { id: 'general', name: '향신료 상인 아잠', x: 2.5, y: 5, tint: 0xd0a060 },
-      { id: 'weapon', name: '검무사 카림', x: 4, y: 10, tint: 0xc0c0d0 },
-      { id: 'armor', name: '직조공 레일라', x: 9.5, y: 5.5, tint: 0xd08080 },
-      { id: 'smith', name: '청동장이 하산', x: 2.5, y: 2.5, tint: 0xc08040, scale: 1.15 },
-      { id: 'waypoint', name: '웨이포인트', x: 12, y: 2.5 },
-      { id: 'gate', name: '', x: 12.3, y: 12.3 },
+      { id: 'stash', name: '창고', x: 12, y: 7.5 },
+      { id: 'general', name: '향신료 상인 아잠', x: 7.5, y: 10, tint: 0xd0a060 },
+      { id: 'weapon', name: '검무사 카림', x: 9, y: 15, tint: 0xc0c0d0 },
+      { id: 'armor', name: '직조공 레일라', x: 14.5, y: 10.5, tint: 0xd08080 },
+      { id: 'smith', name: '청동장이 하산', x: 6.5, y: 12.8, tint: 0xc08040, scale: 1.15 },
+      { id: 'waypoint', name: '웨이포인트', x: 17, y: 7.5 },
+      { id: 'gate', name: '', x: 17.3, y: 17.3 },
     ],
+    hearth: 'desert_fire',
+    fence: 'desert',
     decos: [
-      { kind: 'deadTree', x: 1, y: 8, block: true }, { kind: 'deadTree', x: 6, y: 12.6, block: true }, { kind: 'deadTree', x: 13, y: 8.5, block: true },
-      { kind: 'rock', x: 10, y: 10, block: true }, { kind: 'tree', x: 1, y: 13, block: true }, { kind: 'tent', x: 9.5, y: 12.5, block: true },
-      { kind: 'torch', x: 5, y: 7 }, { kind: 'torch', x: 9, y: 8 }, { kind: 'crate', x: 11, y: 5 },
+      { kind: 'build', art: 'desert_house', x: 12.8, y: 1.4 },
+      { kind: 'build', art: 'desert_stall', x: 2, y: 10 },
+      { kind: 'build', art: 'desert_ruin', x: 17, y: 1.6 }, { kind: 'build', art: 'desert_ruin', x: 1.6, y: 13.2 },
+      { kind: 'build', art: 'desert_house', x: 1.6, y: 16.5 },
+      { kind: 'build', art: 'desert_well', x: 16.5, y: 12.5 },
+      { kind: 'build', art: 'desert_jars', x: 9.5, y: 1.5 }, { kind: 'build', art: 'desert_jars', x: 10.4, y: 17.5 },
+      { kind: 'build', art: 'desert_rug', x: 8.8, y: 11 }, { kind: 'build', art: 'desert_rug', x: 16, y: 9.6 },
+      { kind: 'torch', art: 'desert_lamp', x: 15.2, y: 3.2 }, { kind: 'torch', art: 'desert_lamp', x: 4, y: 15 },
+      { kind: 'torch', art: 'desert_lamp', x: 13.2, y: 17.5 }, { kind: 'torch', art: 'desert_lamp', x: 17.6, y: 14.8 },
+      { kind: 'tree', x: 18.2, y: 4.5, block: true }, { kind: 'tree', x: 7, y: 17.8, block: true },
     ],
   },
   4: {
-    statues: { x: 9, y: 1 },
     npcs: [
-      { id: 'stash', name: '창고', x: 2.5, y: 10.5 },
-      { id: 'general', name: '약초꾼 잉가', x: 9.5, y: 6, tint: 0xa0c0b0 },
-      { id: 'weapon', name: '사냥꾼 비요른', x: 3, y: 3, tint: 0x9a8070, scale: 1.15 },
-      { id: 'armor', name: '모피장이 시그리드', x: 6.5, y: 2.5, tint: 0xe0e0e8 },
-      { id: 'smith', name: '서리 대장장이 울프', x: 2.5, y: 6.5, tint: 0x8090b0, scale: 1.2 },
-      { id: 'waypoint', name: '웨이포인트', x: 12, y: 2.5 },
-      { id: 'gate', name: '', x: 12.3, y: 12.3 },
+      { id: 'stash', name: '창고', x: 7.5, y: 15.5 },
+      { id: 'general', name: '약초꾼 잉가', x: 14.5, y: 11, tint: 0xa0c0b0 },
+      { id: 'weapon', name: '사냥꾼 비요른', x: 9.4, y: 8.4, tint: 0x9a8070, scale: 1.15 },
+      { id: 'armor', name: '모피장이 시그리드', x: 11.5, y: 7.5, tint: 0xe0e0e8 },
+      { id: 'smith', name: '서리 대장장이 울프', x: 7.5, y: 11.5, tint: 0x8090b0, scale: 1.2 },
+      { id: 'waypoint', name: '웨이포인트', x: 17, y: 7.5 },
+      { id: 'gate', name: '', x: 17.3, y: 17.3 },
     ],
+    hearth: 'snow_fire',
+    fence: 'snow',
     decos: [
-      { kind: 'tent', x: 1.2, y: 1.2, block: true }, { kind: 'tent', x: 7, y: 12.6, block: true }, { kind: 'tent', x: 12.6, y: 7.5, block: true },
-      { kind: 'tree', x: 0.8, y: 13, block: true }, { kind: 'tree', x: 13, y: 0.8, block: true },
-      { kind: 'torch', x: 5, y: 5 }, { kind: 'torch', x: 9, y: 9 }, { kind: 'crate', x: 5, y: 10 },
+      { kind: 'build', art: 'snow_cabin', x: 13, y: 1.4 },
+      { kind: 'build', art: 'snow_tent', x: 1.7, y: 10 }, { kind: 'build', art: 'snow_tent', x: 1.7, y: 16.6 },
+      { kind: 'build', art: 'snow_furs', x: 9.7, y: 1.6 }, { kind: 'build', art: 'snow_sled', x: 1.8, y: 13.2 },
+      { kind: 'build', art: 'snow_wall', x: 17, y: 1.5 },
+      { kind: 'build', art: 'forest_woodpile', x: 17.4, y: 11.6 }, { kind: 'build', art: 'supplies', x: 15.8, y: 10.2 }, { kind: 'build', art: 'supplies', x: 10.4, y: 17.5 },
+      { kind: 'torch', art: 'snow_torch', x: 15.4, y: 3.4 }, { kind: 'torch', art: 'snow_torch', x: 4, y: 14.6 },
+      { kind: 'torch', art: 'snow_torch', x: 13.2, y: 17.5 }, { kind: 'torch', art: 'snow_torch', x: 17.6, y: 14.4 },
+      { kind: 'tree', x: 18.2, y: 4, block: true }, { kind: 'tree', x: 7, y: 17.8, block: true },
     ],
   },
   5: {
-    statues: { x: 9, y: 1 },
     npcs: [
-      { id: 'stash', name: '창고', x: 6.5, y: 10.5 },
-      { id: 'general', name: '타락한 수녀 엘리스', x: 3, y: 3, tint: 0x6a6a7a },
-      { id: 'weapon', name: '기사단장 발레리우스', x: 9.5, y: 8.5, tint: 0xb0b0c0, scale: 1.2 },
-      { id: 'armor', name: '성갑 장인 오르만', x: 2.5, y: 8, tint: 0xc0a070 },
-      { id: 'smith', name: '지옥불 대장장이 가르', x: 6.5, y: 2.5, tint: 0xd05030, scale: 1.25 },
-      { id: 'waypoint', name: '웨이포인트', x: 12, y: 2.5 },
-      { id: 'riftAltar', name: '균열 제단', x: 10, y: 4.5 },
-      { id: 'gate', name: '', x: 12.3, y: 12.3 },
+      { id: 'stash', name: '창고', x: 11.5, y: 15.5 },
+      { id: 'general', name: '타락한 수녀 엘리스', x: 7.5, y: 10, tint: 0x6a6a7a },
+      { id: 'weapon', name: '기사단장 발레리우스', x: 14.5, y: 13.5, tint: 0xb0b0c0, scale: 1.2 },
+      { id: 'armor', name: '성갑 장인 오르만', x: 7.5, y: 13, tint: 0xc0a070 },
+      { id: 'smith', name: '지옥불 대장장이 가르', x: 11, y: 9.5, tint: 0xd05030, scale: 1.25 },
+      { id: 'waypoint', name: '웨이포인트', x: 17, y: 7.5 },
+      { id: 'riftAltar', name: '균열 문', x: 9.5, y: 2 },
+      { id: 'gate', name: '', x: 17.3, y: 17.3 },
     ],
+    hearth: 'hell_fire',
+    fence: 'hell',
     decos: [
-      { kind: 'deadTree', x: 1, y: 1, block: true }, { kind: 'deadTree', x: 1, y: 12.8, block: true }, { kind: 'deadTree', x: 12.8, y: 7, block: true },
-      { kind: 'rock', x: 4.5, y: 12.6, block: true }, { kind: 'rock', x: 1, y: 4.8, block: true },
-      { kind: 'torch', x: 5, y: 6 }, { kind: 'torch', x: 8, y: 6 }, { kind: 'torch', x: 0.6, y: 6 }, { kind: 'torch', x: 13.4, y: 10 },
+      { kind: 'build', art: 'hell_church', x: 14.6, y: 1.3 },
+      { kind: 'build', art: 'hell_tent', x: 1.7, y: 10 },
+      { kind: 'build', art: 'hell_cage', x: 1.5, y: 13.2 }, { kind: 'build', art: 'hell_cage', x: 17.8, y: 3.4 },
+      { kind: 'build', art: 'hell_chains', x: 1.4, y: 16.8 }, { kind: 'build', art: 'hell_chains', x: 17.5, y: 11.6 },
+      { kind: 'build', art: 'supplies', x: 9.2, y: 17.4 },
+      { kind: 'build', art: 'hell_crack', x: 13, y: 6 }, { kind: 'build', art: 'hell_crack', x: 5, y: 15.6 }, { kind: 'build', art: 'hell_crack', x: 15.4, y: 15.8 },
+      { kind: 'torch', art: 'hell_brazier', x: 12.5, y: 3.5 }, { kind: 'torch', art: 'hell_brazier', x: 16.5, y: 3.5 },
+      { kind: 'torch', art: 'hell_brazier', x: 3.6, y: 12.5 }, { kind: 'torch', art: 'hell_brazier', x: 13.4, y: 17.5 }, { kind: 'torch', art: 'hell_brazier', x: 17.5, y: 14.5 },
     ],
   },
 };
+
+/** 상인 옆 일하는 도구: 화덕·무기 걸이·갑옷 걸이 */
+const tools = (npcs: NpcData[]): TownDeco[] =>
+  npcs.flatMap((n): TownDeco[] =>
+    n.id === 'smith' ? [{ kind: 'build', art: 'forge', x: n.x - 1.2, y: n.y - 1 }]
+    : n.id === 'weapon' ? [{ kind: 'build', art: 'weapon_rack', x: n.x - 1.5, y: n.y - 0.4 }]
+    : n.id === 'armor' ? [{ kind: 'build', art: 'armor_stand', x: n.x + 1.2, y: n.y - 0.6 }]
+    : [],
+  );
 
 export const AREAS: Record<AreaId, FieldAreaData | TownAreaData> = {};
 
@@ -309,7 +362,7 @@ for (const a of ACTS) {
   const npcs = town.npcs.map((n) => (n.id === 'gate' ? { ...n, name: `${a.fieldName}(으)로 나가기` } : { ...n }));
   AREAS[townId] = {
     id: townId, kind: 'town', act: a.act, name: a.townName, subtitle: `제${a.act}장 · 마을`, theme: a.theme,
-    field: fieldId, width: 14, height: 14, spawn: { x: 7, y: 7.5 }, npcs, decos: town.decos, statues: town.statues,
+    field: fieldId, width: 19, height: 19, spawn: { x: 12, y: 12.5 }, npcs, decos: [...PODIUM_DECOS, ...tools(npcs), ...town.decos], hearth: town.hearth, fence: town.fence,
   };
   AREAS[fieldId] = {
     id: fieldId, kind: 'field', act: a.act, name: a.fieldName, subtitle: `제${a.act}장`, theme: a.theme,
@@ -325,7 +378,7 @@ for (const a of ACTS) {
   };
 }
 
-/** 균열 (카우방): 5액트 마을의 균열 제단에서 보스의 정수 5종을 바쳐 입장 */
+/** 균열 (카우방): 5액트 마을의 균열 문에서 보스의 정수 5종을 바쳐 입장 */
 AREAS.rift = {
   id: 'rift', kind: 'field', act: 5, name: '균열', subtitle: '뒤틀린 차원', theme: 'rift',
   town: 'act5Town', next: null,

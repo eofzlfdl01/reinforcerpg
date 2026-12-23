@@ -263,6 +263,13 @@ export const MENU_CSS = `
 .overlay .rankrow.me { background: rgba(216,168,80,0.16); }
 .overlay .rankrow .no { width: 26px; text-align: center; }
 .overlay .rankrow .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 명예의 단상: 사람 | 한마디 + 장비 */
+.overlay .phero { display: grid; grid-template-columns: minmax(120px, 230px) minmax(0, 520px); gap: 16px; height: 100%; justify-content: center; }
+.overlay .phero .portrait { height: 100%; max-height: 340px; }
+.overlay .phero .say { font-style: italic; color: #e8d8b4; font-size: 17px; margin: 2px 0 8px; }
+.overlay .pgear { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin-bottom: 8px; }
+.overlay .pgear > div { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.overlay .pgear img { width: 34px; height: 34px; flex: none; }
 .overlay .goods img { width: 40px; height: 40px; }
 .overlay .goods > div { flex: 1; }
 .overlay .chk { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 15px; }

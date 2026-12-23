@@ -1,4 +1,4 @@
-// 마을 시설 화면: 잡화점, 무기점, 방어구점, 창고, 대장간(강화), 웨이포인트, 균열 제단.
+// 마을 시설 화면: 잡화점, 무기점, 방어구점, 창고, 대장간(강화), 웨이포인트, 균열 문, 명예의 단상.
 // 왼쪽 = 시설, 오른쪽 = 가방. 아이템을 누르면 가운데 팝업으로 설명과 버튼이 뜬다.
 
 import { armorEnhanceMul, enhanceMul } from '../core/enhance';
@@ -20,7 +20,7 @@ import { upgradeMark } from '../core/compare';
 import { applyFirstEnhance, canDestroy, canPayEnhance, enhanceChance, enhanceCost, firstEnhanceReady, fullSetLevel, fullSetOf, tryEnhance, type EnhanceOutcome } from '../core/enhance';
 import { affixText, type Item } from '../core/items';
 import { CLOUD } from '../data/online';
-import type { RankRow } from '../core/rank';
+import { podiumLine, type RankRow } from '../core/rank';
 import { Rank } from '../game/rank';
 import { CAN_LOGIN, Cloud, cloudStatus } from '../game/cloud';
 import { affixSkillId, donorAffix, moveChance, moveGold, receiveBlock, skillAffix, tryMoveSkill } from '../core/skillMove';
@@ -35,11 +35,17 @@ import { Game } from '../game/state';
 import type { ItemGrade } from '../data/items';
 import { bulkIndexes, sortInventory, sortItems, takeItems } from '../core/inventory';
 import { STASH_GOLD_STEPS, STASH_TAB_SIZE } from '../data/economy';
-import { itemIconUrl, miscIconUrl, type MiscIcon } from '../render/icons';
+import { itemIconUrl, miscIconUrl, portraitHtml, type MiscIcon } from '../render/icons';
 import type { WorldScene } from '../scenes/WorldScene';
 import { setCellClass, compareHtml, compareSummaryHtml, sideBySide, enhanceClass, esc, itemCell, makeOverlay, popup, tooltip, bagTools, bulkBar, newBulkState, renderKeepScroll } from './common';
 
-export type PanelKind = 'general' | 'weapon' | 'armor' | 'stash' | 'smith' | 'waypoint' | 'rift' | 'rank';
+export type PanelKind = 'general' | 'weapon' | 'armor' | 'stash' | 'smith' | 'waypoint' | 'rift' | 'rank' | 'hero';
+/** 명예의 단상에서 누른 사람 */
+export interface PodiumView {
+  row: RankRow;
+  place: number;
+  last: boolean;
+}
 
 type Sel =
   | { where: 'inv'; index: number }
@@ -55,8 +61,9 @@ const TITLES: Record<PanelKind, string> = {
   stash: '창고',
   smith: '대장간',
   waypoint: '웨이포인트',
-  rift: '균열 제단',
+  rift: '균열 문',
   rank: '균열 순위',
+  hero: '명예의 단상',
 };
 
 const GENERAL_GOODS: { id: 'hp' | 'mp' | 'town'; name: string; price: number; icon: MiscIcon }[] = [
@@ -78,6 +85,7 @@ export class TownPanel {
   private donor: string | null = null;
   /** 순위판: null = 읽는 중, 글자 = 못 읽은 까닭 */
   private ranks: RankRow[] | string | null = null;
+  private hero: (PodiumView & { say: string }) | null = null;
   private respecConfirm: 'stat' | 'skill' | null = null;
   /** 대장간에서 작업 중인 아이템 (팝업이 아니라 오른쪽 작업대에 놓인다) */
   private work: Sel = null;
@@ -104,8 +112,9 @@ export class TownPanel {
     return Game.char;
   }
 
-  open(kind: PanelKind, npcName = ''): void {
+  open(kind: PanelKind, npcName = '', hero?: PodiumView): void {
     this.kind = kind;
+    if (hero) this.hero = { ...hero, say: podiumLine(hero.row, hero.place, { me: hero.row.uid === Cloud.user?.uid, last: hero.last }, Math.random()) };
     this.npcName = npcName;
     this.sel = null;
     this.work = null;
@@ -161,6 +170,9 @@ export class TownPanel {
         break;
       case 'rank':
         body = this.renderRank();
+        break;
+      case 'hero':
+        body = this.renderHero();
         break;
     }
     const c = this.c;
@@ -554,11 +566,28 @@ export class TownPanel {
     else if (!list.length) body = '<div class="dim">아직 기록이 없어요. 첫 번째가 되어 보세요!</div>';
     else
       body = list
-        .map((r, i) => `<div class="rankrow${r.uid === me ? ' me' : ''}"><b class="no" style="color:${STATUES.label[i] ?? '#a89c8c'}">${i + 1}</b><span class="nm">${esc(r.name)}</span><span class="dim small">${CLASSES[r.cls].name} Lv.${r.lv}${r.gear.enhance ? ` · 무기 +${r.gear.enhance}` : ''}</span><b class="tm">${fmtRiftTime(r.sec)}</b></div>`)
+        .map((r, i) => `<div class="rankrow${r.uid === me ? ' me' : ''}"><b class="no" style="color:${STATUES.label[i] ?? '#a89c8c'}">${i + 1}</b><span class="nm">${esc(r.name)}</span><span class="dim small">${CLASSES[r.cls].name} Lv.${r.lv}${r.gear.weapon?.enhance ? ` · 무기 +${r.gear.weapon.enhance}` : ''}</span><b class="tm">${fmtRiftTime(r.sec)}</b></div>`)
         .join('');
     return `<div class="wplist">
       <div class="h">이번 주 어려움 균열 <span class="dim small">${riftWeekDaysLeft(now)}일 뒤 새로 시작</span></div>
       <div>${body}</div>
+    </div>`;
+  }
+
+  /** 단상에 선 사람: 한마디 + 입은 장비 (옵션 수치는 안 보임) */
+  private renderHero(): string {
+    const h = this.hero;
+    if (!h) return '';
+    const { row, place, last } = h;
+    const items = EQUIP_SLOT_KEYS.flatMap((k) => row.gear[k] ?? []);
+    return `<div class="phero">
+      ${portraitHtml({ ...row.gear }, row.cls, 'portrait')}
+      <div class="col">
+        <div class="h"><b style="color:${STATUES.label[place]}">${last ? '지난주 ' : ''}${place + 1}등</b> ${esc(row.name)} <span class="dim small">${CLASSES[row.cls].name} Lv.${row.lv}</span> <b>${fmtRiftTime(row.sec)}</b></div>
+        <div class="say">“${esc(h.say)}”</div>
+        <div class="pgear">${items.map((it) => `<div><img src="${itemIconUrl(it)}" alt=""><span style="color:${GRADES[it.grade].color}">${esc(it.name)}${it.enhance ? ` +${it.enhance}` : ''}</span></div>`).join('')}</div>
+        <div class="btns"><button data-a="rank">순위 보기</button></div>
+      </div>
     </div>`;
   }
 

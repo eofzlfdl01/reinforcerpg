@@ -18,7 +18,7 @@ import { applyKeyboard } from '../input/inputState';
 import { miscIcon, skillIcon } from '../render/icons';
 import { MinimapTexture, type MarkerKind } from '../render/minimap';
 import { Menu } from '../ui/Menu';
-import { TownPanel, type PanelKind } from '../ui/TownPanel';
+import { TownPanel, type PanelKind, type PodiumView } from '../ui/TownPanel';
 import type { WorldScene } from './WorldScene';
 import { ensureMenuStyle } from './TitleScene';
 
@@ -230,9 +230,9 @@ export class UIScene extends Phaser.Scene {
     this.game.events.on('big-title', (sub: string, title: string) => this.showRegionTitle(sub, title));
     this.clockText = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '18px', color: '#d8b8f0', stroke: '#000', strokeThickness: 4 }).setOrigin(0.5, 0).setDepth(6);
     this.game.events.on('changed', () => this.menu.render());
-    this.game.events.on('open-panel', (kind: PanelKind, name?: string) => {
+    this.game.events.on('open-panel', (kind: PanelKind, name?: string, hero?: PodiumView) => {
       this.releaseAll();
-      this.panel.open(kind, name);
+      this.panel.open(kind, name, hero);
     });
     this.game.events.on('area-ready', (w: WorldScene) => this.onAreaReady(w));
     this.onAreaReady(this.world);

@@ -3,21 +3,16 @@
 
 import type { ClassId } from '../data/classes';
 import { CLASSES } from '../data/classes';
-import { ITEM_BASES } from '../data/items';
+import { EQUIP_SLOT_KEYS, ITEM_BASES, UNIQUE_NAMES, type EquipSlot, type EquipSlotKey } from '../data/items';
+import { SETS } from '../data/sets';
 import { ENHANCE_MAX } from '../data/enhance';
-import { BAD_WORDS, RANK } from '../data/rank';
+import { BAD_WORDS, PODIUM_LINES, RANK } from '../data/rank';
 import type { Character } from './character';
+import { makeBaseItem, type Item } from './items';
 import type { SaveData } from './save';
 
-/** 동상이 입을 모습 */
-export interface RankGear {
-  weapon?: string;
-  offhand?: string;
-  helm?: string;
-  armor?: string;
-  /** 무기 강화 단계 (순위판에 보여 줌) */
-  enhance: number;
-}
+/** 단상에 선 사람의 장비: 그림·이름·등급·강화만 있는 아이템 (옵션 수치는 안 올림) */
+export type RankGear = Partial<Record<EquipSlotKey, Item>>;
 export interface RankRow {
   uid: string;
   name: string;
@@ -36,28 +31,58 @@ export interface RankEntry {
 }
 
 const BASES = new Map(ITEM_BASES.map((b) => [b.id, b.slot]));
-const SLOTS = ['weapon', 'offhand', 'helm', 'armor', 'pants', 'gloves', 'boots'] as const;
+const slotOf = (k: string): EquipSlot => (k.startsWith('ring') ? 'ring' : k) as EquipSlot;
 
-/** 장비 → 짧은 글자: "부위=기본아이템+강화" 를 쉼표로. 수상한 기록인지 볼 때도 쓰게 모든 방어구를 담음 */
+/** 장비 → 짧은 글자: "부위=기본아이템+강화" 를 쉼표로. 뒤에 등급 r = 레어, u번호 = 유니크 이름, s번호 = 세트 (번호는 데이터 순서, 중간에 끼워 넣지 말 것) */
 export function packGear(eq: Character['equipment']): string {
-  return SLOTS.flatMap((s) => {
-    const it = eq[s];
-    return it ? [`${s}=${it.baseId}+${it.enhance}`] : [];
-  }).join(',').slice(0, RANK.gearMax);
+  const out = EQUIP_SLOT_KEYS.flatMap((k) => {
+    const it = eq[k];
+    if (!it) return [];
+    const at = (n: number) => (n < 0 ? '' : String(n));
+    const g =
+      it.grade === 'rare' ? 'r'
+      : it.grade === 'unique' ? 'u' + at(UNIQUE_NAMES[slotOf(k)].indexOf(it.name))
+      : it.grade === 'set' ? 's' + at(SETS.findIndex((s) => s.id === it.setId))
+      : '';
+    return [`${k}=${it.baseId}+${it.enhance}${g}`];
+  });
+  while (out.join(',').length > RANK.gearMax) out.pop();
+  return out.join(',');
 }
 
 /** 남이 올린 글자라 하나하나 확인: 우리 게임에 있는 아이템만 */
 export function readGear(text: string): RankGear {
-  const out: RankGear = { enhance: 0 };
+  const out: RankGear = {};
   for (const part of text.split(',')) {
-    const m = /^(\w+)=(\w+)\+(\d+)$/.exec(part);
+    const m = /^(\w+)=(\w+)\+(\d+)(?:([rus])(\d*))?$/.exec(part);
     if (!m) continue;
-    const [, slot, base, enh] = m;
-    if (BASES.get(base) !== slot) continue;
-    if (slot === 'weapon') out.enhance = Math.min(ENHANCE_MAX, Number(enh));
-    if (slot === 'weapon' || slot === 'offhand' || slot === 'helm' || slot === 'armor') out[slot] = base;
+    const [, slot, base, enh, grade, no] = m;
+    const k = EQUIP_SLOT_KEYS.find((x) => x === slot);
+    if (!k || BASES.get(base) !== slotOf(k)) continue;
+    const it = makeBaseItem(base, { next: () => 0 });
+    it.enhance = Math.min(ENHANCE_MAX, Number(enh));
+    if (grade === 'r') it.grade = 'rare';
+    if (grade === 'u') {
+      it.grade = 'unique';
+      it.name = (no && UNIQUE_NAMES[slotOf(k)][Number(no)]) || it.name;
+    }
+    const set = grade === 's' && no ? SETS[Number(no)] : undefined;
+    if (set) {
+      it.grade = 'set';
+      it.setId = set.id;
+      it.name = set.pieces.find((p) => p.slot === slotOf(k))?.name ?? it.name;
+    }
+    out[k] = it;
   }
   return out;
+}
+
+/** 단상에 선 사람을 누르면 하는 말 */
+export function podiumLine(row: RankRow, place: number, opts: { me: boolean; last: boolean }, rnd: number): string {
+  const L = PODIUM_LINES;
+  const pool = opts.me ? L.me : [...(L.place[place] ?? []), ...L.cls[row.cls], ...(opts.last ? L.last : [])];
+  const s = Math.floor(row.sec);
+  return pool[Math.min(pool.length - 1, Math.floor(rnd * pool.length))].replace('{t}', `${Math.floor(s / 60)}분 ${s % 60}초`);
 }
 
 /** 순위에 보이는 이름: 이상한 글자를 빼고, 나쁜 말이면 가림 */

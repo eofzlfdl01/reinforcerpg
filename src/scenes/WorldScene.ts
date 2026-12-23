@@ -23,11 +23,11 @@ import { BossSkills } from './bossSkills';
 import { FOOTSTEP_BY_THEME, FOOTSTEP_INTERVAL } from '../data/audio';
 import { music } from '../audio/music';
 import { sfx } from '../audio/sfx';
-import { ACT_COUNT, AREAS, FIELD_ZONES, WAYPOINTS, type AreaId, type FieldAreaData, type NpcData, type TownAreaData } from '../data/areas';
+import { ACT_COUNT, AREAS, FIELD_ZONES, PODIUM, WAYPOINTS, type AreaId, type FieldAreaData, type NpcData, type TownAreaData } from '../data/areas';
 import { ACT_LEVELS, ACT_MUL, DIFFICULTY, FIELD_DENSITY } from '../data/difficulty';
 import { ELITE, ELITE_AFFIXES } from '../data/elites';
 import { THEMES } from '../data/themes';
-import { ACT_GATE_MOVE, ACT_GATE_SCALE, CAMERA, FOG, LIGHTING, TOWN } from '../data/display';
+import { ACT_GATE_MOVE, ACT_GATE_SCALE, CAMERA, FOG, LIGHTING, PODIUM_VIEW, TOWN } from '../data/display';
 import { COMBAT, CHEAT_DEATH } from '../data/combat';
 import { DROPS } from '../data/drops';
 import { FEEL } from '../data/feel';
@@ -53,9 +53,11 @@ import { applySynergy, skillValues, synergyPct, type SkillValues } from '../core
 import { Spawner, type PointSnapshot } from '../core/spawner';
 import { riftItemsToKeep, riftOnStart, type RiftRun } from '../core/riftRun';
 import { packGear, usedTest, type RankRow } from '../core/rank';
+import { townArtOf, townBlocks } from '../core/town';
+import { PODIUM_SCALE, RIFT_GATE, TOWN_ART } from '../data/townArt';
 import { STATUES } from '../data/rank';
 import { Rank } from '../game/rank';
-import { statueTexture } from '../render/statue';
+import { PodiumHero } from '../render/podiumHero';
 import { fmtRiftTime, recordRift, riftBossData, riftMod, riftWeek, rollIntruder, rollRiftBosses, type RiftBoss } from '../core/riftWeek';
 import { RIFT_BOSS, RIFT_INTRUDER, type RiftMod } from '../data/riftWeek';
 import { pickSpawnPoints, pickSpotInClock, reachableFrom, type Avoid, type Clock } from '../core/placement';
@@ -111,6 +113,8 @@ export interface Interactable {
   y: number;
   label: Phaser.GameObjects.Text;
   sprite: Phaser.GameObjects.Image;
+  /** 이름표 말고도 눌러지는 자리 (단상 위 사람, 균열 문) */
+  hit?: Phaser.Geom.Rectangle;
 }
 
 interface SubbossSlot {
@@ -267,6 +271,8 @@ export class WorldScene extends Phaser.Scene {
     this.subbosses = [];
     this.boss = null;
     this.lightProps = [];
+    this.podium = [];
+    this.riftSwirl = null;
     this.glowPools = [];
     this.curseT = 0;
     this.scheduled = [];
@@ -287,8 +293,12 @@ export class WorldScene extends Phaser.Scene {
     queueHeroAtlases(this, this.character.className, false);
     // 가방 초상화 강화 빛 (갑옷을 바꿀 수 있으니 3모습 다)
     queuePortraitMasks(this, this.character.className, [1, 2, 3]);
-    // 사람꼴 보스: 이번에 싸울 보스 것만
     const A = this.area;
+    // 마을 물건: 이 마을 것만
+    if (A.kind === 'town') {
+      for (const k of townArtOf(A)) if (!this.textures.exists(BLENDER_PREFIX + k)) this.load.image(BLENDER_PREFIX + k, `${import.meta.env.BASE_URL}art/town/${k}.png?v=${__ASSET_V__}`);
+    }
+    // 사람꼴 보스: 이번에 싸울 보스 것만
     queueBossSheets(this, A.kind !== 'field' ? [] : A.rift ? [...this.riftBosses.map((b) => b.id), ...(this.intruder ? [RIFT_INTRUDER.id] : [])] : A.boss ? [A.boss.id] : []);
   }
 
@@ -306,6 +316,8 @@ export class WorldScene extends Phaser.Scene {
     for (const p of this.map.props) {
       if (p.kind === 'campfire') this.lightProps.push({ sx: isoX(p.x, p.y), sy: isoY(p.x, p.y) - 20, r: 260 });
       if (p.kind === 'torch') this.lightProps.push({ sx: isoX(p.x, p.y), sy: isoY(p.x, p.y) - 60, r: 130 });
+      const own = p.art ? TOWN_ART[p.art]?.light : undefined;
+      if (own) this.lightProps.push({ sx: isoX(p.x, p.y), sy: isoY(p.x, p.y) - own.up, r: own.r });
     }
     this.effects = new Effects(this);
     this.hazards = new Hazards(this);
@@ -480,8 +492,7 @@ export class WorldScene extends Phaser.Scene {
   // ───────────── 지역 만들기 ─────────────
 
   private buildTown(area: TownAreaData): void {
-    const blocked = [...area.npcs.filter((n) => n.id !== 'gate' && n.id !== 'waypoint').map((n) => ({ x: n.x, y: n.y })), ...this.statueSpots(area)];
-    this.map = generateTownMap(area.width, area.height, area.spawn, blocked, area.decos, new SeededRng(area.act * 101));
+    this.map = generateTownMap(area.width, area.height, area.spawn, townBlocks(area), area.decos, new SeededRng(area.act * 101), area);
   }
 
   private buildField(area: FieldAreaData): void {
@@ -498,44 +509,61 @@ export class WorldScene extends Phaser.Scene {
     );
   }
 
-  // ───────────── 균열 순위 동상 (data/rank.ts, save/rank.ts) ─────────────
+  // ───────────── 명예의 단상: 균열 순위 1·2·3등 (data/rank.ts, save/rank.ts) ─────────────
 
-  /** 1·2·3등 자리 (마을 좌표): 가운데 1등, 화면 왼쪽 2등, 오른쪽 3등 */
-  private statueSpots(area: TownAreaData): Vec2[] {
-    const { x, y } = area.statues;
-    const g = STATUES.gap;
-    return [{ x, y }, { x: x - g, y }, { x: x + g, y }];
-  }
+  private podium: { it: Interactable; hero: PodiumHero | null; row: RankRow | null; last: boolean }[] = [];
+  private riftSwirl: Phaser.GameObjects.Image | null = null;
 
-  private buildStatues(area: TownAreaData): void {
+  private buildPodium(): void {
     const o = this.townOrigin();
-    const its = this.statueSpots(area).map((s, i) => {
-      const it = this.addInteractable('statue', `statue${i}`, '', o.x + s.x, o.y + s.y, statueTexture(this, i, null).key);
+    this.podium = PODIUM.map((s, i) => {
+      const art = `podium_${i + 1}`;
+      const it = this.addInteractable('statue', `podium${i}`, `${i + 1}등`, o.x + s.x, o.y + s.y, BLENDER_PREFIX + art, { originY: TOWN_ART[art].originY });
+      it.sprite.setScale(0.5 * PODIUM_SCALE);
       it.label.setFontSize(14).setPadding(6, 1).setColor(STATUES.label[i]);
-      return it;
+      return { it, hero: null, row: null, last: false };
     });
-    const show = (rows: RankRow[], last: boolean) => {
-      its.forEach((it, i) => {
+    const mine = this.podium;
+    const alive = () => this.podium === mine && mine[0].it.sprite.active;
+    const show = (rows: RankRow[], last: boolean) =>
+      mine.forEach((p, i) => {
         const r = rows[i] ?? null;
-        const t = statueTexture(this, i, r);
-        it.sprite.setTexture(t.key).setOrigin(0.5, t.originY).setScale(t.scale);
-        it.label.setText(r ? `${last ? '지난주 ' : ''}${i + 1}등 ${r.name}` : `${i + 1}등`).setY(isoY(it.x, it.y) - t.height - 8);
+        const { it } = p;
+        const x = isoX(it.x, it.y);
+        const y = isoY(it.x, it.y);
+        const foot = y - STATUES.base[i];
+        const tall = r ? STATUES.height[i] : 0;
+        p.hero?.destroy();
+        p.hero = r && new PodiumHero(this, r, x, foot, tall, y + 0.1, i * 0.9);
+        p.row = r;
+        p.last = last;
+        it.label.setText(r ? `${last ? '지난주 ' : ''}${i + 1}등 ${r.name}` : `${i + 1}등`).setY(foot - (r ? tall + 6 : 22));
+        it.hit = new Phaser.Geom.Rectangle(x - 40, foot - tall, 80, tall + STATUES.base[i] + 15);
       });
-      // 이름이 길면 가운데(1등) 이름표를 위로
-      const mid = its[0].label;
-      for (const it of its.slice(1)) {
-        const b = it.label.getBounds();
-        if (Phaser.Geom.Intersects.RectangleToRectangle(mid.getBounds(), b)) mid.setY(b.top - 3);
-      }
-    };
     show([], false);
-    const alive = () => its[0].sprite.active;
-    const load = () => Rank.statues().then((s) => alive() && show(s.rows, s.last)).catch(() => {}); // 로그인 전·인터넷 없음: 빈 받침
+    // 로그인 전·인터넷 없음: 빈 받침
+    const load = () =>
+      Rank.statues()
+        .then((s) => {
+          if (!alive()) return;
+          // 강화 빛에 쓰는 부위 지도를 먼저 받고 세움
+          for (const r of s.rows) queuePortraitMasks(this, r.cls, [heroLookOf(r.gear.armor?.baseId)]);
+          if (!this.load.list.size) return show(s.rows, s.last);
+          this.load.once('complete', () => alive() && show(s.rows, s.last));
+          this.load.start();
+        })
+        .catch(() => {});
     // 못 올린 기록이 있으면 여기서 다시
     void Rank.submit().then((place) => {
       if (alive()) void load();
       if (place) this.rankToast(place);
     });
+  }
+
+  /** 단상의 사람은 숨쉬고, 균열 문 안은 소용돌이친다 */
+  private updateTownArt(): void {
+    for (const p of this.podium) p.hero?.update(this.elapsed);
+    this.riftSwirl?.setAngle((this.elapsed * RIFT_GATE.spin) % 360);
   }
 
   private rankToast(place: number): void {
@@ -786,15 +814,20 @@ export class WorldScene extends Phaser.Scene {
     const c = this.character;
     if (this.area.kind === 'town') {
       const o = this.townOrigin();
-      this.buildStatues(this.area);
+      this.buildPodium();
       for (const n of this.area.npcs) {
         const x = o.x + n.x;
         const y = o.y + n.y;
         if (n.id === 'stash') this.addInteractable('stash', n.id, n.name, x, y, TEX.chest, { originY: 0.8 });
         else if (n.id === 'riftAltar') {
-          const it = this.addInteractable('riftAltar', n.id, n.name, x, y, TEX.altar, { originY: 0.8, tint: 0xc080ff });
-          it.sprite.setScale(0.7);
-          it.label.setColor('#d8a0ff');
+          const it = this.addInteractable('riftAltar', n.id, n.name, x, y, BLENDER_PREFIX + 'rift_gate', { originY: TOWN_ART.rift_gate.originY });
+          const G = RIFT_GATE;
+          it.sprite.setScale(0.5 * G.scale);
+          it.label.setColor('#d8a0ff').setY(isoY(x, y) - 158 * G.scale);
+          it.hit = new Phaser.Geom.Rectangle(isoX(x, y) - 65 * G.scale, isoY(x, y) - 150 * G.scale, 130 * G.scale, 165 * G.scale);
+          // 문 구멍 모양(세로로 긴 타원)으로 늘인 통 안에서 둥근 소용돌이가 돈다
+          this.riftSwirl = this.add.image(0, 0, BLENDER_PREFIX + 'rift_swirl');
+          this.add.container(isoX(x, y), isoY(x, y) - G.up * G.scale, [this.riftSwirl]).setScale(G.scaleX * G.scale, G.scaleY * G.scale).setDepth(isoY(x, y) - 0.1);
         }
         else if (n.id === 'waypoint') this.addInteractable('waypoint', n.id, n.name, x, y, TEX.waypoint, { flat: true, originY: 0.5 });
         else if (n.id === 'gate') this.addInteractable('gate', n.id, n.name, x, y, TEX.gateArch);
@@ -2457,7 +2490,7 @@ export class WorldScene extends Phaser.Scene {
       `${A.act}장 클리어!`,
       [
         `걸린 시간: <b>${actTimeText(actProgress(this.character, A.act))}</b>`,
-        next ? `지옥문이 열렸어요. 다음 장: <b>${AREAS[next].name}</b>` : '모든 장을 정복했어요! 이제 5장 마을의 <b>균열 제단</b>과 <b>어려움 난이도</b>(캐릭터 선택 화면)에 도전해 보세요.',
+        next ? `지옥문이 열렸어요. 다음 장: <b>${AREAS[next].name}</b>` : '모든 장을 정복했어요! 이제 5장 마을의 <b>균열 문</b>과 <b>어려움 난이도</b>(캐릭터 선택 화면)에 도전해 보세요.',
         ...(gear ? [`<span class="up">바닥에 아직 안 주운 장비가 ${gear}개 있어요.</span>`] : []),
         ...(next && gear ? ['<span class="dim small">지금 넘어가면 바닥에 있는 아이템은 사라져요.</span>'] : []),
       ],
@@ -3011,7 +3044,7 @@ export class WorldScene extends Phaser.Scene {
     const pad = 10;
     for (const it of this.interactables) {
       const b = it.label.getBounds();
-      if (wp.x >= b.x - pad && wp.x <= b.right + pad && wp.y >= b.y - pad && wp.y <= b.bottom + pad) {
+      if ((wp.x >= b.x - pad && wp.x <= b.right + pad && wp.y >= b.y - pad && wp.y <= b.bottom + pad) || it.hit?.contains(wp.x, wp.y)) {
         this.approachInteractable(it);
         return true;
       }
@@ -3096,9 +3129,13 @@ export class WorldScene extends Phaser.Scene {
       case 'riftAltar':
         this.game.events.emit('open-panel', 'rift');
         return;
-      case 'statue':
-        this.game.events.emit('open-panel', 'rank');
+      case 'statue': {
+        const place = this.podium.findIndex((p) => p.it === it);
+        const p = this.podium[place];
+        if (p?.row) this.game.events.emit('open-panel', 'hero', '', { row: p.row, place, last: p.last });
+        else this.game.events.emit('open-panel', 'rank');
         return;
+      }
       default:
         this.game.events.emit('open-panel', it.kind, it.label.text);
     }
@@ -3503,6 +3540,7 @@ export class WorldScene extends Phaser.Scene {
     this.checkProximity();
     if (!this.isTown) this.updateFieldEvents(simDt);
     this.updateTownNpcs();
+    this.updateTownArt();
 
     // 늑대 울음 (1액트 분위기)
     if (!this.isTown) {
@@ -3521,6 +3559,8 @@ export class WorldScene extends Phaser.Scene {
     if (this.player.isChanneling) this.lighting.addLight(sx, sy - 20, LIGHTING.effectGlowRadius, 0.5);
     for (const l of this.lightProps) this.lighting.addLight(l.sx, l.sy, l.r * (0.95 + Math.sin(this.elapsed * 9 + l.sx) * 0.05), 1);
     for (const it of this.interactables) {
+      if (it.kind === 'statue') this.lighting.addLight(isoX(it.x, it.y), isoY(it.x, it.y) - 80, 150, 1);
+      if (it.kind === 'riftAltar') this.lighting.addLight(isoX(it.x, it.y), isoY(it.x, it.y) - 70, 165 + Math.sin(this.elapsed * 2.4) * 8, 1);
       if (it.kind === 'portal' || it.kind === 'waypoint') this.lighting.addLight(isoX(it.x, it.y), isoY(it.x, it.y) - 20, 150, 0.8);
       // 열린 지옥문: 붉은 빛이 일렁임 (닫힌 문은 어렴풋이)
       if (it.kind === 'exit') {
@@ -3894,11 +3934,19 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  /** 명예의 단상 앞에 서면 화면을 조금 올려 1등 머리까지 보이게 */
+  private podiumLift(): number {
+    if (this.area.kind !== 'town') return 0;
+    const o = this.townOrigin();
+    const d = Math.hypot(this.player.x - o.x - PODIUM[0].x, this.player.y - o.y - PODIUM[0].y);
+    return PODIUM_VIEW.lift * Phaser.Math.Clamp((PODIUM_VIEW.far - d) / (PODIUM_VIEW.far - PODIUM_VIEW.near), 0, 1);
+  }
+
   private updateCamera(dt: number): void {
     const cam = this.cameras.main;
     const { sx, sy } = this.player.screenPos();
     const tx = sx - cam.width / 2;
-    const ty = sy - 40 - cam.height / 2;
+    const ty = sy - 40 - this.podiumLift() - cam.height / 2;
     const k = 1 - Math.pow(1 - CAMERA.followLerp, dt * 60);
     cam.scrollX += (tx - cam.scrollX) * k;
     cam.scrollY += (ty - cam.scrollY) * k;
