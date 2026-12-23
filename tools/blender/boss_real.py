@@ -83,12 +83,12 @@ def lean(arm, bends):
         c.owner_space = c.target_space = 'LOCAL'
 
 
-def stare(arm, up=10, tilt=0, hold=0.8):
-    """동작이 고개를 숙여도 머리는 늘 앞을 노려봄 (hold = 고정하는 세기, 나머지는 동작 그대로 흔들림)"""
+def stare(arm, up=10, tilt=0, hold=0.8, yaw=-26):
+    """동작이 고개를 숙여도 머리는 늘 앞을 노려봄. yaw = 보는 사람 쪽으로 고개를 돌린 각도 (hold = 고정하는 세기, 나머지는 동작 그대로 흔들림)"""
     e = bpy.data.objects.new('stare', None)
     bpy.context.scene.collection.objects.link(e)
     e.parent = arm
-    turn = Matrix.Rotation(math.radians(-up), 4, 'X') @ Matrix.Rotation(math.radians(tilt), 4, 'Y')
+    turn = Matrix.Rotation(math.radians(yaw), 4, 'Z') @ Matrix.Rotation(math.radians(-up), 4, 'X') @ Matrix.Rotation(math.radians(tilt), 4, 'Y')
     e.matrix_local = turn @ arm.data.bones['Head'].matrix_local.to_3x3().to_4x4()
     c = arm.pose.bones['Head'].constraints.new('COPY_ROTATION')
     c.target = e
@@ -443,7 +443,7 @@ def butcher():
     arm.data.pose_position = 'POSE'
     lean(arm, {'spine_02': 2, 'spine_03': 4, 'neck_01': -14, 'thigh_l': ((0, 1, 0), -7), 'thigh_r': ((0, 1, 0), 7), 'upperarm_l': ((0, 1, 0), -14), 'upperarm_r': ((0, 1, 0), 14)})
     stare(arm, up=14, tilt=-9, hold=0.85)
-    return arm, cleaver(), 1.0
+    return arm, cleaver(), 'down'
 
 
 BOSSES = {
@@ -489,19 +489,40 @@ def setup(scale):
     back.color, back.energy, back.use_shadow = (0.45, 0.6, 0.85), 2.4, False
 
 
-if __name__ == '__main__':
-    d = BOSSES[BOSS]
-    H.FRAME_W, H.FRAME_H, H.FOOT, H.PXU = 210, 200, 56, 62
+def steady():
+    """무늬가 살에 붙어 있게: 얼룩·핏줄 무늬를 움직인 뒤 자리가 아니라 처음 자세의 자리로 그림 (안 그러면 움직일 때 무늬가 미끄러짐)"""
+    for o in bpy.data.objects:
+        if o.type == 'MESH' and 'rest' not in o.data.attributes:
+            at = o.data.attributes.new('rest', 'FLOAT_VECTOR', 'POINT')
+            at.data.foreach_set('vector', [c for v in o.data.vertices for c in v.co])
+    for m in bpy.data.materials:
+        if not m.use_nodes:
+            continue
+        nt = m.node_tree
+        for n in list(nt.nodes):
+            if n.type == 'TEX_COORD' and n.outputs['Object'].is_linked:
+                a = nt.nodes.new('ShaderNodeAttribute')
+                a.attribute_name = 'rest'
+                for to in [k.to_socket for k in n.outputs['Object'].links]:
+                    nt.links.new(a.outputs['Vector'], to)
+
+
+def main(bosses):
+    d = bosses[BOSS]
+    H.FRAME_W, H.FRAME_H, H.FOOT, H.PXU = d.get('frame', (210, 200, 56, 62))
     setup(2.0)
-    load_actions({a[1] for a in d['anims'] + d['move']})
-    arm, weapon, _ = d['make']()
+    load_actions({a[1] for a in d['anims'] + d.get('move', [])})
+    arm, weapon, grip = d['make']()
     act = H.find_action(d['anims'][0][1])
     H.play(arm, act, act.frame_range[0])
     bpy.context.view_layer.update()
-    H.attach_weapons(arm, [weapon], False)
+    if weapon:
+        H.attach_weapons(arm, [weapon], False, upright=grip == 'up')
+        if grip != 'up':
+            hold(arm, weapon)  # 팔을 따라 아래로 늘어뜨려 쥠 (손가락 쪽 + 주먹을 가로지르는 쪽 사이)
+    steady()
     H.camera()
-    # 식칼은 팔을 따라 아래로 늘어뜨려 쥠 (손가락 쪽 + 주먹을 가로지르는 쪽 사이)
-    hold(arm, weapon)
+    face = d.get('face', 125)
     if any(a == 'move' for a in sys.argv):
         want = next((a[5:].split(',') for a in sys.argv if a.startswith('only=')), None)
         for nm, an, n, s0, s1, loop in d['move']:
@@ -509,22 +530,26 @@ if __name__ == '__main__':
                 continue
             act = H.find_action(an)
             f0, f1 = act.frame_range
-            arm.rotation_euler.z = C.FACE + math.radians(125)
+            arm.rotation_euler.z = C.FACE + math.radians(face)
             for i in range(n):
                 H.play(arm, act, f0 + (f1 - f0) * (s0 + (s1 - s0) * i / (n if loop else n - 1)))
                 bpy.context.view_layer.update()
                 style.render_to(os.path.join(OUT, 'move', f'{nm}_{i}.png'))
         print('DONE')
-        sys.exit()
+        return
     pick = next((a[5:].split(',') for a in sys.argv if a.startswith('pick=')), None)
     for i, (nm, an, k) in enumerate(d['anims']):
         act = H.find_action(an)
         f0, f1 = act.frame_range
-        for dk, turn in (('f', 125), ('b', 225)) if i == 0 else (('f', 125),):
-            if pick and f'{i}{dk}' not in pick:
+        for dk, turn in (('f', face), ('b', 225)):
+            if (pick and f'{i}{dk}' not in pick) or (not pick and i and dk == 'b'):
                 continue
             arm.rotation_euler.z = C.FACE + math.radians(turn)
             H.play(arm, act, f0 + (f1 - f0) * k)
             bpy.context.view_layer.update()
-            style.render_to(os.path.join(OUT, f'{i}_{nm}_{dk}.png'))
+            style.render_to(os.path.join(OUT, f'{BOSS}_{i}{dk}.png'))
     print('DONE')
+
+
+if __name__ == '__main__':
+    main(BOSSES)
