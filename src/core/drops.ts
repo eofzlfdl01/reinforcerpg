@@ -60,7 +60,7 @@ export interface DropContext {
   guaranteedRare?: boolean;
 }
 
-function goldAmount(ctx: DropContext, rng: Rng, mul = 1): number {
+export function goldAmount(ctx: DropContext, rng: Rng, mul = 1): number {
   const g = DROPS.gold;
   const raw = (g.base + ctx.monsterLevel * g.perLevel) * randRange(rng, g.randomMul.min, g.randomMul.max) * mul * (ctx.goldMul ?? 1);
   return Math.max(1, Math.round(raw * (1 + (ctx.goldFindPct ?? 0) / 100)));

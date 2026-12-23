@@ -39,7 +39,10 @@ import { SPAWN } from '../data/spawn';
 import { actProgress, actTimeText, tickActTime, addExp, addToInventory, expPenaltyMul, levelUp, wpKey, type Character } from '../core/character';
 import { isWalkable } from '../core/collision';
 import { computeDamage, computeSimpleDamage, type AttackInput } from '../core/combat';
-import { rollMonsterDrops } from '../core/drops';
+import { rollMonsterDrops, type DropContext, type DropResult } from '../core/drops';
+import { chestDrops, pickHiddenSpots, thiefDrip, thiefDrops } from '../core/fieldEvents';
+import { CHEST, THIEF, thiefData } from '../data/fieldEvents';
+import { ensureThiefTexture } from '../render/goldThief';
 import { FlowField } from '../core/flowfield';
 import { generateItem, type Item } from '../core/items';
 import { generateFieldMap, generateTownMap, type FieldMap } from '../core/mapgen';
@@ -75,7 +78,7 @@ import { itemIcon, weaponCanvas } from '../render/icons';
  * 마을 귀환 주문서로 잠깐 다녀올 때 필드 상태 (유저 결정): 포탈로 돌아오면 잡은 몹·준보스 위치 그대로,
  * 입구·웨이포인트로 새로 들어오면 새 필드. 메모리에만 둔다 (게임을 껐다 켜면 새 필드).
  */
-let FIELD_SNAPSHOT: { area: AreaId; difficulty: string; points: PointSnapshot[]; subbosses: { pos: Vec2; dead: boolean; level: number; hpPct: number }[]; boss: { pos: Vec2; hpPct: number } | null; items: GroundSnapshot[] } | null = null;
+let FIELD_SNAPSHOT: { area: AreaId; difficulty: string; points: PointSnapshot[]; subbosses: { pos: Vec2; dead: boolean; level: number; hpPct: number }[]; boss: { pos: Vec2; hpPct: number } | null; items: GroundSnapshot[]; chests: { pos: Vec2; cursed: boolean }[]; thief: Vec2 | null } | null = null;
 
 /** 원거리 몹 피해 배율 (스킬 쓰는 동안 맞고 죽는 문제, 유저 피드백) */
 const RANGED_MONSTER_DAMAGE = 0.8;
@@ -97,7 +100,7 @@ interface Scheduled {
 
 export interface Interactable {
   id: string;
-  kind: NpcData['id'] | 'altar' | 'exit';
+  kind: NpcData['id'] | 'altar' | 'exit' | 'chest';
   x: number;
   y: number;
   label: Phaser.GameObjects.Text;
@@ -241,6 +244,7 @@ export class WorldScene extends Phaser.Scene {
     this.spawner = null;
     this.fog = [];
     this.interactables.length = 0;
+    this.thief = this.thiefSack = this.cursedFight = null;
     this.townNpcs = [];
     this.subbosses = [];
     this.boss = null;
@@ -388,6 +392,7 @@ export class WorldScene extends Phaser.Scene {
       }
       // 바닥에 두고 간 아이템도 그대로 (유저: 보스 아이템을 못 줍고 마을로 가면 곤란)
       if (snap ?? run) this.groundItems.restore((snap ?? run)!.items);
+      if (!area.rift) this.setupFieldEvents(reach, start, snap);
       if (area.rift && this.riftBossDone) this.time.delayedCall(300, () => this.openRiftExit(start)); // 보스를 잡은 뒤 껐다 켠 균열
       // 제단에서 깨운 장 보스도 떠날 때 자리·체력 그대로
       if (snap?.boss && area.boss) this.spawnBoss(area.boss.id, snap.boss.pos, snap.boss.hpPct);
@@ -545,6 +550,171 @@ export class WorldScene extends Phaser.Scene {
     const it: Interactable = { id, kind, x, y, label, sprite };
     this.interactables.push(it);
     return it;
+  }
+
+  // ───────────── 필드 깜짝 사건 (숨은 상자·보물 도둑, data/fieldEvents.ts) ─────────────
+
+  private thief: Monster | null = null;
+  private thiefSack: Phaser.GameObjects.Image | null = null;
+  private thiefSeen = false;
+  private thiefDripHp = 1;
+  private glintT = 0;
+  /** 저주받은 상자를 연 뒤 남은 몹 (다 잡으면 보상) */
+  private cursedFight: { pos: Vec2; mobs: Set<Monster> } | null = null;
+
+  private setupFieldEvents(reach: Uint8Array, start: Vec2, snap: { chests: { pos: Vec2; cursed: boolean }[]; thief: Vec2 | null } | null): void {
+    const lm = this.map.landmarks;
+    const at = (dist: number): Avoid[] => [start, ...['gate', 'waypoint', 'waypoint2', 'waypoint3', 'altar', 'exit'].map((k) => lm[k]).filter(Boolean)].map((pos) => ({ pos, dist }));
+    const cursedP = CHEST.cursedChance[Math.min(CHEST.cursedChance.length, this.area.act) - 1];
+    const chests = snap?.chests ?? pickHiddenSpots(this.map, randInt(this.rng, CHEST.count.min, CHEST.count.max), this.rng, reach, at(CHEST.avoid), CHEST.apart).map((pos) => ({ pos, cursed: this.rng.next() < cursedP }));
+    for (const c of chests) this.addChest(c.pos, c.cursed);
+    const spot = snap ? snap.thief : this.rng.next() < THIEF.chance ? pickSpawnPoints(this.map, 1, this.rng, reach, start, THIEF.avoid, at(CHEST.avoid))[0] ?? null : null;
+    if (spot) this.spawnThief(spot);
+  }
+
+  private addChest(pos: Vec2, cursed: boolean): void {
+    const it = this.addInteractable('chest', cursed ? 'chestCursed' : 'chest', cursed ? '저주받은 상자' : '낡은 상자', pos.x, pos.y, BLENDER_PREFIX + 'treasure_closed', { originY: 0.76, tint: cursed ? CHEST.cursedTint : undefined });
+    it.sprite.setScale(0.5); // 2배 크기로 찍은 그림
+    it.label.setVisible(false).setY(it.sprite.y - it.sprite.displayHeight * 0.76 - 8);
+    if (cursed) it.label.setColor('#d8a8ff');
+  }
+
+  private spawnThief(pos: Vec2): void {
+    ensureThiefTexture(this);
+    const m = this.getMonster();
+    m.spawn(thiefData(MONSTERS.imp), pos.x, pos.y, -1, this.zoneLevel(pos), this.diffMods());
+    this.thief = m;
+    this.thiefSeen = false;
+    this.thiefDripHp = 1;
+    this.thiefSack = this.add.image(0, 0, TEX.sack).setOrigin(0.5, 1).setVisible(false);
+  }
+
+  private eventDropCtx(level: number): DropContext {
+    const D = DIFFICULTY[this.character.difficulty];
+    const s = this.stats;
+    return { monsterLevel: level, playerLevel: this.character.level, magicFindPct: s.magicFindPct, goldFindPct: s.goldFindPct, playerClass: this.character.className, playerSkills: Object.keys(this.character.skills), goldMul: D.goldMul, rareMul: D.rareMul, uniqueMul: D.uniqueMul };
+  }
+
+  private eventLoot(drops: DropResult[], pos: Vec2): void {
+    this.groundItems.spawnDrops(drops, pos.x, pos.y);
+    sfx.gold();
+    if (drops.some((d) => d.kind === 'stone')) sfx.stone();
+    if (drops.some((d) => d.kind === 'item')) sfx.itemDrop();
+    if (drops.some((d) => d.kind === 'item' && d.item.grade === 'unique')) sfx.rareDrop(true);
+  }
+
+  /** [ONLINE] 상자는 서버가 한 번만 열리게 하고 보상을 정해야 한다 */
+  private openChest(it: Interactable): void {
+    const cursed = it.id === 'chestCursed';
+    if (cursed && this.cursedFight) return this.toast('먼저 저주에서 풀려난 몹을 모두 잡아야 한다', '#d8a8ff');
+    this.interactables.splice(this.interactables.indexOf(it), 1);
+    it.label.destroy();
+    it.sprite.setTexture(BLENDER_PREFIX + 'treasure_open').setOrigin(0.5, 0.79).setTint(cursed ? CHEST.cursedTint : CHEST.openedTint);
+    const sx = isoX(it.x, it.y);
+    const sy = isoY(it.x, it.y);
+    const pos = { x: it.x, y: it.y };
+    this.effects.dustBurst(sx, sy, 10);
+    sfx.pickup();
+    if (!cursed) {
+      this.effects.sparkBurst(sx, sy - 20, 14);
+      this.eventLoot(chestDrops(this.eventDropCtx(this.zoneLevel(pos)), false, this.rng), pos);
+      return;
+    }
+    // 저주: 근접 몹이 사방에서 튀어나온다
+    this.toast('저주가 풀려났다! 모두 물리치면 상자가 열린다', '#d8a8ff');
+    this.effects.shockwave(sx, sy, 4, CHEST.cursedTint, 0.5);
+    this.cameras.main.shake(300, 0.003);
+    sfx.howl();
+    const ids = Object.keys((this.area as FieldAreaData).spawn.packWeights).filter((id) => !MONSTERS[id].ranged && !MONSTERS[id].deathBurst && !MONSTERS[id].summon && MONSTERS[id].archetype !== 'tank');
+    const id = ids[Math.floor(this.rng.next() * ids.length)];
+    const n = randInt(this.rng, CHEST.cursed.mobs.min, CHEST.cursed.mobs.max);
+    const mobs = new Set<Monster>();
+    for (let i = 0; i < n; i++) {
+      let p: Vec2 = pos;
+      for (let t = 0; t < 12; t++) {
+        const a = ((i + this.rng.next() * 0.6 + t * 0.4) / n) * Math.PI * 2;
+        const d = randRange(this.rng, CHEST.cursed.dist.min, CHEST.cursed.dist.max);
+        const q = { x: pos.x + Math.cos(a) * d, y: pos.y + Math.sin(a) * d };
+        if (!isWalkable(this.map, q.x, q.y)) continue;
+        p = q;
+        break;
+      }
+      const m = this.getMonster();
+      m.spawn(MONSTERS[id], p.x, p.y, -1, this.zoneLevel(pos), this.diffMods());
+      m.alert();
+      mobs.add(m);
+      this.effects.dustBurst(isoX(p.x, p.y), isoY(p.x, p.y), 5);
+    }
+    this.cursedFight = { pos, mobs };
+  }
+
+  /** 몹이 죽었을 때: 저주받은 상자의 몹이면 세고, 도둑이면 도둑 보상 (true = 보통 드랍은 안 함) */
+  private fieldEventKill(m: Monster): boolean {
+    const f = this.cursedFight;
+    if (f?.mobs.delete(m) && !f.mobs.size) {
+      this.cursedFight = null;
+      this.toast('저주가 풀렸다! 상자가 열렸다', '#ffd890');
+      this.effects.beam(isoX(f.pos.x, f.pos.y), isoY(f.pos.x, f.pos.y), 0xffd890);
+      this.eventLoot(chestDrops(this.eventDropCtx(this.zoneLevel(f.pos)), true, this.rng), f.pos);
+    }
+    if (m !== this.thief) return false;
+    this.clearThief();
+    this.toast('보물 도둑을 잡았다!', '#ffd890');
+    this.eventLoot(thiefDrops(this.eventDropCtx(m.level), this.rng), m);
+    return true;
+  }
+
+  private clearThief(): void {
+    this.thief = null;
+    this.thiefSack?.destroy();
+    this.thiefSack = null;
+  }
+
+  private updateFieldEvents(dt: number): void {
+    const p = this.player;
+    // 상자: 가까이 가면 가끔 반짝이고, 더 가까이 가면 이름표가 보임 (미니맵에는 없음)
+    this.glintT -= dt;
+    const glint = this.glintT <= 0;
+    if (glint) this.glintT = CHEST.glintEvery;
+    for (const it of this.interactables) {
+      if (it.kind !== 'chest') continue;
+      const d = Math.hypot(it.x - p.x, it.y - p.y);
+      it.label.setVisible(d < CHEST.labelRange);
+      if (d >= CHEST.glintRange) continue;
+      const sx = isoX(it.x, it.y);
+      const sy = isoY(it.x, it.y) - 18;
+      this.lighting.addLight(sx, sy, 46, 0.5);
+      if (!glint) continue;
+      const s = this.add.image(sx + randRange(this.rng, -10, 10), sy - 8, TEX.light).setDepth(LAYER.glowOverDark).setBlendMode(Phaser.BlendModes.ADD).setTint(it.id === 'chestCursed' ? CHEST.cursedTint : 0xffe0a0).setScale(0.05).setAlpha(0.9);
+      this.tweens.add({ targets: s, scale: 0.3, alpha: 0, y: s.y - 14, duration: 650, onComplete: () => s.destroy() });
+    }
+    const m = this.thief;
+    if (!m) return;
+    const sx = isoX(m.x, m.y);
+    const sy = isoY(m.x, m.y);
+    if (Math.hypot(m.x - p.x, m.y - p.y) < 14) this.lighting.addLight(sx, sy - 20, 80, 0.7);
+    if (this.thiefSack) {
+      const left = m.isFacingLeft;
+      this.thiefSack.setVisible(true).setPosition(sx + (left ? 11 : -11), sy - 12 + Math.sin(this.elapsed * 12) * (m.fleeT > 0 ? 1.5 : 0)).setDepth(sy - 0.5);
+    }
+    if (m.fleeT > 0 && !this.thiefSeen) {
+      this.thiefSeen = true;
+      this.toast('보물 도둑이다! 달아나기 전에 잡아라!', '#ffd070');
+      sfx.growl(false);
+    }
+    // 맞을 때마다 동전을 흘림
+    if (m.hp / m.maxHp <= this.thiefDripHp - THIEF.dripEvery) {
+      this.thiefDripHp -= THIEF.dripEvery;
+      this.groundItems.spawnDrops(thiefDrip(this.eventDropCtx(m.level), this.rng), m.x, m.y);
+    }
+    // 시간이 지나거나 화면 밖으로 멀어지면 놓침
+    if (this.thiefSeen && (m.fleeT > THIEF.escapeSec || m.asleep)) {
+      this.effects.shockwave(sx, sy, 1.4, 0xffd070, 0.4);
+      sfx.teleport();
+      m.release();
+      this.clearThief();
+      this.toast('보물 도둑이 달아났다…', '#a09080');
+    }
   }
 
   private buildInteractables(): void {
@@ -2054,6 +2224,7 @@ export class WorldScene extends Phaser.Scene {
       }, m.element === 'fire' ? 0xff6020 : m.element === 'cold' ? 0x80c0ff : 0x70e050);
     }
 
+    const eventKill = this.fieldEventKill(m);
     // 경험치 // [ONLINE] 경험치 지급은 서버가 확정 (파티 분배 포함)
     const exp = Math.max(1, Math.round(m.expValue * expPenaltyMul(c.level, m.level) * (1 + this.stats.expPct / 100)));
     const levels = addExp(c, exp);
@@ -2089,6 +2260,8 @@ export class WorldScene extends Phaser.Scene {
       }
       if (m === this.boss) this.onBossKilled(m);
     }
+
+    if (eventKill) return; // 보물 도둑: 보상은 위에서
 
     // [ONLINE] 드랍 판정은 서버가 하고 결과만 내려준다.
     const drops = rollMonsterDrops(
@@ -2816,6 +2989,9 @@ export class WorldScene extends Phaser.Scene {
       case 'altar':
         this.useAltar();
         return;
+      case 'chest':
+        this.openChest(it);
+        return;
       case 'exit': {
         const prog = this.area.kind === 'field' ? actProgress(c, this.area.act) : null;
         if (prog?.bossKilled && this.area.kind === 'field' && this.area.next) this.goTo(this.area.next, 'start');
@@ -2988,6 +3164,9 @@ export class WorldScene extends Phaser.Scene {
       })),
       boss: this.boss?.alive ? { pos: at(this.boss, altar ?? this.boss), hpPct: this.boss.hp / this.boss.maxHp } : null,
       items: this.groundItems.snapshot(),
+      // 저주를 풀다 만 상자는 다시 닫힌 채로 (싸우다 포탈로 빠져나가면 처음부터)
+      chests: [...this.interactables.filter((i) => i.kind === 'chest').map((i) => ({ pos: { x: i.x, y: i.y }, cursed: i.id === 'chestCursed' })), ...(this.cursedFight ? [{ pos: this.cursedFight.pos, cursed: true }] : [])],
+      thief: this.thief?.alive ? { x: this.thief.x, y: this.thief.y } : null,
     };
   }
 
@@ -3045,6 +3224,7 @@ export class WorldScene extends Phaser.Scene {
   markers(): MapMarker[] {
     const out: MapMarker[] = [];
     for (const it of this.interactables) {
+      if (it.kind === 'chest') continue; // 숨은 상자는 미니맵에 안 보임 (찾는 재미)
       const kind = it.kind === 'altar' ? (this.altarReady() ? 'altarActive' : 'altar') : it.kind === 'exit' ? 'exit' : it.kind === 'waypoint' ? 'waypoint' : it.kind === 'gate' ? 'gate' : it.kind === 'portal' ? 'portal' : 'npc';
       out.push({ x: it.x, y: it.y, kind });
     }
@@ -3214,6 +3394,7 @@ export class WorldScene extends Phaser.Scene {
     this.updateCamera(dt);
     this.drawAim();
     this.checkProximity();
+    if (!this.isTown) this.updateFieldEvents(simDt);
     this.updateTownNpcs();
 
     // 늑대 울음 (1액트 분위기)

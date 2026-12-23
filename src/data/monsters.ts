@@ -61,6 +61,8 @@ export interface MonsterData {
   lifeLeechPct?: number;
   /** 두 번 연달아 때림 (자칼 전사) */
   doubleHit?: boolean;
+  /** 때리지 않고 도망만 다님 (보물 도둑, data/fieldEvents.ts) */
+  flees?: boolean;
   /** 지나간 자리에 불 (지옥견): 간격 초 */
   fireTrail?: number;
 }

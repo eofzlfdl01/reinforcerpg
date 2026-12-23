@@ -35,6 +35,7 @@ export const TEX = {
   beam: 'beam',
   npc: 'npc',
   chest: 'chest',
+  sack: 'sack',
   anvil: 'anvil',
   waypoint: 'waypoint',
   portal: 'portal',
@@ -1032,6 +1033,13 @@ function makeAct1(scene: Phaser.Scene) {
     g.fillCircle(22, 17, 6);
     g.fillStyle(0xe0c8a8, 1);
     g.fillCircle(22, 18, 4);
+  });
+  // 보물 도둑이 멘 자루
+  gen(scene, TEX.sack, 26, 28, (g) => {
+    g.fillStyle(0x120a04, 1).fillEllipse(13, 17, 25, 22).fillRect(8, 1, 10, 9);
+    g.fillStyle(0x8a6234, 1).fillEllipse(13, 17, 21, 18).fillRect(10, 2, 6, 7);
+    g.fillStyle(0xb08850, 1).fillEllipse(10, 14, 9, 8);
+    g.fillStyle(0xe8c050, 1).fillRect(8, 7, 10, 2);
   });
   gen(scene, TEX.chest, 54, 44, (g) => {
     g.fillStyle(0x4a3018, 1);

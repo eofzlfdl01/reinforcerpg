@@ -28,7 +28,7 @@ export const ART_SHEETS: Record<string, ArtSheet> = {};
  */
 export const BLENDER_PROPS: string[] = [
   ...[0, 1, 2, 3].flatMap((v) => [`tree_${v}`, `deadtree_${v}`, `rock_${v}`, `cactus_${v}`, `pine_${v}`]),
-  'stump', 'tomb', 'spike', 'tent_0', 'tent_1', 'fence_0', 'fence_1', 'crate', 'chest', 'anvil', 'campfire', 'gate_arch', 'act_gate_open', 'act_gate_closed', 'torch', 'altar', 'waypoint',
+  'stump', 'tomb', 'spike', 'tent_0', 'tent_1', 'fence_0', 'fence_1', 'crate', 'chest', 'treasure_closed', 'treasure_open', 'anvil', 'campfire', 'gate_arch', 'act_gate_open', 'act_gate_closed', 'torch', 'altar', 'waypoint',
 ];
 /**
  * Blender로 찍은 몹·보스 그림 (유저 결정). public/art/mobs/<키>.png

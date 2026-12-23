@@ -9,6 +9,8 @@ import { FEEL } from '../data/feel';
 import { BOSS_ENGAGE_SEC, BOSS_MOVE, type BossMovement, MONSTER_SCALING, monsterDefense, RANGED_RETREAT, BOSS_PATTERNS, type BossPatternId, type Element, type MonsterData, type MonsterId } from '../data/monsters';
 import type { EliteAffix } from '../data/elites';
 import { moveWithCollision, type Grid } from '../core/collision';
+import { fleeDir } from '../core/fieldEvents';
+import { THIEF } from '../data/fieldEvents';
 import type { FlowField } from '../core/flowfield';
 import { randRange, type Rng } from '../core/rng';
 import type { Targetable } from '../core/targeting';
@@ -160,6 +162,10 @@ export class Monster implements Targetable {
     this.nameLabel = scene.add.text(0, 0, '', { fontFamily: 'serif', fontSize: '15px', color: '#7fb8ff', stroke: '#000', strokeThickness: 4 }).setOrigin(0.5, 1).setVisible(false);
   }
 
+  get isFacingLeft(): boolean {
+    return this.facingLeft;
+  }
+
   get rank() {
     return this.data.rank;
   }
@@ -219,6 +225,9 @@ export class Monster implements Targetable {
     this.trailT = 0;
     this.age = 0;
     this.hatchInto = null;
+    this.fleeT = 0;
+    this.fleeDirV = null;
+    this.fleeTurnT = 0;
     this.patternT = (data.patternInterval ?? 3) * 0.6;
     this.motion = null;
     this.kbx = this.kby = 0;
@@ -291,6 +300,11 @@ export class Monster implements Targetable {
     this.slowPct = Math.max(this.slowPct, pct / 100 * (this.isBossLike ? 0.5 : 1));
     this.slowT = Math.max(this.slowT, dur);
   }
+
+  /** 도망만 다니는 몹: 플레이어를 알아챈 뒤 지난 시간 (0 = 아직 모름) */
+  fleeT = 0;
+  private fleeDirV: Vec2 | null = null;
+  private fleeTurnT = 0;
 
   /** 공포에 걸려 달아나는 중 (받는 피해 증가) */
   get isFeared(): boolean {
@@ -416,8 +430,21 @@ export class Monster implements Targetable {
       return;
     }
 
+    if (d.flees && this.fleeT > 0) this.fleeT += dt; // 맞아서 굳은 동안에도 시간은 감
     if (this.stunT > 0) {
       this.stunT -= dt;
+    } else if (d.flees) {
+      // 보물 도둑: 알아채면 뛰다가 가끔 숨을 고른다 (그때가 때릴 틈)
+      if (this.fleeT <= 0 && (this.state !== 'idle' || dist(this, w.player) < THIEF.notice)) this.fleeT = 0.001;
+      if (this.fleeT > 0 && this.fleeT % (THIEF.run + THIEF.rest) < THIEF.run) {
+        this.fleeTurnT -= dt;
+        if (this.fleeTurnT <= 0 || !this.fleeDirV) {
+          this.fleeTurnT = 0.25;
+          this.fleeDirV = fleeDir(w.grid, this, w.player, this.fleeDirV);
+        }
+        moveX = this.fleeDirV.x;
+        moveY = this.fleeDirV.y;
+      }
     } else {
       switch (this.state) {
         case 'idle': {

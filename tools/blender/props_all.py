@@ -12,6 +12,7 @@ import sys
 import bpy
 import bmesh
 import mathutils
+from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import style  # noqa: E402
@@ -417,6 +418,55 @@ def chest():
         o.rotation_euler.z = math.radians(-10)
 
 
+def treasure_chest(opened):
+    """필드에 숨은 보물 상자 (금테 + 앞을 보는 자물쇠). 2배 크기로 찍어 게임에서 절반으로 (또렷하게)"""
+    S = 2.0
+    W_, D_, H_ = 0.74 * S, 0.46 * S, 0.34 * S
+    wood = M('twood', (0.26, 0.12, 0.05), noise_scale=9, noise_mix=0.55, dark=0.4, bump=0.5)
+    dark = M('tdark', (0.03, 0.02, 0.015), noise_mix=0.2)
+    gold = M('tgold', (0.62, 0.42, 0.1), noise_scale=14, noise_mix=0.3, dark=0.5, rough=0.35)
+    parts = []
+
+    def add(o, m):
+        give(o, m)
+        parts.append(o)
+        return o
+    add(cube((0, 0, H_ / 2), (W_, D_, H_), bevel=0.03), wood)
+    for z in (0.05 * S, H_ - 0.02 * S):
+        add(cube((0, 0, z), (W_ + 0.04 * S, D_ + 0.04 * S, 0.055 * S), bevel=0.01), gold)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            add(cube((sx * W_ / 2, sy * D_ / 2, H_ / 2), (0.075 * S, 0.075 * S, H_), bevel=0.012), gold)
+    # 뚜껑: 반원통 + 금띠 (뒤 모서리를 축으로 열림)
+    lid = []
+    r = D_ / 2
+    top = cyl((0, 0, H_), r, W_, rot=(0, math.pi / 2, 0), verts=28)
+    lid.append(add(top, wood))
+    for x in (-W_ / 2 + 0.03 * S, 0, W_ / 2 - 0.03 * S):
+        lid.append(add(cyl((x, 0, H_), r + 0.022 * S, 0.075 * S, rot=(0, math.pi / 2, 0), verts=28), gold))
+    lock = add(cube((0, -D_ / 2 - 0.035 * S, H_ - 0.01 * S), (0.15 * S, 0.06 * S, 0.17 * S), bevel=0.02), gold)
+    hole = add(cube((0, -D_ / 2 - 0.07 * S, H_ - 0.02 * S), (0.03 * S, 0.02 * S, 0.07 * S)), dark)
+    if opened:
+        for o in (lock, hole):
+            o.location.z -= 0.08 * S
+        # 뚜껑을 뒤로 젖힘
+        piv = Vector((0, D_ / 2, H_))
+        rot = Matrix.Translation(piv) @ Matrix.Rotation(math.radians(-100), 4, 'X') @ Matrix.Translation(-piv)
+        bpy.context.view_layer.update()
+        for o in lid:
+            o.matrix_world = rot @ o.matrix_world
+        add(cube((0, 0, H_ + 0.012 * S), (W_ - 0.1 * S, D_ - 0.1 * S, 0.02 * S)), dark)
+        rnd = random.Random(5)
+        coin = emission('tcoin', (1.0, 0.62, 0.12), 0.9)
+        for i in range(26):
+            x, y = rnd.uniform(-0.29, 0.29) * S, rnd.uniform(-0.15, 0.15) * S
+            add(cyl((x, y, H_ + 0.03 * S + rnd.uniform(0, 0.05) * S), 0.05 * S, 0.014 * S, rot=(rnd.uniform(-0.6, 0.6), rnd.uniform(-0.6, 0.6), 0), verts=12), gold if i % 2 else coin)
+    bpy.context.view_layer.update()
+    turn = Matrix.Rotation(math.radians(24), 4, 'Z')
+    for o in parts:
+        o.matrix_world = turn @ o.matrix_world
+
+
 def anvil():
     iron = M('anvil', (0.13, 0.13, 0.15), noise_scale=12, noise_mix=0.4, dark=0.5, bump=0.3, rough=0.45)
     stump_ = cyl((0, 0, 0.14), 0.22, 0.28, verts=14)
@@ -767,6 +817,8 @@ for v in range(2):
     JOBS[f'fence_{v}'] = (lambda v=v: fence(v), 50, 40, 0.9)
 JOBS['crate'] = (crate, 40, 40, 0.85)
 JOBS['chest'] = (chest, 54, 44, 0.8)
+JOBS['treasure_closed'] = (lambda: treasure_chest(False), 124, 108, 0.76)
+JOBS['treasure_open'] = (lambda: treasure_chest(True), 124, 124, 0.79)
 JOBS['anvil'] = (anvil, 60, 44, 0.8)
 JOBS['campfire'] = (campfire, 70, 60, 0.75)
 JOBS['gate_arch'] = (gate_arch, 120, 120, 0.92)
