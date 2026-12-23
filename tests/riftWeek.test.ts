@@ -25,6 +25,10 @@ describe('균열 보스 랜덤 · 이번 주의 균열', () => {
     expect(MONSTERS.butcher.hp).toBe(900); // 장에서 만나는 보스는 그대로
   });
 
+  it('난입 보스는 황금 강화석을 어려움에서만 꼭 준다', () => {
+    expect(RIFT_INTRUDER.reward.goldStones).toEqual({ hard: 1 });
+  });
+
   it('한국 시간 월요일 0시에 바뀌고, 다섯 주에 한 바퀴', () => {
     const sun = Date.parse('2026-12-27T23:59:59+09:00');
     const mon = Date.parse('2026-12-28T00:00:00+09:00');

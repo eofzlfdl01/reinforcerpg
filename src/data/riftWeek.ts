@@ -32,8 +32,8 @@ export const RIFT_INTRUDER = {
   tear: 2.2,
   /** 유니크·세트·황금 강화석이 바닥에 남아 있으면 주울 때까지 기다려 줌 (최대 초) */
   lootWait: 40,
-  /** 이기면 주는 덤 */
-  reward: { uniques: 1, stones: 5 },
+  /** 이기면 주는 덤. 황금 강화석은 어려움에서만, 대신 꼭 줌 (유저 결정) */
+  reward: { uniques: 1, stones: 5, goldStones: { hard: 1 } as Record<string, number> },
 };
 
 export interface RiftMod {

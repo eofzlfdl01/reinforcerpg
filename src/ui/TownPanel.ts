@@ -343,7 +343,7 @@ export class TownPanel {
         <div class="pill ${step.destroyOnFail > 0 ? 'bad' : step.dropOnFail ? 'warn' : ''}"><small>실패하면</small><b>${failMain}</b><small>${failSub}</small></div>
         <div class="pill ${enough ? '' : 'bad'}"><small>비용</small><b>${cost.goldStones ? `<img class="inl" src="${miscIconUrl('goldstone')}">${cost.goldStones} ` : ''}${cost.stones ? `<img class="inl" src="${miscIconUrl('stone')}">${cost.stones}` : '-'}</b><small>${cost.gold.toLocaleString()} 골드</small></div>
       </div>
-      ${golden ? `<div class="av-gift">${GOLD_STONE.name} <b>${c.goldStones ?? 0}개</b> · 어려움 균열 보스가 가끔 줘요</div>` : ''}
+      ${golden ? `<div class="av-gift">${GOLD_STONE.name} <b>${c.goldStones ?? 0}개</b> · 어려움 균열 보스가 가끔, 난입 보스는 꼭 줘요</div>` : ''}
       ${risk ? `<label class="av-protect ${c.protectScrolls ? '' : 'dim'}"><input type="checkbox" data-a="protect" ${this.useProtect ? 'checked' : ''} ${c.protectScrolls ? '' : 'disabled'}><img class="inl" src="${miscIconUrl('protect')}"> 보호 주문서 <span class="dim small">파괴만 막음 · 켜면 1장 사용 · 보유 ${c.protectScrolls}</span></label>` : ''}
       ${result}
       <button class="main big av-go" data-a="enhance" ${enough ? '' : 'disabled'}>${enough ? `강화하기 (+${item.enhance + 1})` : golden && !c.goldStones ? `${GOLD_STONE.name}이 필요해요` : '재료가 부족해요'}</button>

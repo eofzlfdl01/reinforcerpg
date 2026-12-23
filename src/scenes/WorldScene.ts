@@ -2319,6 +2319,7 @@ export class WorldScene extends Phaser.Scene {
       const R = RIFT_INTRUDER.reward;
       for (let i = 0; i < R.uniques; i++) drops.push({ kind: 'item', item: generateItem(m.level, 'unique', this.rng) });
       for (let i = 0; i < R.stones; i++) drops.push({ kind: 'stone', count: 1 });
+      for (let i = 0; i < (R.goldStones[c.difficulty] ?? 0); i++) drops.push({ kind: 'goldStone', count: 1 });
       this.cameras.main.flash(600, 200, 150, 255);
       sfx.bossDeath();
       this.game.events.emit('big-title', '하늘이 다시 닫힌다', '균열의 군주를 쓰러뜨렸다!');

@@ -34,7 +34,7 @@ export const ENHANCE_MAX = 10;
 
 /** +10 도전: 실패할 때마다 다음 성공 확률이 이만큼 오름 (아이템에 계속 남음) */
 export const GOLD_ENHANCE = { from: 9, failBonus: 0.05 };
-/** 황금 강화석: 어려움 균열의 주인만 가끔 (확률은 spawn.ts RIFT.lordGoldStoneChance) */
+/** 황금 강화석: 어려움 균열에서만. 균열의 주인이 가끔 (spawn.ts RIFT.lordGoldStoneChance), 난입 보스는 꼭 (riftWeek.ts RIFT_INTRUDER) */
 export const GOLD_STONE = { name: '황금 강화석', color: '#ffd040' };
 
 /** 첫 강화 선물 (유저 결정: 처음 강화는 바로 +4 — 빛나는 맛을 먼저 보게). 무기 하나, 공짜·무조건 성공, 캐릭터마다 한 번 */
