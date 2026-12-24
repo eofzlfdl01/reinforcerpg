@@ -1,6 +1,7 @@
 // 장별 의뢰 진행 (data/quests.ts). 순수 로직.
 // [ONLINE] 온라인에서는 의뢰 상태·보상 지급을 서버가 확정해야 한다 (보상 중복 수령 방지).
 
+import { josa } from './josa';
 import { AREAS, type FieldAreaData } from '../data/areas';
 import { ACT_LEVELS } from '../data/difficulty';
 import { MONSTERS, type MonsterId } from '../data/monsters';
@@ -31,7 +32,7 @@ export function questState(c: Character, act: number): QuestState | null {
 /** 의뢰 문구 ({boss} 채움) */
 export function questText(act: number, which: 'ask' | 'thanks'): string {
   const t = questTarget(act);
-  return QUESTS[act][which].replace('{boss}', t ? MONSTERS[t].name : '');
+  return josa(QUESTS[act][which].replace('{boss}', t ? MONSTERS[t].name : ''));
 }
 
 /** 준보스를 잡았을 때: 의뢰 대상이면 ready 로 (true = 방금 완료) */

@@ -20,30 +20,39 @@ import type { Difficulty } from '../data/difficulty';
 import { esc, makeOverlay } from '../ui/common';
 import { setSceneBack } from '../ui/back';
 import type { SaveData } from '../core/save';
+import type { Item } from '../core/items';
 import { MENU_CSS } from '../ui/menuStyle';
 import { TOWN_CSS } from '../ui/townStyle';
 
-const CLASS_LIST: { id: ClassId; desc: string }[] = [
-  { id: 'berserker', desc: '근접 광역 · 휠윈드' },
-  { id: 'paladin', desc: '방패·오라 · 생존 최강' },
-  { id: 'mage', desc: '원거리 마법 · 광역 최강' },
-  { id: 'archer', desc: '원거리 화살 · 단일 딜 최강' },
-  { id: 'necromancer', desc: '해골 군단 소환 · 저주 · 시체 폭발' },
+/** show = 고르기 그림에 입혀 보여 주는 장비 (직업 느낌이 나게) */
+const CLASS_LIST: { id: ClassId; desc: string; show: string[] }[] = [
+  { id: 'berserker', desc: '근접 광역 · 회전베기', show: ['greataxe3'] },
+  { id: 'paladin', desc: '방패·오라 · 생존 최강', show: ['mace3', 'shield3'] },
+  { id: 'mage', desc: '원거리 마법 · 광역 최강', show: ['staff3', 'orb3'] },
+  { id: 'archer', desc: '원거리 화살 · 단일 딜 최강', show: ['bow3', 'quiver3'] },
+  { id: 'necromancer', desc: '해골 군단 소환 · 저주 · 시체 폭발', show: ['bonedagger3', 'skull3'] },
 ];
+/** 고르기 그림의 장비 (그림만 쓰니 번호와 강화만 있으면 됨) */
+function showGear(show: string[]): Record<string, Item | null> {
+  const it = (baseId?: string) => (baseId ? ({ baseId, enhance: 0 } as Item) : null);
+  return { weapon: it(show[0]), offhand: it(show[1]), armor: it('armor3') };
+}
 
 /** 야영지 장면 숫자 (화면 크기 비율) */
 const CAMP = {
   /** 모닥불 자리 */
-  fire: { x: 0.5, y: 0.65 },
+  fire: { x: 0.5, y: 0.68 },
   /** 캐릭터 자리 (불 뒤로 둥글게) */
-  stand: [{ x: 0.3, y: 0.6 }, { x: 0.5, y: 0.52 }, { x: 0.7, y: 0.6 }],
+  stand: [{ x: 0.3, y: 0.6 }, { x: 0.5, y: 0.54 }, { x: 0.7, y: 0.6 }],
   /** 캐릭터 키 = 화면 높이 × */
-  height: 0.36,
+  height: 0.35,
   /** 고르지 않은 캐릭터 색 (어둡고 잿빛) */
   dim: 0x5a5650,
+  /** 빈 자리에 서 있는 그림자 사람 (고른 자리 / 나머지) */
+  empty: [0x7a6248, 0x40352a],
   /** 모닥불 그림이 차지하는 곳 (가운데에서 좌우 폭 반, 아래 끝) — 고르기 창이 불을 가리지 않게 */
   fireHalfW: 0.07,
-  fireBottom: 0.71,
+  fireBottom: 0.74,
   attackTime: 0.8,
 };
 
@@ -206,16 +215,23 @@ export class TitleScene extends Phaser.Scene {
     let glow: HeroGlow | null = null;
     let hero = false;
     if (!c) {
-      // 빈 자리: 흐릿한 그림자 사람
-      const gr = this.add.graphics();
-      gr.fillStyle(0x2a2420, 0.55).fillEllipse(0, -height * 0.86, height * 0.16, height * 0.18).fillRoundedRect(-height * 0.13, -height * 0.76, height * 0.26, height * 0.46, 14).fillRect(-height * 0.1, -height * 0.32, height * 0.08, height * 0.3).fillRect(height * 0.02, -height * 0.32, height * 0.08, height * 0.3);
-      const key = `title_empty_${Math.round(height)}`;
-      if (!this.textures.exists(key)) {
-        gr.setPosition(height * 0.3, height);
-        gr.generateTexture(key, height * 0.6, height * 1.02);
+      // 빈 자리: 흐릿한 그림자 사람 (사람 모델 그림이 있으면 그 실루엣)
+      const ghost = HERO_SHEETS.berserker;
+      const gkey = heroBodyKey('berserker', 1, true);
+      if (ghost?.portrait && this.textures.exists(gkey)) {
+        const P = ghost.portrait;
+        body = this.add.sprite(x, y, gkey, 'idle_p_0').setOrigin(0.5, 1 - P.foot / P.frameH).setScale(height / (P.frameH * 0.62)).setAlpha(0.8);
+      } else {
+        const gr = this.add.graphics();
+        gr.fillStyle(0x2a2420, 0.55).fillEllipse(0, -height * 0.86, height * 0.16, height * 0.18).fillRoundedRect(-height * 0.13, -height * 0.76, height * 0.26, height * 0.46, 14).fillRect(-height * 0.1, -height * 0.32, height * 0.08, height * 0.3).fillRect(height * 0.02, -height * 0.32, height * 0.08, height * 0.3);
+        const key = `title_empty_${Math.round(height)}`;
+        if (!this.textures.exists(key)) {
+          gr.setPosition(height * 0.3, height);
+          gr.generateTexture(key, height * 0.6, height * 1.02);
+        }
+        gr.destroy();
+        body = this.add.image(x, y, key).setOrigin(0.5, 0.98);
       }
-      gr.destroy();
-      body = this.add.image(x, y, key).setOrigin(0.5, 0.98);
     } else {
       const cls = c.className ?? 'berserker';
       const hs = HERO_SHEETS[cls];
@@ -265,7 +281,7 @@ export class TitleScene extends Phaser.Scene {
     wpn?.setDepth(depth + 0.01);
     off?.setDepth(depth + 0.005);
     const name = c ? `${c.name} · Lv ${c.level}` : '빈 자리';
-    const label = this.add.text(x, y + 12, name, { fontFamily: 'serif', fontSize: `${Math.round(16 * (H / 720))}px`, color: '#d8c8a8', stroke: '#000', strokeThickness: 4 }).setOrigin(0.5, 0).setDepth(30);
+    const label = this.add.text(x, y + 12, name, { fontFamily: 'serif', fontSize: `${Math.round(16 * (H / 720))}px`, color: '#d8c8a8', stroke: '#000', strokeThickness: 4, backgroundColor: 'rgba(8,6,4,0.55)', padding: { x: 7, y: 2 } }).setOrigin(0.5, 0).setDepth(30);
     helm?.setDepth(depth + 0.003);
     this.figs.push({ slot, body, wpn, off, helm, glow, label, hero, attackT: -1, phase: slot * 1.3 });
   }
@@ -305,11 +321,12 @@ export class TitleScene extends Phaser.Scene {
     for (const f of this.figs) {
       const on = f.slot === this.sel;
       const col = on ? 0xffffff : CAMP.dim;
-      (f.body as Phaser.GameObjects.Sprite).setTint(col);
+      if (Game.save.characters[f.slot]) (f.body as Phaser.GameObjects.Sprite).setTint(col);
+      else (f.body as Phaser.GameObjects.Sprite).setTintFill(CAMP.empty[on ? 0 : 1]);
       f.wpn?.setTint(col);
       f.off?.setTint(col);
       f.helm?.setTint(col);
-      f.label.setColor(on ? '#ffe8b8' : '#7a6e60');
+      f.label.setColor(on ? '#ffe8b8' : '#a89880');
       f.attackT = on && attack && f.hero ? 0 : -1;
     }
   }
@@ -351,6 +368,7 @@ export class TitleScene extends Phaser.Scene {
   private render(): void {
     const slots = Game.save.characters;
     let body: string;
+    this.root.classList.toggle('making', this.creating >= 0 && !this.wait && !this.backup && !Cloud.ask && !Game.loadFailed);
     this.root.classList.toggle('solid', this.creating >= 0 || !!this.backup || !!this.wait || !!Cloud.ask || Game.loadFailed);
     if (Game.loadFailed) {
       body = `<div class="h">저장을 읽지 못했어요</div>
@@ -362,9 +380,9 @@ export class TitleScene extends Phaser.Scene {
     else if (this.creating >= 0) {
       body = `
         <div class="h">새 캐릭터</div>
-        <div class="classes">${CLASS_LIST.map((c) => `<button class="cls ${c.id === this.pickCls ? 'on' : ''}" data-a="pickCls" data-c="${c.id}">${portraitHtml({}, c.id, 'cpt')}<b>${CLASSES[c.id].name}</b><small>${c.desc}</small></button>`).join('')}</div>
-        <input id="charname" maxlength="12" placeholder="이름 (최대 12자)" autocomplete="off">
-        <div class="btns"><button class="main big" data-a="doCreate">생성</button><button data-a="cancel">취소</button></div>`;
+        <div class="classes">${CLASS_LIST.map((c) => `<button class="cls ${c.id === this.pickCls ? 'on' : ''}" data-a="pickCls" data-c="${c.id}">${portraitHtml(showGear(c.show), c.id, 'cpt')}<b>${CLASSES[c.id].name}</b></button>`).join('')}</div>
+        <div class="cdesc">${CLASS_LIST.find((c) => c.id === this.pickCls)!.desc}</div>
+        <div class="mk"><input id="charname" maxlength="12" placeholder="이름 (최대 12자)" autocomplete="off"><button class="main big" data-a="doCreate">생성</button><button data-a="cancel">취소</button></div>`;
     } else {
       const i = this.sel;
       const c = slots[i];

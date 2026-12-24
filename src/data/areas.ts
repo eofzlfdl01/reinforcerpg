@@ -1,6 +1,7 @@
 // 지역(마을·필드) 데이터 (설계서 7장). 액트 5개 = 마을 + 필드, 그리고 균열.
 // 위치는 맵 크기에 대한 비율(0~1). 쿼터뷰에서 x+y가 작을수록 화면 위쪽, x-y가 클수록 화면 오른쪽.
 
+import { josa } from '../core/josa';
 import type { MonsterId } from './monsters';
 import type { ThemeId } from './themes';
 
@@ -359,7 +360,7 @@ for (const a of ACTS) {
   const townId = `act${a.act}Town`;
   const fieldId = `act${a.act}Field`;
   const town = TOWNS[a.act];
-  const npcs = town.npcs.map((n) => (n.id === 'gate' ? { ...n, name: `${a.fieldName}(으)로 나가기` } : { ...n }));
+  const npcs = town.npcs.map((n) => (n.id === 'gate' ? { ...n, name: josa(`${a.fieldName}(으)로 나가기`) } : { ...n }));
   AREAS[townId] = {
     id: townId, kind: 'town', act: a.act, name: a.townName, subtitle: `제${a.act}장 · 마을`, theme: a.theme,
     field: fieldId, width: 19, height: 19, spawn: { x: 12, y: 12.5 }, npcs, decos: [...PODIUM_DECOS, ...tools(npcs), ...town.decos], hearth: town.hearth, fence: town.fence,

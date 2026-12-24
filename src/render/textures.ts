@@ -40,7 +40,6 @@ export const TEX = {
   waypoint: 'waypoint',
   portal: 'portal',
   altar: 'altar',
-  gateArch: 'gate_arch',
   fence: (v: number) => `fence_${v}`,
   tent: (v: number) => `tent_${v}`,
   crate: 'crate',
@@ -1086,16 +1085,6 @@ function makeAct1(scene: Phaser.Scene) {
       g.fillStyle(0xff6020, 1);
       g.fillCircle(x, 18, 5);
     }
-  });
-  gen(scene, TEX.gateArch, 120, 120, (g) => {
-    g.fillStyle(0x3a2a1a, 1);
-    g.fillRect(10, 20, 14, 100);
-    g.fillRect(96, 20, 14, 100);
-    g.fillRect(4, 12, 112, 14);
-    g.fillStyle(0x5a4028, 1);
-    g.fillRect(4, 12, 112, 4);
-    g.fillStyle(0xd8cfbf, 1);
-    g.fillCircle(60, 19, 7);
   });
   for (let v = 0; v < 2; v++) {
     gen(scene, TEX.fence(v), 50, 40, (g) => {

@@ -497,27 +497,97 @@ def campfire():
 
 
 def gate_arch():
-    stone = M('gstone', (0.27, 0.26, 0.25), noise_scale=8, noise_mix=0.55, dark=0.45, bump=0.8)
-    span = 1.5
-    # 문은 화면 가로로 펼쳐짐 = Blender (1, 1) 방향
-    ang = math.radians(45)
-    for s in (-1, 1):
-        p = cube((s * span / 2 * math.cos(ang), s * span / 2 * math.sin(ang), 0.8), (0.32, 0.32, 1.6), rot=(0, 0, ang), bevel=0.03)
-        displace(p, 0.03, 0.12, seed=160 + s)
-        give(p, stone)
-        cap = cube((s * span / 2 * math.cos(ang), s * span / 2 * math.sin(ang), 1.65), (0.4, 0.4, 0.1), rot=(0, 0, ang), bevel=0.02)
+    """마을 ↔ 들판 입구 (유저 목록: 밋밋한 회색 아치): 이끼 낀 돌기둥, 등불, 들보와 매달린 방패, 활짝 열린 나무 문, 통나무 울타리.
+    가운데가 넓게 뚫려서 뒤에 선 캐릭터가 보인다. 앞 = -Y 로 만들고 마지막에 45도 돌림"""
+    rnd = random.Random(21)
+    before = set(bpy.context.scene.objects)
+    stone = M('ggstone', (0.25, 0.235, 0.215), noise_scale=7, noise_mix=0.6, dark=0.4, bump=0.9)
+    dark = M('ggdark', (0.16, 0.15, 0.145), noise_scale=9, noise_mix=0.5, dark=0.45, bump=0.7)
+    moss = M('ggmoss', (0.09, 0.13, 0.045), noise_scale=12, noise_mix=0.6, dark=0.5, bump=1.0)
+    iron = M('ggiron', (0.1, 0.095, 0.1), noise_scale=14, noise_mix=0.4, dark=0.5, bump=0.4, rough=0.5)
+    wood, wood2 = mat_wood(0.95), M('gwood2', (WOOD[0] * 0.65, WOOD[1] * 0.62, WOOD[2] * 0.6), noise_scale=18, noise_mix=0.55, dark=0.45, bump=0.6)
+    fire = emission('ggfire', (1.0, 0.45, 0.1), 11)
+    X = 1.28
+    # 바닥 디딤돌
+    for k in range(9):
+        t = cube((-1.0 + (k % 5) * 0.5 + (0.25 if k > 4 else 0), -0.28 if k > 4 else 0.2, 0.02), (0.44, 0.4, 0.07), rot=(0, 0, rnd.uniform(-0.15, 0.15)), bevel=0.05)
+        displace(t, 0.03, 0.2, seed=400 + k)
+        give(t, stone if k % 3 else dark)
+    for sd in (-1, 1):
+        # 기둥: 어긋나게 쌓은 돌
+        z = 0.0
+        for k in range(5):
+            h = 0.4
+            w = 0.62 - k * 0.03
+            b = cube((sd * X + rnd.uniform(-0.03, 0.03), rnd.uniform(-0.02, 0.02), z + h / 2), (w, w, h * 0.96), rot=(0, 0, rnd.uniform(-0.09, 0.09)), bevel=0.05)
+            displace(b, 0.05, 0.2, seed=410 + k + (sd > 0) * 10)
+            give(b, dark if k % 2 else stone)
+            z += h
+        cap = cube((sd * X, 0, z + 0.07), (0.72, 0.72, 0.16), bevel=0.05)
+        displace(cap, 0.03, 0.2, seed=430 + sd)
         give(cap, stone)
-    bpy.ops.mesh.primitive_torus_add(major_radius=span / 2, minor_radius=0.13, major_segments=24, minor_segments=8, location=(0, 0, 1.6), rotation=(math.pi / 2, 0, ang))
-    arch = bpy.context.object
-    bis = arch.modifiers.new('Bis', 'BOOLEAN')
-    bis.operation = 'DIFFERENCE'
-    cutter = cube((0, 0, 1.0), (3, 3, 1.2))
-    cutter.hide_render = True
-    bis.object = cutter
-    displace(arch, 0.03, 0.12, seed=170)
-    give(arch, stone)
-    sk = blob((0, 0, 2.25), 0.13, scale=(1, 0.9, 1.1), sub=2, rough=0.02)
-    give(sk, M('bone', (0.55, 0.52, 0.45), noise_mix=0.4, dark=0.6, bump=0.3))
+        for k in range(5):
+            m = blob((sd * X + rnd.uniform(-0.3, 0.3), -0.3 + rnd.uniform(-0.04, 0.05), rnd.choice((0.1, 0.3, 1.5, 2.1))), rnd.uniform(0.08, 0.14), scale=(1.3, 0.5, 0.7), sub=2, rough=0.08, seed=440 + k)
+            give(m, moss)
+        # 기둥 위 화로
+        bowl = cyl((sd * X, 0, z + 0.27), 0.15, 0.2, r2=0.25, verts=12)
+        give(bowl, iron)
+        for k, (h, r, c, st) in enumerate([(0.52, 0.17, (1.0, 0.22, 0.03), 6), (0.36, 0.11, (1.0, 0.5, 0.1), 9), (0.22, 0.06, (1.0, 0.85, 0.45), 11)]):
+            f = cyl((sd * X, -0.02 * k, z + 0.36 + h / 2), r, h, r2=0.0, verts=10)
+            displace(f, 0.05, 0.13, seed=450 + k)
+            give(f, emission(f'ggf{k}', c, st))
+            f.visible_shadow = False
+        bpy.ops.object.light_add(type='POINT', location=(sd * X * 0.8, -0.7, z + 0.55))
+        l = bpy.context.object
+        l.data.color = (1.0, 0.45, 0.15)
+        l.data.energy = 55
+        l.data.use_shadow = False  # 바닥 그림자 판에 밝은 동그라미가 찍히지 않게
+        # 활짝 열린 나무 문짝 (앞으로 젖혀짐)
+        ang = sd * math.radians(-62)
+        hx, hy = sd * (X - 0.3), -0.18
+        dx, dy = -sd * math.cos(ang), -abs(math.sin(ang))
+        for k in range(4):
+            c = 0.12 + k * 0.2
+            pl = cube((hx + dx * c, hy + dy * c, 0.78 + rnd.uniform(-0.03, 0.03)), (0.185, 0.07, 1.44), rot=(0, 0, math.atan2(dy, dx)), bevel=0.015)
+            displace(pl, 0.02, 0.1, seed=460 + k)
+            give(pl, wood if k % 2 else wood2)
+        for zz in (0.4, 1.18):
+            bd = cube((hx + dx * 0.42 , hy + dy * 0.42 , zz), (0.82, 0.1, 0.08), rot=(0, 0, math.atan2(dy, dx)))
+            give(bd, iron)
+        # 바깥 통나무 울타리
+        for k in range(4):
+            xx = sd * (X + 0.48 + k * 0.22)
+            hh = 1.25 - k * 0.12 + rnd.uniform(-0.05, 0.05)
+            lg = cyl((xx, 0.02, hh / 2), 0.11, hh, verts=10)
+            displace(lg, 0.02, 0.1, seed=470 + k)
+            give(lg, wood2 if k % 2 else wood)
+            tp = cyl((xx, 0.02, hh + 0.11), 0.115, 0.24, r2=0.004, verts=10)
+            give(tp, wood)
+        rp = cube((sd * (X + 0.8), -0.1, 0.72), (0.9, 0.06, 0.09), rot=(0, sd * 0.1, 0))
+        give(rp, wood2)
+    # 들보 + 매달린 방패
+    beam = cube((0, 0, 2.26), (3.5, 0.26, 0.24), rot=(0, 0.015, 0), bevel=0.03)
+    displace(beam, 0.03, 0.2, seed=480)
+    give(beam, wood2)
+    beam2 = cube((0, 0, 2.5), (2.9, 0.18, 0.14), rot=(0, -0.02, 0), bevel=0.02)
+    give(beam2, wood)
+    for sx in (-0.2, 0.2):
+        ch = cyl((sx, -0.14, 2.06), 0.018, 0.3, verts=6)
+        give(ch, iron)
+    sh = cube((0, -0.15, 1.82), (0.56, 0.07, 0.36), bevel=0.04)
+    give(sh, wood)
+    tipb = cyl((0, -0.15, 1.6), 0.31, 0.07, rot=(math.pi / 2, 0, 0), verts=24)
+    tipb.scale = (0.9, 0.75, 1)
+    give(tipb, wood)
+    gold = M('gggold', (0.5, 0.33, 0.1), noise_mix=0.3, rough=0.4)
+    give(cube((0, -0.2, 1.74), (0.07, 0.03, 0.5)), gold)
+    give(cube((0, -0.2, 1.82), (0.34, 0.03, 0.07)), gold)
+    for k in range(6):
+        hg = cyl((rnd.uniform(-1.2, 1.2), -0.12, 2.08 - rnd.uniform(0, 0.08)), 0.03, 0.3, r2=0.003, rot=(math.pi, 0, 0), verts=6)
+        give(hg, moss)
+    # 통째로 45도
+    for o in set(bpy.context.scene.objects) - before:
+        o.matrix_world = Matrix.Rotation(math.radians(45), 4, 'Z') @ o.matrix_world
 
 
 def swirl(name, inner, mid, strength):
@@ -821,13 +891,14 @@ JOBS['treasure_closed'] = (lambda: treasure_chest(False), 124, 108, 0.76)
 JOBS['treasure_open'] = (lambda: treasure_chest(True), 124, 124, 0.79)
 JOBS['anvil'] = (anvil, 60, 44, 0.8)
 JOBS['campfire'] = (campfire, 70, 60, 0.75)
-JOBS['gate_arch'] = (gate_arch, 120, 120, 0.92)
+JOBS['gate_arch'] = (gate_arch, 246, 176, 0.84)
 JOBS['act_gate_open'] = (lambda: act_gate(True), 250, 300, 0.86)
 JOBS['act_gate_closed'] = (lambda: act_gate(False), 250, 300, 0.86)
 JOBS['torch'] = (torch, 20, 70, 0.95)
 JOBS['altar'] = (altar, 130, 100, 0.8)
 JOBS['waypoint'] = (waypoint, 110, 60, 0.5)
 
+HIRES = {'gate_arch'}  # 2배로 찍어 게임에서 0.5배로 보여 주는 것
 for key, (build, w, h, origin_y) in (JOBS.items() if __name__ == '__main__' else ()):  # 다른 스크립트가 도우미만 빌려 쓸 때는 찍지 않음
     if ONLY and key not in ONLY:
         continue
@@ -837,6 +908,6 @@ for key, (build, w, h, origin_y) in (JOBS.items() if __name__ == '__main__' else
     style.add_shadow_catcher(8)
     build()
     style.add_camera(w, h, h * (1 - origin_y))
-    style.render_to(os.path.join(OUT, f'{key}.png'), final_scale=0.5)
+    style.render_to(os.path.join(OUT, f'{key}.png'), final_scale=1.0 if key in HIRES else 0.5)
 if __name__ == '__main__':
     print('DONE', len(JOBS))

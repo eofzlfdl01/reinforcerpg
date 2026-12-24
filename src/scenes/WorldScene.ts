@@ -27,7 +27,7 @@ import { ACT_COUNT, AREAS, FIELD_ZONES, PODIUM, WAYPOINTS, type AreaId, type Fie
 import { ACT_LEVELS, ACT_MUL, DIFFICULTY, FIELD_DENSITY } from '../data/difficulty';
 import { ELITE, ELITE_AFFIXES } from '../data/elites';
 import { THEMES } from '../data/themes';
-import { ACT_GATE_MOVE, ACT_GATE_SCALE, CAMERA, FOG, LIGHTING, PODIUM_VIEW, TOWN } from '../data/display';
+import { ACT_GATE_MOVE, ACT_GATE_SCALE, TOWN_GATE, CAMERA, FOG, LIGHTING, PODIUM_VIEW, TOWN } from '../data/display';
 import { COMBAT, CHEAT_DEATH } from '../data/combat';
 import { DROPS } from '../data/drops';
 import { FEEL } from '../data/feel';
@@ -37,6 +37,7 @@ import { DEATH_PENALTY, INVENTORY, PLAYER_BASE } from '../data/player';
 import { AUTO_POTION, POTIONS, POTION_COOLDOWN, type PotionKind } from '../data/potions';
 import { BASIC_ATTACK, SKILLS, classSkills, SKILL_BALANCE, isToggleSkill, type LearnableSkillId } from '../data/skills';
 import { BUFF_LOOK, SHOT_LOOK } from '../data/skillFx';
+import { josa } from '../core/josa';
 import { SkillFx } from '../render/skillFx';
 import { CASTER_CLASSES, CLASSES, RANGED_BASIC } from '../data/classes';
 import { SPAWN } from '../data/spawn';
@@ -652,6 +653,27 @@ export class WorldScene extends Phaser.Scene {
     return it;
   }
 
+  /** 마을 ↔ 들판 입구: 2배로 찍은 그림. 이름표는 들보에 간판처럼 (문 뒤에 선 캐릭터를 안 가림) */
+  private addGate(id: string, name: string, x: number, y: number): void {
+    const it = this.addInteractable('gate', id, name, x, y, BLENDER_PREFIX + 'gate_arch', { originY: TOWN_GATE.originY });
+    it.sprite.setScale(TOWN_GATE.scale);
+    it.label.setOrigin(0.5, 0.5).setY(it.sprite.y - TOWN_GATE.labelY);
+    for (const s of [-1, 1]) this.lightProps.push({ sx: it.sprite.x + s * TOWN_GATE.fireX, sy: it.sprite.y - TOWN_GATE.fireY, r: TOWN_GATE.light });
+  }
+
+  /** 큰 문 뒤로 가면 문이 비쳐 보임 */
+  private fadeGates(dt: number): void {
+    const { sx, sy } = this.player.screenPos();
+    for (const it of this.interactables) {
+      if (it.kind !== 'gate' && it.kind !== 'exit') continue;
+      const s = it.sprite;
+      const hidden = sy < s.y && sy > s.y - s.displayHeight * 0.8 && Math.abs(sx - s.x) < s.displayWidth * 0.5;
+      const want = hidden ? TOWN_GATE.fadeAlpha : 1;
+      s.setAlpha(s.alpha + (want - s.alpha) * Math.min(1, dt * 10));
+      if (it.kind === 'gate') it.label.setAlpha(s.alpha);
+    }
+  }
+
   // ───────────── 필드 깜짝 사건 (숨은 상자·보물 도둑, data/fieldEvents.ts) ─────────────
 
   private thief: Monster | null = null;
@@ -837,7 +859,7 @@ export class WorldScene extends Phaser.Scene {
           this.add.container(isoX(x, y), isoY(x, y) - G.up * G.scale, [this.riftSwirl]).setScale(G.scaleX * G.scale, G.scaleY * G.scale).setDepth(isoY(x, y) - 0.1);
         }
         else if (n.id === 'waypoint') this.addInteractable('waypoint', n.id, n.name, x, y, TEX.waypoint, { flat: true, originY: 0.5 });
-        else if (n.id === 'gate') this.addInteractable('gate', n.id, n.name, x, y, TEX.gateArch);
+        else if (n.id === 'gate') this.addGate(n.id, n.name, x, y);
         else {
           // Blender로 찍은 마을별 NPC 그림 (2배 해상도), 없으면 기본 NPC에 색
           const bl = BLENDER_PREFIX + `npc_${this.area.act}_${n.id}`;
@@ -863,7 +885,7 @@ export class WorldScene extends Phaser.Scene {
       this.addInteractable('gate', 'gate', `균열에서 나가기 (${townName})`, lm.gate.x + 0.5, lm.gate.y + 0.5, TEX.portal).sprite.setTint(0xc060ff).setBlendMode(Phaser.BlendModes.ADD);
       return;
     }
-    this.addInteractable('gate', 'gate', `${townName}(으)로`, lm.gate.x + 0.5, lm.gate.y + 0.5, TEX.gateArch);
+    this.addGate('gate', josa(`${townName}(으)로`), lm.gate.x + 0.5, lm.gate.y + 0.5);
     this.addInteractable('waypoint', 'waypoint', '웨이포인트 (2구역)', lm.waypoint.x, lm.waypoint.y, TEX.waypoint, { flat: true, originY: 0.5 });
     if (lm.waypoint2) this.addInteractable('waypoint', 'waypoint2', '웨이포인트 (3구역)', lm.waypoint2.x, lm.waypoint2.y, TEX.waypoint, { flat: true, originY: 0.5 });
     if (lm.waypoint3) this.addInteractable('waypoint', 'waypoint3', '웨이포인트 (보스 제단)', lm.waypoint3.x, lm.waypoint3.y, TEX.waypoint, { flat: true, originY: 0.5 });
@@ -924,7 +946,7 @@ export class WorldScene extends Phaser.Scene {
     const prog = actProgress(this.character, this.area.act);
     if (altar) altar.label.setText('보스 제단').setColor('#ff8060');
     if (exit) {
-      exit.label.setText(prog.bossKilled ? (this.area.next ? `${AREAS[this.area.next].name}(으)로` : '모든 액트를 정복했다') : '봉인된 지옥문 (보스를 잡으면 열림)').setColor(prog.bossKilled ? '#ffb060' : '#a09080');
+      exit.label.setText(prog.bossKilled ? (this.area.next ? josa(`${AREAS[this.area.next].name}(으)로`) : '모든 액트를 정복했다') : '봉인된 지옥문 (보스를 잡으면 열림)').setColor(prog.bossKilled ? '#ffb060' : '#a09080');
       exit.sprite.setTexture(BLENDER_PREFIX + (prog.bossKilled ? 'act_gate_open' : 'act_gate_closed'));
     }
   }
@@ -1224,7 +1246,7 @@ export class WorldScene extends Phaser.Scene {
       onEssence: (id, name) => {
         if ((c.essences[id] ?? 0) >= 1) {
           sfx.denied();
-          this.toast(`${name}은(는) 하나만 가질 수 있다`, '#a09080');
+          this.toast(josa(`${name}은(는) 하나만 가질 수 있다`), '#a09080');
           return false;
         }
         c.essences[id] = 1;
@@ -2175,7 +2197,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.player.mana >= need) this.player.mana -= need;
     else if (last) {
       this.buffs.delete(last);
-      this.toast(`마나가 모자라 ${SKILLS[last].name}이(가) 꺼졌다`, '#6f8cff');
+      this.toast(josa(`마나가 모자라 ${SKILLS[last].name}이(가) 꺼졌다`), '#6f8cff');
       this.refreshStats();
     }
   }
@@ -2688,7 +2710,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.areaId === 'rift') c.riftRun = null;
     void Game.persist();
     const rift = this.area.kind === 'field' && !!this.area.rift;
-    this.toast(`쓰러졌습니다…${lost ? ` 골드 ${lost}을(를) 잃었다` : ''}${rift ? (lost ? ' · ' : ' ') + '균열이 닫혔다' : ''}`, '#ff4040');
+    this.toast(`쓰러졌습니다…${lost ? josa(` 골드 ${lost}을(를) 잃었다`) : ''}${rift ? (lost ? ' · ' : ' ') + '균열이 닫혔다' : ''}`, '#ff4040');
     this.time.delayedCall(PLAYER_BASE.respawnDelay * 1000, () => this.goTo(this.isTown ? this.areaId : (this.area as FieldAreaData).town, 'death'));
   }
 
@@ -3318,7 +3340,7 @@ export class WorldScene extends Phaser.Scene {
     const bossData = this.area.boss;
     if (!bossData) return;
     sfx.monsterCast();
-    this.toast(`${MONSTERS[bossData.id].name}이(가) 깨어난다…`, '#ff4030');
+    this.toast(josa(`${MONSTERS[bossData.id].name}이(가) 깨어난다…`), '#ff4030');
     this.cameras.main.shake(1200, 0.004);
     this.hazards.telegraph([{ x: lm.x, y: lm.y + 1, r: 3 }], 1.6, () => {
       this.spawnBoss(bossData.id, { x: lm.x, y: lm.y + 1 });
@@ -3614,6 +3636,7 @@ export class WorldScene extends Phaser.Scene {
     this.groundItems.update(dt, this.player.x, this.player.y, this.player.alive, this.lighting, this.pickupHandlers, this.elapsed, this.monsters.filter((m) => m.alive));
     this.effects.update(dt);
     this.updateSkillLooks(dt);
+    this.fadeGates(dt);
     if (Math.random() < dt * 10) {
       const pp = this.hazards.randomPoolPoint();
       if (pp) this.effects.elementBurst(isoX(pp.x, pp.y), isoY(pp.x, pp.y), pp.element === 'physical' ? 'poison' : pp.element, 1);

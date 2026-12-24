@@ -1,6 +1,7 @@
 // 마을 시설 화면: 상인 선택창(거래·강화·대화…), 잡화점, 무기점, 방어구점, 창고, 대장간, 웨이포인트, 균열 문, 명예의 단상.
 // 왼쪽 = 시설, 오른쪽 = 가방. 아이템을 누르면 맞은편 판에 옵션과 지금 낀 장비가 나란히 뜬다. 모양은 townStyle.ts
 
+import { josa } from '../core/josa';
 import { armorEnhanceMul, enhanceMul } from '../core/enhance';
 import { ENHANCE_ARMOR_PEN, ENHANCE_BONUS } from '../data/enhance';
 import { sfx } from '../audio/sfx';
@@ -508,7 +509,7 @@ export class TownPanel {
         <div class="pill"><small>실패하면</small><b>재료만 잃음</b><small>${moveChance(target) < 1 ? `다음 ${pct((target.skillFails ?? 0) + 1)}%` : ''}</small></div>
         <div class="pill ${enough ? '' : 'bad'}"><small>비용</small><b>${gold.toLocaleString()}</b><small>골드${target.skillMoves ? ` · ${target.skillMoves}번 옮김` : ''}</small></div>
       </div>
-      <div class="small dim">재료 <b style="color:${GRADES.unique.color}">${esc(pick.item.name)}</b>${pick.item.enhance ? ` <b class="bad">+${pick.item.enhance}</b>` : ''}은(는) 성공해도 실패해도 사라져요</div>`
+      <div class="small dim">${josa(`재료 <b style="color:${GRADES.unique.color}">${esc(pick.item.name)}</b>${pick.item.enhance ? ` <b class="bad">+${pick.item.enhance}</b>` : ''}은(는) 성공해도 실패해도 사라져요`)}</div>`
       : '';
     const go = pick ? `<button class="main big av-go" data-a="moveGo" ${enough ? '' : 'disabled'}>${enough ? '스킬 옮기기' : '골드가 부족해요'}</button>` : '';
     const rows = list
@@ -847,7 +848,7 @@ export class TownPanel {
       case 'destroy':
         sfx.enhanceDestroy();
         forge?.classList.add('destroy');
-        msg = `<div class="result bad">${esc(item.name)}이(가) 산산조각 났다…</div>`;
+        msg = josa(`<div class="result bad">${esc(item.name)}이(가) 산산조각 났다…</div>`);
         this.work = null;
         break;
     }

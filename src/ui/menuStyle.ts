@@ -349,12 +349,18 @@ export const MENU_CSS = `
 @media (max-width: 600px) { #title .slot .who { flex-direction: column; align-items: stretch; } #title .slot .who .pt { width: 100%; } #title .slot { padding: 6px; } }
 #title input { font-family: serif; font-size: 17px; padding: 10px; background: #0e0a08; color: #f6e2b8; border: 1px solid #6a5034; border-radius: 6px; width: 240px; }
 #title .classes { display: flex; gap: 8px; flex-wrap: nowrap; justify-content: center; margin: 6px 0; }
-#title .cls { width: min(150px, calc((100vw - 64px) / 4)); flex: none; min-width: 0; min-height: 0; margin: 0; padding: 6px 4px 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
-#title .cls .cpt { height: min(150px, calc(100vh - 290px)); min-height: 70px; width: auto; aspect-ratio: 3 / 4; max-width: 100%; border-radius: 8px; background: radial-gradient(circle at 50% 60%, #2a1a12, #0c0806 70%); filter: grayscale(0.6) brightness(0.65); transition: filter 0.2s, transform 0.2s; }
-#title .cls.on .cpt { filter: none; transform: scale(1.04); }
+#title .cls { width: min(168px, calc((100vw - 48px) / 5)); flex: none; min-width: 0; min-height: 0; margin: 0; padding: 0 0 2px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+#title .cls .cpt { height: min(230px, calc(100vh - 192px)); min-height: 90px; width: 100%; background: radial-gradient(ellipse at 50% 78%, #6a3c1c, #2c1a10 48%, #100a07 82%); filter: brightness(0.85) saturate(0.8); transition: filter 0.2s; }
+#title .cls .cpt .hstrip { filter: brightness(1.4); }
+#title .cls.on .cpt { filter: brightness(1.1); }
 #title .cls b { font-size: 16px; }
 #title .cls.on { border-color: #ffd070; color: #fff0d0; }
-#title .cls small { display: block; color: #9a8a70; font-size: 11px; line-height: 1.2; }
+#title.making .logo, #title.making .sub { display: none; }
+#title.making .h { margin: 0; font-size: 19px; color: #d8c090; }
+#title .cdesc { color: #c8b490; font-size: 15px; margin: 2px 0 6px; }
+#title .mk { display: flex; gap: 8px; align-items: center; justify-content: center; }
+#title .mk input { width: min(240px, 34vw); height: 42px; padding: 0 10px; box-sizing: border-box; }
+#title .mk button { margin: 0; padding: 0 8px; min-height: 42px; height: 46px; min-width: 84px; }
 #title .diff { display: flex; gap: 4px; }
 #title .diff button { flex: 1; padding: 4px 6px; font-size: 13px; min-height: 0; }
 #title .acts { display: flex; gap: 6px; }
@@ -488,7 +494,7 @@ export const MENU_CSS = `
 #title.camp .pick .diff button { min-height: 22px; padding: 0 6px; font-size: 12px; border-width: 5px; border-image-width: 5px; }
 #title.camp .pick .start { min-width: 84px; font-size: 15px; }
 #title.camp .pick .del { color: #a09080; font-size: 12px; }
-#title.camp .hint2 { margin: 4px 0 6px; font-size: 12px; text-shadow: 0 1px 2px #000; }
+#title.camp .hint2 { position: absolute; right: 10px; bottom: 4px; font-size: 12px; text-shadow: 0 1px 2px #000; }
 #title.camp.solid { background: rgba(4, 3, 3, 0.9); pointer-events: auto; justify-content: safe center; overflow-y: auto; }
 #title.camp.solid .grow { display: none; }
 `;

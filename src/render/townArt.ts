@@ -160,36 +160,6 @@ function campfire(scene: Phaser.Scene) {
   });
 }
 
-function gateArch(scene: Phaser.Scene) {
-  canvasTex(scene, 'gate_arch', 120, 120, (c) => {
-    // 통나무 기둥 두 개 + 가로대 + 해골 장식 + 늘어진 깃발
-    for (const x of [14, 98]) {
-      fillShaded(c, path((p) => p.rect(x, 18, 9, 100)), WOOD, [x, 18, 9, 100], 1.2);
-      c.strokeStyle = 'rgba(0,0,0,0.4)';
-      c.lineWidth = 0.8;
-      for (let y = 26; y < 116; y += 9) {
-        c.beginPath();
-        c.moveTo(x + 1, y);
-        c.lineTo(x + 8, y + 2);
-        c.stroke();
-      }
-    }
-    fillShaded(c, path((p) => { p.moveTo(6, 22); p.lineTo(114, 22); p.lineTo(112, 30); p.lineTo(8, 30); p.closePath(); }), DARK_WOOD, [6, 22, 108, 8], 1.2);
-    fillShaded(c, path((p) => p.rect(12, 14, 96, 6)), WOOD, [12, 14, 96, 6], 1);
-    // 해골
-    fillShaded(c, ellipseP(60, 18, 7, 7.5), 0xc8bca0, [53, 10, 14, 15], 1);
-    c.fillStyle = '#120806';
-    c.beginPath();
-    c.ellipse(57, 17, 2, 2.4, 0, 0, Math.PI * 2);
-    c.ellipse(63, 17, 2, 2.4, 0, 0, Math.PI * 2);
-    c.fill();
-    // 깃발
-    for (const x of [30, 84]) fillShaded(c, poly([x - 6, 30, x + 6, 30, x + 6, 62, x, 56, x - 6, 62]), 0x5a1414, [x - 6, 30, 12, 32], 0.8);
-    // 밧줄 묶음
-    for (const x of [18, 102]) limb(c, [x - 4, 24, x + 4, 28], 1.2, 0x8a7a60);
-  });
-}
-
 function torch(scene: Phaser.Scene) {
   canvasTex(scene, 'torch', 20, 70, (c) => {
     limb(c, [10, 68, 10, 16], 3, DARK_WOOD);
@@ -214,7 +184,7 @@ function torch(scene: Phaser.Scene) {
 }
 
 /** 다시 그린 시설물 키 (이것들은 덧칠 명암을 또 하지 않는다) */
-export const TOWN_ART_KEYS = ['tent_0', 'tent_1', 'fence_0', 'fence_1', 'crate', 'chest', 'anvil', 'campfire', 'gate_arch', 'torch'];
+export const TOWN_ART_KEYS = ['tent_0', 'tent_1', 'fence_0', 'fence_1', 'crate', 'chest', 'anvil', 'campfire', 'torch'];
 
 export function makeTownArt(scene: Phaser.Scene): void {
   tent(scene, 0);
@@ -225,6 +195,5 @@ export function makeTownArt(scene: Phaser.Scene): void {
   chest(scene);
   anvil(scene);
   campfire(scene);
-  gateArch(scene);
   torch(scene);
 }

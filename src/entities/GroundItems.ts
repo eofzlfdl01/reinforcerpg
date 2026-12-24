@@ -5,7 +5,8 @@
 import Phaser from 'phaser';
 import { Settings } from '../game/settings';
 import { LIGHTING } from '../data/display';
-import { GROUND_ART } from '../data/art';
+import { GROUND_ART, GROUND_ITEM_SIZE } from '../data/art';
+import { itemArtFile } from '../render/icons';
 import { DROPS } from '../data/drops';
 import { GOLD_STONE } from '../data/enhance';
 import { ENHANCE_STONE, GRADES } from '../data/items';
@@ -33,6 +34,8 @@ export interface GroundEntry {
   magnet: boolean;
   /** 자동 습득 실패 (벨트 가득 등): 더는 끌어오지 않음 */
   noMagnet?: boolean;
+  /** 아직 불러오는 중인 장비 그림 */
+  wait?: string;
 }
 
 /** 포탈로 다녀오는 동안 기억하는 바닥 아이템 */
@@ -51,6 +54,7 @@ export interface PickupHandlers {
   onEssence(id: string, name: string): boolean;
 }
 
+/** 장비 그림을 불러오기 전에 잠깐 보이는 그림 */
 function itemTexture(item: Item): string {
   if (item.slot === 'weapon') return TEX.itemWeapon;
   if (item.slot === 'amulet' || item.slot === 'ring') return TEX.itemJewel;
@@ -110,14 +114,14 @@ export class GroundItems {
     else if (d.kind === 'protect') key = TEX.scroll;
     else if (d.kind === 'goldStone') key = TEX.goldStone;
     else if (d.kind === 'essence') key = TEX.essence;
-    const art = GROUND_ART[d.kind];
+    const art = GROUND_ART[d.kind === 'potion' ? d.potion : d.kind];
     const useArt = !!art && this.scene.textures.exists(art.key);
     if (useArt) key = art.key;
     const img = this.scene.add.image(isoX(ox, oy), isoY(ox, oy), key).setOrigin(0.5, 0.8);
     const scale = useArt ? art.size / Math.max(img.width, img.height) : 1;
     img.setScale(scale);
     if (d.kind === 'stone' || d.kind === 'goldStone' || d.kind === 'essence') img.setDepth(LAYER.glowOverDark); // 어둠 속에서도 혼자 빛남
-    if (d.kind === 'potion') img.setTint(POTIONS[d.potion].colorNum);
+    if (d.kind === 'potion' && !useArt) img.setTint(POTIONS[d.potion].colorNum);
     let label: Phaser.GameObjects.Text | null = null;
     if (d.kind !== 'gold') {
       const color = labelColor(d);
@@ -133,7 +137,29 @@ export class GroundItems {
         .setOrigin(0.5, 1)
         .setDepth(LAYER.label);
     }
-    this.entries.push({ id: this.nextId++, drop: d, x: ox, y: oy, life, img, scale, label, popT: 0, magnet: false });
+    const e: GroundEntry = { id: this.nextId++, drop: d, x: ox, y: oy, life, img, scale, label, popT: 0, magnet: false };
+    this.entries.push(e);
+    if (d.kind === 'item') this.wantItemArt(e, d.item);
+  }
+
+  /** 장비는 가방 아이콘 그대로 보인다. 처음 나온 종류만 그때 불러옴 */
+  private wantItemArt(e: GroundEntry, item: Item): void {
+    const file = itemArtFile(item);
+    if (!file) return;
+    e.wait = `gi_${item.baseId}`;
+    if (this.scene.textures.exists(e.wait)) this.showItemArt(e, item);
+    else {
+      this.scene.load.image(e.wait, file);
+      this.scene.load.start();
+    }
+  }
+
+  private showItemArt(e: GroundEntry, item: Item): void {
+    e.img.setTexture(e.wait!);
+    e.wait = undefined;
+    e.scale = (GROUND_ITEM_SIZE[item.slot] ?? GROUND_ITEM_SIZE.other) / Math.max(e.img.width, e.img.height);
+    // 바닥에 아무렇게나 놓인 느낌
+    e.img.setScale(e.scale).setOrigin(0.5, 0.62).setAngle(((e.id * 47) % 50) - 25);
   }
 
   /** 포탈로 떠날 때: 바닥에 남은 것들 (돌아오면 restore 로 그대로) */
@@ -232,6 +258,7 @@ export class GroundItems {
     this.fadeLabels(px, py, alive, others);
     for (let i = this.entries.length - 1; i >= 0; i--) {
       const e = this.entries[i];
+      if (e.wait && e.drop.kind === 'item' && this.scene.textures.exists(e.wait)) this.showItemArt(e, e.drop.item);
       e.life -= dt;
       if (e.life <= 0) {
         this.remove(i);
