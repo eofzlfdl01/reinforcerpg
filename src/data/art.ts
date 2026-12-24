@@ -153,6 +153,8 @@ export const HERO_SHEETS: Partial<Record<string, HeroSheet>> = {
   // 궁수 (활 + 화살통): 공격 = 시위 당겼다 놓기
   archer: {
     atlas: 'heroes/hero_archer', frameW: 320, frameH: 340, foot: 92, tiers: 5, offhand: true, offTiers: 5, looks: 3, helms: true, mask: true, pmask: true,
+    // 화살은 누르자마자 나가므로: 다 당긴 자세 → 놓음 → 다음 화살 당기기 (attack_0 은 손이 활 앞으로 튀어나와 안 씀)
+    order: { attack: ['attack_3', 'attack_4', 'attack_5', 'attack_5', 'attack_1', 'attack_2'] },
     anims: { idle: { n: 6, fps: 6 }, walk: { n: 8, fps: 14 }, attack: { n: 6 }, hit: { n: 3 }, death: { n: 6 } },
     portrait: { frameW: 400, frameH: 480, foot: 48, idle: 16, idleSec: 2.5, attack: 12 },
   },

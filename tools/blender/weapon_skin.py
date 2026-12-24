@@ -1,0 +1,358 @@
+# 손에 든 무기 다시 그리기 (유저: 도끼가 지점토 같다, 활이 얇아서 안 보인다)
+# 가방 아이템 그림(art_src/items)을 두께 있는 물건으로 만들어, 이미 찍어 둔 캐릭터 장면의 손 자리에 맞춰 그린다.
+# 캐릭터 원본 3D 파일 없이 무기 층(hero_<직업>_w<단계>)만 새로 만들 수 있다. 손 자리 = weapon_poses.json
+#
+# blender --background --factory-startup --python tools/blender/weapon_skin.py -- <직업> <단계,단계> <game|portrait> <출력폴더> [장면,장면 = 시험]
+import json
+import os
+import struct
+import sys
+import zlib
+
+import bpy
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(HERE))
+HEROES = os.path.join(REPO, 'public', 'art', 'heroes')
+ITEMS = os.path.join(REPO, 'art_src', 'items')
+S45 = 2 ** -0.5
+
+# 그림 속 자리 (시트 픽셀): box = 잘라낼 칸, a → b = 자루 아래 → 위 (활은 시위 아래 → 위), grip = 손 자리(자루 위 비율 / 활은 점)
+#   len = a→b 의 게임 속 길이(미터), haft = 자루 굵기 비율, head = 날이 시작되는 높이(a→b 비율)
+ART = {
+    'berserker': ('25_items_axe_mace.webp', {
+        1: dict(box=(0, 0, 340, 425), a=(42, 385), b=(182, 40), len=1.24, grip=0.29, haft=0.5, head=0.6),
+        2: dict(box=(305, 0, 712, 430), a=(350, 388), b=(538, 25), len=1.34, grip=0.29, haft=0.5, head=0.56),
+        3: dict(box=(700, 0, 1058, 432), a=(742, 402), b=(960, 12), len=1.5, grip=0.27, haft=0.52, head=0.5),
+        4: dict(box=(1060, 0, 1402, 440), a=(1112, 405), b=(1336, 48), len=1.52, grip=0.29, haft=0.55, head=0.5),
+        5: dict(box=(1385, 0, 1774, 442), a=(1428, 405), b=(1612, 60), len=1.5, grip=0.29, haft=0.55, head=0.5),
+    }),
+    'archer': ('26_items_staff_bow.webp', {
+        1: dict(box=(60, 438, 335, 887), a=(135, 830), b=(305, 505), len=1.08, at=(142, 662), bend=0.6),
+        2: dict(box=(395, 432, 690, 887), a=(470, 840), b=(640, 505), len=1.16, at=(472, 628), bend=0.6),
+        3: dict(box=(725, 415, 1030, 887), a=(800, 850), b=(985, 475), len=1.34, at=(828, 632), bend=0.6),
+        4: dict(box=(1065, 415, 1392, 887), a=(1175, 838), b=(1350, 485), len=1.3, at=(1198, 636), bend=0.6),
+        5: dict(box=(1430, 412, 1760, 887), a=(1545, 845), b=(1718, 485), len=1.36, at=(1560, 632), bend=0.6),
+    }),
+}
+
+
+def load(p):
+    im = bpy.data.images.load(p)
+    im.colorspace_settings.name = 'Non-Color'
+    w, h = im.size
+    a = np.zeros(w * h * 4, np.float32)
+    im.pixels.foreach_get(a)
+    bpy.data.images.remove(im)
+    return a.reshape(h, w, 4)[::-1].copy()
+
+
+def save(p, a):
+    """PNG 저장 (줄마다 가장 잘 줄어드는 방식을 골라 작게)"""
+    q = np.clip(np.round(a * 255), 0, 255).astype(np.uint8)
+    q[..., :3] = np.where(q[..., 3:] > 0, np.minimum((q[..., :3].astype(int) + 2) // 4 * 4, 255), 0)  # 눈에 안 띄게 색 단계만 줄임
+    h, w = q.shape[:2]
+    r = q.reshape(h, w * 4).astype(np.int16)
+    up = np.vstack([np.zeros((1, w * 4), np.int16), r[:-1]])
+    lf = np.hstack([np.zeros((h, 4), np.int16), r[:, :-4]])
+    ul = np.hstack([np.zeros((h, 4), np.int16), up[:, :-4]])
+    pa, pb, pc = np.abs(up - ul), np.abs(lf - ul), np.abs(lf + up - 2 * ul)
+    pt = np.where((pa <= pb) & (pa <= pc), lf, np.where(pb <= pc, up, ul))
+    F = np.stack([r, r - lf, r - up, r - (lf + up) // 2, r - pt]).astype(np.uint8)
+    best = np.abs(F.astype(np.int8).astype(int)).sum(2).argmin(0)
+    raw = np.hstack([best[:, None].astype(np.uint8), F[best, np.arange(h)]]).tobytes()
+    ch = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
+    with open(p, 'wb') as f:
+        f.write(b'\x89PNG\r\n\x1a\n' + ch(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 6, 0, 0, 0)) + ch(b'IDAT', zlib.compress(raw, 9)) + ch(b'IEND', b''))
+
+
+def atlas(name):
+    return load(os.path.join(HEROES, name + '.png')), json.load(open(os.path.join(HEROES, name + '.json')))['frames']
+
+
+def frame(at, f):
+    px, fr = at
+    r = fr[f]
+    o = np.zeros((r['sourceSize']['h'], r['sourceSize']['w'], 4), np.float32)
+    b, s = r['frame'], r['spriteSourceSize']
+    o[s['y']:s['y'] + b['h'], s['x']:s['x'] + b['w']] = px[b['y']:b['y'] + b['h'], b['x']:b['x'] + b['w']]
+    return o
+
+
+def grow(m, n):
+    """둥글게 n칸 넓히기"""
+    for i in range(n):
+        q = m.copy()
+        q[1:] |= m[:-1]
+        q[:-1] |= m[1:]
+        q[:, 1:] |= m[:, :-1]
+        q[:, :-1] |= m[:, 1:]
+        if i % 2:
+            q[1:, 1:] |= m[:-1, :-1]
+            q[1:, :-1] |= m[:-1, 1:]
+            q[:-1, 1:] |= m[1:, :-1]
+            q[:-1, :-1] |= m[1:, 1:]
+        m = q
+    return m
+
+
+def inside(m, n):
+    """가장자리에서 몇 칸 안쪽인지 (n칸까지)"""
+    d = np.zeros(m.shape, np.float32)
+    k = m.copy()
+    for _ in range(n):
+        d += k
+        k = ~grow(~k, 1)
+    return d
+
+
+def pick(img, x, y):
+    x = np.clip(x, 0, img.shape[1] - 1.001)
+    y = np.clip(y, 0, img.shape[0] - 1.001)
+    x0, y0 = x.astype(int), y.astype(int)
+    fx, fy = (x - x0)[..., None], (y - y0)[..., None]
+    return (img[y0, x0] * (1 - fx) + img[y0, x0 + 1] * fx) * (1 - fy) + (img[y0 + 1, x0] * (1 - fx) + img[y0 + 1, x0 + 1] * fx) * fy
+
+
+def biggest(m, c=4):
+    """가장 큰 덩어리만 (잘라낼 때 묻어온 옆 그림·얼룩 제거). 빠르게 c칸씩 묶어서"""
+    h, w = m.shape
+    q = np.pad(m, ((0, -h % c), (0, -w % c)))
+    q = q.reshape(q.shape[0] // c, c, -1, c).any((1, 3))
+    lab = (np.arange(q.size).reshape(q.shape) + 1) * q
+    while True:
+        n = lab.copy()
+        n[1:] = np.maximum(n[1:], n[:-1])
+        n[:-1] = np.maximum(n[:-1], n[1:])
+        n[:, 1:] = np.maximum(n[:, 1:], n[:, :-1])
+        n[:, :-1] = np.maximum(n[:, :-1], n[:, 1:])
+        n *= q
+        if (n == lab).all():
+            break
+        lab = n
+    v, k = np.unique(lab[q], return_counts=True)
+    big = np.isin(lab, v[k > k.max() * 0.05])
+    return big.repeat(c, 0).repeat(c, 1)[:h, :w] & m
+
+
+def build(cls, tier, dens):
+    """그림 → 점 구름 (자리·색·면 방향). 무기 로컬: 자루 = +Z, 날·시위 쪽 = +X, 원점 = 손"""
+    sheet, table = ART[cls]
+    A = table[tier]
+    img = load(os.path.join(ITEMS, sheet))
+    x0, y0, x1, y1 = A['box']
+    cell = img[y0:y1, x0:x1].copy()
+    cell[..., 3] *= biggest(cell[..., 3] > 0.5)
+    cell[..., :3] *= cell[..., 3:]
+    a, b = np.array(A['a'], float) - (x0, y0), np.array(A['b'], float) - (x0, y0)
+    up = (b - a) / np.linalg.norm(b - a)
+    right = np.array([-up[1], up[0]])
+    pxu = np.linalg.norm(b - a) / A['len']  # 그림 픽셀 / 미터
+    o = a + (b - a) * A['grip'] if cls == 'berserker' else np.array(A['at'], float) - (x0, y0)
+    st = 1.0 / dens
+    X, Z = np.meshgrid(np.arange(-0.95, 0.95, st), np.arange(-1.05, 1.35, st))
+    sx = X.copy()
+    if cls == 'berserker':
+        # 자루는 손에 맞게 가늘게, 날 쪽으로 가며 원래 굵기로
+        zh = A['len'] * (A['head'] - A['grip'])
+        k = np.clip((Z - zh + 0.16) / 0.2, 0, 1)
+        k = k * k * (3 - 2 * k)
+        sx = X / (A['haft'] + (1 - A['haft']) * k)
+    else:
+        # 활은 휨만 줄이고 (손과 시위 사이가 너무 멀지 않게) 굵기는 그대로
+        sd = float((a - o) @ right / pxu)
+        sx = X + (1 - A['bend']) * sd * (np.abs(Z) / (A['len'] / 2)) ** 1.8
+    P = o + (sx[..., None] * right + Z[..., None] * up) * pxu
+    ok = (P[..., 0] >= 0) & (P[..., 1] >= 0) & (P[..., 0] < cell.shape[1] - 1) & (P[..., 1] < cell.shape[0] - 1)
+    t = pick(cell, P[..., 0], P[..., 1]) * ok[..., None]
+    m = t[..., 3] > 0.5
+    info = {}
+    if cls == 'archer':
+        # 그림 속 시위(가는 세로줄)를 지움: 가로로 이어진 폭이 좁은 곳
+        lim = int(0.045 * dens)
+        run = np.zeros(m.shape, int)
+        for i in range(m.shape[1]):
+            run[:, i] = (run[:, i - 1] + 1) * m[:, i] if i else m[:, i]
+        for i in range(m.shape[1] - 2, -1, -1):
+            run[:, i] = np.where(m[:, i] & m[:, i + 1], run[:, i + 1], run[:, i])
+        sx0 = A['bend'] * sd
+        m &= ~((run <= lim) & (np.abs(X - sx0) < 0.1) & (np.abs(Z) < A['len'] * 0.62))
+        m = biggest(m)
+        info['tips'] = [np.array([sx0, 0, float((q - o) @ up / pxu)]) for q in (b, a)]
+    rgb = t[..., :3] / np.maximum(t[..., 3:], 0.05)
+    if cls == 'berserker' and tier < 4:  # 날은 흙빛을 빼고 차가운 쇳빛으로
+        g = rgb.mean(-1, keepdims=True)
+        k = (np.clip((np.abs(X) - 0.04) / 0.03, 0, 1) * (Z > zh))[..., None] * 0.75
+        rgb = rgb * (1 - k) + g * np.array([0.96, 1.0, 1.06]) * k
+    # 두께: 자루·활대는 둥글게, 날은 얇고 끝으로 갈수록 날카롭게
+    if cls == 'berserker':
+        haft = np.abs(X) < 0.05
+        R = np.where(haft, 0.045, 0.075)
+        T = np.where(Z > zh - 0.05, np.where(haft, 0.05, 0.02), 0.032)
+    else:
+        R, T = np.full(X.shape, 0.045), np.full(X.shape, 0.036)
+    n = int(R.max() * dens) + 2
+    e = np.clip(inside(m, n) / (R * dens), 0, 1)
+    th = T * np.sqrt(1 - (1 - e) ** 2)
+    for _ in range(3):  # 매끈하게
+        th = (th + np.roll(th, 1, 0) + np.roll(th, -1, 0) + np.roll(th, 1, 1) + np.roll(th, -1, 1)) / 5 * m
+    lum = rgb.max(-1)
+    for _ in range(3):
+        lum = (lum + np.roll(lum, 1, 0) + np.roll(lum, -1, 0) + np.roll(lum, 1, 1) + np.roll(lum, -1, 1)) / 5
+    bump = th + (lum - lum.mean()) * 0.006  # 그림의 명암도 살짝 울퉁불퉁하게
+    gz, gx = np.gradient(bump, st)
+    N = np.stack([-gx, np.ones_like(gx), -gz], -1)
+    N /= np.linalg.norm(N, axis=-1, keepdims=True)
+    rim = np.clip(1 - inside(m, 6) / 5, 0, 1)
+    pts, col, nor = [], [], []
+    for s in (1, -1):
+        pts.append(np.stack([X[m], s * th[m], Z[m]], 1))
+        nor.append(N[m] * (1, s, 1))
+        col.append(np.concatenate([rgb[m], rim[m][:, None]], 1))
+    w = m & (inside(m, 3) < 3)  # 옆면
+    for f in (-0.7, -0.35, 0, 0.35, 0.7):
+        pts.append(np.stack([X[w], f * np.maximum(th[w], 0.008), Z[w]], 1))
+        nn = N[w] * (1, 0.2, 1)
+        nor.append(nn / np.linalg.norm(nn, axis=1, keepdims=True))
+        col.append(np.concatenate([rgb[w] * 0.8, rim[w][:, None]], 1))
+    return np.concatenate(pts), np.concatenate(col), np.concatenate(nor), info
+
+
+def cam(tilt, yaw):
+    t, c, s = np.radians(tilt), np.cos(np.radians(yaw)), np.sin(np.radians(yaw))
+    C = np.array([[S45, S45, 0], [-S45 * np.cos(t), S45 * np.cos(t), np.sin(t)], [S45 * np.sin(t), -S45 * np.sin(t), np.cos(t)]])  # 오른쪽·위·카메라 쪽
+    return C @ np.array([[c, -s, 0], [s, c, 0], [0, 0, 1.0]])
+
+
+KEY = np.array([-0.45, 0.62, 0.64])  # 빛: 화면 왼쪽 위 앞
+HALF = (KEY / np.linalg.norm(KEY) + (0, 0, 1)) / np.linalg.norm(KEY / np.linalg.norm(KEY) + (0, 0, 1))
+
+
+def draw(W, pose, C, o, sc, size, ss, gain, nock=None):
+    """점 구름을 한 장면에 그림 → (색, 투명도) 게임 크기"""
+    P, col, N, info = W
+    R, T = pose
+    V = C @ R
+    q, n = P @ V.T + C @ T, N @ V.T
+    rgb = col[:, :3]
+    dif = np.clip(n @ (KEY / np.linalg.norm(KEY)), 0, 1)
+    spec = np.clip(n @ HALF, 0, 1) ** 14
+    shade = 0.62 + 0.62 * dif + 0.18 * np.clip(n[:, 1], 0, 1)
+    c = rgb * gain * shade[:, None]
+    c = c + (0.22 * spec * (0.3 + 1.6 * rgb.max(1)))[:, None]
+    H, Wd = size[1] * ss, size[0] * ss
+    if nock is not None:
+        # 시위: 위 끝 → 당기는 점 → 아래 끝
+        tt = np.linspace(0, 1, 500)[:, None]
+        L = np.concatenate([tip * (1 - tt) + nock * tt for tip in info['tips']]) @ V.T + C @ T
+        off = 0.5 / sc
+        L = np.concatenate([L + (dx, dy, 0) for dx in (-off, 0, off) for dy in (-off, 0, off)])
+        q = np.concatenate([q, L])
+        c = np.concatenate([c, np.tile([[0.72, 0.66, 0.54]], (len(L), 1))])
+    x = ((o[0] + sc * q[:, 0]) * ss).astype(int)
+    y = ((o[1] - sc * q[:, 1]) * ss).astype(int)
+    ok = (x >= 0) & (x < Wd) & (y >= 0) & (y < H)
+    clip = 1 - ok.mean()
+    idx = (y * Wd + x)[ok]
+    dz = q[ok, 2]
+    od = np.argsort(dz)  # 먼 것부터 → 가까운 깊이가 남음
+    zb = np.zeros(H * Wd)
+    zb[idx[od]] = dz[od]
+    near = dz > zb[idx] - 0.012  # 맨 앞 면의 점들만 섞음 (자글거리지 않게)
+    idx, cc = idx[near], np.clip(c[ok][near], 0, 1)
+    cnt = np.bincount(idx, minlength=H * Wd)
+    buf = np.stack([np.bincount(idx, cc[:, k], H * Wd) for k in range(3)], -1) / np.maximum(cnt, 1)[:, None]
+    buf, hit = buf.reshape(H, Wd, 3), (cnt > 0).reshape(H, Wd)
+    line = grow(hit, max(1, int(round(1.5 * ss))))
+    rgbo = np.where(hit[..., None], buf, 0.02)
+    al = line.astype(np.float32)
+    al4 = al.reshape(size[1], ss, size[0], ss).mean((1, 3))
+    pm = (rgbo * al[..., None]).reshape(size[1], ss, size[0], ss, 3).mean((1, 3))
+    return np.concatenate([pm / np.maximum(al4, 1e-4)[..., None], al4[..., None]], -1), clip
+
+
+def views(name, portrait):
+    """장면 이름 → [(그림 속 이름, 몸을 돌린 각도)]"""
+    if portrait:
+        nm, i = name[2:].rsplit('_', 1)
+        return [(f'{nm}_p_{i}', -45)]
+    if name == 'spin':
+        return [(f'spin_f_{i}', 45 * i) for i in range(8)]
+    nm, i = name.rsplit('_', 1)
+    return [(f'{nm}_f_{i}', 0), (f'{nm}_b_{i}', 90)]
+
+
+def pack(base, items, out):
+    """빈 곳을 잘라낸 장면들을 한 장에 (hero.py 의 sheet 와 같은 모양)"""
+    MAXW = 2048
+    items = sorted(items, key=lambda it: -it[1].shape[0])
+    x = y = shelf = 0
+    place = []
+    for it in items:
+        h, w = it[1].shape[:2]
+        if x + w > MAXW:
+            y += shelf
+            x = shelf = 0
+        place.append((it, x, y))
+        x += w
+        shelf = max(shelf, h)
+    W, H = MAXW, y + shelf
+    cv = np.zeros((H, W, 4), np.float32)
+    meta = {}
+    for (name, crop, ox, oy, fw, fh), px, py in place:
+        h, w = crop.shape[:2]
+        cv[py:py + h, px:px + w] = crop
+        meta[name] = {'frame': {'x': px, 'y': py, 'w': w, 'h': h}, 'rotated': False, 'trimmed': True,
+                      'spriteSourceSize': {'x': int(ox), 'y': int(oy), 'w': w, 'h': h}, 'sourceSize': {'w': fw, 'h': fh}}
+    save(os.path.join(out, base + '.png'), cv)
+    with open(os.path.join(out, base + '.json'), 'w') as f:
+        json.dump({'frames': meta, 'meta': {'image': base + '.png', 'size': {'w': W, 'h': H}, 'scale': '1'}}, f)
+    print('ATLAS', base, W, H, len(meta))
+
+
+def crop(name, im, pad=0):
+    """빈 곳 잘라내기. pad = 칸 밖으로 더 그린 폭 (쓰러질 때 큰 도끼가 잘리지 않게, 자리는 음수·칸 밖도 됨)"""
+    a = im[..., 3]
+    fh, fw = a.shape[0] - 2 * pad, a.shape[1] - 2 * pad
+    ys, xs = np.where(a > 0.01)
+    if not len(ys):
+        return (name, im[:1, :1] * 0, 0, 0, fw, fh)
+    y0, y1, x0, x1 = max(0, ys.min() - 1), min(a.shape[0], ys.max() + 2), max(0, xs.min() - 1), min(a.shape[1], xs.max() + 2)
+    if max(a[0].max(), a[-1].max(), a[:, 0].max(), a[:, -1].max()) > 0.2:
+        print('CLIP', name)
+    return (name, im[y0:y1, x0:x1], x0 - pad, y0 - pad, fw, fh)
+
+
+GAIN = {'berserker': {1: 1.5, 2: 1.5, 3: 1.6, 4: 1.35, 5: 1.6}, 'archer': {1: 1.25, 2: 1.25, 3: 1.15, 4: 1.05, 5: 1.3}}
+PAD = 40
+
+if __name__ == '__main__':
+    A = sys.argv[sys.argv.index('--') + 1:]
+    CLS, TIERS, PORTRAIT, OUT = A[0], [int(v) for v in A[1].split(',')], A[2] == 'portrait', A[3]
+    POSES = json.load(open(os.path.join(HERE, 'weapon_poses.json')))[CLS]
+    names = [n for n in POSES if n.startswith('p:') == PORTRAIT]
+    if len(A) > 4:
+        names = [n for n in names if n in A[4].split(',')]
+    HOLD = load(os.path.join(REPO, 'art_src', 'heroes', f"hold_{CLS}{'_p' if PORTRAIT else ''}.png")), json.load(open(os.path.join(REPO, 'art_src', 'heroes', f"hold_{CLS}{'_p' if PORTRAIT else ''}.json")))['frames']
+    size, o, sc, tilt, ss = ((400, 480), (200, 432), 164, 78, 2) if PORTRAIT else ((320, 340), (160, 248), 82, 60, 3)
+    os.makedirs(OUT, exist_ok=True)
+    for t in TIERS:
+        W = build(CLS, t, 460 if PORTRAIT else 330)
+        items = []
+        for nm in names:
+            p = POSES[nm]
+            pose = np.array(p['R']), np.array(p['P'])
+            nock = None
+            if CLS == 'archer':
+                tips = W[3]['tips']
+                nock = (tips[0] + tips[1]) / 2  # 시위 가운데. 당길 때는 볼(nock)까지 pull 만큼
+                if 'nock' in p:
+                    nock = nock + (pose[0].T @ (np.array(p['nock']) - pose[1]) - nock) * p['pull']
+            for fr, yaw in views(nm, PORTRAIT):
+                im, _ = draw(W, pose, cam(tilt, yaw), (o[0] + PAD, o[1] + PAD), sc, (size[0] + 2 * PAD, size[1] + 2 * PAD), ss, GAIN[CLS][t], nock)
+                im[..., 3] *= 1 - np.pad(frame(HOLD, fr)[..., 3], PAD)
+                im[..., 3] *= im[..., 3] > 0.02
+                items.append(crop(fr, im, PAD))
+        pack(f"hero_{CLS}_{'p_' if PORTRAIT else ''}w{t}", items, OUT)
+    print('DONE')
