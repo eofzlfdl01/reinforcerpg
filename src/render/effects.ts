@@ -11,18 +11,23 @@ import { FX_TEX } from './fxArt';
 
 const DMG_FONT = 'dmgfont';
 const DMG_CHARS = '0123456789!';
-const DMG_W = 22;
-const DMG_H = 30;
+/** 두 배 크기로 그려서 커져도 또렷하게 */
+const DMG_PX = 52;
+const DMG_W = 44;
+const DMG_H = 60;
+/** 칸이 글자보다 넓어서 숫자가 벌어져 보이던 것 → 당김 */
+const DMG_TIGHTEN = -13;
 
 /** 데미지 숫자용 비트맵 글꼴: 글자를 한 번만 그려두고 재사용 (Text보다 훨씬 가볍다) */
 function ensureDamageFont(scene: Phaser.Scene): void {
   if (scene.cache.bitmapFont.exists(DMG_FONT)) return;
   const tex = scene.textures.createCanvas(DMG_FONT, DMG_W * DMG_CHARS.length, DMG_H)!;
   const ctx = tex.getContext();
-  ctx.font = 'bold 26px serif';
+  ctx.font = `bold ${DMG_PX}px serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.lineWidth = 5;
+  ctx.lineWidth = 10;
+  ctx.lineJoin = 'round';
   ctx.strokeStyle = '#000';
   ctx.fillStyle = '#fff';
   for (let i = 0; i < DMG_CHARS.length; i++) {
@@ -168,13 +173,18 @@ export class Effects {
 
   damageNumber(sx: number, sy: number, amount: number, kind: DamageTextKind): void {
     const cfg = FEEL.damageText;
+    // 이미 떠 있는 숫자와 겹치면 위로 비킴
+    if (kind !== 'gold') {
+      const K = cfg.stack;
+      for (let n = 0; n < K.max && this.texts.some((o) => Math.abs(o.text.x - sx) < K.x && Math.abs(o.text.y - sy) < K.y); n++) sy -= K.step;
+    }
     // 너무 많으면 가장 오래된 숫자를 재사용
     if (this.texts.length > 40) {
       const old = this.texts.shift()!;
       old.text.setVisible(false);
       this.textPool.push(old.text);
     }
-    const t = this.textPool.pop() ?? this.scene.add.bitmapText(0, 0, DMG_FONT, '').setOrigin(0.5);
+    const t = this.textPool.pop() ?? this.scene.add.bitmapText(0, 0, DMG_FONT, '').setOrigin(0.5).setLetterSpacing(DMG_TIGHTEN);
     let color = cfg.normalColor;
     let size = cfg.normalSize;
     if (kind === 'heavy') size = cfg.heavySize;
@@ -187,7 +197,7 @@ export class Effects {
       color = cfg.goldColor;
       size = cfg.normalSize * 0.8;
     }
-    const base = size / 26;
+    const base = size / DMG_PX;
     const pop = kind === 'normal' || kind === 'playerHurt' || kind === 'gold' ? 1 : kind === 'crushing' ? cfg.crushingPop : 1.4;
     t.setText(kind === 'crushing' ? `${amount}!` : `${amount}`)
       .setTint(Phaser.Display.Color.HexStringToColor(color).color)

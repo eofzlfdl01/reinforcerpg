@@ -36,6 +36,36 @@ export const TOWN_CSS = `
 #townpanel .stashgrid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 #townpanel .goods { padding: 7px 0; }
 
+/* 이동 지점: 한 장 = 한 줄 */
+#townpanel .wplist { max-width: 900px; padding: 6px 12px; }
+#townpanel .wpact { flex: 1 1 0; min-height: 50px; max-height: 72px; display: grid; grid-template-columns: minmax(104px, 1.05fr) 1.3fr 1fr 1fr 1.1fr; gap: 8px; align-items: center; border-bottom: 1px solid rgba(70,53,38,0.5); }
+#townpanel .wpact:last-child { border-bottom: 0; }
+#townpanel .wpact .a { color: #cdb48a; font-size: 16px; line-height: 1.2; white-space: nowrap; }
+#townpanel .wpact .a small { display: block; font-size: 12px; color: #8d7a5c; }
+#townpanel .wpact.cur .a { color: #ffe0a0; }
+#townpanel .wpact .wp { display: flex; align-items: center; gap: 9px; height: 42px; min-height: 0; margin: 0; padding: 0 10px; border: 1px solid #5c4429; border-image: none; border-radius: 3px; background: linear-gradient(180deg, rgba(48,34,24,0.9), rgba(24,17,13,0.9)); color: #eadbbd; font-size: 15px; text-align: left; white-space: nowrap; }
+#townpanel .wpact .wp span { overflow: hidden; text-overflow: ellipsis; }
+#townpanel .wpact .wp i { flex: none; width: 9px; height: 9px; transform: rotate(45deg); background: #58a8ff; border: 1px solid #cfe6ff; box-shadow: 0 0 9px #3a90ff; }
+#townpanel .wpact .wp.town i { background: #ffb450; border-color: #ffe8c0; box-shadow: 0 0 9px #ff9020; }
+#townpanel .wpact .wp.boss i { background: #ff4830; border-color: #ffc8b0; box-shadow: 0 0 9px #ff3010; }
+#townpanel .wpact .wp:active { background: linear-gradient(180deg, #7a2c18, #40160c); }
+#townpanel .wpact .wp.here { opacity: 1; filter: none; border-color: #d8a850; color: #ffe8b8; background: rgba(120,80,30,0.28); }
+#townpanel .wpact .wp.no { opacity: 1; filter: none; border-color: #2c231b; background: none; color: #6b5f50; font-size: 13px; }
+#townpanel .wpact .wp.no i { background: none; border-color: #4a4036; box-shadow: none; }
+
+/* 균열 순위 */
+#townpanel .wplist.rank { max-width: 720px; }
+#townpanel .rankrow { gap: 14px; min-height: 46px; padding: 3px 10px; border-bottom: 1px solid rgba(70,53,38,0.5); flex: none; }
+#townpanel .rankrow.me { background: linear-gradient(90deg, rgba(216,168,80,0.22), rgba(216,168,80,0)); }
+#townpanel .rankrow .no { flex: none; width: 30px; height: 30px; box-sizing: border-box; border: 1px solid var(--m); border-radius: 50%; display: grid; place-items: center; color: #b8a88c; font-size: 15px; }
+#townpanel .rankrow.top3 .no { color: #17100a; border: 0; background: radial-gradient(circle at 38% 30%, #fff, var(--m) 55%); box-shadow: 0 0 10px color-mix(in srgb, var(--m) 45%, transparent); }
+#townpanel .rankrow .nm { font-size: 17px; color: #eadbbd; line-height: 1.2; }
+#townpanel .rankrow.top3 .nm { color: var(--m); }
+#townpanel .rankrow .nm small { display: block; font-size: 12px; color: #8d7a5c; }
+#townpanel .rankrow .wpn { display: flex; align-items: center; gap: 4px; width: 78px; color: #d9b768; font-size: 14px; }
+#townpanel .rankrow .wpn img { width: 36px; height: 36px; object-fit: contain; }
+#townpanel .rankrow .tm { font-size: 19px; color: #ffe8b8; min-width: 56px; text-align: right; }
+
 /* 진열대 */
 #townpanel .col.stall { display: flex; flex-direction: column; overflow: hidden; padding-top: 16px; }
 #townpanel .shelf { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px 8px; align-content: start; padding: 3px; }

@@ -18,13 +18,13 @@ export interface GameSettings {
   autoPotion: boolean;
   /** 화면 속도 (유저: 폰 발열 — 고르게): 0 = 최대 (화면 주사율 그대로), 60, 30 */
   fpsCap: 0 | 60 | 30;
-  /** 설정 판: 2 = 화면 속도 기본값이 최대 → 60 (유저: 발열) */
+  /** 설정 판: 2 = 화면 속도 기본값이 최대 → 60 (유저: 발열), 3 = fps 표시 기본값 꺼짐 */
   v?: number;
 }
 
 const KEY = 'darkreinforce_settings';
 
-const DEFAULTS: GameSettings = { sfx: 1, music: 0.8, vibration: true, shake: true, quality: 'high', showFps: true, lootHide: 'none', autoPotion: true, fpsCap: 60, v: 2 };
+const DEFAULTS: GameSettings = { sfx: 1, music: 0.8, vibration: true, shake: true, quality: 'high', showFps: false, lootHide: 'none', autoPotion: true, fpsCap: 60, v: 3 };
 
 function load(): GameSettings {
   try {
@@ -35,7 +35,8 @@ function load(): GameSettings {
       if (old.fpsCap === undefined && old.saver) old.fpsCap = 30;
       delete old.saver;
       if ((old.v ?? 1) < 2 && !old.fpsCap) old.fpsCap = 60;
-      old.v = 2;
+      if ((old.v ?? 1) < 3) old.showFps = false;
+      old.v = 3;
       return { ...DEFAULTS, ...old };
     }
     // 예전 음악 끄기 설정 이어받기

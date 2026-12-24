@@ -119,6 +119,8 @@ export interface Interactable {
   sprite: Phaser.GameObjects.Image;
   /** 이름표 말고도 눌러지는 자리 (단상 위 사람, 균열 문) */
   hit?: Phaser.Geom.Rectangle;
+  /** 화면 위에 걸려서 이름표를 내린 만큼 */
+  drop?: number;
 }
 
 interface SubbossSlot {
@@ -593,6 +595,21 @@ export class WorldScene extends Phaser.Scene {
       n.sprite.setFlipX(isoX(look.x, look.y) < isoX(n.x, n.y) - 4);
       const t = this.elapsed * 1.8 + n.phase;
       n.sprite.setScale(n.scale * (1 + Math.sin(t * 0.5) * 0.008), n.scale * (1 + Math.sin(t) * 0.018));
+    }
+  }
+
+  /** 화면 맨 위(이름·레벨 줄)에 걸린 이름표는 그 아래로 내림. 몸이 화면에 보일 때만 */
+  private keepLabelsInView(): void {
+    const v = this.cameras.main.worldView;
+    const top = v.y + TOWN.labelTop / this.cameras.main.zoom;
+    for (const it of this.interactables) {
+      const l = it.label;
+      const base = l.y - (it.drop ?? 0);
+      const over = top - (base - l.displayHeight * l.originY);
+      it.drop = over > 0 && it.sprite.y - 20 > top ? over : 0;
+      l.setY(base + it.drop);
+      // 의뢰 표시는 이름표 위, 자리가 없으면 옆
+      if (it.kind === 'general') this.questMark?.setPosition(it.drop ? l.x - l.displayWidth / 2 - 14 : l.x, it.drop ? l.y + 2 : l.y - 22);
     }
   }
 
@@ -3647,6 +3664,7 @@ export class WorldScene extends Phaser.Scene {
     this.checkProximity();
     if (!this.isTown) this.updateFieldEvents(simDt);
     this.updateTownNpcs();
+    if (this.isTown) this.keepLabelsInView();
     this.updateTownArt();
 
     // 늑대 울음 (1액트 분위기)

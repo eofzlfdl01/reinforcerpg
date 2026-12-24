@@ -493,7 +493,7 @@ export class Menu {
         <div>
           <div class="h2">화면</div>
           ${row('그래픽', pick('quality', Settings.quality, [['high', '높음'], ['low', '낮음']]), '다음 지역부터 바뀌어요')}
-          ${row('화면 속도', pick('fpsCap', Settings.fpsCap, FPS_CAPS.map((f) => [f, f === 0 ? '최대' : String(f)] as [number, string])), '60·30은 마을과 창에서 30으로 쉬어요')}
+          ${row('화면 속도', pick('fpsCap', Settings.fpsCap, FPS_CAPS.map((f) => [f, f === 0 ? '최대' : String(f)] as [number, string])), '최대 말고는 마을에서 30')}
           ${row('화면 흔들림', sw('shake'))}
           ${row('fps 표시', sw('showFps'))}
           ${Cloud.user ? row('구글 로그인', `<button class="mini${this.outAsk ? ' bad' : ''}" data-a="logout">${this.outAsk ? '정말?' : '로그아웃'}</button>`, cloudStatus() || esc(Cloud.user.label)) : ''}

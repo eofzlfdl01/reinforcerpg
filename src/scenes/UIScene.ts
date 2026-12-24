@@ -374,6 +374,7 @@ export class UIScene extends Phaser.Scene {
   }
 
   private buttonAt(x: number, y: number): Button | null {
+    if (this.world.isTown) return null; // 마을에서는 숨겨져 있음
     for (const b of this.buttons) {
       const r = b.r + 10;
       if ((x - b.x) ** 2 + (y - b.y) ** 2 <= r * r) return b;
@@ -734,6 +735,9 @@ export class UIScene extends Phaser.Scene {
     g.fillStyle(0xb08a30, 1).fillRect(W / 2 - bw / 2, 8, bw * Math.min(1, ratio), 8);
     g.lineStyle(1, 0x5a4a30, 1).strokeRect(W / 2 - bw / 2, 8, bw, 8);
     this.levelText.setText(`${c.name} · Lv ${c.level}`);
+    // 뒤에 이름표가 지나가도 읽히게
+    const lw = this.levelText.width + 26;
+    g.fillStyle(0x060403, 0.72).fillRoundedRect(W / 2 - lw / 2, 19, lw, 23, 6);
 
     if (boss) {
       const bbw = Math.min(460, W * 0.36);
@@ -779,6 +783,14 @@ export class UIScene extends Phaser.Scene {
       bb.icon.setTexture(`skillicon_${id}`).setDisplaySize(BUFF_BTN.icon, BUFF_BTN.icon).setVisible(true).setAlpha(on ? 1 : 0.55);
     }
     for (const b of this.buttons) {
+      // 마을에서는 싸울 일이 없으니 숨김 (이동 지점·문을 가리던 것)
+      this.rings.get(b)?.setVisible(!w.isTown);
+      if (w.isTown) {
+        b.icon?.setVisible(false);
+        b.label.setText('');
+        b.sub.setText('');
+        continue;
+      }
       const pressed = b.pointerId !== null;
       const id = b.slot >= 0 ? c.slots[b.slot] : null;
       const empty = b.slot >= 0 && !id;

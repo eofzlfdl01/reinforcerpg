@@ -210,6 +210,7 @@ export const MENU_CSS = `
 .overlay .setrow { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 40px; border-bottom: 1px solid #23201c; }
 .overlay .setrow > span:first-child { white-space: nowrap; }
 .overlay .setrow i { display: block; font-style: normal; font-size: 12px; color: var(--dim); }
+.overlay .setrow .ctl button { white-space: nowrap; flex: none; }
 .overlay .setrow .ctl { display: flex; gap: 4px; align-items: center; justify-content: flex-end; }
 .overlay .setrow input { width: 150px; }
 .overlay .setrow .mini, .overlay .setfoot .mini { min-height: 32px; }

@@ -51,10 +51,12 @@ export const FEEL = {
     /** 처치 시 바로 들어온 골드 숫자 */
     goldColor: '#e0b850',
     normalSize: 22,
-    crushingSize: 36,
+    crushingSize: 30,
     /** 강타 숫자가 처음에 이만큼 크게 튀어나왔다 줄어듦 */
-    crushingPop: 1.8,
-    heavySize: 28,
+    crushingPop: 1.45,
+    heavySize: 26,
+    /** 숫자가 겹치면 위로 비켜 놓기: 이 거리 안이면 겹친 것, 한 칸 높이, 최대 칸 수 */
+    stack: { x: 58, y: 20, step: 22, max: 4 },
   },
   /** 시체가 남아있는 시간 (초) */
   corpseLife: 5,

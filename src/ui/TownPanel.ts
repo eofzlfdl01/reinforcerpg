@@ -5,7 +5,7 @@ import { josa } from '../core/josa';
 import { armorEnhanceMul, enhanceMul } from '../core/enhance';
 import { ENHANCE_ARMOR_PEN, ENHANCE_BONUS } from '../data/enhance';
 import { sfx } from '../audio/sfx';
-import { ACT_COUNT, WAYPOINTS } from '../data/areas';
+import { AREAS, ACT_COUNT, WAYPOINTS } from '../data/areas';
 import { CLASSES } from '../data/classes';
 import { DIFFICULTY } from '../data/difficulty';
 import { SKILL_MOVE } from '../data/skillMove';
@@ -235,7 +235,7 @@ export class TownPanel {
       : '';
     const who = this.npc
       ? `<button class="round" data-a="backTalk" aria-label="뒤로">◀</button><span class="face"><img src="${npcFaceUrl(this.w.area.act, this.npc.kind)}" alt=""></span><span class="title">${esc(this.npcName)}</span>`
-      : this.kind === 'rift' ? '' : `<span class="title">${TITLES[this.kind]}</span>`;
+      : this.kind === 'rift' ? '' : `<span class="title">${TITLES[this.kind]}${this.kind === 'waypoint' && c.hardUnlocked ? ` <span class="dim small">${DIFFICULTY[c.difficulty].name}</span>` : ''}</span>`;
     return `<div class="top">${who}<span class="gold">${coins}</span><button class="round close" data-a="close" aria-label="닫기">✕</button></div>`;
   }
 
@@ -661,12 +661,13 @@ export class TownPanel {
         .map((wp) => {
           const on = c.waypoints.includes(wpKey(c, wp.id));
           const here = wp.area === this.w.areaId;
-          return `<button class="wp" data-a="travel" data-v="${wp.id}" ${on && !here ? '' : 'disabled'}>${wp.name}${here ? ' (현재 위치)' : on ? '' : ' (아직 못 가봄)'}</button>`;
+          const cls = `wp${wp.landmark ? '' : ' town'}${wp.landmark === 'waypoint3' ? ' boss' : ''}${here ? ' here' : on ? '' : ' no'}`;
+          return `<button class="${cls}" data-a="travel" data-v="${wp.id}" ${on && !here ? '' : 'disabled'}><i></i><span>${on || here ? wp.short : '아직 못 가봄'}</span></button>`;
         })
         .join('');
-      acts.push(`<div class="h2">제${act}장</div>${rows}`);
+      acts.push(`<div class="wpact${act === this.w.area.act ? ' cur' : ''}"><div class="a"><small>제${act}장</small>${AREAS[`act${act}Field`].name}</div>${rows}</div>`);
     }
-    return `<div class="wplist"><div class="h">이동할 곳 · ${DIFFICULTY[c.difficulty].name}</div>${acts.join('')}<div class="dim small">한 번 가본 웨이포인트로 바로 이동할 수 있어요.</div></div>`;
+    return `<div class="wplist">${acts.join('')}</div>`;
   }
 
   private async loadRanks(): Promise<void> {
@@ -691,11 +692,11 @@ export class TownPanel {
     else if (!list.length) body = '<div class="dim">아직 기록이 없어요. 첫 번째가 되어 보세요!</div>';
     else
       body = list
-        .map((r, i) => `<div class="rankrow${r.uid === me ? ' me' : ''}"><b class="no" style="color:${STATUES.label[i] ?? '#a89c8c'}">${i + 1}</b><span class="nm">${esc(r.name)}</span><span class="dim small">${CLASSES[r.cls].name} Lv.${r.lv}${r.gear.weapon?.enhance ? ` · 무기 +${r.gear.weapon.enhance}` : ''}</span><b class="tm">${fmtRiftTime(r.sec)}</b></div>`)
+        .map((r, i) => `<div class="rankrow${r.uid === me ? ' me' : ''}${i < 3 ? ' top3' : ''}" style="--m:${STATUES.label[i] ?? '#6b5a44'}"><b class="no">${i + 1}</b><span class="nm">${esc(r.name)}<small>${CLASSES[r.cls].name} Lv ${r.lv}</small></span>${r.gear.weapon ? `<span class="wpn"><img src="${itemIconUrl(r.gear.weapon)}" alt="">${r.gear.weapon.enhance ? `+${r.gear.weapon.enhance}` : ''}</span>` : ''}<b class="tm">${fmtRiftTime(r.sec)}</b></div>`)
         .join('');
-    return `<div class="wplist">
+    return `<div class="wplist rank">
       <div class="h">이번 주 어려움 균열 <span class="dim small">${riftWeekDaysLeft(now)}일 뒤 새로 시작</span></div>
-      <div>${body}</div>
+      ${body}
     </div>`;
   }
 
