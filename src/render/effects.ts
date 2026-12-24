@@ -279,6 +279,20 @@ export class Effects {
     this.shockwave(sx, sy, 0.8, color, 0.25);
   }
 
+  /** 땅에서 바위가 솟았다가 가라앉음 (지진). power = 높이 비율 */
+  rockSpikes(sx: number, sy: number, radiusWorld: number, power = 1): void {
+    const n = Settings.quality === 'low' ? 2 : 3;
+    const half = radiusWorld * ISO_UNIT * 0.55;
+    for (let i = 0; i < n; i++) {
+      const k = (i / (n - 1)) * 2 - 1;
+      const y = sy + (i % 2 ? 0.35 : -0.1) * half * 0.5;
+      const size = (0.55 + radiusWorld * 0.35) * (i % 2 ? 1.15 : 0.85) * power;
+      const img = this.scene.add.image(sx + k * half, y + 6, 'spike').setOrigin(0.5, 1).setDepth(y).setScale(size, 0).setFlipX(i === 2);
+      this.scene.tweens.add({ targets: img, scaleY: size, duration: 90, ease: 'Back.out' });
+      this.scene.tweens.add({ targets: img, scaleY: 0, alpha: 0.3, delay: 330, duration: 200, ease: 'Quad.in', onComplete: () => img.destroy() });
+    }
+  }
+
   /** 처치 시 살점이 튐 */
   goreBurst(sx: number, sy: number, count: number): void {
     this.gore.explode(Settings.quality === 'low' ? Math.ceil(count / 2) : count, sx, sy);

@@ -29,13 +29,13 @@ describe('스킬 개수 옵션: 단계 없이 고정', () => {
     expect([n('raiseSkeleton', 'vSkelMore'), n('skeletonMage', 'vMageMore'), n('boneGolem', 'vGolemMore')].map(Math.round)).toEqual([10, 7, 2]);
   });
 
-  it('지진 개수 옵션은 한 종류만 새로 붙고, 두 종류를 섞어도 +6까지', () => {
-    expect(AFFIXES.filter((d) => d.skill === 'earthquake' && d.param === 'count' && !d.legacy).length).toBe(1);
+  it('지진 여진 옵션은 한 종류만 새로 붙고, 두 종류를 섞어도 +2까지', () => {
+    expect(AFFIXES.filter((d) => d.skill === 'earthquake' && d.param === 'aftershock' && !d.legacy).length).toBe(1);
     const rng = new SeededRng(2);
     const c = createCharacter('x', 'x', 'berserker');
     c.equipment.ring1 = { ...generateItem(1, 'normal', rng, 'ring'), affixes: [{ id: 'quakeCount', roll: 1, tier: 1 }] };
     c.equipment.ring2 = { ...generateItem(1, 'normal', rng, 'ring'), affixes: [{ id: 'vQuakeMore', roll: 3, tier: 3 }] };
     c.equipment.amulet = { ...generateItem(1, 'normal', rng, 'amulet'), affixes: [{ id: 'vQuakeMore', roll: 3, tier: 3 }] };
-    expect(deriveStats(c).skillMods.earthquake!.count).toBe(6);
+    expect(deriveStats(c).skillMods.earthquake!.aftershock).toBe(2);
   });
 });

@@ -10,7 +10,7 @@ import { errorReport, readErrors } from '../game/errorLog';
 import { AUTO_POTION } from '../data/potions';
 import { showTutorial } from './Tutorial';
 import { GRADES, type EquipSlotKey, type ItemGrade } from '../data/items';
-import { SKILL_MAX_LEVEL, SKILL_TREES, SKILLS, SYNERGIES, isToggleSkill, LEARNABLE_SKILLS, type LearnableSkillId } from '../data/skills';
+import { SKILL_BALANCE, SKILL_MAX_LEVEL, SKILL_TREES, SKILLS, SYNERGIES, isToggleSkill, LEARNABLE_SKILLS, type LearnableSkillId } from '../data/skills';
 import {
   actTimeText, allocateStat, canEquip, canLearn, discardFromInventory, equipFromInventory, expToNext,
   learnSkill, setSlot, slotKeyFor, unequip, type BaseStat,
@@ -86,6 +86,7 @@ const PARAM_LABELS: Record<string, (v: number) => string> = {
   damageReducePct: (v) => `받는 모든 피해 -${v.toFixed(1)}%`,
   range: (v) => `거리 ${v.toFixed(1)}칸`,
   count: (v) => `폭발 ${Math.round(v)}회`,
+  aftershock: (v) => (v > 0 ? `여진 ${Math.round(v)}번 (피해 ${Math.round(SKILL_BALANCE.aftershock.mul * 100)}%)` : ''),
   explodeRadius: (v) => (v > 0 ? `폭발 범위 ${v.toFixed(1)}칸` : ''),
   pierce: (v) => (v >= 50 ? '모든 적 관통' : v > 0 ? `${Math.round(v)}마리 관통` : ''),
   slowPct: (v) => `감속 ${Math.round(v)}%`,
@@ -110,6 +111,7 @@ function countLabel(id: LearnableSkillId, v: number): string {
   if (id === 'divineWrath') return `폭발 ${n}회`;
   if (k === 'storm') return `낙뢰 ${n}번`;
   if (id === 'meteor') return `운석 ${n}개`;
+  if (id === 'earthquake') return `바위 ${n}번`;
   if (id === 'chargedBolt') return `구슬 ${n}개`;
   if (id === 'raiseSkeleton') return `해골 최대 ${n}마리`;
   if (id === 'skeletonMage') return `해골 마법사 최대 ${n}마리`;

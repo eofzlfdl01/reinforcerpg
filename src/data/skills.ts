@@ -256,16 +256,21 @@ const BERSERKER_SKILLS: Record<string, SkillDef> = {
   earthquake: {
     id: 'earthquake', name: '지진', tree: 'earth', tier: 2, prereq: 'leapSlam', reqLevel: 30,
     kind: 'line', aim: true,
-    desc: '바닥을 내려쳐 앞쪽으로 연쇄 폭발을 일으킨다.',
+    desc: '땅을 내려쳐 바로 앞에 바위가 세 번 솟는다. 앞으로 갈수록 크다.',
     mana: { base: 14, perLevel: 0.8 },
     params: {
       damage: { base: 1.4, perLevel: 0.14 },
-      count: { base: 5, perLevel: 0.1, at: { 5: 1, 10: 1, 15: 1, 20: 2 } },
-      spacing: { base: 1.3 },
-      radius: { base: 1.3, at: { 10: 0.3, 20: 0.4 } },
-      interval: { base: 0.09 },
+      // 유저(12-24): 15칸까지 다 쓸고 겹쳐 맞아서 사기 → 바로 앞 5칸쯤, 세 번만 (한 마리가 2대쯤). 한 방 피해는 그대로
+      count: { base: 3 },
+      spacing: { base: 1.6 },
+      radius: { base: 0.8, at: { 10: 0.1, 20: 0.1 } },
+      /** 한 번 솟을 때마다 커지는 크기 */
+      radiusGrow: { base: 0.3 },
+      interval: { base: 0.12 },
+      /** 여진 횟수 (유니크 옵션): 같은 자리가 더 약하게 다시 터짐. 피해 비율은 SKILL_BALANCE.aftershock */
+      aftershock: { base: 0 },
     },
-    milestones: { 5: '폭발 +1', 10: '폭발 +1, 범위 확대', 15: '폭발 +1', 20: '폭발 +2, 범위 크게 확대' },
+    milestones: { 10: '범위 확대', 20: '범위 확대' },
   },
 };
 
@@ -356,6 +361,8 @@ export const SKILL_BALANCE = {
   aoeBossMul: 1.4,
   /** 메테오 추가 운석(유니크 옵션)의 피해 비율 (유저 결정: 1개 → 3개는 너무 큼) */
   extraMeteorMul: 0.5,
+  /** 지진 여진(유니크 옵션): 피해 비율, 다시 터지기까지(초) */
+  aftershock: { mul: 0.3, delay: 0.4 },
   aoeSkills: ['whirlwind', 'warRoar', 'leapSlam', 'earthquake', 'shieldCharge', 'holyFireAura', 'judgmentHammer', 'divineWrath', 'fireball', 'fireWall', 'meteor', 'blizzard', 'chainLightning', 'thunderStorm', 'multishot', 'pierceShot', 'arrowRain', 'explosiveArrow', 'trap', 'corpseExplosion'] as LearnableSkillId[],
   /** 낙뢰 간격 (천벌·번개 폭풍) 빠르게 */
   stormInterval: 0.07,

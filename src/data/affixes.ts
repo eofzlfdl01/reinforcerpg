@@ -69,7 +69,7 @@ const VARIANT_LIST: V[] = [
   // 광전사
   ['vWwGuard', 'whirlwind', 'guardPct', '회전베기 중 받는 피해 -{v}%', 10, 15, 30],
   ['vDoubleHits', 'doubleStrike', 'hits', '이중타격 +{v}연타', 1, 1, 2],
-  ['vQuakeMore', 'earthquake', 'count', '지진 폭발 +{v}개', 2, 3, 6],
+  ['vQuakeMore', 'earthquake', 'aftershock', '지진 여진 +{v}번 (피해 30%)', 1, 1, 2],
   ['vLeapRadius', 'leapSlam', 'radius', '도약 강타 범위 +{v}%', 20, 35, 60],
   ['vRoarRadius', 'warRoar', 'radius', '전쟁의 포효 범위 +{v}%', 20, 35, 60],
   ['vCryUpkeep', 'battleCry', 'upkeepCut', '전투 함성 유지비 -{v}%', 25, 40, 60],
@@ -198,7 +198,7 @@ export const AFFIXES: AffixDef[] = [
   { ...A('wwRadius', 'skillMod', 'unique', '회전베기 범위 +{v}%', 10, 20, 0, 0, 3), skill: 'whirlwind', param: 'radius' },
   { ...A('wwSpeed', 'skillMod', 'unique', '회전베기 타격 속도 +{v}%', 10, 20, 0, 0, 3), skill: 'whirlwind', param: 'tickRate' },
   { ...A('smashSplash', 'skillMod', 'unique', '내려찍기 충격 범위 +{v}%', 15, 30, 0, 0, 3), skill: 'smash', param: 'splashRadius' },
-  { ...A('quakeCount', 'skillMod', 'unique', '지진 폭발 수 +{v}', 1, 2.4, 0, 0, 3), skill: 'earthquake', param: 'count' },
+  { ...A('quakeCount', 'skillMod', 'unique', '지진 여진 +{v}번 (피해 30%)', 1, 1, 0, 0, 3), skill: 'earthquake', param: 'aftershock' },
   { ...A('slamRadius', 'skillMod', 'unique', '도약 강타 범위 +{v}%', 10, 25, 0, 0, 3), skill: 'leapSlam', param: 'radius' },
   { ...A('multiArrows', 'skillMod', 'unique', '멀티샷 화살 +{v}', 1, 1, 0, 0, 3), skill: 'multishot', param: 'count', cap: 2 },
   { ...A('chainBounce', 'skillMod', 'unique', '체인 라이트닝 튕김 +{v}', 1, 1.4, 0, 0, 3), skill: 'chainLightning', param: 'bounces', cap: 2 },
@@ -222,8 +222,8 @@ export const FIXED_COUNT_AFFIXES: Record<string, { each: number; cap: number }> 
   boltCount: { each: 1, cap: 2 },
   hammerCount: { each: 1, cap: 2 },
   vWrathMore: { each: 1, cap: 2 },
-  quakeCount: { each: 3, cap: 6 },
-  vQuakeMore: { each: 3, cap: 6 }, // 지진 개수 옵션이 두 종류였음 → 새로 붙는 건 quakeCount 하나만
+  quakeCount: { each: 1, cap: 2 }, // 폭발 수(+3/+6) → 여진 (유저 12-24: 지진을 바로 앞에만). 가진 아이템도 같이 바뀜
+  vQuakeMore: { each: 1, cap: 2 }, // 지진 개수 옵션이 두 종류였음 → 새로 붙는 건 quakeCount 하나만
   vChargedMore: { each: 3, cap: 6 },
   vStormMore: { each: 10, cap: 20 },
   multiArrows: { each: 2, cap: 4 },

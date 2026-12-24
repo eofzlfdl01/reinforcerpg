@@ -50,6 +50,7 @@ import { generateItem, type Item } from '../core/items';
 import { generateFieldMap, generateTownMap, type FieldMap } from '../core/mapgen';
 import { mathRng, randInt, randRange, SeededRng } from '../core/rng';
 import { applySynergy, skillValues, synergyPct, type SkillValues } from '../core/skillcalc';
+import { quakeSpots } from '../core/quake';
 import { Spawner, type PointSnapshot } from '../core/spawner';
 import { riftItemsToKeep, riftOnStart, type RiftRun } from '../core/riftRun';
 import { packGear, usedTest, type RankRow } from '../core/rank';
@@ -2275,28 +2276,26 @@ export class WorldScene extends Phaser.Scene {
   private onLine(id: LearnableSkillId, dir: Vec2): void {
     const v = this.skill(id);
     if (!v) return;
-    const p = this.player;
-    const count = Math.round(v.p.count);
-    const ox = p.x;
-    const oy = p.y;
+    const spots = quakeSpots(this.player, dir, v.p);
+    const A = SKILL_BALANCE.aftershock;
     sfx.heavyHit();
-    for (let k = 0; k < count; k++) {
-      const d = 1 + k * v.p.spacing;
-      const x = ox + dir.x * d;
-      const y = oy + dir.y * d;
-      this.scheduled.push({
-        t: k * v.p.interval,
-        run: () => {
-          const sx = isoX(x, y);
-          const sy = isoY(x, y);
-          this.effects.shockwave(sx, sy, v.p.radius, v.level >= 20 ? 0xff4020 : 0xffa050, 0.3);
-          this.effects.dustBurst(sx, sy, 6);
-          this.effects.sparkBurst(sx, sy - 10, 6);
-          this.effects.decal(TEX.crack, sx, sy, 3, 0.6 + v.p.radius * 0.2, 0.8);
-          if (k === 0) this.punch(FEEL.shake.mySkill);
-          sfx.heavyHit();
-          this.hitArea(x, y, v.p.radius, v.p.damage, 'basic', 0.1, v.p.bossMul ?? 1);
-        },
+    for (let wave = 0; wave <= Math.round(v.p.aftershock); wave++) {
+      const mul = wave ? A.mul : 1;
+      spots.forEach(({ x, y, r }, k) => {
+        this.scheduled.push({
+          t: wave * (A.delay + spots.length * v.p.interval) + k * v.p.interval,
+          run: () => {
+            const sx = isoX(x, y);
+            const sy = isoY(x, y);
+            this.effects.shockwave(sx, sy, r, v.level >= 20 ? 0xff4020 : 0xffa050, 0.3);
+            this.effects.dustBurst(sx, sy, 6);
+            this.effects.rockSpikes(sx, sy, r, wave ? 0.6 : 1);
+            if (!wave) this.effects.decal(TEX.crack, sx, sy, 3, 0.4 + r * 0.45, 0.8);
+            if (!wave && k === 0) this.punch(FEEL.shake.mySkill);
+            sfx.heavyHit();
+            this.hitArea(x, y, r, v.p.damage * mul, 'basic', wave ? 0 : 0.1, v.p.bossMul ?? 1);
+          },
+        });
       });
     }
   }
@@ -3885,11 +3884,7 @@ export class WorldScene extends Phaser.Scene {
       const dir = normalize(wd.x, wd.y);
       const color = p.mana >= v.mana ? 0xffc070 : 0x6080ff;
       if (SKILLS[id].kind === 'line') {
-        const n = Math.round(v.p.count);
-        for (let k = 0; k < n; k++) {
-          const d = 1 + k * v.p.spacing;
-          this.isoCircle(g, p.x + dir.x * d, p.y + dir.y * d, v.p.radius, color);
-        }
+        for (const q of quakeSpots(p, dir, v.p)) this.isoCircle(g, q.x, q.y, q.r, color);
       } else {
         const d = v.p.range * aim.amount;
         this.isoCircle(g, p.x + dir.x * d, p.y + dir.y * d, Math.max(0.6, v.p.radius), color);
