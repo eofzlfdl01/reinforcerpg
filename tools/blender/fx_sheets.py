@@ -231,9 +231,31 @@ def cut():
     save('fx_cut', px)
 
 
+def trail():
+    """무기가 지나간 바람 자국: 가로 = 꼬리(0) → 날(1), 세로 = 바깥(날 끝) → 안쪽. 색은 게임에서 입힘"""
+    W, H, SS = 256, 64, 3
+    y, x = np.mgrid[0:H * SS, 0:W * SS]
+    t = (x + 0.5) / (W * SS)
+    v = (y + 0.5) / (H * SS)
+    g1, g2 = lattice(51, 32), lattice(52, 32)
+    # 길게 끌리는 바람결 (가로로 길고 세로로 촘촘), 꼬리로 갈수록 갈라짐
+    n = noise(t * 2.2 + 3, v * 15 + t * 1.5, g1) * 0.6 + noise(t * 5 + 9, v * 30 + t * 3, g2) * 0.4
+    strand = np.clip((n - (0.58 - 0.36 * t)) * 4.2, 0, 1)
+    body = strand * np.clip(1 - v, 0, 1) ** 1.25 * np.clip(v * 14, 0, 1)
+    solid = np.exp(-((v - 0.16) / 0.13) ** 2) * t ** 1.3 * 0.34
+    # 날 끝이 그은 가는 선
+    edge = np.exp(-((v - 0.1) / (0.02 + 0.035 * t)) ** 2) * t ** 0.8
+    fade = np.clip(t * 2.2, 0, 1) * np.clip((1 - t) * 6 - v * 0.35, 0, 1)
+    al = np.clip(body * 0.75 + solid + edge, 0, 1) * fade
+    c = np.clip(0.72 + edge * 0.5 + solid * 0.25, 0, 1)
+    px = np.stack([c, c, c, al], -1)
+    px = px.reshape(H, SS, W, SS, 4).mean((1, 3))
+    save('fx_trail', px)
+
+
 JOBS = {
     'fx_flame': flame, 'fx_boom': boom, 'fx_firecomet': lambda: comet('fx_firecomet', FIRE, 21), 'fx_icecomet': lambda: comet('fx_icecomet', FROST, 31, 1.2),
-    'fx_swirl': swirl, 'fx_pillar': pillar, 'fx_puff': puff, 'fx_cut': cut,
+    'fx_swirl': swirl, 'fx_pillar': pillar, 'fx_puff': puff, 'fx_cut': cut, 'fx_trail': trail,
 }
 for k, f in JOBS.items():
     if not ONLY or k in ONLY:

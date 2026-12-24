@@ -4,7 +4,7 @@
 /** 한 장짜리 그림 (게임 표시 크기의 2배로 그려져 있음) */
 export const FX_IMAGES = [
   'fx_hammer', 'fx_meteor', 'fx_iceshard', 'fx_icicle', 'fx_bonespear', 'fx_bonespike_0', 'fx_bonespike_1', 'fx_bonespike_2', 'fx_arrow',
-  'fx_trap_open', 'fx_trap_shut', 'fx_bone_rib', 'fx_bone_long', 'fx_bone_skull', 'fx_shield', 'fx_thorns', 'fx_swirl', 'fx_pillar', 'fx_cut',
+  'fx_trap_open', 'fx_trap_shut', 'fx_bone_rib', 'fx_bone_long', 'fx_bone_skull', 'fx_shield', 'fx_thorns', 'fx_swirl', 'fx_pillar', 'fx_cut', 'fx_trail',
 ] as const;
 
 /** 장면 묶음: 한 장 크기와 장 수 (fx_sheets.py 와 같아야 함) */
@@ -38,7 +38,7 @@ const ARROW = 'fx_arrow';
 export const SHOT_LOOK: Record<string, ShotLook> = {
   arrow: { tex: ARROW, scale: 0.5 },
   magicMissile: { tex: 'fx_icecomet', scale: 0.42, tint: 0xd8a8ff, add: true, light: 70 },
-  minionBolt: { tex: 'fx_icecomet', scale: 0.42, tint: 0x90ffb8, add: true, light: 60 },
+  minionBolt: { tex: 'fx_icecomet', scale: 0.42, tint: 0xa8e0ff, add: true, light: 60 },
   // 마법사
   fireBolt: { tex: 'fx_firecomet', scale: 0.62, add: true, light: 110, hit: 'fire' },
   fireball: { tex: 'fx_firecomet', scale: 1.15, add: true, light: 170, hit: 'fire' },

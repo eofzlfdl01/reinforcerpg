@@ -4,7 +4,7 @@
 export type MinionKind = 'skeleton' | 'skeletonMage' | 'boneGolem';
 
 export interface MinionData {
-  /** 그림 (render/monsterArt.ts의 기본 몹 그림 + 강령술 피부) */
+  /** 그림 (public/art/mobs/<art>.png, 공격 자세는 <art>_atk). 만들기: tools/blender/necro_minions.py */
   art: string;
   /** 크기 배수 (그림은 2배 해상도라 0.5가 원래 크기) */
   scale: number;
@@ -22,10 +22,13 @@ export interface MinionData {
 }
 
 export const MINIONS: Record<MinionKind, MinionData> = {
-  skeleton: { art: 'art_skeleton_necro', scale: 0.5, radius: 0.32, moveSpeed: 4.6, range: 1.2, interval: 1.0, armor: 0.2, hpPerCharLevel: 5, aggro: 2.4 },
-  skeletonMage: { art: 'art_shaman_necro', scale: 0.5, radius: 0.32, moveSpeed: 4.4, range: 6.5, interval: 1.4, armor: 0.1, hpPerCharLevel: 3, aggro: 1.6 },
+  skeleton: { art: 'art_skelwarrior_necro', scale: 0.5, radius: 0.32, moveSpeed: 4.6, range: 1.2, interval: 1.0, armor: 0.2, hpPerCharLevel: 5, aggro: 2.4 },
+  skeletonMage: { art: 'art_skelmage_necro', scale: 0.5, radius: 0.32, moveSpeed: 4.4, range: 6.5, interval: 1.4, armor: 0.1, hpPerCharLevel: 3, aggro: 1.6 },
   boneGolem: { art: 'art_bonegolem_necro', scale: 0.62, radius: 0.55, moveSpeed: 4.0, range: 1.5, interval: 1.6, armor: 0.45, hpPerCharLevel: 18, aggro: 5 },
 };
+
+/** 공격 자세를 보여주는 시간 (초). 골렘은 주먹을 들었다 내려치므로 조금 길게 */
+export const MINION_STRIKE: Record<MinionKind, number> = { skeleton: 0.24, skeletonMage: 0.3, boneGolem: 0.34 };
 
 /** 소환수가 나에게서 이만큼 멀어지면 내 옆으로 순간이동 (칸) */
 export const MINION_LEASH = 12;

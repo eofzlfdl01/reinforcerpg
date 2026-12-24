@@ -38,13 +38,15 @@ export const BLENDER_PROPS: string[] = [
  * 만들기: tools/blender/bestiary.py
  */
 export const BLENDER_MOBS: string[] = [
-  'art_ghoul_forest', 'art_ghoul_swamp', 'art_ghoul_snow', 'art_wolf_forest', 'art_wolf_snow', 'art_skeleton_forest', 'art_skeleton_necro',
+  'art_ghoul_forest', 'art_ghoul_swamp', 'art_ghoul_snow', 'art_wolf_forest', 'art_wolf_snow', 'art_skeleton_forest',
   'art_archer_forest', 'art_archer_desert', 'art_archer_snow', 'art_archer_hell', 'art_cultist_forest', 'art_cultist_hell',
   ...['forest', 'swamp', 'desert', 'snow', 'hell', 'rift'].map((s) => `art_bloater_${s}`),
-  'art_troll_forest', ...['forest', 'swamp', 'desert', 'snow', 'hell', 'necro'].map((s) => `art_shaman_${s}`),
+  'art_troll_forest', ...['forest', 'swamp', 'desert', 'snow', 'hell'].map((s) => `art_shaman_${s}`),
   'art_insect_swamp', 'art_toad_swamp', 'art_hag_swamp', 'art_bogbeast_swamp', 'art_mummy_desert', 'art_scarab_desert', 'art_jackal_desert',
-  'art_golem_desert', 'art_bonegolem_necro', 'art_wraith_snow', 'art_yeti_snow', 'art_imp_hell', 'art_hound_hell', 'art_demon_hell', 'art_eye_rift',
+  'art_golem_desert', 'art_wraith_snow', 'art_yeti_snow', 'art_imp_hell', 'art_hound_hell', 'art_demon_hell', 'art_eye_rift',
   'art_crow_forest', 'art_leech_swamp', 'art_jackalw_desert', 'art_spirit_snow', 'art_hellhound_hell',
+  // 강령술사 소환수: 서기 + 공격 자세 (tools/blender/necro_minions.py)
+  ...['skelwarrior', 'skelmage', 'bonegolem'].flatMap((k) => [`art_${k}_necro`, `art_${k}_necro_atk`]),
   'boss_butcher', 'boss_wolfLord', 'boss_witch', 'boss_forestHorror', 'boss_giantToad', 'boss_plagueLord', 'boss_swampQueen', 'boss_rotMother',
   'boss_mummyKing', 'boss_giantScarab', 'boss_sandWitch', 'boss_tombLord', 'boss_yetiKing', 'boss_frostWolf', 'boss_frostQueen', 'boss_iceHeart',
   'boss_gatekeeper', 'boss_fireLord', 'boss_demonWitch', 'boss_fallenKing', 'boss_riftLord',
@@ -97,6 +99,8 @@ export interface HeroSheet {
   tiers: number;
   /** 서 있을 때 다른 동작의 장면을 빌려 씀: 동작 이름 + 장면 순서 */
   idleFrom?: { anim: HeroAnim; seq: number[] };
+  /** 장면 순서를 다시 짠 동작: '<동작>_<번호>' 를 처음부터 끝까지 같은 간격으로 */
+  order?: Partial<Record<HeroAnim, readonly string[]>>;
   anims: Record<'idle' | 'walk' | 'attack' | 'hit' | 'death', { n: number; fps?: number }> & Partial<Record<HeroAnim, { n: number; fps?: number }>>;
   /** 보조(방패·구슬·해골·화살통) 그림 층 <atlas>_off (직업마다 한 가지 모습, 끼고 있을 때만 보임) */
   offhand?: boolean;
@@ -120,6 +124,11 @@ export const HERO_SHEETS: Partial<Record<string, HeroSheet>> = {
     // 유저: 서 있을 때 왼팔이 등 뒤로 돌아감. idle·smash·hit·leap 끝 장면은 모두 왼손이 등 뒤에 붙어 있어서 쓰면 안 됨
     // → 유저: 편안해 보이는 자세로. 쓰러지기 직전 장면(death 0번) = 왼팔은 옆에 내리고 오른손에만 도끼를 든 편한 서기 (숨쉬기는 살짝 늘었다 줄기)
     idleFrom: { anim: 'death', seq: [0] },
+    // 내려찍기 원래 장면은 도끼가 이미 땅에 박힌 데서 시작함 → 머리 위로 든 장면(도약 3번)을 앞에 붙임. 도약은 땅에 닿을 때 찍히게
+    order: {
+      smash: ['leap_3', 'leap_3', 'leap_3', 'smash_0', 'smash_1', 'smash_2', 'smash_3', 'smash_4'],
+      leap: ['leap_1', 'leap_2', 'leap_2', 'leap_2', 'leap_3', 'leap_3', 'leap_4', 'leap_5'],
+    },
     anims: { idle: { n: 6, fps: 6 }, walk: { n: 8, fps: 14 }, attack: { n: 8 }, smash: { n: 8 }, leap: { n: 8 }, hit: { n: 3 }, death: { n: 6 }, spin: { n: 8 } },
     portrait: { frameW: 400, frameH: 480, foot: 48, idle: 16, idleSec: 2.5, attack: 12 },
   },

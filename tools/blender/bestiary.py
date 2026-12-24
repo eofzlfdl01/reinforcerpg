@@ -15,6 +15,7 @@ from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import style  # noqa: E402
 import creatures as C  # noqa: E402
+import necro_minions as NM  # noqa: E402
 
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = argv[0] if argv else os.path.abspath('blender_out')
@@ -429,107 +430,6 @@ def golem(m, o):
             ob.select_set(False)
 
 
-def bone_golem(m, o):
-    """뼈 골렘 (강령술사): 갈비뼈 통에 초록 혼불, 거대한 뼈 주먹, 등에 솟은 뼈창, 해골 머리"""
-    B = m.bone
-    rnd = random.Random(4)
-    G = m.glow(s=3.2)
-
-    def bone(a, b, r, end=1.55):
-        """양 끝이 뭉툭한 긴 뼈"""
-        a, b = Vector(a), Vector(b)
-        C.limb(a, b, r, r * 0.85, B, sub=0, verts=9)
-        d = (b - a).normalized()
-        side = d.cross(Vector((0.3, 0.2, 1))).normalized()
-        for p in (a, b):
-            for k in (1, -1):
-                C.ball(p + side * r * 0.62 * k, r * end * 0.72, B, sub=1)
-
-    def skull(p, r, look=(1, 0, -0.1), jaw=True, lit=True):
-        p, f = Vector(p), Vector(look).normalized()
-        sd = Vector((0, 0, 1)).cross(f).normalized()
-        up = f.cross(sd)
-        C.ball(p, r, B, scale=(1.05, 0.95, 0.98))
-        C.ball(p + f * r * 0.62 - up * r * 0.38, r * 0.62, B, scale=(0.9, 1.0, 0.75))
-        for k in (1, -1):
-            e = p + f * r * 0.84 + sd * r * 0.38 * k + up * r * 0.02
-            C.ball(e, r * 0.29, m.dark, sub=1)
-            if lit:
-                C.eye(e + f * r * 0.2, r * 0.15, m.eye_c)
-            C.ball(p + f * r * 0.55 + sd * r * 0.66 * k - up * r * 0.22, r * 0.26, B, sub=1)
-        C.ball(p + f * r * 1.12 - up * r * 0.28, r * 0.13, m.dark, sub=0)
-        if jaw:
-            C.ball(p + f * r * 0.62 - up * r * 1.02, r * 0.46, B, scale=(1.0, 0.95, 0.5))
-            for t in range(5):
-                q = p + f * r * 1.13 + sd * (t - 2) * r * 0.17 - up * r * 0.72
-                C.limb(q, q - up * r * 0.2, r * 0.075, r * 0.05, B, sub=0, verts=5)
-
-    # 골반·등뼈
-    C.ball((-0.02, 0, 0.62), 0.17, B, scale=(0.8, 1.35, 0.7))
-    for k in range(6):
-        t = k / 5
-        C.ball((-0.1 - math.sin(t * 2.4) * 0.12, 0, 0.7 + t * 0.62), 0.085, B, scale=(1, 1.15, 0.72))
-    # 가슴 속 혼불 + 갈비뼈
-    C.ball((0.06, 0, 1.02), 0.15, G, scale=(0.9, 1.0, 1.15), sub=1)
-    for k in range(5):
-        z = 0.76 + k * 0.135
-        w = 0.27 + math.sin((k + 0.8) / 5.2 * math.pi) * 0.13
-        for sy in (1, -1):
-            pts = []
-            for i in range(7):
-                a = i / 6 * 2.55
-                pts.append(Vector((-0.2 + (1 - math.cos(a)) * 0.24, math.sin(a) * w * sy, z + math.sin(a) * 0.05 - i * 0.012)))
-            for i in range(6):
-                C.limb(pts[i], pts[i + 1], 0.036 - i * 0.002, 0.034 - i * 0.002, B, sub=0, verts=7)
-    C.limb((0.27, 0, 0.84), (0.24, 0, 1.3), 0.045, 0.055, B, sub=0, verts=7)
-    # 어깨: 해골을 얹은 뼈 뭉치 / 팔: 겹친 긴 뼈 / 주먹: 뼈마디 덩어리
-    for sy in (1, -1):
-        sh = Vector((0.0, 0.47 * sy, 1.4))
-        C.ball(sh, 0.18, B, scale=(1.05, 1.0, 0.85))
-        skull(sh + Vector((0.12, 0.05 * sy, 0.1)), 0.12, (1, 0.35 * sy, -0.05), jaw=False, lit=False)
-        bone((-0.05, 0.1 * sy, 1.4), sh, 0.05)
-        el = Vector((0.1, 0.7 * sy, 0.98))
-        for q in ((0.05, 0.03, 0), (-0.05, -0.02, 0.02), (0.0, 0.06, -0.03)):
-            bone(sh + Vector(q), el + Vector(q), 0.052)
-        C.ball(el, 0.11, B)
-        C.limb(el, el + Vector((-0.2, 0.12 * sy, 0.14)), 0.05, 0.004, B, sub=0, verts=6)
-        hd = Vector((0.34, 0.66 * sy, 0.46))
-        for q in ((0.06, 0.05, 0), (-0.05, -0.04, 0.02), (0.0, 0.07, -0.05), (0.04, -0.05, 0.05)):
-            bone(el + Vector(q), hd + Vector(q), 0.05)
-        C.ball(hd + Vector((0.03, 0, -0.07)), 0.2, B, scale=(1.05, 1.0, 0.92))
-        for i in range(4):
-            y = (i - 1.5) * 0.105
-            k0 = hd + Vector((0.13, y, 0.02))
-            k1 = hd + Vector((0.27, y, -0.1))
-            k2 = hd + Vector((0.2, y, -0.25))
-            C.ball(k0, 0.066, B)
-            bone(k0, k1, 0.045)
-            C.limb(k1, k2, 0.047, 0.03, B, sub=0, verts=7)
-        for i in range(3):
-            y = (i - 1) * 0.12
-            C.limb(hd + Vector((0.08, y, 0.08)), hd + Vector((0.2, y * 1.4, 0.25)), 0.04, 0.003, B, sub=0, verts=6)
-        # 다리
-        hp, kn, ft = Vector((0, 0.2 * sy, 0.58)), Vector((0.18, 0.31 * sy, 0.33)), Vector((0.02, 0.32 * sy, 0.07))
-        for q in ((0.04, 0.03, 0), (-0.04, -0.03, 0)):
-            bone(hp + Vector(q), kn + Vector(q), 0.058)
-            bone(kn + Vector(q), ft + Vector(q), 0.052)
-        C.ball(kn + Vector((0.04, 0, 0)), 0.095, B)
-        C.ball(ft + Vector((0.03, 0, -0.02)), 0.095, B, scale=(1.1, 1, 0.6))
-        for i in range(3):
-            C.limb(ft + Vector((0.05, (i - 1) * 0.07, -0.02)), ft + Vector((0.25, (i - 1) * 0.1, -0.05)), 0.042, 0.012, B, sub=0, verts=6)
-    # 등에 솟은 뼈창
-    for k in range(7):
-        a = (k - 3) / 3
-        base = Vector((-0.24, a * 0.36, 1.32 - abs(a) * 0.1))
-        C.limb(base, base + Vector((-0.26 - rnd.random() * 0.08, a * 0.26, 0.5 - abs(a) * 0.18 + rnd.uniform(-0.06, 0.06))), 0.055, 0.004, B, sub=0, verts=6)
-    # 목·머리
-    C.limb((-0.12, 0, 1.36), (0.16, 0, 1.5), 0.07, 0.06, B, sub=0, verts=8)
-    skull((0.24, 0, 1.6), 0.185, (1, 0, -0.18))
-    for sy in (1, -1):
-        b0 = Vector((0.18, 0.13 * sy, 1.7))
-        C.chain([b0, b0 + Vector((-0.06, 0.14 * sy, 0.1)), b0 + Vector((0.02, 0.2 * sy, 0.27))], [0.05, 0.036, 0.004], B, joints=False)
-
-
 def crows(m, o):
     """시체 까마귀 떼: 날개 편 까마귀 세 마리"""
     feather = C.skin('fur', (0.03, 0.03, 0.035), blotch=(0.02, 0.02, 0.03), blotch_amt=0.4, scale=30, bump=1.0)
@@ -612,7 +512,6 @@ mob('art_ghoul_snow', 'snow', H, dict(head='ghoul', hunch=0.25, arm=1.25, ribs=T
 mob('art_wolf_forest', 'forest', beast, dict(spikes=True, spike_mat='fur'), 64, 40, 0.92)
 mob('art_wolf_snow', 'snow', beast, dict(spikes=True, spike_mat='fur'), 64, 40, 0.92)
 mob('art_skeleton_forest', 'forest', H, dict(head='skull', body='bone', hunch=0.05, bulk=0.7, weapon='sword', ribs=True, claws=False), 44, 64)
-mob('art_skeleton_necro', 'necro', H, dict(head='skull', body='bone', hunch=0.05, bulk=0.7, weapon='sword', ribs=True, claws=False), 44, 64)
 for sk in ('forest', 'desert', 'snow'):
     mob(f'art_archer_{sk}', sk, H, dict(head='skull', body='bone', hunch=0.05, bulk=0.7, weapon='bow', ribs=True, claws=False), 48, 64)
 mob('art_archer_hell', 'hell', H, dict(head='skull', body='bone', hunch=0.05, bulk=0.75, weapon='bow', horns='straight', ribs=True, claws=False), 48, 64)
@@ -624,7 +523,6 @@ mob('art_bloater_rift', 'rift', blob, dict(size=0.9, boils=6, mouths=3, eyes_n=5
 mob('art_troll_forest', 'forest', H, dict(head='troll', hunch=0.2, bulk=1.5, arm=1.3, weapon='club', wsize=1.3), 72, 84)
 for sk in ('forest', 'swamp', 'desert', 'snow', 'hell'):
     mob(f'art_shaman_{sk}', sk, H, dict(head='ghoul', mask=True, hunch=0.2, bulk=0.8, height=0.85, weapon='skullstaff', legs='robe', claws=False), 48, 66)
-mob('art_shaman_necro', 'necro', H, dict(head='skull', body='bone', hunch=0.1, bulk=0.75, weapon='staff', legs='robe', claws=False), 48, 66)
 mob('art_insect_swamp', 'swamp', insect, dict(n=5, shell='fur'), 48, 32, 0.9)
 mob('art_toad_swamp', 'swamp', toad, dict(), 64, 48, 0.9)
 mob('art_hag_swamp', 'swamp', H, dict(head='crone', hunch=0.3, bulk=0.8, legs='robe', weapon='staff', claws=True), 52, 70)
@@ -633,7 +531,11 @@ mob('art_mummy_desert', 'desert', H, dict(head='mummy', body='cloth', hunch=0.08
 mob('art_scarab_desert', 'desert', insect, dict(horn=True), 56, 36, 0.9)
 mob('art_jackal_desert', 'desert', H, dict(head='jackal', legs='robe', bulk=0.85, weapon='staff', claws=False), 50, 72)
 mob('art_golem_desert', 'desert', golem, dict(body='fur'), 80, 92)
-mob('art_bonegolem_necro', 'necro', bone_golem, dict(), 108, 104, over=dict(bone=(0.62, 0.56, 0.42)))
+# 강령술사 소환수: 자세 둘 (서기 + 공격 '<키>_atk'), 카메라는 서 있는 자세 하나에 맞춤 (둘의 크기·발 자리가 같게)
+BONE_C, RAG = (0.6, 0.55, 0.42), (0.085, 0.1, 0.085)
+for key, fn, w, h, pad in (('art_skelwarrior_necro', NM.warrior, 84, 84, 1.14), ('art_skelmage_necro', NM.mage, 76, 84, 1.12), ('art_bonegolem_necro', NM.golem, 120, 116, 1.12)):
+    for atk in (False, True):
+        mob(key + ('_atk' if atk else ''), 'necro', fn, dict(atk=atk, cam=key, pad=pad), w, h, over=dict(bone=BONE_C, cloth=RAG))
 mob('art_wraith_snow', 'snow', H, dict(head='hood', legs='float', bulk=0.85, aura=True, claws=True), 54, 76)
 mob('art_yeti_snow', 'snow', H, dict(head='yeti', body='fur', hunch=0.15, bulk=1.6, arm=1.3), 76, 88)
 mob('art_imp_hell', 'hell', H, dict(head='imp', height=0.75, hunch=0.15, bulk=0.8, horns='straight', wings=0.6, tail=True), 44, 50)
@@ -732,6 +634,9 @@ def forest_horror(m, o):
 boss('boss_forestHorror', 'forest', forest_horror, dict(), 200, 250)
 
 
+CAMS = {}
+
+
 def render_all():
     for key, (skin_id, fn, o, w, h, oy, over) in JOBS.items():
         if ONLY and key not in ONLY:
@@ -747,7 +652,16 @@ def render_all():
         face = fn(m, o)
         if face != 'done':
             C.face_dir(face)
-        C.fit_camera(w, h, oy)
+        cam = C.fit_camera(w, h, oy)
+        if o.get('cam'):
+            # 자세가 여럿인 그림: 첫 자세에서 정한 카메라를 그대로 (pad = 팔을 뻗을 여유)
+            if not o.get('atk') or o['cam'] not in CAMS:
+                up = cam.matrix_world.to_3x3() @ Vector((0, 1, 0))
+                scale = cam.data.ortho_scale
+                foot = (h / 2 - h * (1 - oy)) / max(w, h) * scale
+                CAMS[o['cam']] = (cam.location + up * foot * (o['pad'] - 1), scale * o['pad'])
+            if o['cam'] in CAMS:
+                cam.location, cam.data.ortho_scale = CAMS[o['cam']]
         style.render_to(os.path.join(OUT, f'{key}.png'), final_scale=0.5)
     print('DONE', len(JOBS))
 

@@ -39,6 +39,8 @@ import { BASIC_ATTACK, SKILLS, classSkills, SKILL_BALANCE, isToggleSkill, type L
 import { BUFF_LOOK, SHOT_LOOK } from '../data/skillFx';
 import { josa } from '../core/josa';
 import { SkillFx } from '../render/skillFx';
+import { BladeTrail } from '../render/bladeTrail';
+import { BLADE_SWINGS, TRAIL_LOOK, type SwingAnim, type TrailId } from '../data/bladeTrail';
 import { CASTER_CLASSES, CLASSES, RANGED_BASIC } from '../data/classes';
 import { SPAWN } from '../data/spawn';
 import { actProgress, actTimeText, tickActTime, addExp, addToInventory, expPenaltyMul, levelUp, wpKey, type Character } from '../core/character';
@@ -198,7 +200,8 @@ export class WorldScene extends Phaser.Scene {
   private realAt = 0;
   private realDt = 0;
   private sleepCheckT = 0;
-  private whirlAngle = 0;
+  private bladeTrail!: BladeTrail;
+  private leapSwung = false;
   private noManaT = 0;
   private dotAcc = 0;
   private dotT = 0;
@@ -327,6 +330,7 @@ export class WorldScene extends Phaser.Scene {
     }
     this.effects = new Effects(this);
     this.skillFx = new SkillFx(this, this.effects);
+    this.bladeTrail = new BladeTrail(this);
     this.hazards = new Hazards(this);
     this.bossSkills = this.makeBossSkills();
     this.events.once('shutdown', () => this.bossSkills.clear());
@@ -1534,10 +1538,15 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  /** 무기가 실제로 지나간 길을 따라 얇은 바람 자국 (그림: render/bladeTrail.ts) */
+  private swingTrail(anim: SwingAnim, look: TrailId): void {
+    const cls = this.player.cls;
+    if (cls === 'berserker' || cls === 'paladin') this.bladeTrail.swing(this.player.bladeBase(), BLADE_SWINGS[cls][anim], TRAIL_LOOK[look]);
+  }
+
   private onMeleeStrike(spec: MeleeSpec, hitIndex: number, facing: Vec2, focus: Targetable | null): void {
     const p = this.player;
     const { sx, sy } = p.screenPos();
-    const angle = Math.atan2(facing.y, facing.x);
     sfx.swing();
 
     if (spec.id === 'smash') {
@@ -1558,7 +1567,7 @@ export class WorldScene extends Phaser.Scene {
       const tx = tgt ? tgt.x : p.x + facing.x * spec.reach * 0.8;
       const ty = tgt ? tgt.y : p.y + facing.y * spec.reach * 0.8;
       const lv = v.level;
-      this.effects.slash(sx, sy - 28, angle, spec.reach * 0.9, lv >= 20 ? 0xff9070 : 0xffc890, 0.22);
+      this.swingTrail('smash', lv >= 20 ? 'smash20' : 'smash');
       this.effects.shockwave(isoX(tx, ty), isoY(tx, ty), Math.max(1.4, v.p.splashRadius), lv >= 20 ? 0xff5040 : 0xffb070);
       this.effects.decal(TEX.crack, isoX(tx, ty), isoY(tx, ty), 4, lv >= 20 ? 1.2 : 0.8, 0.9);
       this.effects.dustBurst(isoX(tx, ty), isoY(tx, ty), 10);
@@ -1577,7 +1586,6 @@ export class WorldScene extends Phaser.Scene {
 
     const ds = spec.id === 'basicAttack' ? null : (this.skill(spec.id)?.p ?? null);
     const mul = ds ? ds.damage : BASIC_ATTACK.damageMul;
-    const color = spec.id === 'justiceStrike' ? 0xfff0a0 : 0xffffff;
     // 스킬 자국이 찍힐 자리: 노리는 적, 없으면 바로 앞
     const near = focus && focus.alive && Math.hypot(focus.x - p.x, focus.y - p.y) < spec.reach + 0.6 ? focus : { x: p.x + facing.x * spec.reach * 0.7, y: p.y + facing.y * spec.reach * 0.7 };
     const hx = isoX(near.x, near.y);
@@ -1586,6 +1594,7 @@ export class WorldScene extends Phaser.Scene {
       // 이중타격: 두 번에 걸쳐 새빨간 X
       const side = hitIndex % 2 ? -1 : 1;
       this.skillFx.cut(hx, hy - 34, side * 0.72, 176, 0xff2c1c, 0.3, side < 0);
+      this.swingTrail('attack', 'double');
       this.skillFx.light(hx, hy - 30, 90, 0.2);
     } else if (spec.id === 'shieldBash') {
       // 방패치기: 방패 모양 힘이 앞으로 밀려나감
@@ -1595,11 +1604,11 @@ export class WorldScene extends Phaser.Scene {
       this.skillFx.ringPuffs(hx, hy, 0.9, 0xc8d0e0, 6, 0.4);
     } else if (spec.id === 'justiceStrike') {
       // 정의의 일격: 맞은 적 위로 빛기둥이 꽂힘
-      this.effects.slash(sx, sy - 28, angle, spec.reach, color, 0.14);
+      this.swingTrail('attack', 'justice');
       this.skillFx.pillar(hx, hy, 0xffd860, 74, 0.5);
       this.skillFx.sigil(hx, hy, 'fx_sigil_holy', 1.15, 0xffdc70, 0.65, 1.2);
       this.effects.sparkBurst(hx, hy - 24, 10);
-    } else this.effects.slash(sx, sy - 28, angle + (hitIndex % 2 ? 0.25 : 0), spec.reach, color, 0.14);
+    } else this.swingTrail('attack', p.cls === 'paladin' ? 'mace' : 'basic');
     const kind: FeelKind = spec.id === 'shieldBash' || spec.id === 'justiceStrike' ? 'heavy' : 'basic';
     for (const i of targetsInArc(p, facing, this.monsters, spec.reach, spec.arcDeg)) {
       const m = this.monsters[i];
@@ -1613,10 +1622,11 @@ export class WorldScene extends Phaser.Scene {
     const p = this.player;
     const { sx, sy } = p.screenPos();
     sfx.whirlTick();
-    this.whirlAngle += 2.3;
-    const tint = v.level >= 20 ? 0xff6050 : 0xd8e0ff;
-    this.effects.slash(sx, sy - 20, this.whirlAngle, v.p.radius, tint, 0.2);
-    this.effects.slash(sx, sy - 20, this.whirlAngle + Math.PI, v.p.radius, tint, 0.2);
+    // 도끼날을 따라 도는 바람 자국 + 발밑 가장자리에서 이는 먼지 (유저: 하얀 반달이 어색함)
+    this.bladeTrail.setSpin(TRAIL_LOOK[v.level >= 20 ? 'whirl20' : 'whirl'], v.p.radius);
+    const a = Math.random() * Math.PI * 2;
+    const R = v.p.radius * ISO_UNIT * 0.85;
+    this.effects.dustBurst(sx + Math.cos(a) * R, sy + Math.sin(a) * R * 0.5, 2);
     for (const i of targetsInRadius(p, this.monsters, v.p.radius)) {
       const m = this.monsters[i];
       this.applyHit(m, v.p.damage * (this.isStrong(m) ? v.p.bossMul : 1), 'whirl', normalize(m.x - p.x, m.y - p.y));
@@ -2334,6 +2344,14 @@ export class WorldScene extends Phaser.Scene {
       if (rush === 'shieldCharge') this.skillFx.light(sx, sy - 24, 120, 0.12);
     }
     this.skillFx.update(dt, this.lighting);
+    // 도약: 내려오며 휘두르는 순간에 자국 한 번
+    const lk = this.player.leapK;
+    if (lk < 0) this.leapSwung = false;
+    else if (lk > 0.76 && !this.leapSwung) {
+      this.leapSwung = true;
+      this.swingTrail('leap', 'leap');
+    }
+    this.bladeTrail.update(dt, this.player.bladeBase());
   }
 
   /** 스킬 초기화 뒤: 켜둔 버프·오라를 끈다 */

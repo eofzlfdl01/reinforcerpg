@@ -859,8 +859,6 @@ export function generateAllTextures(scene: Phaser.Scene): void {
   makePropArt(scene);
   makeFxArt(scene, { slash: TEX.slash, ring: TEX.ring, spark: TEX.spark });
   makeMonsterArt(scene, [...new Set(Object.values(MONSTER_ART).map((v) => v!.join('|')))].map((k) => k.split('|') as [string, SkinId]));
-  // 강령술사 소환수
-  makeMonsterArt(scene, [['skeleton', 'necro'], ['shaman', 'necro'], ['bonegolem', 'necro']]);
 }
 
 /** 1액트 몬스터·마을·시설 */

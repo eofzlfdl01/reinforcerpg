@@ -3,6 +3,7 @@
 // [ONLINE] 다른 플레이어는 이 클래스를 재사용하되 입력 대신 서버에서 받은 위치·행동으로 움직이게 한다.
 
 import { ensureMaskChannels } from '../render/heroLoad';
+import type { BladeBase } from '../render/bladeTrail';
 import type { BodyLayer } from '../render/skillFx';
 import Phaser from 'phaser';
 import { MOVE_WHILE_CAST } from '../data/classes';
@@ -144,7 +145,7 @@ export class Player {
   private glowPulse = false;
   private weaponEnh = 0;
 
-  constructor(scene: Phaser.Scene, start: Vec2, private respawnPoint: Vec2, private cls: ClassId = 'berserker') {
+  constructor(scene: Phaser.Scene, start: Vec2, private respawnPoint: Vec2, readonly cls: ClassId = 'berserker') {
     this.x = start.x;
     this.y = start.y;
     this.shadow = scene.add.image(0, 0, TEX.shadow).setDepth(LAYER.shadow);
@@ -828,6 +829,23 @@ export class Player {
     return out;
   }
 
+  /** 무기 자국을 그릴 자리 (render/bladeTrail.ts): 지금 그려진 캐릭터의 발 위치·방향 */
+  bladeBase(): BladeBase {
+    const fs = worldDirToScreen(this.facing.x, this.facing.y);
+    const spinning = this.state === 'channel' && !!this.channelId;
+    const h = this.hero;
+    return {
+      x: h ? h.x : isoX(this.x, this.y), y: h ? h.y : isoY(this.x, this.y), depth: h ? h.depth : depthOf(this.x, this.y),
+      back: fs.y < -0.1, flip: fs.x < 0,
+      turns: spinning ? this.channelT * (SKILLS[this.channelId!].params.spinsPerSec?.base ?? 3) : null,
+    };
+  }
+
+  /** 도약 진행 (0~1), 도약 중이 아니면 -1 */
+  get leapK(): number {
+    return this.state === 'leap' && this.leap ? Math.min(1, this.leap.t / this.leap.dur) : -1;
+  }
+
   /** 돌진·구르기·도약 중인 스킬 (잔상 색을 고르려고) */
   get rushing(): LearnableSkillId | null {
     return this.state === 'dash' ? (this.dash?.id ?? null) : this.state === 'leap' ? (this.leap?.id ?? null) : null;
@@ -868,7 +886,14 @@ export class Player {
     } else if (this.state === 'attack' && this.action) {
       const a = this.action;
       anim = a.spec.id === 'smash' ? 'smash' : 'attack';
-      k = a.spec.hits > 1 ? ((a.t / a.spec.duration) * a.spec.hits) % 1 : Math.min(0.999, a.t / a.spec.duration);
+      if (a.spec.hits > 1) {
+        // 연타: 맞는 순간마다 도끼가 내려와 있게 (장면 2번 = 찍는 순간)
+        const HIT = 0.28;
+        const last = a.spec.windup + a.spec.hitInterval * (a.spec.hits - 1);
+        if (a.t < a.spec.windup) k = (HIT * a.t) / a.spec.windup;
+        else if (a.t < last) k = (HIT + (a.t - a.spec.windup) / a.spec.hitInterval) % 1;
+        else k = Math.min(0.999, HIT + ((1 - HIT) * (a.t - last)) / Math.max(0.05, a.spec.duration - last));
+      } else k = Math.min(0.999, a.t / a.spec.duration);
       if (a.spec.id === 'shieldBash' && S.anims.cast && this.heroOffOn) {
         // 방패치기: 방패 든 팔을 뻗은 장면으로 몸째 들이받음 (유저: 방패가 뒤에 떠 있고 무기를 내밀던 것)
         anim = 'cast';
@@ -928,7 +953,9 @@ export class Player {
     if (!S.anims[anim]) anim = 'attack';
     const n = S.anims[anim]!.n;
     const from = anim === 'idle' ? S.idleFrom : undefined;
-    const name = from ? `${from.anim}_${dir}_${from.seq[Math.floor(k * from.seq.length)]}` : `${anim}_${dir}_${fixed >= 0 ? Math.min(n - 1, fixed) : Math.min(n - 1, Math.floor(k * n))}`;
+    // 내려찍기·도약은 장면 순서를 다시 짬 (들어 올림 → 찍음). 표는 data/art.ts
+    const seq = S.order?.[anim];
+    const name = from ? `${from.anim}_${dir}_${from.seq[Math.floor(k * from.seq.length)]}` : seq ? seq[Math.min(seq.length - 1, Math.floor(k * seq.length))].replace('_', `_${dir}_`) : `${anim}_${dir}_${fixed >= 0 ? Math.min(n - 1, fixed) : Math.min(n - 1, Math.floor(k * n))}`;
     // 빌린 장면은 멈춰 있으니 발을 붙인 채 아주 조금 숨쉬게
     const breathe = 0.5 * (from ? 1 + Math.sin(this.animT * 2.4) * 0.008 : 1);
     const footY = 1 - S.foot / S.frameH;

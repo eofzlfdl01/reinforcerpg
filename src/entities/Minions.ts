@@ -2,7 +2,8 @@
 // 가장 가까운 적에게 다가가 싸우고, 적이 없으면 나를 따라다닌다. 몹은 가까운 소환수를 대신 노린다 (WorldScene).
 
 import Phaser from 'phaser';
-import { MINIONS, MINION_FORMATION, MINION_LEASH, MINION_SEEK, MINION_SPACING, type MinionKind } from '../data/minions';
+import { BLENDER_PREFIX } from '../data/art';
+import { MINIONS, MINION_FORMATION, MINION_LEASH, MINION_SEEK, MINION_SPACING, MINION_STRIKE, type MinionKind } from '../data/minions';
 import { moveWithCollision, type Grid } from '../core/collision';
 import { normalize, type Vec2 } from '../core/vec';
 import { depthOf, isoX, isoY } from '../render/iso';
@@ -27,6 +28,8 @@ export interface Minion {
   img: Phaser.GameObjects.Image;
   bob: number;
   hurtT: number;
+  /** 공격 자세가 남은 시간 (초) */
+  strikeT: number;
 }
 
 export interface MinionHooks {
@@ -46,18 +49,24 @@ export class MinionManager {
     this.gfx = scene.add.graphics().setDepth(1e6);
   }
 
+  private tex(kind: MinionKind, strike: boolean): string {
+    const key = BLENDER_PREFIX + MINIONS[kind].art;
+    const has = (k: string) => this.scene.textures.exists(k);
+    return strike && has(key + '_atk') ? key + '_atk' : has(key) ? key : 'mon_skeleton';
+  }
+
   count(kind: MinionKind): number {
     return this.list.filter((m) => m.alive && m.kind === kind).length;
   }
 
   spawn(kind: MinionKind, x: number, y: number, stats: { hp: number; dmgMin: number; dmgMax: number; slowPct?: number; aggro?: number }): Minion {
     const d = MINIONS[kind];
-    const img = this.scene.add.image(0, 0, d.art).setOrigin(0.5, 0.95).setScale(d.scale).setAlpha(0);
+    const img = this.scene.add.image(0, 0, this.tex(kind, false)).setOrigin(0.5, 0.95).setScale(d.scale).setAlpha(0);
     this.scene.tweens.add({ targets: img, alpha: 1, duration: 300 });
     const mi: Minion = {
       kind, x, y, radius: d.radius, hp: stats.hp, maxHp: stats.hp, alive: true,
       dmgMin: stats.dmgMin, dmgMax: stats.dmgMax, slowPct: stats.slowPct ?? 0, aggro: stats.aggro ?? d.aggro,
-      atkCd: 0.3, img, bob: Math.random() * 6, hurtT: 0,
+      atkCd: 0.3, img, bob: Math.random() * 6, hurtT: 0, strikeT: 0,
     };
     this.list.push(mi);
     return mi;
@@ -110,6 +119,7 @@ export class MinionManager {
       mi.atkCd -= dt;
       mi.bob += dt * 6;
       mi.hurtT -= dt;
+      if (mi.strikeT > 0 && (mi.strikeT -= dt) <= 0) mi.img.setTexture(this.tex(mi.kind, false));
       // 나에게서 너무 멀어지면 곁으로
       const toP = Math.hypot(player.x - mi.x, player.y - mi.y);
       if (toP > MINION_LEASH) {
@@ -139,7 +149,9 @@ export class MinionManager {
             : { magMin: mi.dmgMin, magMax: mi.dmgMax, element: 'physical', knock: mi.kind === 'boneGolem' ? 'heavy' : 'basic' };
           if (mi.kind === 'skeletonMage') hooks.bolt(mi.x, mi.y, target.x, target.y, spec);
           else hooks.hit(target, spec, { x: mi.x, y: mi.y });
-          // 공격 동작: 살짝 앞으로
+          // 공격 동작: 공격 자세로 바뀌며 적 쪽을 보고 살짝 눌림
+          mi.strikeT = MINION_STRIKE[mi.kind];
+          mi.img.setTexture(this.tex(mi.kind, true)).setFlipX(target.x - mi.x - (target.y - mi.y) < 0);
           this.scene.tweens.add({ targets: mi.img, scaleY: d.scale * 0.9, duration: 70, yoyo: true });
         }
       } else {
