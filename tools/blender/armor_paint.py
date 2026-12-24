@@ -7,14 +7,14 @@ import weapon_skin as K
 
 RAMP = {  # 어두운 곳 → 밝은 곳 색 (단계별)
     'steel': {0: [(.03, .03, .035), (.2, .2, .21), (.5, .5, .5), (.85, .83, .8)],
-              1: [(.028, .024, .024), (.17, .155, .15), (.38, .355, .335), (.76, .71, .65)],
-              2: [(.024, .022, .024), (.155, .148, .15), (.4, .392, .395), (.86, .85, .83)],
-              3: [(.028, .027, .032), (.19, .188, .205), (.5, .498, .515), (.96, .95, .92)]},
-    'gold': [(.07, .03, .012), (.34, .19, .06), (.72, .5, .2), (1, .9, .62)],
-    'red': [(.045, .006, .008), (.2, .018, .02), (.42, .05, .04), (.72, .22, .14)],
-    'leather': [(.035, .02, .014), (.17, .09, .05), (.4, .235, .13), (.8, .58, .38)],
+              1: [(.018, .014, .012), (.112, .093, .078), (.27, .23, .195), (.58, .5, .42)],
+              2: [(.014, .013, .015), (.108, .102, .105), (.29, .278, .278), (.72, .69, .65)],
+              3: [(.014, .013, .018), (.11, .106, .12), (.31, .3, .32), (.8, .77, .72)]},
+    'gold': [(.035, .018, .008), (.17, .1, .04), (.42, .28, .115), (.86, .68, .4)],
+    'red': [(.024, .005, .006), (.1, .013, .015), (.23, .032, .028), (.44, .12, .085)],
+    'leather': [(.022, .013, .009), (.105, .06, .036), (.26, .16, .095), (.6, .43, .29)],
     'cloth': {0: [(.012, .012, .016), (.07, .068, .08), (.19, .18, .2), (.42, .4, .42)],
-              1: [(.014, .011, .01), (.085, .062, .05), (.23, .17, .13), (.5, .4, .32)],
+              1: [(.011, .009, .008), (.056, .042, .034), (.15, .113, .088), (.38, .3, .235)],
               2: [(.013, .012, .015), (.07, .066, .074), (.19, .18, .195), (.44, .42, .43)],
               3: [(.013, .012, .016), (.075, .07, .082), (.2, .19, .21), (.46, .44, .46)]},
 }
@@ -68,7 +68,7 @@ def grain():
     yy, xx = np.mgrid[0:n, 0:n]
     weave = np.sin(xx * 6.283 / 6) * np.sin(yy * 6.283 / 6) * .5 + noise(1.2) * .3 + noise(6) * .5
     hide = np.abs(noise(1.8)) * -.7 + noise(5) * .5 + .4
-    return {'steel': dent * .085 + scr * .16, 'gold': dent * .04, 'cloth': weave * .035, 'red': weave * .05 + noise(8) * .04, 'leather': hide * .07}
+    return {'hide': noise(3.5), 'steel': dent * .1 + scr * .22, 'gold': dent * .04, 'cloth': weave * .035, 'red': weave * .05 + noise(8) * .04, 'leather': hide * .07}
 
 
 GRAIN = None
@@ -106,6 +106,13 @@ def ramp(name, look, v):
     r = np.array(r[look] if isinstance(r, dict) else r)
     v = np.clip(v, 0, 1)
     return np.stack([np.interp(v, POS, r[:, i]) for i in range(3)], -1)
+
+
+def facet(x, w, soft):
+    """부드러운 명암을 몇 개의 평평한 면으로 (둥근 느낌 → 각진 판)"""
+    t = x / w
+    i = np.floor(t)
+    return (i + step(t - i, .5 - soft, .5 + soft)) * w
 
 
 def paint(im, look, s, helm=False, head=None, parts=None):
@@ -147,12 +154,12 @@ def paint(im, look, s, helm=False, head=None, parts=None):
     fine = L - wide(L, kk, 2 * s)
     Ls = wide(L, kk, s)
     mid = L - wide(L, kk, 5 * s)
-    # 몸 가장자리: 왼쪽 위는 빛, 오른쪽 아래는 그늘 (도톰해 보이게). 팔·다리·몸통마다 따로
+    # 가장자리의 가는 빛 (한 줄만, 군데군데 닳아 끊김). 도톰해 보이는 넓은 빛은 쓰지 않음
     rim = np.zeros(L.shape)
     for q in ([kk] if parts is None else [kk * (parts[..., i] > .5) for i in range(3)]):
-        for d, a in ((2, .5), (4, .5)):
-            e = blur(q, d * s)
-            rim += a * q * (np.roll(np.roll(e, -d * s, 0), -d * s, 1) - np.roll(np.roll(e, d * s, 0), d * s, 1))
+        rim += q * np.clip(q - np.roll(np.roll(q, s, 0), s, 1), 0, 1)
+    thin = L - blur(L, s)
+    worn = step(GRAIN['hide'][V, U], -.35, .55)
     for n, w in W.items():
         if w.max() < .05:
             continue
@@ -164,24 +171,29 @@ def paint(im, look, s, helm=False, head=None, parts=None):
         sc = tgt / max(base, a * .4)
         q = (Ls if n == 'cloth' else L) * sc  # 어두운 천은 자글거려서 살짝 뭉갠 뒤 밝힘
         big = wide(q, ww + 1e-3 * kk, 9 * s)
-        fi = fine * sc * (.25 if n == 'cloth' else .9)
         gr_ = GRAIN[n][V, U] * (1 if s > 1 else .8)
-        v = tgt + (big - tgt) * (.5 if n == 'steel' else .7) + (q - big) * .95 + fi + mid * sc * .3 + gr_ + rim * (.3 if n == 'steel' else .16)
-        if n in ('steel', 'gold'):  # 쇠: 밝은 띠와 어두운 띠가 번갈아
-            v = v + .045 * np.sin(np.clip(v, 0, 1.2) * 6.283 * 1.35 - 1.2)
-        kn = .3 if n == 'steel' else .34  # 밝은 쪽은 눌러서, 흰빛은 모서리 끝에만
-        v = np.where(v > tgt, tgt + kn * np.tanh((v - tgt) / kn / 1.15), tgt - .42 * np.tanh((tgt - v) / .42))
         if n in ('steel', 'gold'):
-            v = v + step(fi, .12, .36) * .13
+            form = wide(q, kk, s)
+            form = tgt + (big - tgt) * .5 + (form - big) * 1.25
+            v = facet(form + gr_ * .35, .17, .1) * .8 + form * .2 + (q - wide(q, kk, s)) * .8 + gr_ * .7
+            v = np.where(v > tgt, tgt + .24 * np.tanh((v - tgt) / .27), tgt - .42 * np.tanh((tgt - v) / .36))
+            e = step(thin * sc, .025, .1)
+            e = e * .45 + np.minimum(blur(e, 1) * 1.25, 1) * .55
+            r = rim * .5 + blur(rim, 1) * .7
+            v = v + (e * (.14 + .24 * worn) + r * (.05 + .24 * worn)) * (1 if s > 1 else .8) - step(-thin * sc, .03, .12) * .15
+        else:
+            fi = fine * sc * (.25 if n == 'cloth' else .9)
+            v = tgt + (big - tgt) * .7 + (q - big) * .95 + fi + mid * sc * .3 + gr_ * 1.3 + rim * .1
+            v = np.where(v > tgt, tgt + .3 * np.tanh((v - tgt) / .34), tgt - .42 * np.tanh((tgt - v) / .42))
         # 재질끼리 맞닿은 곳: 위쪽은 빛, 아래쪽은 그늘 (판이 도톰해 보이게)
         mm = blur((ww > .5).astype(np.float32), 1)
         d = s
         up = np.clip(mm - np.roll(np.roll(mm, d, 0), d // 2, 1), 0, 1)
         dn = np.clip(mm - np.roll(np.roll(mm, -d, 0), -(d // 2), 1), 0, 1)
-        v = v + up * (.14 if n in ('steel', 'gold') else .07) - dn * .2
+        v = v + up * (.1 if n in ('steel', 'gold') else .05) - dn * .24
         tot += ramp(n, look, v) * np.clip(w, 0, 1)[..., None]
     tot /= np.maximum(sum(W.values()), .05)[..., None]
-    sk = np.clip(rgb * 1.2 + (fine * 1.4 + mid * .5)[..., None] * np.array([1.1, .85, .7]), 0, 1)
+    sk = np.clip(rgb * 1.05 + (fine * 1.4 + mid * .5)[..., None] * np.array([1.1, .85, .7]), 0, 1)
     tot = tot * (1 - skin[..., None]) + sk * skin[..., None]
     out = im.copy()
     kb = blur(kk, 1)[..., None] * (al > .02)[..., None]
