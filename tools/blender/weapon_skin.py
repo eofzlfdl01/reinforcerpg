@@ -147,7 +147,7 @@ def pick(img, x, y):
     return (img[y0, x0] * (1 - fx) + img[y0, x0 + 1] * fx) * (1 - fy) + (img[y0 + 1, x0] * (1 - fx) + img[y0 + 1, x0 + 1] * fx) * fy
 
 
-def biggest(m, c=4):
+def biggest(m, c=4, part=0.05):
     """가장 큰 덩어리만 (잘라낼 때 묻어온 옆 그림·얼룩 제거). 빠르게 c칸씩 묶어서"""
     h, w = m.shape
     q = np.pad(m, ((0, -h % c), (0, -w % c)))
@@ -164,7 +164,7 @@ def biggest(m, c=4):
             break
         lab = n
     v, k = np.unique(lab[q], return_counts=True)
-    big = np.isin(lab, v[k > k.max() * 0.05])
+    big = np.isin(lab, v[k > k.max() * part])
     return big.repeat(c, 0).repeat(c, 1)[:h, :w] & m
 
 
@@ -415,6 +415,18 @@ def draw(W, pose, C, o, sc, size, ss, gain, nock=None):
     return np.concatenate([pm / np.maximum(al4, 1e-4)[..., None], al4[..., None]], -1), clip
 
 
+def fist(body, mask, at, s, r):
+    """무기를 쥔 주먹 (무기 앞에 남길 손 그림): at 둘레 r 안의 손 부위"""
+    al = body[..., 3]
+    if mask.shape[0] < body.shape[0]:
+        mask = mask.repeat(2, 0).repeat(2, 1)
+    g = mask[..., 1] * (mask[..., 3] > 0.3) > 0.5
+    g = grow(g, s) & (al > 0.02) & ~((mask[..., 1] < 0.5) & (mask[..., 3] > 0.3))  # 손의 검은 테두리까지
+    Y, X = np.mgrid[:al.shape[0], :al.shape[1]]
+    d = np.hypot(X - at[0], Y - at[1])
+    return np.clip((r * s - d) / s + 0.5, 0, 1) * g * al
+
+
 def views(name, portrait):
     """장면 이름 → [(그림 속 이름, 몸을 돌린 각도)]"""
     if portrait:
@@ -481,6 +493,10 @@ if __name__ == '__main__':
     if len(A) > 4:
         names = [n for n in names if n in A[4].split(',')]
     HOLD = load(os.path.join(REPO, 'art_src', 'heroes', f"hold_{CLS}{'_p' if PORTRAIT else ''}.png")), json.load(open(os.path.join(REPO, 'art_src', 'heroes', f"hold_{CLS}{'_p' if PORTRAIT else ''}.json")))['frames']
+    # 손 자리 (grip.py): 주먹 그림을 무기 앞에 남김. 방패는 팔에 묶는 것이라 해당 없음
+    GRIPS = json.load(open(os.path.join(HERE, 'weapon_grips.json'))).get(CLS, {})
+    LAY = [(load(os.path.join(HEROES, f"hero_{CLS}_{'p_' if PORTRAIT else ''}{l}.png")), json.load(open(os.path.join(HEROES, f"hero_{CLS}_{'p_' if PORTRAIT else ''}{l}.json")))['frames']) for l in ('body0', 'mask0')] if GRIPS else None
+    S, FR = (2 if PORTRAIT else 1), (6.4 if CLS in ('berserker', 'paladin') else 5.6)
     size, o, sc, tilt, ss = ((400, 480), (200, 432), 164, 78, 2) if PORTRAIT else ((320, 340), (160, 248), 82, 60, 3)
     os.makedirs(OUT, exist_ok=True)
     for t in TIERS:
@@ -500,7 +516,15 @@ if __name__ == '__main__':
                 if 'px' in ART[CLS][1][t]:
                     pose = face(np.array(p['R']), C, 0.5 if PORTRAIT else 0.7), pose[1]
                 im, _ = draw(W, pose, C, (o[0] + PAD, o[1] + PAD), sc, (size[0] + 2 * PAD, size[1] + 2 * PAD), ss, GAIN[CLS][t], nock)
-                im[..., 3] *= 1 - np.pad(frame(HOLD, fr)[..., 3], PAD)
+                if not (CLS == 'berserker' and nm.startswith('idle')):  # (서 있는 광전사는 도끼 자리가 바뀌어 옛 자료가 안 맞음, 도끼는 늘 몸 앞)
+                    im[..., 3] *= 1 - np.pad(frame(HOLD, fr)[..., 3], PAD)
+                if GRIPS.get(fr):
+                    k = np.pad(np.max([fist(frame(LAY[0], fr), frame(LAY[1], fr), GRIPS[fr][i:i + 2], S, FR) for i in range(0, len(GRIPS[fr]), 2)], 0), PAD)
+                    q = k.copy()  # 손가락이 닿는 둘레는 어둡게
+                    for _ in range(2 * S):
+                        q = np.maximum(q, (q + np.roll(q, 1, 0) + np.roll(q, -1, 0) + np.roll(q, 1, 1) + np.roll(q, -1, 1)) / 5 * 1.25)
+                    im[..., :3] *= 1 - 0.6 * np.clip(q, 0, 1)[..., None]
+                    im[..., 3] *= 1 - k
                 im[..., 3] *= im[..., 3] > 0.02
                 items.append(crop(fr, im, PAD))
         pack(f"hero_{CLS.split('_')[0]}_{'p_' if PORTRAIT else ''}{'off' if '_off' in CLS else 'w'}{t}", items, OUT)

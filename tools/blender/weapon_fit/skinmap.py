@@ -1,0 +1,3 @@
+# 무늬 지도 합치기 + 그림: 결과.npz 입력.npz ...  (좌우 대칭도 섞음)
+import sys; A=sys.argv[sys.argv.index('--')+1:]; sys.path.insert(0,__import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)),'..')); import weapon_skin as K, numpy as np
+g=sum(np.load(x)['g'] for x in A[1:]); w=sum(np.load(x)['w'] for x in A[1:]); g,w=g.reshape(22,48),w.reshape(22,48); m=lambda q:np.roll(q[:,::-1],1,1); g=g+m(g); w=w+m(w); v=g/np.maximum(w,.5); k=np.clip(w/np.percentile(w,60),0,1); np.savez(A[0],v=v.ravel(),w=k.ravel()); o=np.clip(.5+v*2*k,0,1).repeat(14,0).repeat(14,1); K.save(A[0].replace('.npz','.png'),np.stack([o,o,o,o*0+1],-1).astype(np.float32))
