@@ -5,6 +5,10 @@ export const FEEL = {
   hitstop: { basic: 0.045, heavy: 0.1, whirl: 0.02, kill: 0.06, crush: 0.07 },
   /** 준보스·보스를 때릴 때는 화면 멈춤을 줄임 (유저: 1장 나무 보스가 버벅거리고 가끔 멈춤 — 오래 때리는 상대라 계속 끊겨 보였음) */
   hitstopBossMul: 0.4,
+  /** 화면 멈춤 뒤 이만큼(초)은 다시 안 멈춤 (유저: 회전베기로 많이 때리면 버벅거림 — 강타·처치마다 계속 멈춰서) */
+  hitstopGap: 0.3,
+  /** 한 프레임에 보여 줄 타격 효과 수 / 회전베기 한 대가 쓰는 몫 */
+  hitFx: { perFrame: 24, whirlCost: 2 },
   /**
    * 준보스·보스 몸 기울이기: 키가 커서 조금만 기울어도 꼭대기가 크게 튐 → 키(px)에 맞춰 작게 + 부드럽게 따라가게.
    * tipPx = 기울 때 꼭대기가 움직이는 최대 거리, follow = 따라가는 빠르기 (클수록 빠름)
@@ -30,7 +34,9 @@ export const FEEL = {
     playerHurt: { duration: 70, intensity: 0.0015, minHpPct: 0.2 },
     /** 내가 때릴 때 (유저: 너무 흔들려서 어지러움 → 작게). 강타·지진 폭발 / 내려찍기·도약 강타·포효 같은 큰 스킬. 보스 등장·패턴은 heavy 그대로.
      * 유저(12-22): 이제 안 흔들리는 것 같음, 강타·강력한 스킬은 조금씩 → 약 2배. myGapMs = 연달아 흔들리지 않게 쉬는 시간 (멀미 방지) */
-    myHit: { duration: 70, intensity: 0.0026 },
+    // 유저(12-24): 강타 때 많이 떨려 어지러움 → 강타는 약하고 드물게, 회전베기 강타·지진 두 번째 폭발부터는 안 흔들림
+    myHit: { duration: 60, intensity: 0.0014 },
+    critGapMs: 700,
     mySkill: { duration: 120, intensity: 0.0042 },
     myBig: { duration: 180, intensity: 0.0065 },
     myGapMs: 170,

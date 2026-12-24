@@ -606,16 +606,12 @@ export class TownPanel {
     const week = weekTime(c.riftRecords, c.difficulty, riftWeek(now));
     const time = (t: { sec: number } | null | undefined) => (t ? `<b class="up">${fmtRiftTime(t.sec)}</b>` : '<span class="dim">없음</span>');
     return `<div class="wplist">
-      <div class="h">이번 주의 균열: <b class="bad">${mod.name}</b> <span class="dim small">${riftWeekDaysLeft(now)}일 뒤 바뀜</span></div>
+      <div class="h">이번 주: <b class="bad">${mod.name}</b> <span class="dim small">${riftWeekDaysLeft(now)}일 남음</span></div>
       <div>${mod.desc}</div>
-      <div>내 기록 (${DIFFICULTY[c.difficulty].name}) · 이번 주 ${time(week)} · 최고 ${time(best)} <button class="mini" data-a="rank">순위 보기</button></div>
-      <div class="h">균열 열쇠 <b class="${keys ? 'up' : 'dim'}">${keys} / ${RIFT_KEY.maxKeys}</b> 개 보유</div>
-      <div class="btns"><button class="main big" data-a="openRift" ${ready ? '' : 'disabled'}>균열 열기</button></div>
-      <div class="dim small">아래 조건을 모두 채울 때마다 열쇠가 1개 쌓인다 (최대 ${RIFT_KEY.maxKeys}개). 균열의 보스도 가끔 열쇠를 남긴다.</div>
-      <div class="h2" style="margin-top:6px">다음 열쇠 조건</div>
-      <div class="dim">균열: 몹이 아주 많고 다시 생기지 않는다. 아이템이 2배로 떨어진다. 몹 레벨 ${DIFFICULTY[c.difficulty].riftLevel}. 모든 무리를 쓰러뜨리면 <b class="bad">다섯 장 보스 중 하나</b>가 다른 보스의 기술을 훔쳐서 나타난다.</div>
+      <div>내 기록 ${time(week)} · 최고 ${time(best)} <button class="mini" data-a="rank">순위 보기</button></div>
+      <div class="btns"><button class="main big" data-a="openRift" ${ready ? '' : 'disabled'}>균열 열기 (열쇠 ${keys}/${RIFT_KEY.maxKeys})</button></div>
+      <div class="h2" style="margin-top:6px">다음 열쇠</div>
       ${rows}
-      <div class="dim small">균열을 열면 열쇠 1개를 쓴다. 열쇠와 조건은 난이도마다 따로.</div>
     </div>`;
   }
 

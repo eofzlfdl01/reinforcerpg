@@ -15,6 +15,7 @@ import { SKILLS, classSkills, isToggleSkill, type LearnableSkillId, LEARNABLE_SK
 import { expToNext } from '../core/character';
 import { Game } from '../game/state';
 import { applyKeyboard } from '../input/inputState';
+import type { ClassId } from '../data/classes';
 import { miscIcon, skillIcon } from '../render/icons';
 import { MinimapTexture, type MarkerKind } from '../render/minimap';
 import { Menu } from '../ui/Menu';
@@ -25,19 +26,25 @@ import { ensureMenuStyle } from './TitleScene';
 const JOY_RADIUS = 80;
 const ORB_RADIUS = 58;
 const SIDE_PAD = 56;
-const AIM_DRAG = 130;
+const AIM_DRAG = 110;
+/** 화면 왼쪽: 이만큼 안 움직이고(픽셀) 이 시간 안에 떼면(ms) 이름표 누르기, 아니면 이동 (유저: 마을에서 이동하려는데 이상한 데로 감) */
+const TAP = { move: 18, ms: 350 };
 const FONT = 'serif';
 const MINIMAP_W = 300; // 유저: 미니맵 조금 더 크게
 /** 오른쪽 아래 버튼 (유저: 일반 공격은 잘 안 써서 작게, 스킬 버튼끼리 고리가 겹치지 않게) */
 const ATTACK_R = 56;
 const SKILL_R = 38;
-/** 스킬 버튼이 공격 버튼을 둘러싼 거리와 각도 (40° 간격 = 고리끼리 안 겹침) */
+/** 스킬 버튼이 공격 버튼을 둘러싼 거리와 각도 (40° 간격 = 고리끼리 안 겹침). 유저: 마지막 스킬이 너무 끝이라 오른쪽으로 못 끎 → 안쪽으로 */
 const SKILL_ARC = 175;
-const SKILL_ANGLES = [180, 220, 260, 300];
+const SKILL_ANGLES = [166, 206, 246, 286];
+/** 공격 버튼 가운데에서 화면 오른쪽 끝까지 (SIDE_PAD 더하기) */
+const ATTACK_IN = 125;
 /** 왼쪽 위 바로가기 (가방·상태·스킬·설정) 간격 */
 const QUICK_GAP = 100;
 /** 왼쪽 위 바로가기 버튼 반지름 */
 const QUICK_R = 38;
+/** 무기를 안 꼈을 때 공격 버튼 그림 */
+const BARE_WEAPON: Record<ClassId, string> = { berserker: 'greataxe1', paladin: 'mace1', mage: 'staff1', archer: 'bow1', necromancer: 'bonedagger1' };
 
 interface Button {
   x: number;
@@ -45,6 +52,9 @@ interface Button {
   r: number;
   slot: number; // -1 = 기본공격
   pointerId: number | null;
+  /** 손가락을 댄 자리 (조준은 여기서부터 잰다) */
+  downX?: number;
+  downY?: number;
   label: Phaser.GameObjects.Text;
   sub: Phaser.GameObjects.Text;
   icon: Phaser.GameObjects.Image | null;
@@ -87,6 +97,8 @@ export class UIScene extends Phaser.Scene {
   private belt: BeltSlot[] = [];
   private buffBtns: { x: number; y: number; id: LearnableSkillId | null; icon: Phaser.GameObjects.Image }[] = [];
   private joyPointer: number | null = null;
+  /** 이동 키를 댄 자리에 이름표가 있었으면: 톡 떼었을 때 할 일 */
+  private joyTap: { run: () => void; x: number; y: number; at: number } | null = null;
   private joyBase = { x: 0, y: 0 };
   private joyKnob = { x: 0, y: 0 };
   private hpText!: Phaser.GameObjects.Text;
@@ -188,7 +200,7 @@ export class UIScene extends Phaser.Scene {
       this.startMusic();
     });
 
-    this.buttons.push({ x: 0, y: 0, r: ATTACK_R, slot: -1, pointerId: null, label: txt(20, '#e8dcc0'), sub: txt(12), icon: null });
+    this.buttons.push({ x: 0, y: 0, r: ATTACK_R, slot: -1, pointerId: null, label: txt(20, '#e8dcc0'), sub: txt(12), icon: this.add.image(0, 0, 'skillicon_smash').setDepth(1).setVisible(false) });
     for (let i = 0; i < 4; i++) {
       const icon = this.add.image(0, 0, 'skillicon_smash').setDepth(1).setVisible(false);
       this.buttons.push({ x: 0, y: 0, r: SKILL_R, slot: i, pointerId: null, label: txt(22, '#5a4a3a'), sub: txt(13, '#9fb8ff'), icon });
@@ -293,7 +305,7 @@ export class UIScene extends Phaser.Scene {
     const W = this.scale.width;
     const H = this.scale.height;
     const atk = this.buttons[0];
-    atk.x = W - SIDE_PAD - 90;
+    atk.x = W - SIDE_PAD - ATTACK_IN;
     atk.y = H - 110;
     for (let i = 0; i < 4; i++) {
       const b = this.buttons[i + 1];
@@ -412,6 +424,8 @@ export class UIScene extends Phaser.Scene {
         return;
       }
       b.pointerId = p.id;
+      b.downX = p.x;
+      b.downY = p.y;
       if (b.slot < 0) {
         st.attackHeld = true;
         st.attackPressed = true;
@@ -422,8 +436,12 @@ export class UIScene extends Phaser.Scene {
       }
       return;
     }
-    if (w.tryTapLabel(p.x, p.y)) return;
-    if (p.x < this.scale.width * 0.5 && this.joyPointer === null) {
+    // 왼쪽은 언제나 이동 키가 먼저. 짧게 톡 눌렀을 때만 이름표 (onUp)
+    const joy = p.x < this.scale.width * 0.5 && this.joyPointer === null;
+    if (!joy && w.tryTapLabel(p.x, p.y)) return;
+    if (joy) {
+      const run = w.labelTap(p.x, p.y);
+      this.joyTap = run && { run, x: p.x, y: p.y, at: performance.now() };
       this.joyPointer = p.id;
       this.joyBase = { x: p.x, y: p.y };
       this.joyKnob = { x: p.x, y: p.y };
@@ -437,8 +455,8 @@ export class UIScene extends Phaser.Scene {
       if (b.slot < 0 || b.pointerId !== p.id) continue;
       const id = Game.char.slots[b.slot];
       if (!id || !SKILLS[id].aim) continue;
-      const dx = p.x - b.x;
-      const dy = p.y - b.y;
+      const dx = p.x - (b.downX ?? b.x);
+      const dy = p.y - (b.downY ?? b.y);
       const len = Math.hypot(dx, dy);
       const aim = w.input2.aim[b.slot];
       if (len > 22) {
@@ -449,6 +467,10 @@ export class UIScene extends Phaser.Scene {
       }
     }
     if (p.id !== this.joyPointer) return;
+    if (this.joyTap) {
+      if (Math.hypot(p.x - this.joyTap.x, p.y - this.joyTap.y) < TAP.move) return;
+      this.joyTap = null;
+    }
     let dx = p.x - this.joyBase.x;
     let dy = p.y - this.joyBase.y;
     let len = Math.hypot(dx, dy);
@@ -479,6 +501,9 @@ export class UIScene extends Phaser.Scene {
     if (p.id === this.joyPointer) {
       this.joyPointer = null;
       st.moveStrength = 0;
+      const tap = this.joyTap;
+      this.joyTap = null;
+      if (tap && performance.now() - tap.at <= TAP.ms) tap.run();
     }
     for (const b of this.buttons) {
       if (b.pointerId !== p.id) continue;
@@ -494,6 +519,7 @@ export class UIScene extends Phaser.Scene {
   private releaseAll(): void {
     const st = this.world?.input2;
     this.joyPointer = null;
+    this.joyTap = null;
     for (const b of this.buttons) b.pointerId = null;
     if (!st) return;
     st.moveStrength = 0;
@@ -761,28 +787,11 @@ export class UIScene extends Phaser.Scene {
         g.strokeCircle(b.x, b.y, b.r);
       }
       if (b.slot < 0) {
-        // 기본 공격 그림: 직업별 (도끼·마법 구슬·활)
-        if (c.className === 'necromancer') {
-          g.fillStyle(0x30ff90, pressed ? 0.45 : 0.25).fillCircle(b.x, b.y - 6, 22);
-          g.fillStyle(0xd0ccb8, pressed ? 1 : 0.9).fillCircle(b.x, b.y - 6, 12);
-          g.fillStyle(0x0a0806, 1).fillCircle(b.x - 4, b.y - 8, 3).fillCircle(b.x + 4, b.y - 8, 3);
-          g.fillStyle(0x70ffb0, 1).fillCircle(b.x - 4, b.y - 8, 1.2).fillCircle(b.x + 4, b.y - 8, 1.2);
-        } else if (c.className === 'mage') {
-          g.fillStyle(0x8060ff, pressed ? 0.5 : 0.3).fillCircle(b.x, b.y - 6, 22);
-          g.fillStyle(0xc0b0ff, pressed ? 1 : 0.85).fillCircle(b.x, b.y - 6, 12);
-          g.fillStyle(0xffffff, 0.9).fillCircle(b.x - 3, b.y - 9, 4);
-        } else if (c.className === 'archer') {
-          g.lineStyle(4, 0x8a6a3a, 1).beginPath().arc(b.x - 8, b.y - 4, 26, -1.1, 1.1).strokePath();
-          g.lineStyle(1.5, 0xe0d8c8, 0.9).lineBetween(b.x + 3, b.y - 27, b.x + 3, b.y + 19);
-          g.lineStyle(3, 0xc8c0b0, pressed ? 1 : 0.85).lineBetween(b.x - 14, b.y - 4, b.x + 26, b.y - 4);
-          g.fillStyle(0xc8c0b0, 1).fillTriangle(b.x + 30, b.y - 4, b.x + 22, b.y - 9, b.x + 22, b.y + 1);
-        } else {
-          g.fillStyle(0xc8c0b0, pressed ? 1 : 0.85);
-          g.fillTriangle(b.x - 4, b.y - 26, b.x + 24, b.y - 34, b.x + 18, b.y - 4);
-          g.fillStyle(0x6a4a2a, 1);
-          g.fillRect(b.x - 6, b.y - 28, 5, 50);
-        }
-        b.label.setText('공격').setPosition(b.x, b.y + 46).setFontSize(18).setColor('#e8dcc0');
+        // 끼고 있는 무기 그림 (유저: 기본 공격 아이콘이 구림)
+        const key = this.attackIcon(c.equipment.weapon?.baseId ?? BARE_WEAPON[c.className]);
+        b.icon?.setVisible(!!key);
+        if (key) b.icon?.setTexture(key).setPosition(b.x, b.y).setDisplaySize(b.r * 1.5, b.r * 1.5).setAlpha(pressed ? 1 : 0.92);
+        b.label.setText('');
         b.sub.setText('');
       } else if (empty) {
         b.icon?.setVisible(false);
@@ -829,6 +838,20 @@ export class UIScene extends Phaser.Scene {
       .slice(0, 4);
   }
 
+  /** 무기 그림 (public/art/items). 아직 없으면 불러오고, 오면 다시 그림 */
+  private attackIcon(baseId: string): string | null {
+    const key = `atkicon_${baseId}`;
+    if (this.textures.exists(key)) return key;
+    if (!this.atkLoading.has(key)) {
+      this.atkLoading.add(key);
+      this.load.image(key, `${import.meta.env.BASE_URL}art/items/${baseId}.png?v=${__ASSET_V__}`);
+      this.load.once(`filecomplete-image-${key}`, () => (this.lastDrawKey = ''));
+      this.load.start();
+    }
+    return null;
+  }
+  private atkLoading = new Set<string>();
+
   private drawKey(w: WorldScene, bossHp: number): string {
     const p = w.player;
     const c = Game.char;
@@ -836,7 +859,7 @@ export class UIScene extends Phaser.Scene {
     const parts: (string | number | boolean)[] = [
       this.scale.width, Math.round((p.hp / p.maxHp) * 120), Math.round((p.mana / p.maxMana) * 120), Math.ceil(p.hp), Math.floor(p.mana), p.maxHp, p.maxMana,
       w.potionEffects.has('hp'), w.potionEffects.has('mp'), Math.ceil(w.potionCooldown.mp * 4), Math.ceil(w.potionCooldown.hp * 4), c.belt.hp, c.belt.mp, c.belt.town, c.level, Math.round((c.exp / expToNext(c.level)) * 400),
-      c.gold, c.stones, c.statPoints > 0 || c.skillPoints > 0, c.slots.join(), w.isTown, bossHp, c.name,
+      c.gold, c.stones, c.statPoints > 0 || c.skillPoints > 0, c.slots.join(), c.equipment.weapon?.baseId ?? '', w.isTown, bossHp, c.name,
       [...w.buffs.entries()].map(([id, b]) => id + (Number.isFinite(b.t) ? Math.ceil(b.t) : 0)).join(),
       this.toggleList(w).join(), w.activeAura ?? '',
       this.joyPointer === null ? '-' : `${Math.round(this.joyKnob.x)},${Math.round(this.joyKnob.y)},${Math.round(this.joyBase.x)},${Math.round(this.joyBase.y)}`,

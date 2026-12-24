@@ -281,6 +281,7 @@ export class WorldScene extends Phaser.Scene {
     this.noticed = new Set();
     this.dashHit.clear();
     this.hitstopT = 0;
+    this.hitstopReadyAt = 0;
     this.elapsed = 0;
     this.paused = false;
     this.previewingNine = false;
@@ -1414,7 +1415,9 @@ export class WorldScene extends Phaser.Scene {
 
   /** 피해를 주고 손맛(넉백·경직·숫자·피·소리)을 낸다 */
   /** 이번 프레임에 남은 타격 효과 수 (여러 발이 한꺼번에 맞을 때 버벅임 방지) */
-  private fxBudget = 24;
+  private fxBudget = FEEL.hitFx.perFrame;
+  /** 화면 멈춤을 다시 쓸 수 있는 때 (this.elapsed) */
+  private hitstopReadyAt = 0;
 
   /** 세트 한 방(죽음 버티기) 다시 쓸 수 있는 시각 (ms) */
   private cheatDeathReadyAt = 0;
@@ -1435,17 +1438,22 @@ export class WorldScene extends Phaser.Scene {
     const res = { amount, crushing };
     const killed = m.takeHit(res.amount, kbDir, FEEL.knockback[kind], Math.max(stun, kind === 'heavy' ? 0.2 : 0));
     // 스킬 투사체·바닥 피해는 화면 멈춤 연출을 하지 않는다 (여러 발이면 버벅임)
-    if (!light) this.hitstopT = Math.max(this.hitstopT, Math.max(FEEL.hitstop[kind], killed ? FEEL.hitstop.kill : 0, res.crushing ? FEEL.hitstop.crush : 0) * (m.isBossLike && !killed ? FEEL.hitstopBossMul : 1));
-    if (light && this.fxBudget <= 0) {
-      if (killed) this.onKill(m);
-      return;
+    // 회전베기도 안 멈추고, 한 번 멈추면 잠깐 쉰다 (강타·처치가 이어지면 계속 멈춰서 끊겨 보였음)
+    if (!light && kind !== 'whirl' && this.elapsed >= this.hitstopReadyAt) {
+      this.hitstopT = Math.max(FEEL.hitstop[kind], killed ? FEEL.hitstop.kill : 0, res.crushing ? FEEL.hitstop.crush : 0) * (m.isBossLike && !killed ? FEEL.hitstopBossMul : 1);
+      this.hitstopReadyAt = this.elapsed + this.hitstopT + FEEL.hitstopGap;
     }
-    this.fxBudget--;
     // 흡수는 모아뒀다가 매 프레임 상한까지만 회복 (tickLeech)
     if (this.stats.lifeStealPct > 0) this.leechHp += (res.amount * this.stats.lifeStealPct) / 100;
     if (this.stats.manaStealPct > 0) this.leechMp += (res.amount * this.stats.manaStealPct) / 100;
     // 세트 한 방: 강타가 터지면 최대 체력 % 회복 (흡수처럼 모아서 상한까지)
     if (res.crushing && this.stats.healOnCrushPct > 0) this.leechHp += (this.player.maxHp * this.stats.healOnCrushPct) / 100;
+    // 효과는 한 프레임에 몇 마리까지만 (피해·흡수는 모두 그대로)
+    if (this.fxBudget <= 0) {
+      if (killed) this.onKill(m);
+      return;
+    }
+    this.fxBudget -= kind === 'whirl' ? FEEL.hitFx.whirlCost : 1;
     const { sx, sy } = m.screenPos();
     const top = sy - m.bodyHeight() * 0.7;
     this.effects.damageNumber(sx, top - 10, res.amount, res.crushing ? 'crushing' : kind === 'heavy' ? 'heavy' : 'normal');
@@ -1458,7 +1466,7 @@ export class WorldScene extends Phaser.Scene {
     else sfx.hit();
     if (res.crushing) {
       vibrate(15);
-      this.punch(FEEL.shake.myHit);
+      if (kind !== 'whirl' && (this.elapsed - this.punchAt) * 1000 >= FEEL.shake.critGapMs) this.punch(FEEL.shake.myHit);
       sfx.heavyHit();
     }
     if (killed) this.onKill(m);
@@ -2285,7 +2293,7 @@ export class WorldScene extends Phaser.Scene {
           this.effects.dustBurst(sx, sy, 6);
           this.effects.sparkBurst(sx, sy - 10, 6);
           this.effects.decal(TEX.crack, sx, sy, 3, 0.6 + v.p.radius * 0.2, 0.8);
-          this.punch(FEEL.shake.mySkill);
+          if (k === 0) this.punch(FEEL.shake.mySkill);
           sfx.heavyHit();
           this.hitArea(x, y, v.p.radius, v.p.damage, 'basic', 0.1, v.p.bossMul ?? 1);
         },
@@ -3040,21 +3048,26 @@ export class WorldScene extends Phaser.Scene {
   // ───────────── 상호작용 (NPC·시설) ─────────────
 
   tryTapLabel(screenX: number, screenY: number): boolean {
+    const run = this.labelTap(screenX, screenY);
+    run?.();
+    return !!run;
+  }
+
+  /** 그 자리에 있는 이름표·물건을 누르는 일. 없으면 null */
+  labelTap(screenX: number, screenY: number): (() => void) | null {
     const wp = this.cameras.main.getWorldPoint(screenX, screenY);
     const pad = 10;
     for (const it of this.interactables) {
       const b = it.label.getBounds();
-      if ((wp.x >= b.x - pad && wp.x <= b.right + pad && wp.y >= b.y - pad && wp.y <= b.bottom + pad) || it.hit?.contains(wp.x, wp.y)) {
-        this.approachInteractable(it);
-        return true;
-      }
+      if ((wp.x >= b.x - pad && wp.x <= b.right + pad && wp.y >= b.y - pad && wp.y <= b.bottom + pad) || it.hit?.contains(wp.x, wp.y)) return () => this.approachInteractable(it);
     }
     const e = this.groundItems.labelAt(wp.x, wp.y);
-    if (!e) return false;
-    const pos = this.groundItems.positionOf(e);
-    if (Math.hypot(pos.x - this.player.x, pos.y - this.player.y) <= DROPS.itemPickupRange) this.groundItems.pickUp(e, this.pickupHandlers);
-    else this.player.setWalkTo(pos.x, pos.y, e);
-    return true;
+    if (!e) return null;
+    return () => {
+      const pos = this.groundItems.positionOf(e);
+      if (Math.hypot(pos.x - this.player.x, pos.y - this.player.y) <= DROPS.itemPickupRange) this.groundItems.pickUp(e, this.pickupHandlers);
+      else this.player.setWalkTo(pos.x, pos.y, e);
+    };
   }
 
   private approachInteractable(it: Interactable): void {
@@ -3597,7 +3610,7 @@ export class WorldScene extends Phaser.Scene {
         m.setAsleep((m.x - p.x) ** 2 + (m.y - p.y) ** 2 > sd2);
       }
     }
-    this.fxBudget = 24;
+    this.fxBudget = FEEL.hitFx.perFrame;
     for (const m of this.monsters) if (!m.asleep) m.update(simDt, this.monsterWorld);
     for (const m of this.monsters) {
       if (!m.alive || !m.data.hatch || m.age < m.data.hatch.after) continue;
