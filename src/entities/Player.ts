@@ -3,6 +3,7 @@
 // [ONLINE] 다른 플레이어는 이 클래스를 재사용하되 입력 대신 서버에서 받은 위치·행동으로 움직이게 한다.
 
 import { ensureMaskChannels } from '../render/heroLoad';
+import type { BodyLayer } from '../render/skillFx';
 import Phaser from 'phaser';
 import { MOVE_WHILE_CAST } from '../data/classes';
 import { HERO_SHEETS, type HeroAnim, type HeroSheet, heroBodyKey, heroOffKey } from '../data/art';
@@ -69,6 +70,9 @@ export interface PlayerWorld {
   onArriveAt(tag: unknown): void;
 }
 
+/** 구를 때 도는 축: 발에서 몇 px 위 */
+const ROLL_PIVOT = 30;
+
 type PlayerState = 'normal' | 'attack' | 'channel' | 'cast' | 'leap' | 'dash' | 'dead';
 
 interface Action {
@@ -98,6 +102,8 @@ export class Player {
   private channelTickT = 0;
   private castT = 0;
   private dash: { id: LearnableSkillId; dx: number; dy: number; left: number; speed: number } | null = null;
+  /** 이번 돌진에서 지나온 거리 (구르는 각도) */
+  private rollGone = 0;
   /** 시전 동작 모양: 원거리 쏘기 / 함성·주문 */
   private castPose: 'shoot' | 'spell' = 'spell';
   private leap: { id: LearnableSkillId; fx: number; fy: number; tx: number; ty: number; t: number; dur: number } | null = null;
@@ -459,6 +465,7 @@ export class Player {
       const by = this.y;
       moveWithCollision(w.grid, this, D.dx * step, D.dy * step, this.radius);
       D.left -= step;
+      this.rollGone += step;
       w.onDashStep(D.id, this.x, this.y);
       // 막혀서 못 가면 끝
       if (D.left <= 0.01 || (dt > 0 && Math.hypot(this.x - bx, this.y - by) < step * 0.3)) {
@@ -598,6 +605,8 @@ export class Player {
           if (id !== 'roll') this.facing = dir;
           this.state = 'dash';
           this.dash = { id, dx: dir.x, dy: dir.y, left: v.p.range, speed: v.p.speed };
+          this.rollGone = 0;
+          if (id === 'roll') this.facing = dir;
           this.walkTo = null;
           this.approach = null;
           this.render();
@@ -809,6 +818,21 @@ export class Player {
     return { sx: isoX(this.x, this.y), sy: isoY(this.x, this.y) };
   }
 
+  /** 지금 보이는 몸 그림 겹들 (잔상용: render/skillFx.ts echo) */
+  bodyLayers(): BodyLayer[] {
+    const out: BodyLayer[] = [];
+    for (const o of [this.hero, this.heroHelm, this.heroWeapon, this.heroOff]) {
+      if (!o?.visible) continue;
+      out.push({ key: o.texture.key, frame: o.frame.name, x: o.x, y: o.y, flip: o.flipX, ox: o.originX, oy: o.originY, scaleX: o.scaleX, scaleY: o.scaleY, rot: o.rotation, depth: o.depth });
+    }
+    return out;
+  }
+
+  /** 돌진·구르기·도약 중인 스킬 (잔상 색을 고르려고) */
+  get rushing(): LearnableSkillId | null {
+    return this.state === 'dash' ? (this.dash?.id ?? null) : this.state === 'leap' ? (this.leap?.id ?? null) : null;
+  }
+
   private render() {
     this.renderParts();
     if (this.hero) this.renderHero();
@@ -831,6 +855,12 @@ export class Player {
     let lift = 0;
     let flip = fs.x < 0;
     let depth = depthOf(this.x, this.y);
+    // 몸 전체를 기울이거나(rot) 앞으로 내미는(ox·oy) 자세
+    let rot = 0;
+    let ox = 0;
+    let oy = 0;
+    let fixed = -1;
+    let roll = false;
     if (this.state === 'dead') {
       anim = 'death';
       k = Math.min(0.999, (this.animT - this.deathAt) / 0.9);
@@ -839,6 +869,16 @@ export class Player {
       const a = this.action;
       anim = a.spec.id === 'smash' ? 'smash' : 'attack';
       k = a.spec.hits > 1 ? ((a.t / a.spec.duration) * a.spec.hits) % 1 : Math.min(0.999, a.t / a.spec.duration);
+      if (a.spec.id === 'shieldBash' && S.anims.cast && this.heroOffOn) {
+        // 방패치기: 방패 든 팔을 뻗은 장면으로 몸째 들이받음 (유저: 방패가 뒤에 떠 있고 무기를 내밀던 것)
+        anim = 'cast';
+        const w = a.spec.windup;
+        const q = a.t < w ? -0.35 * (a.t / w) : Math.max(0, 1 - (a.t - w) / Math.max(0.05, a.spec.duration - w));
+        const n = Math.hypot(fs.x, fs.y) || 1;
+        ox = (fs.x / n) * 20 * q;
+        oy = (fs.y / n) * 20 * q;
+        rot = (fs.x < 0 ? -1 : 1) * 0.16 * q;
+      }
     } else if (this.state === 'channel') {
       // 회전베기: 한 바퀴 돌아가는 장면을 회전 속도에 맞춰
       anim = 'spin';
@@ -861,6 +901,19 @@ export class Player {
       anim = S.anims.cast ? 'cast' : 'attack';
       if (this.castT > this.heroCastMax || this.heroPrevState !== 'cast') this.heroCastMax = Math.max(0.01, this.castT);
       k = Math.min(0.999, Math.max(0, 1 - this.castT / this.heroCastMax));
+    } else if (this.state === 'dash' && this.dash?.id === 'roll') {
+      // 구르기: 웅크린 장면을 몸 가운데를 축으로 한 바퀴 굴린다
+      anim = 'walk';
+      fixed = 1;
+      roll = true;
+      const total = this.dash.left + this.rollGone;
+      rot = (fs.x < 0 ? -1 : 1) * Math.PI * 2 * (total > 0 ? this.rollGone / total : 0);
+      lift = 4;
+    } else if (this.state === 'dash' && S.anims.cast && this.heroOffOn) {
+      // 방패 돌진: 방패를 앞세우고 몸을 숙임
+      anim = 'cast';
+      fixed = 3;
+      rot = (fs.x < 0 ? -1 : 1) * 0.2;
     } else if (this.moving || this.state === 'dash') {
       anim = 'walk';
       k = ((this.animT * (S.anims.walk.fps ?? 12)) / S.anims.walk.n) % 1;
@@ -875,19 +928,23 @@ export class Player {
     if (!S.anims[anim]) anim = 'attack';
     const n = S.anims[anim]!.n;
     const from = anim === 'idle' ? S.idleFrom : undefined;
-    const name = from ? `${from.anim}_${dir}_${from.seq[Math.floor(k * from.seq.length)]}` : `${anim}_${dir}_${Math.min(n - 1, Math.floor(k * n))}`;
+    const name = from ? `${from.anim}_${dir}_${from.seq[Math.floor(k * from.seq.length)]}` : `${anim}_${dir}_${fixed >= 0 ? Math.min(n - 1, fixed) : Math.min(n - 1, Math.floor(k * n))}`;
     // 빌린 장면은 멈춰 있으니 발을 붙인 채 아주 조금 숨쉬게
     const breathe = 0.5 * (from ? 1 + Math.sin(this.animT * 2.4) * 0.008 : 1);
-    for (const o of [h, wpn, this.heroHelm, this.heroOff, ...Object.values(this.partGlow)]) o?.setScale(0.5, breathe);
-    h.setFrame(name).setPosition(sx, sy - lift).setDepth(depth).setFlipX(flip).setRotation(0);
+    const footY = 1 - S.foot / S.frameH;
+    const originY = roll ? footY - ROLL_PIVOT / (S.frameH * 0.5) : footY;
+    for (const o of [h, wpn, this.heroHelm, this.heroOff, ...Object.values(this.partGlow)]) o?.setScale(0.5, breathe).setOrigin(0.5, originY).setRotation(rot);
+    const px = sx + ox;
+    const py = sy - lift + oy - (roll ? ROLL_PIVOT : 0);
+    h.setFrame(name).setPosition(px, py).setDepth(depth).setFlipX(flip);
     if (this.hurtT > 0 || this.state === 'dead') h.setTint(this.state === 'dead' ? 0x806060 : 0xff6060);
     else h.clearTint();
     wpn.setVisible(this.heroTier > 0);
-    if (this.heroTier > 0) wpn.setFrame(name).setPosition(sx, sy - lift).setDepth(depth + 0.01).setFlipX(flip);
+    if (this.heroTier > 0) wpn.setFrame(name).setPosition(px, py).setDepth(depth + 0.01).setFlipX(flip);
     if (this.heroHelm) {
       this.heroHelm.setVisible(this.heroHelmLook > 0);
       if (this.heroHelmLook > 0) {
-        this.heroHelm.setFrame(name).setPosition(sx, sy - lift).setDepth(depth + 0.003).setFlipX(flip);
+        this.heroHelm.setFrame(name).setPosition(px, py).setDepth(depth + 0.003).setFlipX(flip);
         if (this.hurtT > 0 || this.state === 'dead') this.heroHelm.setTint(this.state === 'dead' ? 0x806060 : 0xff6060);
         else this.heroHelm.clearTint();
       }
@@ -897,12 +954,12 @@ export class Player {
     for (const p of Object.keys(this.partGlow) as GlowPart[]) {
       const gs = this.partGlow[p]!;
       const st = this.partStyle[p];
-      const on = !!st && this.state !== 'dead' && (p !== 'helm' || this.heroHelmLook > 0) && gs.texture.key !== '__WHITE';
+      const on = !!st && this.state !== 'dead' && !roll && (p !== 'helm' || this.heroHelmLook > 0) && gs.texture.key !== '__WHITE';
       const t = st ? (this.animT + st.phase) % st.every : 1;
       const k = t / ARMOR_SHINE.sweep;
       gs.setVisible(on && k < 1);
       if (on && k < 1) {
-        gs.setFrame(name).setPosition(sx, sy - lift).setDepth(depth + (p === 'helm' ? 0.004 : 0.002)).setFlipX(flip).setAlpha(st!.alpha * Math.sin(k * Math.PI));
+        gs.setFrame(name).setPosition(px, py).setDepth(depth + (p === 'helm' ? 0.004 : 0.002)).setFlipX(flip).setAlpha(st!.alpha * Math.sin(k * Math.PI));
         if (p === 'helm') gs.setTintFill(st!.color);
         else gs.setTint(st!.color);
         let band = this.partBand[p];
@@ -918,7 +975,7 @@ export class Player {
     }
     if (this.heroOff) {
       this.heroOff.setVisible(this.heroOffOn);
-      if (this.heroOffOn) this.heroOff.setFrame(name).setPosition(sx, sy - lift).setDepth(depth + 0.005).setFlipX(flip);
+      if (this.heroOffOn) this.heroOff.setFrame(name).setPosition(px, py).setDepth(depth + 0.005).setFlipX(flip);
     }
   }
 

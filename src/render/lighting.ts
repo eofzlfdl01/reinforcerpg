@@ -16,7 +16,13 @@ interface LightRequest {
 }
 
 /** 한 프레임에 그릴 수 있는 빛 개수 (많으면 느려짐) */
-const MAX_LIGHTS = 28;
+const MAX_LIGHTS = 48;
+
+/**
+ * 어둠 전용 임시 판. 엔진은 임시 판 하나를 크기만 바꿔 가며 같이 쓰는데,
+ * HUD 판(전체 크기)과 어둠 판(절반 크기)이 번갈아 쓰면 그때마다 그래픽 메모리를 새로 잡아 화면이 멈칫했다.
+ */
+let scratch: Phaser.Renderer.WebGL.RenderTarget | null = null;
 
 export class Lighting {
   private rt: Phaser.GameObjects.RenderTexture;
@@ -54,10 +60,30 @@ export class Lighting {
 
     this.rt.clear();
     this.rt.fill(0x000000, darkness);
+    this.begin();
     this.erase(torchSx - cam.scrollX, torchSy - cam.scrollY, LIGHTING.torchRadius * flicker, 1);
     this.erase(torchSx - cam.scrollX, torchSy - cam.scrollY, LIGHTING.torchRadius * 0.55 * flicker, 0.8);
     for (const l of this.lights) this.erase(l.sx - cam.scrollX, l.sy - cam.scrollY, l.radius, l.intensity);
     this.lights.length = 0;
+    this.end();
+  }
+
+  /** 빛을 임시 판에 모두 모았다가 한 번에 어둠을 지운다 (빛마다 따로 지우면 빛 수만큼 화면을 옮겨 그림) */
+  private keep: Phaser.Renderer.WebGL.RenderTarget | null = null;
+  private begin(): void {
+    const r = this.scene.renderer;
+    if (!(r instanceof Phaser.Renderer.WebGL.WebGLRenderer)) return;
+    scratch ??= new Phaser.Renderer.WebGL.RenderTarget(r, this.rt.width, this.rt.height, 1, 0, true, true);
+    this.keep = r.renderTarget;
+    r.renderTarget = scratch;
+    this.rt.beginDraw();
+  }
+
+  private end(): void {
+    if (!this.keep) return;
+    this.rt.endDraw(true);
+    (this.scene.renderer as Phaser.Renderer.WebGL.WebGLRenderer).renderTarget = this.keep;
+    this.keep = null;
   }
 
   private erase(x: number, y: number, radius: number, alpha: number) {
@@ -67,6 +93,7 @@ export class Lighting {
     if (x + radius * 2 < -w * 0.3 || y + radius < -h * 0.3 || x - radius * 2 > w * 1.3 || y - radius > h * 1.3) return;
     // 바닥은 쿼터뷰라 빛도 가로로 넓은 타원
     this.stamp.setScale(((radius * 2) / 256) * q, ((radius * 1.3) / 256) * q).setAlpha(alpha);
-    this.rt.erase(this.stamp, x * q, y * q);
+    if (this.keep) this.rt.batchDraw(this.stamp, x * q, y * q);
+    else this.rt.erase(this.stamp, x * q, y * q);
   }
 }

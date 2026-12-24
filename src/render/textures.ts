@@ -46,8 +46,6 @@ export const TEX = {
   crate: 'crate',
   campfire: 'campfire',
   torch: 'torch',
-  projArrow: 'proj_arrow',
-  projOrb: 'proj_orb',
   essence: 'essence',
   scroll: 'scroll',
   aura: 'aura',
@@ -138,23 +136,6 @@ function makeTiles(scene: Phaser.Scene) {
 
 /** 2~5액트·균열 그림: 지형 소품과 몬스터 */
 function makeActs(scene: Phaser.Scene) {
-  // 덫
-  gen(scene, 'trap_tex', 44, 26, (g) => {
-    g.fillStyle(0x4a4a50, 1);
-    g.fillEllipse(22, 16, 40, 18);
-    g.fillStyle(0xa0a0a8, 1);
-    for (let i = 0; i < 7; i++) g.fillTriangle(6 + i * 5, 16, 8 + i * 5, 2, 10 + i * 5, 16);
-    g.fillStyle(0xff4020, 1);
-    g.fillCircle(22, 16, 3);
-  });
-  // 심판의 망치 (흰색으로 그려 색을 입힌다)
-  gen(scene, 'hammer_tex', 34, 34, (g) => {
-    g.fillStyle(0xffffff, 0.35);
-    g.fillCircle(17, 17, 16);
-    g.fillStyle(0xffffff, 1);
-    g.fillRect(6, 6, 22, 10);
-    g.fillRect(15, 16, 4, 14);
-  });
   for (let v = 0; v < 4; v++) {
     const r = prng(300 + v);
     // 사막: 선인장
@@ -877,10 +858,10 @@ export function generateAllTextures(scene: Phaser.Scene): void {
   makeActs(scene);
   makeBossArt(scene);
   makePropArt(scene);
-  makeFxArt(scene, { slash: TEX.slash, ring: TEX.ring, spark: TEX.spark, projOrb: TEX.projOrb });
+  makeFxArt(scene, { slash: TEX.slash, ring: TEX.ring, spark: TEX.spark });
   makeMonsterArt(scene, [...new Set(Object.values(MONSTER_ART).map((v) => v!.join('|')))].map((k) => k.split('|') as [string, SkinId]));
   // 강령술사 소환수
-  makeMonsterArt(scene, [['skeleton', 'necro'], ['shaman', 'necro'], ['golem', 'necro']]);
+  makeMonsterArt(scene, [['skeleton', 'necro'], ['shaman', 'necro'], ['bonegolem', 'necro']]);
 }
 
 /** 1액트 몬스터·마을·시설 */
@@ -1157,22 +1138,6 @@ function makeAct1(scene: Phaser.Scene) {
     g.fillTriangle(4, 18, 10, 0, 16, 18);
     g.fillStyle(0xffd060, 1);
     g.fillTriangle(7, 18, 10, 6, 13, 18);
-  });
-  gen(scene, TEX.projArrow, 30, 8, (g) => {
-    g.fillStyle(0x8a6a40, 1);
-    g.fillRect(4, 3, 20, 2);
-    g.fillStyle(0xc0c0c8, 1);
-    g.fillTriangle(22, 0, 30, 4, 22, 8);
-    g.fillStyle(0xd0d0d0, 1);
-    g.fillTriangle(0, 1, 6, 4, 0, 7);
-  });
-  gen(scene, TEX.projOrb, 24, 24, (g) => {
-    g.fillStyle(0xffffff, 0.35);
-    g.fillCircle(12, 12, 12);
-    g.fillStyle(0xffffff, 0.8);
-    g.fillCircle(12, 12, 7);
-    g.fillStyle(0xffffff, 1);
-    g.fillCircle(12, 12, 4);
   });
   gen(scene, TEX.essence, 24, 24, (g) => {
     g.fillStyle(0x40ff80, 0.4);

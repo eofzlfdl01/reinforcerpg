@@ -745,6 +745,7 @@ const BASES: Record<string, { w: number; h: number; draw: Draw }> = {
   scarab: { w: 56, h: 36, draw: scarab },
   jackal: { w: 50, h: 72, draw: jackal },
   golem: { w: 80, h: 92, draw: golem },
+  bonegolem: { w: 108, h: 104, draw: golem },
   wraith: { w: 54, h: 76, draw: wraith },
   yeti: { w: 76, h: 88, draw: yeti },
   imp: { w: 44, h: 50, draw: imp },

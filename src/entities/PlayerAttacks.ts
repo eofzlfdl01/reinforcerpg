@@ -10,6 +10,8 @@ import type { Vec2 } from '../core/vec';
 import { ISO_UNIT, isoX, isoY } from '../render/iso';
 import { LAYER } from '../render/layers';
 import type { Lighting } from '../render/lighting';
+import type { SkillFx, ZoneLook } from '../render/skillFx';
+import { FX_SHEETS, type ShotLook } from '../data/skillFx';
 import type { Monster } from './Monster';
 
 /** 맞았을 때 피해 내용 (월드가 계산) */
@@ -52,7 +54,11 @@ interface Shot {
   volley?: { hit: Set<Monster>; repeatMul: number };
   spec: HitSpec;
   explode: number;
-  glow: number;
+  look: ShotLook;
+  /** 뒤에 끌고 가는 불·서리 */
+  behind: Phaser.GameObjects.Image | null;
+  /** 날아온 거리 (화면 px): 빛줄기가 쏜 사람 뒤로 삐져나오지 않게 */
+  flown: number;
   onExplode?: (x: number, y: number) => void;
 }
 
@@ -67,9 +73,9 @@ interface Zone {
   tick: number;
   tickT: number;
   spec: HitSpec;
-  color: number;
   kind: 'blizzard' | 'arrows' | 'fire' | 'burn';
   fxT: number;
+  look: ZoneLook;
 }
 
 interface Trap {
@@ -85,6 +91,8 @@ interface Trap {
 
 interface Hammer {
   img: Phaser.GameObjects.Image;
+  glow: Phaser.GameObjects.Image;
+  ghostT: number;
   cx: number;
   cy: number;
   t: number;
@@ -98,10 +106,12 @@ interface Hammer {
 }
 
 export interface FxCallbacks {
-  /** 폭발·바닥 효과 연출 */
-  burst(x: number, y: number, radius: number, color: number): void;
-  /** 작은 불꽃 (kind: 바닥 효과 종류 → 원소에 맞는 파티클) */
-  spark(x: number, y: number, color: number, kind?: string): void;
+  /** 폭발 연출 (element: 불·얼음에 맞는 모습) */
+  burst(x: number, y: number, radius: number, element?: Element): void;
+  /** 덫이 물림 */
+  trap(x: number, y: number, radius: number): void;
+  /** 바닥 불에서 튀는 불씨 */
+  spark(x: number, y: number): void;
 }
 
 export class PlayerAttacks {
@@ -110,16 +120,17 @@ export class PlayerAttacks {
   private traps: Trap[] = [];
   private hammers: Hammer[] = [];
   private pool: Phaser.GameObjects.Image[] = [];
+  /** 빛줄기·번개 (어둠 위에 빛나게) */
   private gfx: Phaser.GameObjects.Graphics;
   private time = 0;
 
-  constructor(private scene: Phaser.Scene, private fx: FxCallbacks) {
-    this.gfx = scene.add.graphics().setDepth(LAYER.decal + 25);
+  constructor(private scene: Phaser.Scene, private fx: FxCallbacks, private skillFx: SkillFx) {
+    this.gfx = scene.add.graphics().setDepth(LAYER.glowOverDark - 1).setBlendMode(Phaser.BlendModes.ADD);
   }
 
   private img(key: string): Phaser.GameObjects.Image {
     const i = this.pool.pop() ?? this.scene.add.image(0, 0, key);
-    return i.setTexture(key).setVisible(true).setAlpha(1).setScale(1).setRotation(0).clearTint().setBlendMode(Phaser.BlendModes.NORMAL);
+    return i.setTexture(key).setVisible(true).setAlpha(1).setScale(1).setRotation(0).clearTint().setOrigin(0.5).setBlendMode(Phaser.BlendModes.NORMAL);
   }
 
   private free(i: Phaser.GameObjects.Image): void {
@@ -133,24 +144,31 @@ export class PlayerAttacks {
 
   shoot(o: {
     x: number; y: number; dir: Vec2; speed: number; range: number; radius: number; pierce: number;
-    texture: string; tint: number; glow: number; scale: number; spec: HitSpec; explode?: number; onExplode?: (x: number, y: number) => void; volley?: Shot['volley'];
+    look: ShotLook; spec: HitSpec; explode?: number; onExplode?: (x: number, y: number) => void; volley?: Shot['volley'];
   }): void {
-    const img = this.img(o.texture).setTint(o.tint).setScale(o.scale);
-    if (o.glow) img.setBlendMode(Phaser.BlendModes.ADD);
+    const L = o.look;
     const sd = { x: o.dir.x - o.dir.y, y: (o.dir.x + o.dir.y) / 2 };
-    img.setRotation(Math.atan2(sd.y, sd.x));
+    const rot = Math.atan2(sd.y, sd.x);
+    const img = this.img(L.tex === 'zap' ? '__WHITE' : L.tex).setScale(L.scale).setRotation(rot).setVisible(L.tex !== 'zap');
+    // 덩어리(불·서리)는 머리가 오른쪽 끝에 있음 → 머리가 판정 자리에 오게
+    if (FX_SHEETS[L.tex]) img.setOrigin(0.82, 0.5);
+    if (L.tint) img.setTint(L.tint);
+    if (L.add) img.setBlendMode(Phaser.BlendModes.ADD);
+    const behind = L.behind ? this.img(L.behind.tex).setScale(L.behind.scale).setRotation(rot).setOrigin(0.54, 0.5).setBlendMode(Phaser.BlendModes.ADD) : null;
     this.shots.push({
       img, x: o.x, y: o.y, vx: o.dir.x * o.speed, vy: o.dir.y * o.speed, life: o.range / o.speed, radius: o.radius,
-      pierce: o.pierce, hit: new Set(), spec: o.spec, explode: o.explode ?? 0, glow: o.glow, onExplode: o.onExplode, volley: o.volley,
+      pierce: o.pierce, hit: new Set(), spec: o.spec, explode: o.explode ?? 0, look: L, behind, flown: 0, onExplode: o.onExplode, volley: o.volley,
     });
   }
 
-  zone(z: Omit<Zone, 'tickT' | 'fxT'>): void {
+  zone(z: Omit<Zone, 'tickT' | 'fxT' | 'look'>): void {
     // 같은 장판은 최대 수까지만: 넘으면 가장 오래된 것을 없앤다 (겹쳐 깔아 피해가 수십 배가 되던 문제)
     const max = SKILL_BALANCE.limits.zoneMax[z.kind] ?? 99;
     const same = this.zones.filter((o) => o.kind === z.kind && o.t > 0);
     for (let i = 0; i <= same.length - max; i++) same[i].t = 0;
-    this.zones.push({ ...z, tickT: 0, fxT: 0 });
+    const F = this.skillFx;
+    const look = z.kind === 'fire' && z.x2 !== undefined ? F.fireWall(z.x, z.y, z.x2, z.y2!) : z.kind === 'blizzard' ? F.blizzard(z.x, z.y, z.r) : z.kind === 'arrows' ? F.arrowRain(z.x, z.y, z.r) : F.burning(z.x, z.y, z.r);
+    this.zones.push({ ...z, tickT: 0, fxT: 0, look });
   }
 
   placeTrap(x: number, y: number, trigger: number, radius: number, spec: HitSpec, max: number): void {
@@ -158,26 +176,36 @@ export class PlayerAttacks {
       const old = this.traps.shift()!;
       this.free(old.img);
     }
-    const img = this.img('trap_tex').setPosition(isoX(x, y), isoY(x, y)).setDepth(LAYER.decal + 6);
+    const img = this.img('fx_trap_open').setOrigin(0.5, 1 - 46 / 104).setScale(0.56).setPosition(isoX(x, y), isoY(x, y)).setDepth(LAYER.shadow + 5);
     this.traps.push({ img, x, y, trigger, radius, spec, life: 30, armT: 0.5 });
   }
 
   spawnHammers(cx: number, cy: number, count: number, dur: number, radius: number, spec: HitSpec): void {
     for (let i = 0; i < count; i++) {
-      const img = this.img('hammer_tex').setBlendMode(Phaser.BlendModes.ADD).setTint(0xffe8a0);
-      this.hammers.push({ img, cx, cy, t: 0, dur, radius, phase: (i / count) * Math.PI * 2, x: cx, y: cy, spec, lastHit: new Map() });
+      const img = this.img('fx_hammer').setScale(0.56);
+      const glow = this.img('fx_glow').setBlendMode(Phaser.BlendModes.ADD).setTint(0xffc850).setDisplaySize(120, 120).setAlpha(0.55);
+      this.hammers.push({ img, glow, ghostT: 0, cx, cy, t: 0, dur, radius, phase: (i / count) * Math.PI * 2, x: cx, y: cy, spec, lastHit: new Map() });
     }
   }
 
   clear(): void {
-    for (const s of this.shots) this.free(s.img);
+    for (const s of this.shots) this.freeShot(s);
+    for (const z of this.zones) z.look.free();
     for (const t of this.traps) this.free(t.img);
-    for (const h of this.hammers) this.free(h.img);
+    for (const h of this.hammers) {
+      this.free(h.img);
+      this.free(h.glow);
+    }
     this.shots.length = 0;
     this.zones.length = 0;
     this.traps.length = 0;
     this.hammers.length = 0;
     this.gfx.clear();
+  }
+
+  private freeShot(s: Shot): void {
+    this.free(s.img);
+    if (s.behind) this.free(s.behind);
   }
 
   private inRadius(monsters: readonly Monster[], x: number, y: number, r: number): Monster[] {
@@ -191,11 +219,9 @@ export class PlayerAttacks {
   }
 
   update(dt: number, monsters: readonly Monster[], grid: Grid, hit: HitFn, lighting: Lighting): void {
-    if (dt <= 0) {
-      this.drawZones();
-      return;
-    }
+    if (dt <= 0) return;
     this.time += dt;
+    this.gfx.clear();
 
     // ── 투사체
     for (let i = this.shots.length - 1; i >= 0; i--) {
@@ -225,6 +251,7 @@ export class PlayerAttacks {
             s.volley.hit.add(m);
           }
           hit(m, sp, { x: s.x - s.vx, y: s.y - s.vy });
+          this.skillFx.impact(s.look.hit, isoX(m.x, m.y), isoY(m.x, m.y));
           if (s.pierce-- <= 0) {
             dead = true;
             break;
@@ -233,15 +260,23 @@ export class PlayerAttacks {
       }
       if (blasted) {
         for (const m of this.inRadius(monsters, s.x, s.y, s.explode)) hit(m, s.spec, { x: s.x, y: s.y });
-        this.fx.burst(s.x, s.y, s.explode, s.img.tintTopLeft);
+        this.fx.burst(s.x, s.y, s.explode, s.spec.element);
         s.onExplode?.(s.x, s.y);
       }
       const sx = isoX(s.x, s.y);
       const sy = isoY(s.x, s.y) - 28;
+      s.flown += Math.hypot(isoX(s.vx, s.vy), isoY(s.vx, s.vy)) * dt;
       s.img.setPosition(sx, sy).setDepth(isoY(s.x, s.y) + 3);
-      if (s.glow) lighting.addLight(sx, sy, 80, 0.7);
+      const S = FX_SHEETS[s.look.tex];
+      if (S) s.img.setFrame(Math.floor(this.time * S.fps + i * 3) % S.n);
+      if (s.behind) {
+        const B = FX_SHEETS[s.look.behind!.tex];
+        s.behind.setPosition(sx, sy).setDepth(isoY(s.x, s.y) + 2.9).setFrame(Math.floor(this.time * B.fps + i * 3) % B.n);
+      }
+      if (s.look.light) lighting.addLight(sx, sy, s.look.light, 0.75);
+      if (!dead) this.drawTrail(s, sx, sy);
       if (dead) {
-        this.free(s.img);
+        this.freeShot(s);
         this.shots.splice(i, 1);
       }
     }
@@ -258,28 +293,33 @@ export class PlayerAttacks {
         for (const m of targets) hit(m, z.spec, { x: z.x, y: z.y });
       }
       if (z.fxT <= 0) {
-        z.fxT = z.kind === 'arrows' ? 0.05 : 0.09;
+        z.fxT = 0.12;
         const p = this.randomPoint(z);
-        this.fx.spark(p.x, p.y, z.color, z.kind);
+        if (z.kind === 'fire' || z.kind === 'burn') this.fx.spark(p.x, p.y);
       }
       const cx = z.x2 !== undefined ? (z.x + z.x2) / 2 : z.x;
       const cy = z.y2 !== undefined ? (z.y + z.y2!) / 2 : z.y;
       if (z.kind !== 'arrows') lighting.addLight(isoX(cx, cy), isoY(cx, cy), Math.max(80, z.r * ISO_UNIT * 1.2), 0.5);
-      if (z.t <= 0) this.zones.splice(i, 1);
+      z.look.update(dt, Math.max(0, Math.min(1, z.t * 2.2)));
+      if (z.t <= 0) {
+        z.look.free();
+        this.zones.splice(i, 1);
+      }
     }
-    this.drawZones();
 
     // ── 덫
     for (let i = this.traps.length - 1; i >= 0; i--) {
       const t = this.traps[i];
       t.life -= dt;
       t.armT -= dt;
-      t.img.setAlpha(0.7 + Math.sin(this.time * 6) * 0.3);
+      // 놓을 때 톡 튀어나오고, 준비되면 가끔 쇠가 번뜩임
+      t.img.setScale(0.56 * (t.armT > 0 ? 1.25 - 0.25 * Math.min(1, (0.5 - t.armT) * 5) : 1));
+      lighting.addLight(isoX(t.x, t.y), isoY(t.x, t.y), 46, 0.35 + Math.sin(this.time * 5) * 0.12);
       const near = t.armT <= 0 && this.inRadius(monsters, t.x, t.y, t.trigger).length > 0;
       if (near || t.life <= 0) {
         if (near) {
           for (const m of this.inRadius(monsters, t.x, t.y, t.radius)) hit(m, t.spec, { x: t.x, y: t.y });
-          this.fx.burst(t.x, t.y, t.radius, 0xff8030);
+          this.fx.trap(t.x, t.y, t.radius);
         }
         this.free(t.img);
         this.traps.splice(i, 1);
@@ -297,7 +337,14 @@ export class PlayerAttacks {
       h.y = h.cy + Math.sin(ang) * r;
       const sx = isoX(h.x, h.y);
       const sy = isoY(h.x, h.y) - 26;
-      h.img.setPosition(sx, sy).setRotation(h.t * 12).setDepth(isoY(h.x, h.y) + 2);
+      h.img.setPosition(sx, sy).setRotation(h.t * 13 + h.phase).setDepth(isoY(h.x, h.y) + 2);
+      h.glow.setPosition(sx, sy).setDepth(isoY(h.x, h.y) + 1.9);
+      // 돌아간 자취
+      h.ghostT -= dt;
+      if (h.ghostT <= 0) {
+        h.ghostT = 0.045;
+        this.skillFx.echo([{ key: 'fx_hammer', frame: 0, x: sx, y: sy, flip: false, ox: 0.5, oy: 0.5, scaleX: 0.54, scaleY: 0.54, rot: h.img.rotation, depth: isoY(h.x, h.y) + 1.8 }], 0xffc860, 0.2, 0.3, false);
+      }
       lighting.addLight(sx, sy, 70, 0.6);
       for (const m of this.inRadius(monsters, h.x, h.y, 0.7)) {
         const last = h.lastHit.get(m) ?? -9;
@@ -307,6 +354,7 @@ export class PlayerAttacks {
       }
       if (h.t >= h.dur) {
         this.free(h.img);
+        this.free(h.glow);
         this.hammers.splice(i, 1);
       }
     }
@@ -338,33 +386,35 @@ export class PlayerAttacks {
     return { x: z.x + Math.cos(a) * d, y: z.y + Math.sin(a) * d };
   }
 
-  private drawZones(): void {
+  /** 지나온 길의 빛줄기 / 전격의 지직거리는 줄기 */
+  private drawTrail(s: Shot, sx: number, sy: number): void {
     const g = this.gfx;
-    g.clear();
-    for (const z of this.zones) {
-      const fade = Math.min(1, z.t * 2);
-      if (z.x2 !== undefined) {
-        const n = Math.max(2, Math.ceil(Math.hypot(z.x2 - z.x, z.y2! - z.y) / 0.6));
-        for (let k = 0; k <= n; k++) {
-          const x = z.x + ((z.x2 - z.x) * k) / n;
-          const y = z.y + ((z.y2! - z.y) * k) / n;
-          const w = z.r * ISO_UNIT * (1 + Math.sin(this.time * 9 + k * 1.7) * 0.08);
-          g.fillStyle(z.color, 0.1 * fade).fillEllipse(isoX(x, y), isoY(x, y), w * 2.6, w * 1.3);
-          g.fillStyle(z.color, 0.18 * fade).fillEllipse(isoX(x, y), isoY(x, y), w * 1.8, w * 0.9);
-          g.fillStyle(0xffe0a0, 0.12 * fade).fillEllipse(isoX(x, y), isoY(x, y), w * 0.9, w * 0.45);
-        }
-      } else {
-        const w = z.r * ISO_UNIT;
-        const cx = isoX(z.x, z.y);
-        const cy = isoY(z.x, z.y);
-        const pulse = 1 + Math.sin(this.time * 4) * 0.04;
-        const base = z.kind === 'burn' ? 0.16 : 0.12;
-        g.fillStyle(z.color, base * 0.6 * fade).fillEllipse(cx, cy, w * 2.2 * pulse, w * 1.1 * pulse);
-        g.fillStyle(z.color, base * fade).fillEllipse(cx, cy, w * 1.6, w * 0.8);
-        g.fillStyle(z.color, base * 0.8 * fade).fillEllipse(cx, cy, w * 0.9, w * 0.45);
-        g.lineStyle(2, z.color, 0.35 * fade).strokeEllipse(cx, cy, w * 2, w);
-        g.lineStyle(1, 0xffffff, 0.12 * fade).strokeEllipse(cx, cy, w * 1.92, w * 0.96);
+    const v = { x: isoX(s.vx, s.vy), y: isoY(s.vx, s.vy) };
+    const L = Math.hypot(v.x, v.y) || 1;
+    const ux = v.x / L;
+    const uy = v.y / L;
+    if (s.look.tex === 'zap') {
+      const len = Math.min(46, 10 + s.flown * 0.6);
+      const c = s.look.tint ?? 0xb090ff;
+      const pts: number[] = [];
+      for (let k = 0; k <= 5; k++) {
+        const j = k === 0 ? 0 : (Math.random() - 0.5) * 17;
+        pts.push(sx - ux * len * (k / 5) - uy * j, sy - uy * len * (k / 5) + ux * j);
       }
+      for (const [w, col, a] of [[7, c, 0.12], [2.6, c, 0.55], [1.1, 0xffffff, 0.9]] as const) {
+        g.lineStyle(w, col, a).beginPath().moveTo(pts[0], pts[1]);
+        for (let k = 2; k < pts.length; k += 2) g.lineTo(pts[k], pts[k + 1]);
+        g.strokePath();
+      }
+      g.fillStyle(c, 0.28).fillCircle(sx, sy, 5.5 + Math.random() * 2).fillStyle(0xffffff, 0.9).fillCircle(sx, sy, 2.2);
+      return;
     }
+    const t = s.look.trail;
+    if (!t) return;
+    const len = Math.min(t.len, s.flown);
+    const tri = (w: number, col: number, a: number, l: number) => g.fillStyle(col, a).fillTriangle(sx - uy * w, sy + ux * w, sx + uy * w, sy - ux * w, sx - ux * l, sy - uy * l);
+    tri(t.width / 2, t.color, 0.35, len);
+    tri(t.width / 4, t.color, 0.5, len * 0.75);
+    tri(t.width / 9, 0xffffff, 0.8, len * 0.5);
   }
 }

@@ -24,7 +24,7 @@ function softDot(c: Ctx, cx: number, cy: number, r: number, core = 0.35): void {
 }
 
 /** 기본 이펙트 텍스처를 새 그림으로 덮어쓴다 (키는 그대로라 쓰는 코드는 안 바뀜) */
-export function makeFxArt(scene: Phaser.Scene, keys: { slash: string; ring: string; spark: string; projOrb: string }): void {
+export function makeFxArt(scene: Phaser.Scene, keys: { slash: string; ring: string; spark: string }): void {
   // 베기 궤적: 칼끝이 가장 밝고 안쪽으로 부드럽게 사라지는 초승달 (0도 = 오른쪽)
   canvasTex(scene, keys.slash, 128, 128, (c) => {
     const cx = 64;
@@ -66,12 +66,6 @@ export function makeFxArt(scene: Phaser.Scene, keys: { slash: string; ring: stri
 
   // 불꽃 알갱이: 부드러운 빛 점
   canvasTex(scene, keys.spark, 16, 16, (c) => softDot(c, 8, 8, 8, 0.2));
-
-  // 마법 구슬 탄: 밝은 심 + 넓은 빛 번짐 + 꼬리
-  canvasTex(scene, keys.projOrb, 24, 24, (c) => {
-    softDot(c, 12, 12, 12, 0.15);
-    softDot(c, 12, 12, 5.5, 0.5);
-  });
 
   // ─ 원소별 파티클 ─
   // 불씨: 위가 뾰족한 불꽃 조각
@@ -132,5 +126,199 @@ export function makeFxArt(scene: Phaser.Scene, keys: { slash: string; ring: stri
     g2.addColorStop(1, 'rgba(255,255,255,0)');
     c.fillStyle = g2;
     c.fillRect(9, 0, 2, 20);
+  });
+  makeSigils(scene);
+}
+
+/** 별 모양 꼭짓점 잇기 */
+function star(c: Ctx, cx: number, cy: number, r: number, n: number, step: number, rot = -Math.PI / 2): void {
+  c.beginPath();
+  for (let i = 0; i <= n; i++) {
+    const a = rot + ((i * step) % n) * ((Math.PI * 2) / n);
+    c[i ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+  }
+  c.stroke();
+}
+
+/** 바닥 문양(신성·마력·저주·조준)과 몹 머리 위 표시. 문양은 흰색으로 그려 쓰는 쪽에서 색을 입힌다 */
+function makeSigils(scene: Phaser.Scene): void {
+  const S = 256;
+  const H = S / 2;
+  const glow = (c: Ctx, blur: number, w: number, a = 1) => {
+    c.shadowColor = 'white';
+    c.shadowBlur = blur;
+    c.lineWidth = w;
+    c.strokeStyle = c.fillStyle = `rgba(255,255,255,${a})`;
+    c.lineCap = 'round';
+  };
+  const circle = (c: Ctx, r: number) => {
+    c.beginPath();
+    c.arc(H, H, r, 0, Math.PI * 2);
+    c.stroke();
+  };
+  /** 룬 글자처럼 보이는 짧은 획들을 원 둘레에 */
+  const runes = (c: Ctx, r: number, n: number, size: number, seed: number) => {
+    let q = seed;
+    const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < n; i++) {
+      c.save();
+      c.translate(H, H);
+      c.rotate((i / n) * Math.PI * 2);
+      c.translate(0, -r);
+      c.beginPath();
+      c.moveTo(0, -size);
+      c.lineTo(0, size);
+      for (let k = 0; k < 2; k++) {
+        const y = (rnd() - 0.6) * size;
+        c.moveTo(0, y);
+        c.lineTo((rnd() < 0.5 ? -1 : 1) * size * 0.75, y + (rnd() - 0.2) * size);
+      }
+      c.stroke();
+      c.restore();
+    }
+  };
+
+  // 부드러운 빛 (불 바닥·망치 둘레)
+  canvasTex(scene, 'fx_glow', 128, 128, (c) => softDot(c, 64, 64, 64, 0.12));
+  // 신성: 햇살이 뻗는 십자
+  canvasTex(scene, 'fx_sigil_holy', S, S, (c) => {
+    glow(c, 10, 3);
+    circle(c, 112);
+    glow(c, 6, 1.5, 0.8);
+    circle(c, 100);
+    circle(c, 46);
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      const long = i % 6 === 0;
+      c.save();
+      c.translate(H, H);
+      c.rotate(a);
+      c.globalAlpha = long ? 1 : i % 2 ? 0.35 : 0.65;
+      c.beginPath();
+      c.moveTo(0, -(long ? 98 : 88));
+      c.lineTo(long ? 9 : 4, -48);
+      c.lineTo(long ? -9 : -4, -48);
+      c.fill();
+      c.restore();
+    }
+    glow(c, 12, 1);
+    c.fillRect(H - 5, H - 36, 10, 72);
+    c.fillRect(H - 26, H - 16, 52, 10);
+  });
+  // 마력: 겹친 삼각별과 룬
+  canvasTex(scene, 'fx_sigil_arcane', S, S, (c) => {
+    glow(c, 10, 3);
+    circle(c, 114);
+    glow(c, 6, 1.6, 0.9);
+    circle(c, 90);
+    star(c, H, H, 90, 7, 3);
+    circle(c, 34);
+    glow(c, 5, 2.4);
+    runes(c, 102, 14, 7, 77);
+    softDot(c, H, H, 26, 0.1);
+  });
+  // 저주: 안으로 휘어드는 가시와 거꾸로 선 별
+  canvasTex(scene, 'fx_sigil_curse', S, S, (c) => {
+    glow(c, 12, 4);
+    circle(c, 108);
+    glow(c, 6, 1.8, 0.85);
+    star(c, H, H, 82, 5, 2, Math.PI / 2);
+    circle(c, 82);
+    for (let i = 0; i < 12; i++) {
+      c.save();
+      c.translate(H, H);
+      c.rotate((i / 12) * Math.PI * 2);
+      c.beginPath();
+      c.moveTo(-9, -110);
+      c.quadraticCurveTo(2, -96, 12, -78);
+      c.quadraticCurveTo(10, -98, 9, -110);
+      c.fill();
+      c.restore();
+    }
+    glow(c, 5, 2.2);
+    runes(c, 95, 10, 6, 13);
+  });
+  // 집중·정조준: 조준 고리
+  canvasTex(scene, 'fx_reticle', S, S, (c) => {
+    glow(c, 9, 4);
+    for (let i = 0; i < 4; i++) {
+      c.beginPath();
+      c.arc(H, H, 100, i * (Math.PI / 2) + 0.28, (i + 1) * (Math.PI / 2) - 0.28);
+      c.stroke();
+      c.save();
+      c.translate(H, H);
+      c.rotate(i * (Math.PI / 2));
+      c.beginPath();
+      c.moveTo(0, -120);
+      c.lineTo(8, -88);
+      c.lineTo(0, -58);
+      c.lineTo(-8, -88);
+      c.fill();
+      c.restore();
+    }
+    glow(c, 6, 1.6, 0.7);
+    circle(c, 74);
+  });
+
+  // ─ 몹 머리 위 표시 ─ (색까지 그림)
+  const mark = (key: string, color: string, dark: string, draw: (c: Ctx) => void) =>
+    canvasTex(scene, key, 52, 52, (c) => {
+      const g = c.createRadialGradient(26, 26, 4, 26, 26, 26);
+      g.addColorStop(0, dark);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = g;
+      c.fillRect(0, 0, 52, 52);
+      c.shadowColor = color;
+      c.shadowBlur = 8;
+      c.fillStyle = c.strokeStyle = color;
+      c.lineWidth = 3.5;
+      c.lineCap = 'round';
+      c.lineJoin = 'round';
+      draw(c);
+      c.shadowBlur = 0;
+    });
+  // 쇠약: 아래로 꺾인 겹화살
+  mark('fx_mark_weaken', '#c890ff', 'rgba(50,10,80,0.75)', (c) => {
+    for (const y of [12, 23]) {
+      c.beginPath();
+      c.moveTo(13, y);
+      c.lineTo(26, y + 13);
+      c.lineTo(39, y);
+      c.stroke();
+    }
+  });
+  // 생명 흡수: 핏방울
+  mark('fx_mark_siphon', '#ff5048', 'rgba(70,5,5,0.75)', (c) => {
+    c.beginPath();
+    c.moveTo(26, 8);
+    c.bezierCurveTo(36, 22, 39, 27, 38, 33);
+    c.arc(26, 32, 12, 0.08, Math.PI - 0.08);
+    c.bezierCurveTo(13, 27, 16, 22, 26, 8);
+    c.fill();
+    c.shadowBlur = 0;
+    c.fillStyle = 'rgba(255,220,210,0.85)';
+    c.beginPath();
+    c.ellipse(21, 32, 2.6, 5, 0.3, 0, Math.PI * 2);
+    c.fill();
+  });
+  // 공포: 소리 지르는 해골
+  mark('fx_mark_fear', '#e8dcff', 'rgba(40,10,70,0.8)', (c) => {
+    c.beginPath();
+    c.arc(26, 22, 13, Math.PI * 0.86, Math.PI * 0.14);
+    c.lineTo(35, 34);
+    c.lineTo(32, 43);
+    c.lineTo(20, 43);
+    c.lineTo(17, 34);
+    c.closePath();
+    c.fill();
+    c.shadowBlur = 0;
+    c.fillStyle = '#1c0a30';
+    c.beginPath();
+    c.ellipse(20.5, 22, 3.6, 4.6, 0.2, 0, Math.PI * 2);
+    c.ellipse(31.5, 22, 3.6, 4.6, -0.2, 0, Math.PI * 2);
+    c.fill();
+    c.beginPath();
+    c.ellipse(26, 36, 3.6, 5.2, 0, 0, Math.PI * 2);
+    c.fill();
   });
 }

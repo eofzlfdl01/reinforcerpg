@@ -459,9 +459,3 @@ export function classSkills(cls: ClassId): LearnableSkillId[] {
 /** 처음 시작할 때 스킬 버튼 4칸 (배우면 빈 칸에 자동 등록) */
 export const DEFAULT_SKILL_SLOTS: (LearnableSkillId | null)[] = [null, null, null, null];
 
-/** 오라 모습 (유저: 바닥에 겹친 원이 구림 → 발밑 은은한 번짐 + 피어오르는 알갱이). glow = 번짐 색, scale = 번짐 크기, motes = 알갱이 색들 */
-export const AURA_LOOK = {
-  thornsAura: { glow: 0x705860, scale: 1.3, motes: [0xb8b8c8, 0x8a8a98, 0xa02828] },
-  holyFireAura: { glow: 0xb85a18, scale: 1.7, motes: [0xffb040, 0xff7020, 0xffd070] },
-  blessingAura: { glow: 0x3a8a50, scale: 1.3, motes: [0x80ffa0, 0xc0ffb0] },
-};

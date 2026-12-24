@@ -43,7 +43,7 @@ export const BLENDER_MOBS: string[] = [
   ...['forest', 'swamp', 'desert', 'snow', 'hell', 'rift'].map((s) => `art_bloater_${s}`),
   'art_troll_forest', ...['forest', 'swamp', 'desert', 'snow', 'hell', 'necro'].map((s) => `art_shaman_${s}`),
   'art_insect_swamp', 'art_toad_swamp', 'art_hag_swamp', 'art_bogbeast_swamp', 'art_mummy_desert', 'art_scarab_desert', 'art_jackal_desert',
-  'art_golem_desert', 'art_golem_necro', 'art_wraith_snow', 'art_yeti_snow', 'art_imp_hell', 'art_hound_hell', 'art_demon_hell', 'art_eye_rift',
+  'art_golem_desert', 'art_bonegolem_necro', 'art_wraith_snow', 'art_yeti_snow', 'art_imp_hell', 'art_hound_hell', 'art_demon_hell', 'art_eye_rift',
   'art_crow_forest', 'art_leech_swamp', 'art_jackalw_desert', 'art_spirit_snow', 'art_hellhound_hell',
   'boss_butcher', 'boss_wolfLord', 'boss_witch', 'boss_forestHorror', 'boss_giantToad', 'boss_plagueLord', 'boss_swampQueen', 'boss_rotMother',
   'boss_mummyKing', 'boss_giantScarab', 'boss_sandWitch', 'boss_tombLord', 'boss_yetiKing', 'boss_frostWolf', 'boss_frostQueen', 'boss_iceHeart',
