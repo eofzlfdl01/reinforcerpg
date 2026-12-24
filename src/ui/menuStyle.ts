@@ -41,7 +41,7 @@ export const MENU_CSS = `
 .overlay .tab.on { color: #fff0d0; border-color: #c89a5a; background: #2a1c12; }
 .overlay .dot { position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: #e03030; }
 .overlay .gold { margin-left: auto; color: var(--gold); display: flex; align-items: center; gap: 4px; font-size: 15px; }
-.overlay .gold img, .overlay img.inl { width: 20px; height: 20px; vertical-align: middle; }
+.overlay .gold img, .overlay img.inl { width: 24px; height: 24px; vertical-align: middle; object-fit: contain; }
 .overlay .close { margin-left: 10px; }
 .overlay .body { flex: 1; min-height: 0; overflow: hidden; padding-top: 8px; position: relative; }
 .overlay .h { color: var(--gold); font-size: 16px; margin: 0 0 6px; }
@@ -97,7 +97,7 @@ export const MENU_CSS = `
 .overlay .eqrow { display: grid; grid-template-columns: repeat(5, var(--cell)); gap: 4px; margin-bottom: 8px; }
 .overlay .mats { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
 .overlay .mats span { display: flex; align-items: center; gap: 3px; }
-.overlay .mats img { width: 26px; height: 26px; }
+.overlay .mats img { width: 26px; height: 26px; object-fit: contain; }
 
 /* 강화 빛: 무기 = 실루엣 발광 (단계별 색) */
 .overlay .glow4 { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 5px #b8c8ff); }
@@ -270,7 +270,7 @@ export const MENU_CSS = `
 .overlay .pgear { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin-bottom: 8px; }
 .overlay .pgear > div { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .overlay .pgear img { width: 34px; height: 34px; flex: none; }
-.overlay .goods img { width: 40px; height: 40px; }
+.overlay .goods img { width: 40px; height: 40px; object-fit: contain; }
 .overlay .goods > div { flex: 1; }
 .overlay .chk { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 15px; }
 .overlay .chk input { width: 22px; height: 22px; }

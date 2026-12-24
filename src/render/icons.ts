@@ -1585,6 +1585,8 @@ export function miscIcon(id: MiscIcon): HTMLCanvasElement {
 export function miscIconUrl(id: MiscIcon): string {
   // 물약은 AI 그림 (유저 13번)
   if (id === 'hp' || id === 'mp') return `${import.meta.env.BASE_URL}art/ui/ui_potion_${id}.png?v=${__ASSET_V__}`;
+  // 골드·강화석·황금 강화석·보호 주문서도 AI 그림 (유저 2026-12-24)
+  if (id === 'gold' || id === 'stone' || id === 'goldstone' || id === 'protect') return `${import.meta.env.BASE_URL}art/ui/ui_${id}.png?v=${__ASSET_V__}`;
   if (id === 'town') return `${import.meta.env.BASE_URL}art/ui/ui_town_scroll.png?v=${__ASSET_V__}`;
   return url(`misc_${id}`, miscIcon(id));
 }

@@ -5,6 +5,7 @@
 import Phaser from 'phaser';
 import { Settings } from '../game/settings';
 import { LIGHTING } from '../data/display';
+import { GROUND_ART } from '../data/art';
 import { DROPS } from '../data/drops';
 import { GOLD_STONE } from '../data/enhance';
 import { ENHANCE_STONE, GRADES } from '../data/items';
@@ -24,6 +25,8 @@ export interface GroundEntry {
   y: number;
   life: number;
   img: Phaser.GameObjects.Image;
+  /** 그림 기본 크기 배율 */
+  scale: number;
   label: Phaser.GameObjects.Text | null;
   /** 떨어지는 연출 */
   popT: number;
@@ -107,7 +110,12 @@ export class GroundItems {
     else if (d.kind === 'protect') key = TEX.scroll;
     else if (d.kind === 'goldStone') key = TEX.goldStone;
     else if (d.kind === 'essence') key = TEX.essence;
+    const art = GROUND_ART[d.kind];
+    const useArt = !!art && this.scene.textures.exists(art.key);
+    if (useArt) key = art.key;
     const img = this.scene.add.image(isoX(ox, oy), isoY(ox, oy), key).setOrigin(0.5, 0.8);
+    const scale = useArt ? art.size / Math.max(img.width, img.height) : 1;
+    img.setScale(scale);
     if (d.kind === 'stone' || d.kind === 'goldStone' || d.kind === 'essence') img.setDepth(LAYER.glowOverDark); // 어둠 속에서도 혼자 빛남
     if (d.kind === 'potion') img.setTint(POTIONS[d.potion].colorNum);
     let label: Phaser.GameObjects.Text | null = null;
@@ -125,7 +133,7 @@ export class GroundItems {
         .setOrigin(0.5, 1)
         .setDepth(LAYER.label);
     }
-    this.entries.push({ id: this.nextId++, drop: d, x: ox, y: oy, life, img, label, popT: 0, magnet: false });
+    this.entries.push({ id: this.nextId++, drop: d, x: ox, y: oy, life, img, scale, label, popT: 0, magnet: false });
   }
 
   /** 포탈로 떠날 때: 바닥에 남은 것들 (돌아오면 restore 로 그대로) */
@@ -263,7 +271,7 @@ export class GroundItems {
       } else if (e.drop.kind === 'stone') {
         // 맥동하는 빛
         const pulse = 0.75 + Math.sin(time * 4 + e.id) * 0.25;
-        e.img.setScale(1 + Math.sin(time * 4 + e.id) * 0.06);
+        e.img.setScale(e.scale * (1 + Math.sin(time * 4 + e.id) * 0.06));
         lighting.addLight(sx, sy - 10, LIGHTING.stoneGlowRadius * pulse, 0.9);
       } else if (e.drop.kind === 'item') {
         lighting.addLight(sx, sy - 6, LIGHTING.itemGlowRadius, 0.5);
