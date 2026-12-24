@@ -2,6 +2,7 @@
 # 가방 아이템 그림(art_src/items)을 두께 있는 물건으로 만들어, 이미 찍어 둔 캐릭터 장면의 손 자리에 맞춰 그린다.
 # 캐릭터 원본 3D 파일 없이 무기 층(hero_<직업>_w<단계>)만 새로 만들 수 있다. 손 자리 = weapon_poses.json
 #
+# 직업 = berserker archer paladin(철퇴) paladin_off(방패) mage(지팡이) necromancer(단검)
 # blender --background --factory-startup --python tools/blender/weapon_skin.py -- <직업> <단계,단계> <game|portrait> <출력폴더> [장면,장면 = 시험]
 import json
 import os
@@ -34,6 +35,37 @@ ART = {
         3: dict(box=(725, 415, 1030, 887), a=(800, 850), b=(985, 475), len=1.34, at=(828, 632), bend=0.6),
         4: dict(box=(1065, 415, 1392, 887), a=(1175, 838), b=(1350, 485), len=1.3, at=(1198, 636), bend=0.6),
         5: dict(box=(1430, 412, 1760, 887), a=(1545, 845), b=(1718, 485), len=1.36, at=(1560, 632), bend=0.6),
+    }),
+    # 막대 종류: a → b = 손잡이 끝 → 머리 끝, neck = 머리가 시작되는 곳(비율), px = 머리 크기(픽셀/미터),
+    #   zb·zn = 손잡이 끝·목의 게임 속 높이(손 = 0), haft = 자루 굵기 비율, R·T = 머리의 둥근 폭·두께
+    'paladin': ('25_items_axe_mace.webp', {
+        1: dict(box=(0, 450, 300, 887), a=(48, 848), b=(232, 474), px=590, neck=0.42, zb=-0.13, zn=0.17, haft=0.82, R=0.08, T=0.08),
+        2: dict(box=(310, 440, 655, 887), a=(367, 845), b=(590, 462), px=560, neck=0.56, zb=-0.14, zn=0.33, haft=0.75, R=0.1, T=0.1, iron=0.65),
+        3: dict(box=(655, 436, 1030, 887), a=(712, 842), b=(925, 462), px=540, neck=0.62, zb=-0.15, zn=0.4, haft=0.72, R=0.12, T=0.12, iron=0.65),
+        4: dict(box=(1032, 440, 1398, 887), a=(1078, 846), b=(1268, 470), px=590, neck=0.6, zb=-0.16, zn=0.43, haft=0.74, R=0.05, T=0.09, cap=3, iron=0.6),
+        5: dict(box=(1398, 436, 1774, 887), a=(1452, 836), b=(1628, 462), px=590, neck=0.62, zb=-0.17, zn=0.45, haft=0.76, R=0.07, T=0.1, cap=1.6),
+    }),
+    'mage': ('26_items_staff_bow.webp', {
+        1: dict(box=(40, 0, 345, 440), a=(74, 426), b=(290, 14), px=480, neck=0.76, zb=-0.76, zn=0.56, haft=0.74, R=0.035, T=0.032),
+        2: dict(box=(395, 0, 680, 440), a=(424, 428), b=(622, 14), px=440, neck=0.66, zb=-0.78, zn=0.56, haft=0.68, R=0.12, T=0.12),
+        3: dict(box=(735, 0, 1035, 440), a=(764, 430), b=(964, 14), px=470, neck=0.63, zb=-0.8, zn=0.56, haft=0.68, R=0.05, T=0.045),
+        4: dict(box=(1090, 0, 1395, 440), a=(1120, 432), b=(1312, 14), px=480, neck=0.58, zb=-0.82, zn=0.52, haft=0.7, R=0.05, T=0.045),
+        5: dict(box=(1435, 0, 1774, 440), a=(1468, 432), b=(1692, 14), px=500, neck=0.52, zb=-0.84, zn=0.48, haft=0.66, R=0.06, T=0.055),
+    }),
+    'necromancer': ('27_items_dagger_shield.webp', {
+        1: dict(box=(0, 0, 320, 430), a=(280, 32), b=(22, 420), px=940, zb=-0.12, R=0.03, T=0.018),
+        2: dict(box=(350, 0, 690, 430), a=(642, 38), b=(372, 421), px=920, zb=-0.1, R=0.03, T=0.018),
+        3: dict(box=(690, 0, 1035, 430), a=(1002, 28), b=(706, 423), px=880, zb=-0.1, R=0.03, T=0.02, clean=0.215),
+        4: dict(box=(1050, 0, 1395, 430), a=(1340, 24), b=(1065, 423), px=820, zb=-0.09, R=0.03, T=0.02, clean=0.225),
+        5: dict(box=(1410, 0, 1774, 440), a=(1734, 14), b=(1422, 438), px=820, zb=-0.1, R=0.03, T=0.022),
+    }),
+    # 방패: c = 가운데, tall = 게임 속 키(미터), back = 뒷면 색
+    'paladin_off': ('27_items_dagger_shield.webp', {
+        1: dict(box=(0, 500, 325, 845), c=(157, 672), h=326, tall=0.4, back=(0.2, 0.13, 0.08)),
+        2: dict(box=(340, 485, 690, 850), c=(512, 667), h=342, tall=0.54, back=(0.19, 0.125, 0.08)),
+        3: dict(box=(705, 435, 1025, 887), c=(862, 655), h=428, tall=0.76, back=(0.17, 0.12, 0.085)),
+        4: dict(box=(1070, 420, 1370, 887), c=(1220, 652), h=455, tall=0.92, back=(0.16, 0.125, 0.1)),
+        5: dict(box=(1395, 420, 1774, 887), c=(1590, 650), h=460, tall=1.0, back=(0.085, 0.065, 0.065)),
     }),
 }
 
@@ -136,10 +168,119 @@ def biggest(m, c=4):
     return big.repeat(c, 0).repeat(c, 1)[:h, :w] & m
 
 
+def soft(a, n, m=1):
+    for _ in range(n):
+        a = (a + np.roll(a, 1, 0) + np.roll(a, -1, 0) + np.roll(a, 1, 1) + np.roll(a, -1, 1)) / 5 * m
+    return a
+
+
+def shell(X, Y, Z, th, m, rgb, st, backs=None):
+    """높이가 있는 그림 → 앞뒤 겉면 + 가파른 곳을 메운 점들. Y = 두께 가운데가 놓인 자리"""
+    lum = soft(rgb.max(-1), 3)
+    bump = th + (lum - lum.mean()) * 0.006
+    hot = np.clip((rgb.max(-1) - rgb.min(-1) - 0.33) / 0.2, 0, 1)  # 진한 빛깔(보석·마법 빛)은 스스로 빛남
+    pts, col, nor = [], [], []
+    low = np.min([np.roll(th, 1, 0), np.roll(th, -1, 0), np.roll(th, 1, 1), np.roll(th, -1, 1)], 0)
+    for s in (1, -1):
+        c = rgb if s == 1 or backs is None else backs
+        hh = hot if s == 1 or backs is None else hot * 0
+        gz, gx = np.gradient(Y + s * (bump if c is rgb else th), st)
+        N = np.stack([-gx * s, np.full(gx.shape, float(s)), -gz * s], -1)
+        N /= np.linalg.norm(N, axis=-1, keepdims=True)
+        k = 0
+        while True:
+            q = m & (th - low > k * st) if k else m
+            if not q.any() or k > 90:
+                break
+            pts.append(np.stack([X[q], Y[q] + s * np.maximum(th[q] - k * st, 0), Z[q]], 1))
+            nor.append(N[q])
+            col.append(np.concatenate([c[q], hh[q][:, None]], 1))
+            k += 1
+    return np.concatenate(pts), np.concatenate(col), np.concatenate(nor), {'glow': True}
+
+
+def build_rod(A, cell, dens):
+    """철퇴·지팡이·단검: 자루는 가늘고 길게, 머리는 그림 비율 그대로 (그림이 늘 카메라를 보게 돌려 그림)"""
+    a, b = np.array(A['a'], float) - A['box'][:2], np.array(A['b'], float) - A['box'][:2]
+    L = np.linalg.norm(b - a)
+    up = (b - a) / L
+    right = np.array([-up[1], up[0]])
+    st, px, nk = 1.0 / dens, A['px'], A.get('neck', 0)
+    zb, hf = A['zb'], A.get('haft', 1)
+    zn = A.get('zn', zb)
+    X, Z = np.meshgrid(np.arange(-0.42, 0.42, st), np.arange(zb - 0.07, zn + (1 - nk) * L / px + 0.07, st))
+    al = np.where(Z > zn, nk * L + (Z - zn) * px, (Z - zb) * (nk * L / (zn - zb) if nk else px))
+    al = np.where(Z < zb, (Z - zb) * px, al)
+    k = np.clip((Z - zn + 0.09) / 0.12, 0, 1)
+    k = k * k * (3 - 2 * k)
+    P = a + ((X * px / (hf + (1 - hf) * k))[..., None] * right + al[..., None] * up)
+    ok = (P[..., 0] >= 0) & (P[..., 1] >= 0) & (P[..., 0] < cell.shape[1] - 1) & (P[..., 1] < cell.shape[0] - 1)
+    t = pick(cell, P[..., 0], P[..., 1]) * ok[..., None]
+    m = t[..., 3] > 0.5
+    if 'clean' in A:  # 옆으로 피어오르는 연기는 빼고 칼만 (반대쪽 폭에 맞춤)
+        w = np.where(m & (X < 0), -X, 0).max(1)
+        w = np.convolve(w, np.ones(9) / 9, 'same')
+        run = np.cumprod(np.where(X > 0.012, m, True), 1) > 0  # 칼 가운데에서 끊기지 않고 이어진 곳만
+        m &= (X <= 0) | (run & (X < w[:, None])) | (Z < zb + A['clean'])
+        m = biggest(m)
+    rgb = t[..., :3] / np.maximum(t[..., 3:], 0.05)
+    hd = k if nk else np.ones(X.shape)
+    if A.get('iron'):  # 머리는 흙빛을 빼고 차가운 쇳빛으로
+        q = (hd * A['iron'])[..., None]
+        rgb = rgb * (1 - q) + rgb.mean(-1, keepdims=True) * np.array([0.95, 1.0, 1.07]) * q
+    R, T = 0.026 + (A['R'] - 0.026) * hd, 0.026 + (A['T'] - 0.026) * hd
+    d = inside(m, int(R.max() * dens) + 2) / dens
+    th = soft(np.minimum(T * np.sqrt(1 - (1 - np.clip(d / R, 0, 1)) ** 2), d * A.get('cap', 1.15) + 0.004), 3, m)  # 가시는 가늘게
+    return shell(X, X * 0, Z, th, m, rgb, st)
+
+
+def build_shield(A, cell, dens):
+    """방패: 앞면(+Y) = 가방 그림, 살짝 볼록하게. 뒷면 = 나무판·쇠 테·가죽끈"""
+    c = np.array(A['c'], float) - A['box'][:2]
+    st, px = 1.0 / dens, A['h'] / A['tall']
+    g = np.arange(-0.6, 0.6, st)
+    X, Z = np.meshgrid(g, g)
+    P = c + np.stack([-X, -Z], -1) * px
+    ok = (P[..., 0] >= 0) & (P[..., 1] >= 0) & (P[..., 0] < cell.shape[1] - 1) & (P[..., 1] < cell.shape[0] - 1)
+    t = pick(cell, P[..., 0], P[..., 1]) * ok[..., None]
+    m = t[..., 3] > 0.5
+    rgb = t[..., :3] / np.maximum(t[..., 3:], 0.05)
+    ins = inside(m, int(0.04 * dens) + 1) / dens
+    th = soft(0.016 * np.sqrt(1 - (1 - np.clip(ins / 0.03, 0, 1)) ** 2), 2, m)
+    wid = np.abs(X[m]).max()
+    Y = -0.05 * (X / wid) ** 2
+    back = np.ones(rgb.shape) * A['back']
+    back *= (0.85 + 0.3 * soft(np.random.default_rng(3).random(X.shape[1])[None].repeat(3, 0), 2)[1][None])[..., None]
+    back *= np.where(np.abs((X + 0.035) % 0.07 - 0.035) < 0.004, 0.45, 1)[..., None]
+    for z in (-0.09, 0.09):  # 가죽끈
+        back = np.where((np.abs(Z - z) < 0.02)[..., None], (0.13, 0.065, 0.035), back)
+    back = np.where((ins < 0.022)[..., None], np.mean(rgb[m & (ins < 0.03)], 0) * 0.7, back)
+    return shell(X, Y, Z, th, m, rgb, st, back)
+
+
+def face(R, C, lim=0.7):
+    """자루 방향은 그대로 두고, 그림 면이 카메라를 보게 축 둘레로 돌림. 카메라를 똑바로 향하면 뭉툭해 보여서 lim 까지만 눕힘"""
+    d = C @ R[:, 2]
+    s = np.hypot(d[0], d[1])
+    if abs(d[2]) > lim and s > 1e-6:
+        d = np.array([d[0] / s, d[1] / s, 0]) * (1 - lim * lim) ** 0.5 + (0, 0, lim * np.sign(d[2]))
+    y = np.array([0, 0, 1.0]) - d[2] * d
+    if np.linalg.norm(y) < 0.08:
+        y = np.array([0, 1.0, 0]) - d[1] * d
+    y = -y / np.linalg.norm(y)
+    return C.T @ np.stack([np.cross(y, d), y, d], 1)
+
+
 def build(cls, tier, dens):
     """그림 → 점 구름 (자리·색·면 방향). 무기 로컬: 자루 = +Z, 날·시위 쪽 = +X, 원점 = 손"""
     sheet, table = ART[cls]
     A = table[tier]
+    if 'px' in A or 'tall' in A:
+        cell = load(os.path.join(ITEMS, sheet))[A['box'][1]:A['box'][3], A['box'][0]:A['box'][2]].copy()
+        cell[..., 3] *= biggest(cell[..., 3] > 0.5)
+        g = cell[..., :3].mean(-1, keepdims=True)
+        cell[..., :3] = np.clip(g + (cell[..., :3] - g) * SAT.get(cls, {}).get(tier, 1), 0, 1) * cell[..., 3:]  # 작게 보여도 빛깔이 남게 진하게
+        return (build_rod if 'px' in A else build_shield)(A, cell, dens)
     img = load(os.path.join(ITEMS, sheet))
     x0, y0, x1, y1 = A['box']
     cell = img[y0:y1, x0:x1].copy()
@@ -241,6 +382,8 @@ def draw(W, pose, C, o, sc, size, ss, gain, nock=None):
     shade = 0.62 + 0.62 * dif + 0.18 * np.clip(n[:, 1], 0, 1)
     c = rgb * gain * shade[:, None]
     c = c + (0.22 * spec * (0.3 + 1.6 * rgb.max(1)))[:, None]
+    if 'glow' in info:
+        c = c * (1 - col[:, 3:]) + np.maximum(c, rgb * 1.55) * col[:, 3:]
     H, Wd = size[1] * ss, size[0] * ss
     if nock is not None:
         # 시위: 위 끝 → 당기는 점 → 아래 끝
@@ -324,7 +467,10 @@ def crop(name, im, pad=0):
     return (name, im[y0:y1, x0:x1], x0 - pad, y0 - pad, fw, fh)
 
 
-GAIN = {'berserker': {1: 1.5, 2: 1.5, 3: 1.6, 4: 1.35, 5: 1.6}, 'archer': {1: 1.25, 2: 1.25, 3: 1.15, 4: 1.05, 5: 1.3}}
+GAIN = {'berserker': {1: 1.5, 2: 1.5, 3: 1.6, 4: 1.35, 5: 1.6}, 'archer': {1: 1.25, 2: 1.25, 3: 1.15, 4: 1.05, 5: 1.3},
+        'paladin': {1: 1.35, 2: 1.35, 3: 1.35, 4: 1.35, 5: 1.25}, 'paladin_off': {1: 1.2, 2: 1.15, 3: 1.1, 4: 1.1, 5: 1.15},
+        'mage': {1: 1.3, 2: 1.25, 3: 1.25, 4: 1.2, 5: 1.25}, 'necromancer': {1: 1.0, 2: 1.0, 3: 1.05, 4: 1.0, 5: 1.0}}
+SAT = {'paladin': {5: 1.3}, 'paladin_off': {3: 1.5, 5: 1.35}, 'mage': {3: 1.2, 4: 1.2, 5: 1.25}, 'necromancer': {3: 1.3, 4: 1.45, 5: 1.45}}
 PAD = 40
 
 if __name__ == '__main__':
@@ -350,9 +496,12 @@ if __name__ == '__main__':
                 if 'nock' in p:
                     nock = nock + (pose[0].T @ (np.array(p['nock']) - pose[1]) - nock) * p['pull']
             for fr, yaw in views(nm, PORTRAIT):
-                im, _ = draw(W, pose, cam(tilt, yaw), (o[0] + PAD, o[1] + PAD), sc, (size[0] + 2 * PAD, size[1] + 2 * PAD), ss, GAIN[CLS][t], nock)
+                C = cam(tilt, yaw)
+                if 'px' in ART[CLS][1][t]:
+                    pose = face(np.array(p['R']), C, 0.5 if PORTRAIT else 0.7), pose[1]
+                im, _ = draw(W, pose, C, (o[0] + PAD, o[1] + PAD), sc, (size[0] + 2 * PAD, size[1] + 2 * PAD), ss, GAIN[CLS][t], nock)
                 im[..., 3] *= 1 - np.pad(frame(HOLD, fr)[..., 3], PAD)
                 im[..., 3] *= im[..., 3] > 0.02
                 items.append(crop(fr, im, PAD))
-        pack(f"hero_{CLS}_{'p_' if PORTRAIT else ''}w{t}", items, OUT)
+        pack(f"hero_{CLS.split('_')[0]}_{'p_' if PORTRAIT else ''}{'off' if '_off' in CLS else 'w'}{t}", items, OUT)
     print('DONE')
