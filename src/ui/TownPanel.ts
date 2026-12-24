@@ -1,5 +1,5 @@
-// 마을 시설 화면: 잡화점, 무기점, 방어구점, 창고, 대장간(강화), 웨이포인트, 균열 문, 명예의 단상.
-// 왼쪽 = 시설, 오른쪽 = 가방. 아이템을 누르면 가운데 팝업으로 설명과 버튼이 뜬다.
+// 마을 시설 화면: 상인 선택창(거래·강화·대화…), 잡화점, 무기점, 방어구점, 창고, 대장간, 웨이포인트, 균열 문, 명예의 단상.
+// 왼쪽 = 시설, 오른쪽 = 가방. 아이템을 누르면 맞은편 판에 옵션과 지금 낀 장비가 나란히 뜬다. 모양은 townStyle.ts
 
 import { armorEnhanceMul, enhanceMul } from '../core/enhance';
 import { ENHANCE_ARMOR_PEN, ENHANCE_BONUS } from '../data/enhance';
@@ -36,10 +36,12 @@ import type { ItemGrade } from '../data/items';
 import { bulkIndexes, sortInventory, sortItems, takeItems } from '../core/inventory';
 import { STASH_GOLD_STEPS, STASH_TAB_SIZE } from '../data/economy';
 import { itemIconUrl, miscIconUrl, portraitHtml, type MiscIcon } from '../render/icons';
+import { NPC_TALK, type TalkNpc } from '../data/npcTalk';
+import { npcFaceUrl, riftArtUrl, uiArtUrl } from './townStyle';
 import type { WorldScene } from '../scenes/WorldScene';
-import { setCellClass, compareHtml, compareSummaryHtml, sideBySide, enhanceClass, esc, itemCell, makeOverlay, popup, tooltip, bagTools, bulkBar, newBulkState, renderKeepScroll } from './common';
+import { setCellClass, compareHtml, compareSummaryHtml, sideBySide, enhanceClass, esc, itemCell, makeOverlay, tooltip, bagTools, bulkBar, newBulkState, renderKeepScroll } from './common';
 
-export type PanelKind = 'general' | 'weapon' | 'armor' | 'stash' | 'smith' | 'waypoint' | 'rift' | 'rank' | 'hero';
+export type PanelKind = 'talk' | 'box' | 'general' | 'weapon' | 'armor' | 'stash' | 'smith' | 'waypoint' | 'rift' | 'rank' | 'hero';
 /** 명예의 단상에서 누른 사람 */
 export interface PodiumView {
   row: RankRow;
@@ -54,7 +56,18 @@ type Sel =
   | { where: 'stash'; index: number }
   | null;
 
+/** 말을 건 상인과 그 자리 (페이지 픽셀) */
+interface Npc {
+  kind: TalkNpc;
+  x: number;
+  y: number;
+}
+/** 선택창 안의 쪽: 메뉴 / 의뢰 / 초기화 */
+type TalkPage = 'menu' | 'quest' | 'respec';
+
 const TITLES: Record<PanelKind, string> = {
+  talk: '',
+  box: '운명의 상자',
   general: '잡화점',
   weapon: '무기점',
   armor: '방어구점',
@@ -93,9 +106,19 @@ export class TownPanel {
   private busy = false;
   private openFlag = false;
   private lastResult = '';
+  /** 방금 다른 물건을 골랐음 → 설명을 맨 위부터 */
+  private newSel = false;
   private npcName = '';
+  private npc: Npc | null = null;
+  private talkPage: TalkPage = 'menu';
+  /** 상인이 지금 하는 말 (NPC_TALK 몇 번째) */
+  private line = 0;
+  /** 새로 열렸을 때만 살짝 떠오르게 */
+  private fresh = false;
+  private openedAt = 0;
 
-  constructor(private getWorld: () => WorldScene, private onClose: () => void) {
+  /** setHud: 게임 화면 단추·구슬 보이기 (선택창에서만 뒤에 보임) */
+  constructor(private getWorld: () => WorldScene, private onClose: () => void, private setHud: (on: boolean) => void) {
     this.root = makeOverlay('townpanel');
     this.root.addEventListener('click', (e) => this.onClick(e));
   }
@@ -112,8 +135,14 @@ export class TownPanel {
     return Game.char;
   }
 
-  open(kind: PanelKind, npcName = '', hero?: PodiumView): void {
+  open(kind: PanelKind, npcName = '', hero?: PodiumView, npc?: Npc): void {
     this.kind = kind;
+    this.npc = npc ?? null;
+    this.talkPage = 'menu';
+    this.line = 0;
+    this.fresh = true;
+    this.openedAt = performance.now();
+    this.respecConfirm = null;
     if (hero) this.hero = { ...hero, say: podiumLine(hero.row, hero.place, { me: hero.row.uid === Cloud.user?.uid, last: hero.last }, Math.random()) };
     this.npcName = npcName;
     this.sel = null;
@@ -128,7 +157,6 @@ export class TownPanel {
     this.w.paused = true;
     this.root.style.display = 'flex';
     sfx.menuOpen();
-    if (kind === 'weapon' || kind === 'armor') Game.shopStock(this.w.area.act);
     if (kind === 'rank') void this.loadRanks();
     this.render();
   }
@@ -140,6 +168,11 @@ export class TownPanel {
     this.root.style.display = 'none';
     sfx.menuClose();
     void Game.persist();
+    this.done();
+  }
+
+  private done(): void {
+    this.setHud(true);
     this.onClose();
   }
 
@@ -147,10 +180,20 @@ export class TownPanel {
     setCellClass(this.c);
     if (!this.openFlag) return;
     this.w.refreshStats();
+    this.setHud(this.kind === 'talk');
+    this.root.className = `overlay k-${this.kind}${this.fresh ? ' fresh' : ''}`;
+    this.fresh = false;
+    if (this.kind === 'talk') {
+      this.renderTalk();
+      return;
+    }
     let body = '';
     switch (this.kind) {
       case 'general':
         body = this.twoCols(this.renderGeneral(), this.invCol('눌러서 팔기'));
+        break;
+      case 'box':
+        body = this.twoCols(this.renderBox(), this.invCol('눌러서 팔기'));
         break;
       case 'weapon':
       case 'armor':
@@ -160,7 +203,7 @@ export class TownPanel {
         body = this.twoCols(this.renderStash(), this.invCol('눌러서 창고에 넣기'));
         break;
       case 'smith':
-        body = this.twoCols(`<div class="col smith">${this.renderForge()}</div>`, this.renderSmithPick());
+        body = this.twoCols(`<div class="col smith">${this.smithMode === 'move' ? this.moveView() : this.renderEnhance()}</div>`, this.renderSmithPick());
         break;
       case 'waypoint':
         body = this.renderWaypoint();
@@ -175,28 +218,95 @@ export class TownPanel {
         body = this.renderHero();
         break;
     }
-    const c = this.c;
     // 다시 그려도 스크롤 위치는 그대로
-    renderKeepScroll(this.root, `
-      <div class="top"><span class="title">${TITLES[this.kind]}${this.npcName ? ` · <span class="dim">${esc(this.npcName)}</span>` : ''}</span>
-        <span class="gold"><img src="${miscIconUrl('gold')}"> ${c.gold} &nbsp; <img src="${miscIconUrl('stone')}"> ${c.stones} &nbsp; <img src="${miscIconUrl('protect')}"> ${c.protectScrolls}${c.goldStones ? ` &nbsp; <img src="${miscIconUrl('goldstone')}"> ${c.goldStones}` : ''}</span>
-        <button class="close" data-a="close">닫기 ✕</button></div>
-      <div class="body">${body}${this.renderPopup()}</div>`, `town:${this.kind}`);
+    renderKeepScroll(this.root, `${this.header()}<div class="body">${body}</div>`, `town:${this.kind}`);
+    if (this.newSel) this.root.querySelector('.detail .scr')?.scrollTo(0, 0);
+    this.newSel = false;
+  }
+
+  /** 위 줄: 상인이면 뒤로(선택창)·얼굴·이름, 이 창에서 쓰는 재화, 닫기 */
+  private header(): string {
+    const c = this.c;
+    const coin = (icon: MiscIcon, n: number) => `<img src="${miscIconUrl(icon)}">${n.toLocaleString()}`;
+    const smith = this.kind === 'smith';
+    const coins = ['general', 'box', 'weapon', 'armor', 'stash', 'smith'].includes(this.kind)
+      ? coin('gold', c.gold) + (smith || this.kind === 'general' ? coin('stone', c.stones) : '') + (smith ? coin('protect', c.protectScrolls) + (c.goldStones ? coin('goldstone', c.goldStones) : '') : '')
+      : '';
+    const who = this.npc
+      ? `<button class="round" data-a="backTalk" aria-label="뒤로">◀</button><span class="face"><img src="${npcFaceUrl(this.w.area.act, this.npc.kind)}" alt=""></span><span class="title">${esc(this.npcName)}</span>`
+      : this.kind === 'rift' ? '' : `<span class="title">${TITLES[this.kind]}</span>`;
+    return `<div class="top">${who}<span class="gold">${coins}</span><button class="round close" data-a="close" aria-label="닫기">✕</button></div>`;
+  }
+
+  // ───────── 상인 선택창 ─────────
+
+  private renderTalk(): void {
+    const npc = this.npc;
+    if (!npc) return;
+    const act = this.w.area.act;
+    const lines = NPC_TALK[act]?.[npc.kind] ?? [''];
+    const opt = (go: string, name: string, icon: string, cls = '') => `<button class="opt ${cls}" data-a="go" data-v="${go}">${icon}${name}</button>`;
+    const img = (url: string) => `<img src="${url}" alt="">`;
+    let page = '';
+    if (this.talkPage === 'quest') page = this.renderQuest();
+    else if (this.talkPage === 'respec') page = this.renderRespec();
+    else {
+      const st = npc.kind === 'general' && QUESTS[act] ? questState(this.c, act) : null;
+      const quest = st === 'active' || st === 'ready' ? opt('quest', st === 'ready' ? '의뢰 <span class="up small">보상 받기</span>' : '의뢰', '<i class="hot">!</i>') : '';
+      const main: Record<TalkNpc, string> = {
+        smith: opt('enhance', '강화', img(miscIconUrl('stone')), 'first') + opt('move', '스킬 옮기기', img(uiArtUrl('ui_icon_skills'))),
+        general: opt('general', '거래', img(miscIconUrl('gold')), 'first') + quest + opt('box', '운명의 상자', '<i>?</i>') + opt('respec', '초기화', img(miscIconUrl('respec'))),
+        weapon: opt('weapon', '거래', img(miscIconUrl('gold')), 'first'),
+        armor: opt('armor', '거래', img(miscIconUrl('gold')), 'first'),
+      };
+      page = `<div class="line">“${esc(lines[this.line % lines.length])}”</div>${main[npc.kind]}
+        <button class="opt sub" data-a="say"><i>…</i>대화</button><button class="opt sub" data-a="close"><i>✕</i>나가기</button>`;
+    }
+    const sub = this.talkPage !== 'menu';
+    // 상인 둘레만 밝게
+    const bg = `radial-gradient(circle 200px at ${npc.x}px ${npc.y}px, transparent 35%, rgba(5,3,2,0.74) 100%)`;
+    renderKeepScroll(this.root, `<div class="talkbg" data-a="close" style="background:${bg}"></div>
+      <div class="plate ${sub ? 'wide' : ''}" data-a="noop"><div class="who">${esc(this.npcName)}</div>${page}${sub ? `${this.lastResult}<button class="opt sub" data-a="backTalk"><i>◀</i>뒤로</button>` : ''}</div>`, `town:talk:${this.talkPage}`);
+    const plate = this.root.querySelector<HTMLElement>('.plate')!;
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    const { offsetWidth: w, offsetHeight: h } = plate;
+    const right = npc.x + 46;
+    const x = right + w <= W - 8 ? right : Math.max(8, npc.x - 46 - w);
+    plate.style.left = `${Math.round(x)}px`;
+    plate.style.top = `${Math.round(Math.max(6, Math.min(H - h - 6, npc.y - h / 2)))}px`;
+  }
+
+  /** 선택창에서 고른 것 열기 */
+  private go(v: string): void {
+    this.fresh = true;
+    this.sel = null;
+    if (v === 'quest' || v === 'respec') this.talkPage = v;
+    else if (v === 'enhance' || v === 'move') {
+      this.kind = 'smith';
+      this.smithMode = v;
+      this.donor = null;
+    } else {
+      this.kind = v as PanelKind;
+      if (v === 'weapon' || v === 'armor') Game.shopStock(this.w.area.act);
+    }
   }
 
   private twoCols(left: string, right: string): string {
-    return `<div class="shop">${left}${right}</div>`;
+    // 고른 물건 설명은 맞은편 판을 덮는다 (고른 쪽은 그대로라 하나씩 눌러 보며 견줄 수 있게). 빈 곳을 누르면 닫힘
+    const d = this.renderDetail();
+    const mine = this.sel?.where === 'inv';
+    return `<div class="shop" ${d ? 'data-a="closePopup"' : ''}>${d && mine ? d : left}${d && !mine ? d : right}</div>`;
   }
 
   private invCol(title: string): string {
     const c = this.c;
     const used = c.inventory.filter(Boolean).length;
-    const selling = this.kind === 'general' || this.kind === 'weapon' || this.kind === 'armor';
+    const selling = this.kind !== 'stash';
     const tools = selling ? bagTools(this.bulk, '판매') : '<span class="bagtools"><button class="mini" data-a="sortInv">정렬</button></span>';
     const bar = selling ? bulkBar(c, this.bulk, '판매', (idx) => ` (${idx.reduce((s, i) => s + sellPrice(c.inventory[i]!), 0)} 골드)`) : '';
-    return `<div class="col"><div class="h">가방 ${used}/${c.inventory.length} <span class="dim small">${title}</span>${tools}</div>${bar}
-      <div class="invgrid">${c.inventory.map((it, i) => itemCell(it, 'inv', String(i), this.sel?.where === 'inv' && this.sel.index === i, '', it ? upgradeMark(c, it) : null)).join('')}</div>
-      ${this.lastResult}</div>`;
+    return `<div class="col"><div class="h">가방 ${used}/${c.inventory.length} <span class="dim small">${title}</span>${tools}</div>${bar}${this.lastResult}
+      <div class="invgrid">${c.inventory.map((it, i) => itemCell(it, 'inv', String(i), this.sel?.where === 'inv' && this.sel.index === i, '', it ? upgradeMark(c, it) : null)).join('')}</div></div>`;
   }
 
   private stock(): Item[] {
@@ -217,25 +327,25 @@ export class TownPanel {
     return this.stock()[sel.index] ?? null;
   }
 
-  // ───────── 팝업 ─────────
+  // ───────── 물건 설명 ─────────
 
-  private renderPopup(): string {
+  /** 고른 물건: 옵션 전부 + 지금 낀 장비 나란히 */
+  private renderDetail(): string {
     const item = this.itemAt(this.sel);
     if (!item || this.kind === 'smith') return '';
     const c = this.c;
     const s = this.w.stats;
     const where = this.sel!.where;
-    if (where === 'shop') {
-      const price = buyPrice(item);
-      const cur = c.equipment[slotKeyFor(c, item)];
-      const body = cur
-        ? `${compareSummaryHtml(c, item)}${sideBySide(tooltip(cur, c, s, '지금 착용 중'), tooltip(item, c, s, '상점 물건'))}<details class="small"><summary class="dim">능력치 전체 비교</summary>${compareHtml(c, item)}</details>`
-        : `${compareSummaryHtml(c, item)}${tooltip(item, c, s)}`;
-      return popup(body, `<button class="main" data-a="buy" ${c.gold < price ? 'disabled' : ''}>구매 (${price} 골드)</button>`, !!cur);
-    }
-    if (where === 'stash') return popup(tooltip(item, c, s), `<button class="main" data-a="takeStash">가방으로</button><button data-a="swapStash">${this.stashBox === 'mine' ? '계정창고로' : '개인창고로'}</button>`);
-    if (this.kind === 'stash') return popup(tooltip(item, c, s), '<button class="main" data-a="putStash">창고에 넣기</button>');
-    return popup(tooltip(item, c, s), `<button class="main" data-a="sell">팔기 (${sellPrice(item)} 골드)</button><button data-a="lock">${item.locked ? '잠금 풀기' : '🔒 잠금'}</button>`);
+    const cur = c.equipment[slotKeyFor(c, item)];
+    const close = '<button data-a="closePopup">닫기</button>';
+    let acts = close;
+    if (where === 'stash') acts = `<button class="main" data-a="takeStash">가방으로</button><button data-a="swapStash">${this.stashBox === 'mine' ? '계정창고로' : '개인창고로'}</button>${close}`;
+    else if (where === 'inv' && this.kind === 'stash') acts = `<button class="main" data-a="putStash">창고에 넣기</button>${close}`;
+    else if (where === 'inv') acts = `<button class="main" data-a="sell">팔기 (${sellPrice(item).toLocaleString()} 골드)</button><button data-a="lock">${item.locked ? '잠금 풀기' : '🔒 잠금'}</button>${close}`;
+    const body = cur
+      ? `${sideBySide(tooltip(cur, c, s, '지금 착용 중'), tooltip(item, c, s, where === 'shop' ? '상점 물건' : '고른 물건'))}<details class="small"><summary class="dim">능력치 전체 비교</summary>${compareHtml(c, item)}</details>`
+      : tooltip(item, c, s);
+    return `<div class="col detail" data-a="noop"><div class="scr">${where === 'shop' ? '' : compareSummaryHtml(c, item)}${body}</div><div class="acts">${acts}</div></div>`;
   }
 
   // ───────── 잡화점 ─────────
@@ -247,27 +357,37 @@ export class TownPanel {
       return `<div class="goods"><img src="${miscIconUrl(g.icon)}"><div><b>${g.name}</b><div class="dim small">${g.price} 골드 · 보유 ${have}/${INVENTORY.beltMax}</div></div>
         <button data-a="buyGood" data-v="${g.id}:1">1개</button><button data-a="buyGood" data-v="${g.id}:5">5개</button></div>`;
     }).join('');
+    return `<div class="col">${goods}
+      <div class="goods"><img src="${miscIconUrl('stone')}"><div><b>강화석</b><div class="dim small">${stonePrice(c.level).toLocaleString()} 골드 · 보유 ${c.stones}</div></div>
+        <button data-a="buyStone" data-v="1" ${c.gold < stonePrice(c.level) ? 'disabled' : ''}>1개</button><button data-a="buyStone" data-v="5" ${c.gold < stonePrice(c.level) * 5 ? 'disabled' : ''}>5개</button></div>
+    </div>`;
+  }
+
+  /** 스탯·스킬 초기화 (선택창 안) */
+  private renderRespec(): string {
+    const c = this.c;
     const statPrice = c.freeRespec ? 0 : respecPrice(c.level);
     const skillPrice = c.freeSkillRespec === false ? respecPrice(c.level) : 0;
+    const confirmTxt = (k: string, label: string) => (this.respecConfirm === k ? '정말?' : label);
+    const price = (n: number) => (n ? `${n.toLocaleString()} 골드` : '1회 무료');
+    return `<div class="pg">
+      <div class="goods"><img src="${miscIconUrl('respec')}"><div><b>스탯 초기화</b><div class="dim small">${price(statPrice)}</div></div>
+        <button data-a="respec" ${c.gold < statPrice ? 'disabled' : ''}>${confirmTxt('stat', '하기')}</button></div>
+      <div class="goods"><img src="${miscIconUrl('respec')}" style="filter:hue-rotate(160deg)"><div><b>스킬 초기화</b><div class="dim small">${price(skillPrice)}</div></div>
+        <button data-a="respecSkill" ${c.gold < skillPrice ? 'disabled' : ''}>${confirmTxt('skill', '하기')}</button></div>
+      <div class="dim small" style="margin-top:6px"><img class="inl" src="${miscIconUrl('gold')}"> ${c.gold.toLocaleString()}</div></div>`;
+  }
+
+  /** 운명의 상자: 종류만 고르면 내 레벨 장비가 무작위로 */
+  private renderBox(): string {
+    const c = this.c;
     const gp = gamblePrice(c.level);
     const box = (Object.keys(GAMBLE.kinds) as GambleKind[])
       .map((k) => `<button data-a="gamble" data-v="${k}" ${c.gold < gp ? 'disabled' : ''}>${GAMBLE.kinds[k].name}</button>`)
       .join('');
-    const confirmTxt = (k: string, label: string) => (this.respecConfirm === k ? '정말? (한 번 더)' : label);
-    return `<div class="col">
-      ${this.renderQuest()}
-      <div class="h">물건 사기</div>${goods}
-      <div class="goods"><img src="${miscIconUrl('stone')}"><div><b>강화석</b><div class="dim small">${stonePrice(c.level).toLocaleString()} 골드 · 보유 ${c.stones}</div></div>
-        <button data-a="buyStone" data-v="1" ${c.gold < stonePrice(c.level) ? 'disabled' : ''}>1개</button><button data-a="buyStone" data-v="5" ${c.gold < stonePrice(c.level) * 5 ? 'disabled' : ''}>5개</button></div>
-      <div class="h">초기화 <span class="dim small">레벨이 오를수록 비싸져요</span></div>
-      <div class="goods"><img src="${miscIconUrl('respec')}"><div><b>망각의 물약</b><div class="dim small">스탯 초기화 · ${statPrice ? `${statPrice.toLocaleString()} 골드` : '1회 무료'}</div></div>
-        <button data-a="respec" ${c.gold < statPrice ? 'disabled' : ''}>${confirmTxt('stat', '마시기')}</button></div>
-      <div class="goods"><img src="${miscIconUrl('respec')}" style="filter:hue-rotate(160deg)"><div><b>망각의 두루마리</b><div class="dim small">스킬 초기화 · ${skillPrice ? `${skillPrice.toLocaleString()} 골드` : '1회 무료'}</div></div>
-        <button data-a="respecSkill" ${c.gold < skillPrice ? 'disabled' : ''}>${confirmTxt('skill', '읽기')}</button></div>
-      <div class="h">운명의 상자 <span class="dim small">${gp.toLocaleString()} 골드 · 무엇이 나올지 몰라요</span></div>
+    return `<div class="col"><div class="h">운명의 상자 <span class="dim small">${gp.toLocaleString()} 골드</span></div>
       <div class="btns">${box}</div>
-      <div class="dim small">종류만 고르면 내 레벨의 장비가 무작위로 나와요. 대부분 노말·레어지만, 가끔 유니크·세트!</div>
-    </div>`;
+      <div class="dim small">내 레벨 장비가 무작위로 나와요. 가끔 유니크·세트!</div></div>`;
   }
 
   /** 잡화상의 의뢰 (data/quests.ts) */
@@ -276,9 +396,9 @@ export class TownPanel {
     const q = QUESTS[act];
     const st = questState(this.c, act);
     if (!q || !st) return '';
-    if (st === 'done') return `<div class="quest done"><div class="h">의뢰 · ${esc(q.title)} <span class="dim small">완료</span></div></div>`;
+    if (st === 'done') return `<div class="pg"><div class="h">${esc(q.title)} <span class="dim small">완료</span></div></div>`;
     const ready = st === 'ready';
-    return `<div class="quest${ready ? ' ready' : ''}"><div class="h">의뢰 · ${esc(q.title)}</div>
+    return `<div class="pg"><div class="h">${esc(q.title)}</div>
       <div class="say">“${esc(questText(act, ready ? 'thanks' : 'ask'))}”</div>
       <div class="dim small">보상: 내 직업 유니크 무기</div>
       ${ready ? '<button class="main" data-a="claimQuest">보상 받기</button>' : ''}</div>`;
@@ -287,9 +407,19 @@ export class TownPanel {
   // ───────── 무기점·방어구점 ─────────
 
   private renderShop(): string {
-    const grid = this.stock().map((it, i) => itemCell(it, 'shop', String(i), this.sel?.where === 'shop' && this.sel.index === i, '', upgradeMark(this.c, it))).join('');
-    const min = Math.ceil(Game.shopRefreshIn() / 60);
-    return `<div class="col"><div class="h">판매 목록 <span class="dim small">${min}분 뒤 새 물건</span></div><div class="shopgrid">${grid}</div></div>`;
+    const c = this.c;
+    const wares = this.stock()
+      .map((it, i) => {
+        const price = buyPrice(it);
+        return `<div class="ware ${c.gold < price ? 'poor' : ''}">${itemCell(it, 'shop', String(i), this.sel?.where === 'shop' && this.sel.index === i, '', upgradeMark(c, it))}${price.toLocaleString()}</div>`;
+      })
+      .join('');
+    const item = this.sel?.where === 'shop' ? this.itemAt(this.sel) : null;
+    const price = item ? buyPrice(item) : 0;
+    const bar = item
+      ? `<div><div class="nm" style="color:${GRADES[item.grade].color}">${esc(item.name)}</div>${compareSummaryHtml(c, item)}</div><button class="main" data-a="buy" ${c.gold < price ? 'disabled' : ''}>${price.toLocaleString()} 사기</button>`
+      : `<div class="dim small">${Math.ceil(Game.shopRefreshIn() / 60)}분 뒤 새 물건</div>`;
+    return `<div class="col stall"><div class="shelf">${wares}</div><div class="buybar">${bar}</div></div>`;
   }
 
   // ───────── 창고 ─────────
@@ -331,12 +461,6 @@ export class TownPanel {
     const eq = EQUIP_SLOT_KEYS.map((k) => itemCell(c.equipment[k], 'eq', k, this.work?.where === 'eq' && this.work.key === k)).join('');
     const inv = c.inventory.map((it, i) => itemCell(it, 'inv', String(i), this.work?.where === 'inv' && this.work.index === i)).join('');
     return `<div class="col"><div class="h">착용 중</div><div class="eqrow">${eq}</div><div class="h">가방</div><div class="invgrid">${inv}</div></div>`;
-  }
-
-  private renderForge(): string {
-    const tab = (k: 'enhance' | 'move', name: string) => `<button class="${this.smithMode === k ? 'main' : ''}" data-a="smithMode" data-v="${k}">${name}</button>`;
-    const tabs = `<div class="stabs">${tab('enhance', '강화')}${tab('move', '스킬 옮기기')}</div>`;
-    return tabs + (this.smithMode === 'move' ? this.moveView() : this.renderEnhance());
   }
 
   // ───────── 스킬 옮기기 ─────────
@@ -594,24 +718,28 @@ export class TownPanel {
   private renderRift(): string {
     const c = this.c;
     // 균열 열쇠: 매번 다른 장의 조건 (core/riftKey.ts)
-    const rows = riftKey(c, mathRng).map((r) => {
-      const ok = r.have >= r.need;
-      return `<div class="goods"><img src="${miscIconUrl('essence')}" style="${ok ? '' : 'filter:grayscale(1) brightness(0.4)'}"><div><b>${esc(riftCondText(r))}</b><div class="${ok ? 'up' : 'dim'} small">${ok ? '완료' : `${r.have}/${r.need}`}</div></div></div>`;
-    }).join('');
-    const ready = riftKeyReady(c);
+    const conds = riftKey(c, mathRng)
+      .map((r) => {
+        const ok = r.have >= r.need;
+        return `<div class="cond ${ok ? 'ok' : ''}"><i></i><span>${esc(riftCondText(r))}${ok || r.need < 2 ? '' : ` <span class="dim">${r.have}/${r.need}</span>`}</span></div>`;
+      })
+      .join('');
     const keys = riftKeyCount(c);
+    const ready = riftKeyReady(c);
+    const slots = Array.from({ length: RIFT_KEY.maxKeys }, (_, i) => `<div class="ks ${i < keys ? 'on' : ''}"><img src="${miscIconUrl('essence')}" alt=""></div>`).join('');
     const now = Date.now(); // [ONLINE] 서버 시간으로
     const mod = riftMod(riftWeek(now));
-    const best = c.riftRecords?.best?.[c.difficulty];
-    const week = weekTime(c.riftRecords, c.difficulty, riftWeek(now));
-    const time = (t: { sec: number } | null | undefined) => (t ? `<b class="up">${fmtRiftTime(t.sec)}</b>` : '<span class="dim">없음</span>');
-    return `<div class="wplist">
-      <div class="h">이번 주: <b class="bad">${mod.name}</b> <span class="dim small">${riftWeekDaysLeft(now)}일 남음</span></div>
-      <div>${mod.desc}</div>
-      <div>내 기록 ${time(week)} · 최고 ${time(best)} <button class="mini" data-a="rank">순위 보기</button></div>
-      <div class="btns"><button class="main big" data-a="openRift" ${ready ? '' : 'disabled'}>균열 열기 (열쇠 ${keys}/${RIFT_KEY.maxKeys})</button></div>
-      <div class="h2" style="margin-top:6px">다음 열쇠</div>
-      ${rows}
+    const time = (t: { sec: number } | null | undefined) => (t ? `<b>${fmtRiftTime(t.sec)}</b>` : '<span class="dim">없음</span>');
+    return `<div class="rift"><div class="glow"></div>
+      <div class="gate"><div class="hole"><div><img src="${riftArtUrl('rift_swirl')}" alt=""></div></div><img class="g" src="${riftArtUrl('rift_gate')}" alt=""></div>
+      <div class="rule"><b>${mod.name}</b>${mod.desc} · ${riftWeekDaysLeft(now)}일 남음</div>
+      <div class="side l"><h4>기록</h4>
+        <div class="row"><span>이번 주</span>${time(weekTime(c.riftRecords, c.difficulty, riftWeek(now)))}</div>
+        <div class="row"><span>최고</span>${time(c.riftRecords?.best?.[c.difficulty])}</div>
+        <button class="mini" data-a="rank" style="margin-top:8px">순위</button></div>
+      <div class="side r"><h4>다음 열쇠</h4>${conds}</div>
+      <div class="keys">${slots}</div>
+      <button class="main go" data-a="openRift" ${ready ? '' : 'disabled'}>${ready ? '균열 열기' : '열쇠가 필요해요'}</button>
     </div>`;
   }
 
@@ -764,6 +892,8 @@ export class TownPanel {
     const el = (e.target as HTMLElement).closest('[data-a]') as HTMLElement | null;
     if (!el || this.busy) return;
     e.stopPropagation();
+    // 상인을 누른 그 손가락이 막 뜬 선택창까지 누르지 않게
+    if (this.kind === 'talk' && performance.now() - this.openedAt < 200) return;
     const a = el.dataset.a!;
     const v = el.dataset.v ?? '';
     const c = this.c;
@@ -778,9 +908,18 @@ export class TownPanel {
         this.stashTab = 0;
         this.sel = null;
         break;
-      case 'smithMode':
-        this.smithMode = v as 'enhance' | 'move';
-        this.donor = null;
+      case 'go':
+        this.go(v);
+        break;
+      case 'say':
+        this.line++;
+        break;
+      case 'backTalk':
+        if (!this.npc) return;
+        this.kind = 'talk';
+        this.talkPage = 'menu';
+        this.sel = null;
+        this.fresh = true;
         break;
       case 'donor':
         this.donor = this.donor === v ? null : v;
@@ -861,6 +1000,7 @@ export class TownPanel {
         break;
       case 'inv':
       case 'eq': {
+        this.newSel = true;
         const s: Sel = a === 'inv' ? { where: 'inv', index: Number(v) } : { where: 'eq', key: v as EquipSlotKey };
         if (!this.itemAt(s)) break;
         if (this.kind === 'smith') {
@@ -870,9 +1010,11 @@ export class TownPanel {
         break;
       }
       case 'shop':
+        this.newSel = true;
         this.sel = { where: 'shop', index: Number(v) };
         break;
       case 'stash':
+        this.newSel = true;
         if (this.box()[Number(v)]) this.sel = { where: 'stash', index: Number(v) };
         break;
       case 'buyGood': {
@@ -1056,14 +1198,14 @@ export class TownPanel {
       case 'openRift':
         this.openFlag = false;
         this.root.style.display = 'none';
-        this.onClose();
+        this.done();
         this.w.paused = false;
         if (!this.w.openRift()) sfx.denied();
         return;
       case 'travel':
         this.openFlag = false;
         this.root.style.display = 'none';
-        this.onClose();
+        this.done();
         this.w.paused = false;
         this.w.travelTo(v);
         return;

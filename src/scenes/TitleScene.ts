@@ -21,6 +21,7 @@ import { esc, makeOverlay } from '../ui/common';
 import { setSceneBack } from '../ui/back';
 import type { SaveData } from '../core/save';
 import { MENU_CSS } from '../ui/menuStyle';
+import { TOWN_CSS } from '../ui/townStyle';
 
 const CLASS_LIST: { id: ClassId; desc: string }[] = [
   { id: 'berserker', desc: '근접 광역 · 휠윈드' },
@@ -51,7 +52,7 @@ export function ensureMenuStyle(): void {
   if (styleAdded) return;
   styleAdded = true;
   const style = document.createElement('style');
-  style.textContent = MENU_CSS;
+  style.textContent = MENU_CSS + TOWN_CSS;
   document.head.appendChild(style);
 }
 

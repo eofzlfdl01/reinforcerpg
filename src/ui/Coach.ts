@@ -11,6 +11,8 @@ import { firstEnhanceReady } from '../core/enhance';
 
 /** 누를 곳을 다시 찾는 간격 (ms) */
 const TICK_MS = 120;
+/** 대장장이 선택창의 '강화' */
+const ENHANCE_OPT = '[data-a="go"][data-v="enhance"]';
 /** 구멍 둘레 여유 (px) */
 const PAD = 6;
 
@@ -104,6 +106,8 @@ function findStep(w: WorldScene, hud: CoachHud): Step | null {
     if (panel) {
       const go = inside(panel, '[data-a="preview9"]');
       if (go) return { rect: go, text: '<b>+10까지 강화하면</b> 어떤 모습일까요?' };
+      const menuBtn = inside(panel, ENHANCE_OPT);
+      if (menuBtn) return { rect: menuBtn, text: '<b>강화</b>를 눌러요' };
       const cell = inside(panel, '[data-a="eq"][data-v="weapon"]');
       return cell ? { rect: cell, text: '<b>내 무기</b>를 눌러요' } : close(panel);
     }
@@ -119,6 +123,8 @@ function findStep(w: WorldScene, hud: CoachHud): Step | null {
   if (panel) {
     const go = inside(panel, '[data-a="enhance"]');
     if (go) return { rect: go, text: '<b>공짜로 +4!</b> 무기가 빛나기 시작해요' };
+    const menuBtn = inside(panel, ENHANCE_OPT);
+    if (menuBtn) return { rect: menuBtn, text: '<b>강화</b>를 눌러요' };
     const cell = inside(panel, '[data-a="eq"][data-v="weapon"]');
     return cell ? { rect: cell, text: '<b>내 무기</b>를 눌러요' } : close(panel);
   }

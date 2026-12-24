@@ -20,6 +20,7 @@ import { miscIcon, skillIcon } from '../render/icons';
 import { MinimapTexture, type MarkerKind } from '../render/minimap';
 import { Menu } from '../ui/Menu';
 import { TownPanel, type PanelKind, type PodiumView } from '../ui/TownPanel';
+import type { TalkNpc } from '../data/npcTalk';
 import type { WorldScene } from './WorldScene';
 import { ensureMenuStyle } from './TitleScene';
 
@@ -226,7 +227,7 @@ export class UIScene extends Phaser.Scene {
 
     setSceneBack(this.goBack);
     this.menu = new Menu(() => this.world, () => this.releaseAll());
-    this.panel = new TownPanel(() => this.world, () => this.releaseAll());
+    this.panel = new TownPanel(() => this.world, () => this.releaseAll(), (on) => this.scene.setVisible(on));
 
     const onKey = (e: KeyboardEvent, down: boolean) => {
       if (e.target instanceof HTMLInputElement) return;
@@ -242,13 +243,22 @@ export class UIScene extends Phaser.Scene {
     this.game.events.on('big-title', (sub: string, title: string) => this.showRegionTitle(sub, title));
     this.clockText = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '18px', color: '#d8b8f0', stroke: '#000', strokeThickness: 4 }).setOrigin(0.5, 0).setDepth(6);
     this.game.events.on('changed', () => this.menu.render());
-    this.game.events.on('open-panel', (kind: PanelKind, name?: string, hero?: PodiumView) => {
+    this.game.events.on('open-panel', (kind: PanelKind, name?: string, hero?: PodiumView, npc?: TalkNpc) => {
       this.releaseAll();
-      this.panel.open(kind, name, hero);
+      const at = npc && this.world.npcPoint(npc);
+      const r = at && this.toPage(at.x, at.y, 0, 0);
+      this.panel.open(kind, name, hero, npc && { kind: npc, x: r ? r.x : window.innerWidth / 2, y: r ? r.y : window.innerHeight / 2 });
     });
     this.game.events.on('area-ready', (w: WorldScene) => this.onAreaReady(w));
     this.onAreaReady(this.world);
   }
+
+  /** 게임 화면 픽셀 → 페이지 픽셀 */
+  private readonly toPage = (x: number, y: number, w: number, h: number): DOMRect => {
+    const cv = this.game.canvas.getBoundingClientRect();
+    const k = cv.width / this.scale.width;
+    return new DOMRect(cv.left + x * k, cv.top + y * k, w * k, h * k);
+  };
 
   private onAreaReady(w: WorldScene): void {
     if (!w.map) return;
@@ -263,11 +273,7 @@ export class UIScene extends Phaser.Scene {
     this.startMusic();
     if (!w.character.tutorialDone) showTutorial(w);
     // 처음 안내 따라 하기 (새 캐릭터마다, 마을에서만)
-    const toPage = (x: number, y: number, ww: number, h: number) => {
-      const cv = this.game.canvas.getBoundingClientRect();
-      const k = cv.width / this.scale.width;
-      return new DOMRect(cv.left + x * k, cv.top + y * k, ww * k, h * k);
-    };
+    const toPage = this.toPage;
     startCoach(w, {
       quickRect: (tab) => {
         const q = this.quick.find((b) => b.tab === tab);

@@ -1,0 +1,121 @@
+// 마을 창 스타일 (유저 2026-12-24: 회색 돌판 창이 보기 안 좋음 → 뒤로 어두워진 마을이 보이고, 얇은 금줄 두른 검은 판).
+// menuStyle.ts 뒤에 붙어서 마을 창(#townpanel)만 덮어쓴다. 가방·능력치·스킬 창은 그대로.
+
+const ART = import.meta.env.BASE_URL + 'art/';
+const V = '?v=' + __ASSET_V__;
+
+export const TOWN_CSS = `
+#townpanel { background: radial-gradient(ellipse 75% 95% at 50% 42%, rgba(6,4,3,0.8), rgba(3,2,2,0.95)); }
+#townpanel.fresh > * { animation: tpin 0.16s ease-out; }
+@keyframes tpin { from { opacity: 0; } to { opacity: 1; } }
+
+/* 위 줄: 상인 얼굴·이름 | 골드 | 닫기 */
+#townpanel .top { border: 0; border-image: none; background: none; padding: 0 2px; margin: 0; height: 46px; gap: 10px; position: relative; z-index: 2; }
+#townpanel .top .title { font-size: 20px; color: #e8c888; text-shadow: 0 1px 4px #000; }
+#townpanel .face { width: 56px; height: 56px; flex: none; margin: 0 0 -14px 2px; border-radius: 50%; overflow: hidden; border: 2px solid #b98a4e; background: radial-gradient(circle at 50% 30%, #4a3524, #0c0806); box-shadow: 0 3px 12px #000; }
+#townpanel .face img { display: block; width: 226%; margin: -5% 0 0 -62%; filter: brightness(1.9) contrast(1.05); }
+#townpanel .top .gold { font-size: 16px; gap: 5px; color: #f0c565; }
+#townpanel .top .gold img { width: 24px; height: 24px; margin-left: 9px; }
+#townpanel button.round { width: 38px; height: 38px; min-height: 0; flex: none; margin: 0; padding: 0; border: 1px solid #6b533a; border-image: none; border-radius: 50%; background: rgba(12,9,8,0.8); color: #cdb48a; font-size: 16px; line-height: 1; }
+#townpanel .top .close { margin-left: 8px; }
+
+/* 판 */
+#townpanel .shop { max-width: 1040px; margin: 0 auto; }
+#townpanel .shop > .col, #townpanel .wplist, #townpanel .phero > .col {
+  position: relative; border: 1px solid #4d3a28; border-image: none; padding: 12px 12px 8px;
+  background: linear-gradient(180deg, rgba(14,10,8,0.95), rgba(10,7,6,0.91)); box-shadow: 0 8px 30px #000, inset 0 1px 0 #8f6a3e;
+}
+#townpanel .tt, #townpanel .result, #townpanel .bulk, #townpanel .cmp > div, #townpanel .cmp2 > div {
+  border: 1px solid #3a2c20; border-image: none; background: rgba(20,14,11,0.9);
+}
+#townpanel .cmp2 > div { padding: 0; border: 0; background: none; min-width: 0; }
+#townpanel .h { font-size: 15px; }
+#townpanel .invgrid, #townpanel .eqrow { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; clear: both; }
+#townpanel .eqrow { margin-bottom: 8px; padding-right: 4px; }
+#townpanel .invgrid .cell, #townpanel .eqrow .cell, #townpanel .stashgrid .cell { width: 100%; height: auto; aspect-ratio: 1; }
+#townpanel .stashgrid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+#townpanel .goods { padding: 7px 0; }
+
+/* 진열대 */
+#townpanel .col.stall { display: flex; flex-direction: column; overflow: hidden; padding-top: 16px; }
+#townpanel .shelf { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px 8px; align-content: start; padding: 3px; }
+#townpanel .ware { text-align: center; font-size: 13px; line-height: 1.3; color: #d9b768; }
+#townpanel .ware .cell { width: 100%; height: auto; aspect-ratio: 1; }
+#townpanel .ware .cell.sel { outline: 2px solid #ffe0a0; outline-offset: 0; }
+#townpanel .ware.poor { color: #c0604c; }
+#townpanel .buybar { flex: none; min-height: 54px; display: flex; align-items: center; gap: 10px; margin-top: 6px; padding-top: 6px; border-top: 1px solid #4d3a28; }
+#townpanel .buybar > div { flex: 1; min-width: 0; line-height: 1.3; }
+#townpanel .buybar .nm { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#townpanel .buybar .csum { margin: 0; gap: 0 10px; font-size: 13px; max-height: 2.7em; overflow: hidden; }
+#townpanel .buybar button { flex: none; margin: 0; white-space: nowrap; }
+
+/* 물건 설명: 고른 물건 맞은편 판을 덮는다 */
+#townpanel .col.detail { display: flex; flex-direction: column; overflow: hidden; padding: 8px 8px 6px; }
+#townpanel .detail .scr { flex: 1; min-height: 0; overflow-y: auto; font-size: 13.5px; }
+#townpanel .detail .csum { font-size: 14px; margin: 0 2px 6px; gap: 2px 12px; }
+#townpanel .detail .cmp2 { gap: 6px; }
+#townpanel .detail .tt { margin: 0; padding: 7px 8px; }
+#townpanel .detail .big { font-size: 15px; }
+#townpanel .detail .cmp2 .tt-head { gap: 6px; }
+#townpanel .detail .cmp2 .tt-iconwrap { width: 40px; height: 40px; }
+#townpanel .detail .cmp2 .tt-name { font-size: 14.5px; line-height: 1.25; }
+#townpanel .detail .cmp2 .tt-sub { font-size: 11.5px; line-height: 1.3; }
+#townpanel .detail details { margin: 6px 2px; }
+#townpanel .detail .acts { flex: none; display: flex; justify-content: flex-end; padding-top: 5px; border-top: 1px solid #3a2c20; }
+#townpanel .detail .acts button { margin: 0 0 0 4px; }
+
+/* 선택창 (디아블로처럼 상인 옆에) */
+#townpanel.k-talk { padding: 0; background: none; }
+#townpanel .talkbg { position: absolute; inset: 0; }
+#townpanel .plate { position: absolute; width: 246px; max-height: calc(100% - 12px); overflow-y: auto; background: linear-gradient(90deg, rgba(11,8,7,0.97), rgba(15,11,9,0.93)); border-left: 2px solid #b98a4e; box-shadow: 0 6px 26px #000, inset 0 1px 0 #8f6a3e, inset 0 -1px 0 #5c4429; padding: 10px 0 6px; }
+#townpanel .plate.wide { width: 330px; }
+#townpanel .plate .who { padding: 0 16px; font-size: 19px; color: #e8c888; letter-spacing: 1px; }
+#townpanel .plate .line { padding: 2px 16px 9px; font-size: 14px; line-height: 1.4; color: #b8a88c; min-height: 1.4em; }
+#townpanel .plate button.opt { display: flex; align-items: center; gap: 12px; width: 100%; height: 44px; min-height: 0; margin: 0; padding: 0 16px; border: 0; border-top: 1px solid rgba(70,53,38,0.55); border-image: none; background: none; color: #e9dcc3; font-size: 18px; text-align: left; }
+#townpanel .plate button.opt:active { background: linear-gradient(90deg, rgba(130,46,24,0.85), rgba(130,46,24,0)); color: #fff1d8; filter: none; }
+#townpanel .plate button.opt.first { background: linear-gradient(90deg, rgba(106,36,20,0.75), rgba(106,36,20,0)); }
+#townpanel .plate button.opt.sub { height: 37px; font-size: 16px; color: #a8967a; }
+#townpanel .plate .opt img { width: 28px; height: 28px; object-fit: contain; }
+#townpanel .plate .opt i { width: 28px; text-align: center; font-style: normal; font-size: 18px; color: #8d7a5c; }
+#townpanel .plate .opt i.hot { color: #ffd070; font-size: 22px; font-weight: bold; }
+#townpanel .plate .pg { padding: 4px 16px 8px; }
+#townpanel .plate .pg .say { font-style: italic; color: #d8c8a8; line-height: 1.45; margin: 2px 0 6px; }
+
+/* 균열 문 (크기는 화면에 맞춤: --u = 높이 390px 화면의 1px, 폭이 모자라면 줄임) */
+#townpanel.k-rift { background: radial-gradient(ellipse 46% 75% at 50% 46%, rgba(26,8,42,0.72) 0, rgba(10,4,16,0.9) 55%, rgba(4,2,6,0.97) 100%); }
+#townpanel .rift { --u: min(0.2564vh, 0.123vw); position: absolute; left: 0; right: 0; top: 50%; height: calc(390 * var(--u)); transform: translateY(-50%); pointer-events: none; word-break: keep-all; }
+#townpanel.k-rift .body { position: static; }
+#townpanel .rift button { pointer-events: auto; }
+#townpanel .rift .glow { position: absolute; left: 50%; top: 44%; width: calc(560 * var(--u)); height: calc(420 * var(--u)); transform: translate(-50%, -50%); background: radial-gradient(closest-side, rgba(154,64,255,0.33), rgba(96,32,192,0.13) 55%, transparent); }
+#townpanel .rift .gate { position: absolute; left: 50%; top: calc(40 * var(--u)); width: calc(310 * var(--u)); height: calc(298 * var(--u)); transform: translateX(-50%); }
+#townpanel .rift .gate .g { position: absolute; inset: 0; width: 100%; height: 100%; }
+#townpanel .rift .hole { position: absolute; left: 24.4%; top: 17.3%; width: 51.2%; height: 63.3%; }
+#townpanel .rift .hole div { width: 100%; height: 100%; transform: scaleY(1.2); }
+#townpanel .rift .hole img { width: 100%; display: block; filter: brightness(1.25) saturate(1.15); animation: tpspin 13s linear infinite; }
+#townpanel .rift .hole div { display: flex; align-items: center; }
+@keyframes tpspin { to { transform: rotate(-360deg); } }
+#townpanel .rift .rule { position: absolute; left: 0; right: 0; top: calc(8 * var(--u)); text-align: center; text-shadow: 0 0 14px #a040ff, 0 1px 3px #000; font-size: max(13px, calc(13.5 * var(--u))); color: #cdbfd8; line-height: 1.35; }
+#townpanel .rift .rule b { display: block; font-size: calc(23 * var(--u)); color: #e6c8ff; letter-spacing: 3px; }
+#townpanel .rift .keys { position: absolute; left: 50%; top: calc(266 * var(--u)); transform: translateX(-50%); display: flex; gap: calc(9 * var(--u)); }
+#townpanel .rift .ks { width: calc(50 * var(--u)); height: calc(50 * var(--u)); border-radius: 50%; background: radial-gradient(circle, #0a0710 55%, #1b1420); border: 2px solid #4d3f33; box-shadow: inset 0 0 10px #000, 0 2px 5px #000; display: grid; place-items: center; }
+#townpanel .rift .ks img { width: 76%; height: 76%; filter: grayscale(1) brightness(0.22); opacity: 0.75; }
+#townpanel .rift .ks.on { border-color: #b98cff; box-shadow: inset 0 0 12px #7a30d0, 0 0 12px rgba(154,80,255,0.6); }
+#townpanel .rift .ks.on img { filter: none; opacity: 1; }
+#townpanel .rift .go { position: absolute; left: 50%; bottom: calc(10 * var(--u)); transform: translateX(-50%); margin: 0; white-space: nowrap; min-width: calc(160 * var(--u)); min-height: calc(46 * var(--u)); font-size: max(17px, calc(19 * var(--u))); }
+#townpanel .rift .side { position: absolute; top: calc(108 * var(--u)); width: calc(178 * var(--u)); font-size: max(14px, calc(14 * var(--u))); text-shadow: 0 1px 3px #000; line-height: 1.35; }
+#townpanel .rift .side.l { right: calc(50% + 210 * var(--u)); }
+#townpanel .rift .side.r { left: calc(50% + 210 * var(--u)); }
+#townpanel .rift .side h4 { margin: 0 0 8px; font-size: inherit; font-weight: normal; color: #c9a878; letter-spacing: 2px; padding-bottom: 5px; border-bottom: 1px solid rgba(107,79,138,0.45); }
+#townpanel .rift .row { display: flex; justify-content: space-between; align-items: baseline; margin: 5px 0; }
+#townpanel .rift .row b { color: #f2dfb4; font-size: 1.25em; }
+#townpanel .rift .cond { display: flex; gap: 9px; margin: 8px 0; }
+#townpanel .rift .cond i { width: 11px; height: 11px; border: 1px solid #7a6348; transform: rotate(45deg); flex: none; margin-top: 4px; }
+#townpanel .rift .cond.ok { color: #d9c2f2; }
+#townpanel .rift .cond.ok i { background: #a45cff; border-color: #e0c0ff; box-shadow: 0 0 8px #a45cff; }
+#townpanel.k-rift .top { justify-content: flex-end; }
+`;
+
+/** 상인 얼굴 (마을에 서 있는 그림의 머리 부분) */
+export const npcFaceUrl = (act: number, kind: string): string => `${ART}npcs/npc_${act}_${kind}.png${V}`;
+export const riftArtUrl = (name: 'rift_gate' | 'rift_swirl'): string => `${ART}town/${name}.png${V}`;
+export const uiArtUrl = (name: string): string => `${ART}ui/${name}.png${V}`;

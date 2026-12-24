@@ -3105,6 +3105,15 @@ export class WorldScene extends Phaser.Scene {
     return x < 0 || y < 0 || x + w > cam.width || y + h > cam.height ? null : { x, y, w, h };
   }
 
+  /** 상인 몸 가운데 (게임 화면 픽셀): 선택창을 그 옆에 띄움 */
+  npcPoint(kind: string): { x: number; y: number } | null {
+    const it = this.interactables.find((i) => i.kind === kind);
+    if (!it) return null;
+    const cam = this.cameras.main;
+    const b = it.sprite.getBounds();
+    return { x: (b.centerX - cam.worldView.x) * cam.zoom, y: (b.centerY - cam.worldView.y) * cam.zoom };
+  }
+
   /** 처음 안내: 버튼 칸에 넣을 수 있는(켜두기가 아닌) 첫 스킬 */
   coachSkill(ok: (id: LearnableSkillId) => boolean): LearnableSkillId | null {
     return classSkills(this.character.className).find((id) => !isToggleSkill(id) && ok(id)) ?? null;
@@ -3149,7 +3158,8 @@ export class WorldScene extends Phaser.Scene {
         return;
       }
       default:
-        this.game.events.emit('open-panel', it.kind, it.label.text);
+        if (it.kind === 'stash') this.game.events.emit('open-panel', 'stash');
+        else this.game.events.emit('open-panel', 'talk', it.label.text, undefined, it.kind); // 상인: 선택창부터
     }
   }
 

@@ -24,7 +24,7 @@ export function closeTop(): boolean {
   const WINDOWS: [id: string, buttons: string[]][] = [
     ['guidepop', ['[data-t="later"]', '[data-t="ok"]']],
     ['tutorial', ['[data-t="prev"]', '[data-t="skip"]']],
-    ['townpanel', ['button[data-a="closePopup"]', '[data-a="close"]']],
+    ['townpanel', ['button[data-a="closePopup"]', 'button[data-a="backTalk"]', '[data-a="close"]']],
     ['menu', ['button[data-a="closePopup"]', '[data-a="close"]']],
   ];
   for (const [id, buttons] of WINDOWS) {
