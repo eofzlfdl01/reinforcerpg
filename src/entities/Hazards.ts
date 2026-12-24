@@ -2,6 +2,7 @@
 // [ONLINE] 투사체·장판 판정은 서버에서 하고 결과(맞았는지)를 내려준다.
 
 import Phaser from 'phaser';
+import { FX_SHEETS } from '../data/skillFx';
 import { PROJECTILES, type Element, type ProjectileKind } from '../data/monsters';
 import { isWalkable, type Grid } from '../core/collision';
 import type { Vec2 } from '../core/vec';
@@ -90,10 +91,9 @@ export class Hazards {
   shoot(x: number, y: number, dir: Vec2, kind: ProjectileKind, speed: number, damage: number, element: Element, source?: unknown): void {
     const def = PROJECTILES[kind];
     const img = this.pool.pop() ?? this.scene.add.image(0, 0, def.texture);
-    // 유저: 형광 구슬이 분위기와 안 맞음 → 일반 섞기 + 어두운 색 (빛은 약하게)
-    img.setTexture(def.texture).setVisible(true).setBlendMode(Phaser.BlendModes.NORMAL);
-    if (def.glow) img.setTint(dim(def.glow, 0.55));
-    else img.clearTint();
+    // 유저: 형광 구슬이 분위기와 안 맞음 → 일반 섞기 + 눌린 색 (빛은 약하게)
+    const sheet = FX_SHEETS[def.texture];
+    img.setTexture(def.texture, sheet ? 0 : undefined).setVisible(true).setBlendMode(Phaser.BlendModes.NORMAL).setOrigin(sheet ? 0.82 : 0.5, 0.5).setScale(def.scale).setTint(def.tint ?? 0xffffff);
     const sd = { x: (dir.x - dir.y), y: (dir.x + dir.y) / 2 };
     img.setRotation(Math.atan2(sd.y, sd.x));
     this.projectiles.push({ img, x, y, vx: dir.x * speed, vy: dir.y * speed, life: def.life, radius: def.radius, damage, element, glow: def.glow, source });
@@ -159,6 +159,8 @@ export class Hazards {
       const sx = isoX(p.x, p.y);
       const sy = isoY(p.x, p.y) - 30;
       p.img.setPosition(sx, sy).setDepth(isoY(p.x, p.y) + 2);
+      const S = FX_SHEETS[p.img.texture.key];
+      if (S) p.img.setFrame(Math.floor(this.time * S.fps + i * 3) % S.n);
       if (p.glow) lighting.addLight(sx, sy, 45, 0.22);
       if (dead) {
         p.img.setVisible(false);
