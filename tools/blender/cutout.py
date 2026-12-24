@@ -8,6 +8,7 @@
 #         solid = 바깥만 비움 (아래 띠)
 #   옵션: crop=0.5,1   = 가로로 이 비율 구간만 (한 장에 두 그림이 나온 경우)
 #         cropy=0,0.5 = 세로로 이 비율 구간만 (한 장에 2x2 로 나온 경우 crop 과 같이)
+#         checker=1  = 투명 표시 바둑판 무늬가 그림에 그려져 있을 때 (막힌 구멍 안의 무늬도 지움)
 #         faint=0.3  = 이보다 옅은 투명 얼룩은 지움 (투명 배경에 희미한 점이 남은 그림)
 #         bright=1.3 = 밝게 (작게 쓰는 아이콘이 어둠에 묻히지 않게)
 #         mul=1.6,1.25,0.6 = 색 곱하기 (갈색 동전 → 금색)
@@ -64,6 +65,13 @@ has_alpha = px[0, 0, 3] < 0.05 and px[-1, -1, 3] < 0.05
 edge = np.zeros((h, w), bool)
 edge[0, :] = edge[-1, :] = edge[:, 0] = edge[:, -1] = True
 bg = px[..., 3] < 0.05 if has_alpha else flood(edge, bgish)
+
+if 'checker' in OPT:
+    light = (lum > 0.8) & (sat < 0.05)
+    core = light.copy()  # 둘레 4px 까지 모두 무늬인 곳에서 시작 → 그림 속 작은 밝은 점은 안 지움
+    for _ in range(4):
+        core[1:-1, 1:-1] &= core[:-2, 1:-1] & core[2:, 1:-1] & core[1:-1, :-2] & core[1:-1, 2:]
+    bg = flood(core | (edge & light), light)
 
 cy, cx = h // 2, w // 2
 hole = None
