@@ -7,6 +7,7 @@ import { deriveStats, spellPower } from '../src/core/stats';
 import { ACT_LEVELS, DIFFICULTY } from '../src/data/difficulty';
 import { skillValues, stormGap } from '../src/core/skillcalc';
 import { FIXED_COUNT_AFFIXES } from '../src/data/affixes';
+import { MINIONS } from '../src/data/minions';
 import { SKILL_BALANCE } from '../src/data/skills';
 
 describe('어려움·균열 밸런스 (2026-12-22)', () => {
@@ -64,5 +65,24 @@ describe('어려움·균열 밸런스 (2026-12-22)', () => {
         expect(Math.round(p.count) * stormGap(p.count, p.interval, cd)).toBeLessThan(cd);
       }
     }
+  });
+
+  it('불·냉기 화살은 여럿을 맞히되 폭발 화살보다는 약하고, 1레벨 불화살은 정조준을 넘지 않는다', () => {
+    const v = (id: 'aimedShot' | 'fireArrow' | 'coldArrow' | 'explosiveArrow', lv: number) => skillValues(id, lv, {}).p;
+    const dmg = (id: Parameters<typeof v>[0], lv: number) => v(id, lv).damage * 100 + ((v(id, lv).magMin ?? 0) + (v(id, lv).magMax ?? 0)) / 2;
+    expect(dmg('fireArrow', 1)).toBeLessThan(dmg('aimedShot', 1));
+    for (let lv = 1; lv <= 10; lv++) {
+      expect(dmg('coldArrow', lv)).toBeGreaterThan(dmg('fireArrow', lv));
+      expect(dmg('explosiveArrow', lv)).toBeGreaterThan(dmg('coldArrow', lv));
+      for (const id of ['fireArrow', 'coldArrow'] as const) {
+        expect(v(id, lv).explodeRadius).toBeGreaterThan(1);
+        expect(v(id, lv).explodeRadius).toBeLessThan(v('explosiveArrow', lv).explodeRadius);
+      }
+    }
+  });
+
+  it('소환수 체력: 50레벨·스킬 10레벨이면 유저와 정한 값', () => {
+    const hp = (kind: keyof typeof MINIONS, id: 'raiseSkeleton' | 'skeletonMage' | 'boneGolem') => Math.round(skillValues(id, 10, {}).p.hp + MINIONS[kind].hpPerCharLevel * 50);
+    expect([hp('skeleton', 'raiseSkeleton'), hp('skeletonMage', 'skeletonMage'), hp('boneGolem', 'boneGolem')]).toEqual([1140, 761, 4100]);
   });
 });

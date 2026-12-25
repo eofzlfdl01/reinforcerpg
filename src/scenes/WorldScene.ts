@@ -36,7 +36,7 @@ import { BOSS_PATTERNS, MONSTERS, type BossPatternId, type Element, type Monster
 import { DEATH_PENALTY, INVENTORY, PLAYER_BASE } from '../data/player';
 import { AUTO_POTION, POTIONS, POTION_COOLDOWN, type PotionKind } from '../data/potions';
 import { BASIC_ATTACK, SKILLS, classSkills, SKILL_BALANCE, SKILL_MAX_LEVEL, isToggleSkill, type LearnableSkillId } from '../data/skills';
-import { BUFF_LOOK, SHOT_LOOK } from '../data/skillFx';
+import { BUFF_LOOK, SHOT_LOOK, SMALL_BURST } from '../data/skillFx';
 import { josa } from '../core/josa';
 import { SkillFx } from '../render/skillFx';
 import { BladeTrail } from '../render/bladeTrail';
@@ -338,9 +338,14 @@ export class WorldScene extends Phaser.Scene {
       burst: (x, y, r, element) => {
         const sx = isoX(x, y);
         const sy = isoY(x, y);
-        if (element === 'cold') this.skillFx.iceBurst(sx, sy, r);
-        else this.skillFx.boom(sx, sy, r);
-        this.effects.shockwave(sx, sy, r, element === 'cold' ? 0x90d0ff : 0xff8040, 0.3);
+        const look = r < SMALL_BURST.under ? Math.min(r, SMALL_BURST.look) : r;
+        if (element === 'cold') {
+          // 냉기 화살: 얼음만 솟고 조용히 (연달아 쏘는 기술이라 흔들림·큰 소리 없음)
+          this.skillFx.iceBurst(sx, sy, look);
+          return;
+        }
+        this.skillFx.boom(sx, sy, look);
+        this.effects.shockwave(sx, sy, r, 0xff8040, 0.3);
         this.effects.dustBurst(sx, sy, 6);
         this.punch(FEEL.shake.mySkill);
         sfx.heavyHit();
@@ -1831,7 +1836,9 @@ export class WorldScene extends Phaser.Scene {
     const el = def.element;
     const spec: HitSpec = {
       weaponMul: P.damage, magMin: P.magMin, magMax: P.magMax, element: el, bossMul: P.bossMul,
-      slowPct: P.slowPct, slowDur: P.slowDur, ranged: isArrow, knock: P.explodeRadius ? 'heavy' : 'basic',
+      slowPct: P.slowPct, slowDur: P.slowDur, ranged: isArrow,
+      // 냉기 폭발은 밀어내지 않고 느리게만 (밀치는 건 불·폭발 쪽 특징)
+      knock: P.explodeRadius && el !== 'cold' ? 'heavy' : 'basic',
     };
     for (let k = 0; k < count; k++) {
       let a = count > 1 ? base - spread / 2 + (spread * k) / (count - 1) : base;

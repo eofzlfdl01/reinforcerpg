@@ -387,22 +387,23 @@ export const ARCHER_SKILLS: Record<string, SkillDef> = {
   fireArrow: {
     id: 'fireArrow', cls: 'archer', name: '불화살', tree: 'aElem', tier: 0, prereq: null, reqLevel: 1,
     kind: 'projectile', aim: false, element: 'fire',
-    desc: '화살에 불을 붙여 무기 피해에 화염 피해를 더한다. 맞으면 작게 폭발한다.',
+    desc: '화살에 불을 붙여 무기 피해에 화염 피해를 더한다. 맞으면 폭발해 주변 적까지 태운다.',
     mana: { base: 3, perLevel: 0.2 },
     params: {
-      damage: { base: 1.1, perLevel: 0.05 },
+      // 1레벨은 예전의 1.5배, 10레벨은 2배 (피해 배율 2는 SKILL_BALANCE.damageMul). 1레벨이 정조준보다 세지지 않게
+      damage: { base: 0.75, perLevel: 0.0685 },
       magMin: { base: 4, perLevel: 2 },
       magMax: { base: 8, perLevel: 3 },
       speed: { base: 18 },
       castTime: { base: 0.4 },
-      /** 맞으면 작은 불 폭발 */
-      explodeRadius: { base: 0.7 },
+      /** 맞으면 불 폭발 (유저: 여럿을 못 맞힘 → 0.7칸에서 넓힘) */
+      explodeRadius: { base: 1.3 },
     },
   },
   coldArrow: {
     id: 'coldArrow', cls: 'archer', name: '냉기 화살', tree: 'aElem', tier: 1, prereq: 'fireArrow', reqLevel: 12,
     kind: 'projectile', aim: false, element: 'cold',
-    desc: '맞은 적을 크게 느리게 만드는 냉기 화살.',
+    desc: '맞으면 냉기가 터져 주변 적까지 크게 느리게 만든다.',
     mana: { base: 4, perLevel: 0.25 },
     params: {
       damage: { base: 1.2, perLevel: 0.06 },
@@ -412,6 +413,8 @@ export const ARCHER_SKILLS: Record<string, SkillDef> = {
       slowDur: { base: 2.5 },
       speed: { base: 18 },
       castTime: { base: 0.4 },
+      /** 맞으면 냉기 폭발: 범위 안 모두 피해 + 감속 (유저: 여럿을 못 맞힘) */
+      explodeRadius: { base: 1.2 },
     },
   },
   explosiveArrow: {
@@ -483,7 +486,7 @@ export const NECRO_SKILLS: Record<string, SkillDef> = {
     mana: { base: 24, perLevel: 0.8 }, // 소환은 비싸게 (유저 결정: 부르면 계속 남아 싸우니까, 예전 6)
     params: {
       count: { base: 2, at: { 5: 1, 10: 1, 15: 1, 20: 1 } },
-      hp: { base: 40, perLevel: 10 },
+      hp: { base: 60, perLevel: 20 }, // 유저: 너무 빨리 죽음 → 약 2.4배 (예전 40 + 10)
       dmgMin: { base: 63, perLevel: 3 },
       dmgMax: { base: 95, perLevel: 4.5 },
     },
@@ -496,7 +499,7 @@ export const NECRO_SKILLS: Record<string, SkillDef> = {
     mana: { base: 32, perLevel: 1.0 }, // 소환은 비싸게 (예전 9)
     params: {
       count: { base: 1, at: { 5: 1, 10: 1, 15: 1, 20: 1 } },
-      hp: { base: 30, perLevel: 7 },
+      hp: { base: 45, perLevel: 14 }, // 예전 30 + 7
       dmgMin: { base: 75, perLevel: 3.6 },
       dmgMax: { base: 112, perLevel: 5.4 },
       slowPct: { base: 25 },
@@ -510,7 +513,7 @@ export const NECRO_SKILLS: Record<string, SkillDef> = {
     mana: { base: 54, perLevel: 1.4 }, // 소환은 비싸게 (예전 30)
     params: {
       count: { base: 1 },
-      hp: { base: 260, perLevel: 60 },
+      hp: { base: 400, perLevel: 100 }, // 예전 260 + 60
       dmgMin: { base: 148, perLevel: 7.1 },
       dmgMax: { base: 223, perLevel: 10.6 },
       taunt: { base: 5, at: { 10: 1, 20: 1 } },

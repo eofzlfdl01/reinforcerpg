@@ -90,3 +90,6 @@ export const BUFF_LOOK: Record<string, BuffLook> = {
 
 /** 저주·공포에 걸린 몹 머리 위 표시 (폰이 버겁지 않게 한 번에 이만큼만) */
 export const MARKS = { size: 26, max: 26, maxLow: 12 };
+
+/** 연달아 쏘는 작은 폭발(불·냉기 화살): 맞는 범위는 그대로, 그림은 이 크기까지만 (유저: 불 이펙트가 과함, 몹을 가림) */
+export const SMALL_BURST = { under: 1.5, look: 0.95 };

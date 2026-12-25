@@ -72,6 +72,6 @@ describe('초반 손보기', () => {
     expect(dmg('warRoar')).toBeGreaterThan(dmg('leapSlam'));
     const P = skillValues('multishot', 1).p;
     expect(P.spreadDeg).toBe(24);
-    expect(P.repeatMul).toBeCloseTo(0.3);
+    expect(P.repeatMul).toBeCloseTo(0.45);
   });
 });
