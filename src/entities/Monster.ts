@@ -182,7 +182,7 @@ export class Monster implements Targetable {
   rise = 0;
   /** 그림자 없음 (가짜 여왕을 알아보는 단서) */
   noShadow = false;
-  /** 그림이 오른쪽을 보고 그려졌는지 (Blender 그림은 오른쪽, 옛 코드 그림은 늑대만 오른쪽) */
+  /** 그림이 오른쪽을 보고 그려졌는지 (Blender 그림은 오른쪽) */
   private artFacesRight = false;
   private lift = 0;
 
@@ -195,7 +195,7 @@ export class Monster implements Targetable {
   constructor(scene: Phaser.Scene) {
     this.shadow = scene.add.image(0, 0, TEX.shadow).setDepth(LAYER.shadow).setVisible(false);
     this.aura = scene.add.image(0, 0, TEX.aura).setDepth(LAYER.shadow + 1).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
-    this.body = scene.add.image(0, 0, TEX.ghoul).setVisible(false);
+    this.body = scene.add.image(0, 0, TEX.shadow).setVisible(false);
     this.hpBg = scene.add.rectangle(0, 0, 40, 5, 0x000000, 0.8).setVisible(false);
     this.hpFill = scene.add.rectangle(0, 0, 38, 3, 0xb01818, 1).setOrigin(0, 0.5).setVisible(false);
     this.nameLabel = scene.add.text(0, 0, '', { fontFamily: 'serif', fontSize: '15px', color: '#7fb8ff', stroke: '#000', strokeThickness: 4 }).setOrigin(0.5, 1).setVisible(false);
@@ -332,11 +332,13 @@ export class Monster implements Targetable {
     resetTraits(this.traits);
     this.lift = 0;
     const tex = this.body.scene.textures;
-    this.artFacesRight = data.texture === TEX.wolf || data.texture.startsWith(BLENDER_PREFIX) || tex.exists(BLENDER_PREFIX + data.texture);
+    this.artFacesRight = data.texture.startsWith(BLENDER_PREFIX) || tex.exists(BLENDER_PREFIX + data.texture);
     const sheetId = data.sheet ?? data.id;
     this.sheet = tex.exists(bossSheetKey(sheetId)) ? BOSS_SHEETS[sheetId] ?? null : null;
-    const mk = mobSheetKey(data.texture);
-    const ms = this.sheet ? undefined : MOB_SHEETS[data.texture];
+    // 그림을 못 불러왔으면 (끊긴 인터넷) 이 사냥터의 다른 몹 그림으로
+    const look = !this.sheet && MOB_SHEETS[data.texture] && !tex.exists(mobSheetKey(data.texture)) ? Object.keys(MOB_SHEETS).find((t) => tex.exists(mobSheetKey(t))) ?? data.texture : data.texture;
+    const mk = mobSheetKey(look);
+    const ms = this.sheet ? undefined : MOB_SHEETS[look];
     this.mob = null;
     this.stride = Math.random();
     this.hitT = 9;

@@ -505,7 +505,7 @@ def mob(key, skin, fn, o, w, h, oy=0.95, over=None):
     JOBS[key] = (skin, fn, o, w, h, oy, over or {})
 
 
-# 일반 몹 (art_<기본>_<지역>, 크기 = monsterArt.ts BASES)
+# 일반 몹 (art_<기본>_<지역>): 예전 한 장짜리. 지금은 mobs.py·mobs_act1~5.py 로 움직이는 그림을 만든다
 mob('art_ghoul_forest', 'forest', H, dict(head='ghoul', hunch=0.25, arm=1.25, ribs=True), 52, 60)
 mob('art_ghoul_swamp', 'swamp', H, dict(head='ghoul', hunch=0.25, arm=1.25, ribs=True), 52, 60)
 mob('art_ghoul_snow', 'snow', H, dict(head='ghoul', hunch=0.25, arm=1.25, ribs=True), 52, 60)

@@ -1,9 +1,12 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BLENDER_PROPS, BLENDER_UI, GROUND_ART } from '../src/data/art';
-import { PROJECTILES } from '../src/data/monsters';
+import { BLENDER_MOBS, BLENDER_PREFIX, BLENDER_PROPS, BLENDER_UI, GROUND_ART } from '../src/data/art';
+import { MONSTERS, PROJECTILES } from '../src/data/monsters';
+import { BOSS_SHEETS } from '../src/data/bossArt';
 import { MOB_SHEETS, mobSheetKey } from '../src/data/mobArt';
+import { AREAS } from '../src/data/areas';
+import { fieldMobs, mobTexturesOf } from '../src/render/mobLoad';
 import { FX_IMAGES, FX_SHEETS, SHOT_LOOK } from '../src/data/skillFx';
 
 // 그림을 지웠는데 쓰는 곳이 남아 있으면 게임에서 초록 상자로 보인다 (몹 화살이 그랬음)
@@ -17,7 +20,19 @@ describe('그림', () => {
     for (const k of BLENDER_PROPS) expect(file(`props/${k}.png`) || file(`town/${k}.png`), k).toBe(true);
   });
   it('움직이는 몹 그림 파일이 모두 있다', () => {
-    for (const t of Object.keys(MOB_SHEETS)) for (const e of ['webp', 'json']) expect(file(`mobs/${mobSheetKey(t)}.${e}`), t).toBe(true);
+    for (const t of Object.keys(MOB_SHEETS).filter((k) => k !== 'art_thief')) for (const e of ['webp', 'json']) expect(file(`mobs/${mobSheetKey(t)}.${e}`), t).toBe(true);
+  });
+  it('사냥터에 나오는 몹의 그림을 모두 미리 불러온다', () => {
+    for (const [id, a] of Object.entries(AREAS)) {
+      if (a.kind !== 'field') continue;
+      const got = mobTexturesOf(fieldMobs(a.spawn, [...a.subbosses.map((s) => s.id), ...(a.boss ? [a.boss.id] : [])]));
+      for (const m of [...Object.keys(a.spawn.packWeights), ...Object.keys(a.spawn.escort?.weights ?? {})]) expect(got, `${id} ${m}`).toContain(MONSTERS[m].texture);
+    }
+  });
+  it('모든 몹에 그림이 있다', () => {
+    for (const k of BLENDER_MOBS) expect(file(`mobs/${k}.png`), k).toBe(true);
+    const still = new Set([...BLENDER_MOBS.map((k) => k), ...BLENDER_PROPS.map((k) => BLENDER_PREFIX + k)]);
+    for (const [id, m] of Object.entries(MONSTERS)) expect(!!MOB_SHEETS[m.texture] || !!BOSS_SHEETS[id] || still.has(m.texture), `${id} ${m.texture}`).toBe(true);
   });
   it('몹이 쏘는 것·내가 쏘는 것·떨어진 것의 그림이 모두 불러오는 목록에 있다', () => {
     for (const [k, p] of Object.entries(PROJECTILES)) expect(fx.has(p.texture), `몹 ${k}`).toBe(true);

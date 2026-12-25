@@ -34,17 +34,9 @@ export const BLENDER_PROPS: string[] = [
 ];
 /**
  * Blender로 찍은 몹·보스 그림 (유저 결정). public/art/mobs/<키>.png
- * 키·크기가 코드 그림(monsterArt.ts·bossArt.ts)과 같아서 있으면 바꿔 끼운다. 새 몹(까마귀·거머리·자칼 전사·얼음 정령·지옥견)은 Blender 그림만 있다.
- * 만들기: tools/blender/bestiary.py
+ * 한 장짜리 그림: 강령술사 소환수와 준보스만. 필드 몹은 움직이는 그림으로 바뀌었다 (data/mobArt.ts)
  */
 export const BLENDER_MOBS: string[] = [
-  'art_ghoul_forest', 'art_ghoul_swamp', 'art_ghoul_snow', 'art_wolf_forest', 'art_wolf_snow', 'art_skeleton_forest',
-  'art_archer_forest', 'art_archer_desert', 'art_archer_snow', 'art_archer_hell', 'art_cultist_forest', 'art_cultist_hell',
-  ...['forest', 'swamp', 'desert', 'snow', 'hell', 'rift'].map((s) => `art_bloater_${s}`),
-  'art_troll_forest', ...['forest', 'swamp', 'desert', 'snow', 'hell'].map((s) => `art_shaman_${s}`),
-  'art_insect_swamp', 'art_toad_swamp', 'art_hag_swamp', 'art_bogbeast_swamp', 'art_mummy_desert', 'art_scarab_desert', 'art_jackal_desert',
-  'art_golem_desert', 'art_wraith_snow', 'art_yeti_snow', 'art_imp_hell', 'art_hound_hell', 'art_demon_hell', 'art_eye_rift',
-  'art_crow_forest', 'art_leech_swamp', 'art_jackalw_desert', 'art_spirit_snow', 'art_hellhound_hell',
   // 강령술사 소환수: 서기 + 공격 자세 (tools/blender/necro_minions.py)
   ...['skelwarrior', 'skelmage', 'bonegolem'].flatMap((k) => [`art_${k}_necro`, `art_${k}_necro_atk`]),
   // 준보스 (큰 보스 6종은 public/art/bosses 의 움직이는 그림)

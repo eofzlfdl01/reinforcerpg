@@ -61,7 +61,7 @@ export const THIEF = {
 /** 보물 도둑 (임프 그림을 금빛으로 — render/goldThief.ts). 때리지 않고 도망만 다닌다 */
 export function thiefData(base: MonsterData): MonsterData {
   return {
-    ...base, id: 'thief', name: '보물 도둑', texture: 'bl_thief', tint: undefined, scale: 0.6, element: 'physical',
+    ...base, id: 'thief', name: '보물 도둑', texture: 'art_thief', tint: undefined, scale: 0.6, element: 'physical',
     hp: 110, defense: 5, damage: { min: 0, max: 0 }, moveSpeed: 4.5, knockbackResist: 0.6, exp: 40, radius: 0.32,
     packSize: { min: 1, max: 1 }, flees: true, hitAndRun: undefined,
   };

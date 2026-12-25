@@ -418,6 +418,54 @@ def leech_pose(B, act, t):
     return P_.spine_pose(B, pts)
 
 
+# ───────────── 알 (역병 군주·부패의 어머니·타락한 왕이 낳음) ─────────────
+def egg(P):
+    """가죽 같은 알주머니: 속이 비치고 핏줄이 돋음, 바닥에 끈적한 줄기"""
+    B = K.Body({'body': ((0, 0, 0.0), (0, 0, 0.42)), 'top': ((0, 0, 0.42), (0.02, 0, 0.86)), 'web': ((0, 0, 0), (0, 0, 0.02))})
+    skin = K.flesh_mat('sac', noise=5, mix=0.6, bump=0.9, rough=0.25, spec=0.6)
+    f, lt = P['flesh'], P['light']
+    B.col = f
+    B.ell('body', (0, 0, 0.3), (0.3, 0.29, 0.3), k=0.06)
+    B.ell('top', (0.01, 0.0, 0.56), (0.235, 0.225, 0.3), k=0.08, col=P_.lerp(f, lt, 0.5))
+    for i in range(7):  # 세로 핏줄
+        a = i / 7 * W2 + 0.2
+        n = lambda r, z, d=0.0: (r * math.cos(a + d), r * math.sin(a + d), z)  # noqa: E731
+        B.path('body', [n(0.36, 0.02), n(0.3, 0.16, 0.06), n(0.292, 0.32, -0.05), n(0.262, 0.46, 0.05)], [0.05, 0.028, 0.02, 0.016], k=0.02, col=lt)
+        B.path('top', [n(0.262, 0.46, 0.05), n(0.21, 0.66, -0.06), n(0.1, 0.83, 0.04)], [0.016, 0.014, 0.008], k=0.016, col=lt)
+    for i in range(6):  # 오므린 주둥이
+        a = i / 6 * W2
+        B.path('top', [(0.02 + 0.12 * math.cos(a), 0.12 * math.sin(a), 0.78), (0.02 + 0.075 * math.cos(a), 0.075 * math.sin(a), 0.87), (0.02 + 0.03 * math.cos(a), 0.03 * math.sin(a), 0.9)], [0.036, 0.034, 0.018], k=0.012, col=P['lip'])
+    for i in range(9):  # 안에서 꿈틀대는 혹
+        a, z = i * 2.4, 0.2 + (i * 0.37 % 1) * 0.42
+        r = 0.27 - 0.1 * max(0, z - 0.4)
+        B.ell('body' if z < 0.44 else 'top', (r * math.cos(a), r * math.sin(a), z), (0.075, 0.075, 0.085), k=0.04, col=P['boil'])
+    B.build('sac', cell=0.0125, mat=skin, ao=(0.035, 0.9), ridge=(0.035, 0.6))
+    root = solid('root', P['root'], rough=0.4)
+    rnd = random.Random(4)
+    with B.rigid('web'):
+        for i in range(9):
+            a = i / 9 * W2 + rnd.uniform(-0.2, 0.2)
+            L = rnd.uniform(0.42, 0.56)
+            C.chain([(0.24 * math.cos(a), 0.24 * math.sin(a), 0.1), (0.34 * math.cos(a), 0.34 * math.sin(a), 0.035), (L * math.cos(a + 0.2), L * math.sin(a + 0.2), 0.008)], [0.034, 0.022, 0.004], root, joints=False)
+    return B
+
+
+def egg_pose(B, act, t):
+    w = W2 * t if act == 'walk' else 0
+    S = lambda c, x, z: Matrix.Translation(c) @ Matrix.Diagonal((x, x, z, 1)) @ Matrix.Translation(-V(c))  # noqa: E731
+    p = 0.035 * math.sin(w)
+    M = {'web': Matrix.Identity(4), 'body': S(V((0, 0, 0)), 1 + p, 1 - p * 0.5)}
+    M['top'] = M['body'] @ S(B.rest['top'][0], 1 + 0.05 * math.sin(w - 0.9), 1 + 0.04 * math.sin(w + 0.6))
+    if act == 'a1':
+        M['top'] = M['top'] @ K.around(B.rest['top'][0], K.euler(0, 0, 0))
+    if act == 'death':  # 터져서 쭈그러듦
+        k = t * t * (3 - 2 * t)
+        burst = 0.22 * math.sin(min(1, t * 2) * math.pi)
+        M['body'] = S(V((0, 0, 0)), 1 + 0.32 * k + burst, 1 - 0.68 * k)
+        M['top'] = M['body'] @ Matrix.Translation((0.1 * k, 0.05 * k, -0.16 * k)) @ S(B.rest['top'][0], 1 + 0.1 * k, 1 - 0.6 * k) @ K.around(B.rest['top'][0], K.euler(24 * k, 0, 10 * k))
+    return M
+
+
 E_YEL, E_ORG, E_RED = A1.E_YEL, A1.E_ORG, A1.E_RED
 D = dict
 MOBS = {
@@ -426,5 +474,6 @@ MOBS = {
     'toad_swamp': D(make=toad, pose=toad_pose, tall=44, face=math.radians(-20), pal=D(flesh=(0.12, 0.15, 0.05), belly=(0.4, 0.36, 0.19), wart=(0.34, 0.2, 0.05), spine=(0.5, 0.3, 0.08), eye=(1.0, 0.55, 0.06))),
     'hag_swamp': D(make=hag, pose=A1.shaman_pose, tall=68, pal=D(cloth=(0.085, 0.1, 0.055), trim=(0.21, 0.13, 0.06), dirt=(0.045, 0.04, 0.02), flesh=(0.29, 0.3, 0.17), hair=(0.3, 0.29, 0.24), lamp=(1.0, 0.6, 0.1), eye=E_YEL)),
     'bogbeast_swamp': D(make=bogbeast, pose=bog_pose, tall=76, frame=(230, 200, 60), pal=D(mud=(0.17, 0.135, 0.075), dark=(0.085, 0.07, 0.04), moss=(0.14, 0.17, 0.045), root=(0.15, 0.1, 0.055), cap=(0.4, 0.2, 0.06), eye=E_YEL)),
+    'egg_swamp': D(make=egg, pose=egg_pose, tall=44, pal=D(flesh=(0.26, 0.17, 0.1), light=(0.3, 0.07, 0.05), lip=(0.17, 0.06, 0.045), root=(0.14, 0.085, 0.05), boil=(0.5, 0.36, 0.16))),
     'leech_swamp': D(make=leech, pose=leech_pose, tall=36, face=math.radians(2), pal=D(flesh=(0.075, 0.06, 0.04), belly=(0.34, 0.16, 0.07), lip=(0.3, 0.07, 0.06), eye=E_ORG)),
 }

@@ -378,7 +378,7 @@ for (const m of ADD) MONSTERS[m.id] = m;
 // 모든 준보스·보스는 체력 50% 아래에서 격노(2페이즈).
 
 MONSTERS.egg = {
-  ...MONSTERS.bloater, id: 'egg', name: '알', archetype: 'tank', texture: MONSTERS.bloater.texture, scale: 0.6, tint: 0xd8d0a0,
+  ...MONSTERS.bloater, id: 'egg', name: '알', archetype: 'tank', texture: 'art_egg_swamp', scale: 0.5, tint: undefined,
   hp: 40, defense: 4, damage: { min: 0, max: 0 }, moveSpeed: 0, wanderSpeedMul: 0, attackRange: 0, attackInterval: 99, aggroRange: 0,
   exp: 4, packSize: { min: 1, max: 1 }, knockbackResist: 1, deathBurst: undefined, hatch: { after: 6, count: 2 },
 };
@@ -425,7 +425,7 @@ const NEW_MOBS: MonsterData[] = [
   // 4장: 얼음 정령 — 떠다니며 냉기 화살, 죽으면 냉기 폭발
   variant('archer', 'iceSpirit', '얼음 정령', { texture: 'art_spirit_snow', scale: 0.5, element: 'cold', hp: 18, ranged: { preferDist: 5.5, projectile: 'iceBolt', speed: 7 }, deathBurst: { radius: 1.8, delay: 0.5, damageMul: 0.9 }, packSize: { min: 2, max: 4 }, exp: 12 }),
   // 5장: 지옥견 — 불 발자국을 남기며 돌진
-  variant('wolf', 'hellhound', '지옥견', { texture: 'bl_art_hellhound_hell', scale: 0.5, element: 'fire', hp: 22, damage: { min: 3, max: 5 }, moveSpeed: 4.8, packSize: { min: 3, max: 5 }, exp: 10, fireTrail: 0.35 }),
+  variant('wolf', 'hellhound', '지옥견', { texture: 'art_hellhound_hell', scale: 0.5, element: 'fire', hp: 22, damage: { min: 3, max: 5 }, moveSpeed: 4.8, packSize: { min: 3, max: 5 }, exp: 10, fireTrail: 0.35 }),
 ];
 for (const m of NEW_MOBS) MONSTERS[m.id] = m;
 
@@ -505,9 +505,9 @@ const BOSS_ART: Partial<Record<MonsterId, number>> = {
   gatekeeper: 0.95, fireLord: 0.9, demonWitch: 0.85, fallenKing: 1.3,
   riftLord: 1.05,
 };
-// 일반 몹 그림 (render/monsterArt.ts): [기본 몹 그림, 지역 피부]. 같은 몹도 지역마다 다르게 (설원=하얗게·서리, 지옥=붉게·용암 균열·뿔 등)
+// 일반 몹 그림 (data/mobArt.ts, tools/blender/mobs.py): [기본 몹 그림, 지역 피부]. 같은 몹도 지역마다 다르게 (설원=하얗게·서리, 지옥=붉게·용암 균열·뿔 등)
 export type SkinId = 'forest' | 'swamp' | 'desert' | 'snow' | 'hell' | 'rift';
-/** 그림 해상도 배수: 두 배로 그려서 또렷하게 (그래서 몹 크기 배수는 이걸로 나눈다) */
+/** 그림 해상도 배수: 두 배로 찍어서 또렷하게 (그래서 몹 크기 배수는 이걸로 나눈다) */
 export const MONSTER_ART_RES = 2;
 export const MONSTER_ART: Partial<Record<MonsterId, [string, SkinId]>> = {
   ghoul: ['ghoul', 'forest'], wolf: ['wolf', 'forest'], skeleton: ['skeleton', 'forest'], archer: ['archer', 'forest'],
@@ -518,7 +518,7 @@ export const MONSTER_ART: Partial<Record<MonsterId, [string, SkinId]>> = {
   bloatedMummy: ['bloater', 'desert'], sandGolem: ['golem', 'desert'], tombShaman: ['shaman', 'desert'],
   frozenGhoul: ['ghoul', 'snow'], snowWolf: ['wolf', 'snow'], iceArcher: ['archer', 'snow'], frostWitch: ['wraith', 'snow'],
   frozenCorpse: ['bloater', 'snow'], yeti: ['yeti', 'snow'], iceShaman: ['shaman', 'snow'],
-  imp: ['imp', 'hell'], hellGhoul: ['hound', 'hell'], demonArcher: ['archer', 'hell'], flamePriest: ['cultist', 'hell'],
+  imp: ['imp', 'hell'], hellGhoul: ['ghoul', 'hell'], demonArcher: ['archer', 'hell'], flamePriest: ['cultist', 'hell'],
   burningCorpse: ['bloater', 'hell'], demon: ['demon', 'hell'], hellShaman: ['shaman', 'hell'],
   fleshMass: ['bloater', 'rift'], eyeStalk: ['eye', 'rift'],
 };

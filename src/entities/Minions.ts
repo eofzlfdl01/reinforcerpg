@@ -56,7 +56,7 @@ export class MinionManager {
   private tex(kind: MinionKind, strike: boolean): string {
     const key = BLENDER_PREFIX + MINIONS[kind].art;
     const has = (k: string) => this.scene.textures.exists(k);
-    return strike && has(key + '_atk') ? key + '_atk' : has(key) ? key : 'mon_skeleton';
+    return strike && has(key + '_atk') ? key + '_atk' : key;
   }
 
   count(kind: MinionKind): number {

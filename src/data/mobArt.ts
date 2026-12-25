@@ -1,5 +1,5 @@
 // 움직이는 필드 몹 그림 (public/art/mobs/mob_<이름>.webp + .json, 만들기: tools/blender/mobs.py).
-// 여기 없는 몹은 예전 그림 한 장으로 나온다. 발 자리·키는 그림 묶음(json meta)에 적혀 있다.
+// 필드 몹은 모두 여기 있다. 준보스는 아직 예전 그림 한 장. 발 자리·키는 그림 묶음(json meta)에 적혀 있다.
 
 export interface MobSheet {
   /** 걷기 한 바퀴(8장) 동안 가는 거리 (칸) — 실제로 움직인 만큼 다리가 나아가서 미끄러지지 않는다 */
@@ -48,6 +48,22 @@ export const MOB_SHEETS: Partial<Record<string, MobSheet>> = {
   art_yeti_snow: { cycle: 1.2 },
   art_shaman_snow: { cycle: 1 },
   art_spirit_snow: { cycle: 9, loop: 2.4 },
+  // 5장 지옥
+  art_imp_hell: { cycle: 1.6 },
+  art_ghoul_hell: { cycle: 1.15 },
+  art_archer_hell: { cycle: 0.95 },
+  art_cultist_hell: { cycle: 0.95 },
+  art_bloater_hell: { cycle: 0.8 },
+  art_demon_hell: { cycle: 0.9 },
+  art_shaman_hell: { cycle: 1 },
+  art_hellhound_hell: { cycle: 1.7 },
+  // 균열
+  art_bloater_rift: { cycle: 1 },
+  art_eye_rift: { cycle: 9, loop: 2.6 },
+  // 여러 곳
+  art_egg_swamp: { cycle: 9, loop: 1.5 },
+  /** 파일 없음: 임프 그림을 금빛으로 칠해 만든다 (render/goldThief.ts) */
+  art_thief: { cycle: 1.6 },
 };
 
 export const mobSheetKey = (texture: string): string => texture.replace(/^art_/, 'mob_');

@@ -322,7 +322,7 @@ export class WorldScene extends Phaser.Scene {
     // 필드 몹: 이 사냥터에 나오는 것만
     const riftIds = [...this.riftBosses.map((b) => b.id), ...(this.intruder ? [RIFT_INTRUDER.id] : [])];
     const bosses = A.kind !== 'field' ? [] : A.rift ? riftIds : [...A.subbosses.map((s) => s.id), ...(A.boss ? [A.boss.id] : [])];
-    queueMobSheets(this, A.kind === 'field' ? fieldMobs(Object.keys(A.spawn.packWeights) as MonsterId[], bosses) : []);
+    queueMobSheets(this, A.kind === 'field' ? fieldMobs(A.spawn, bosses) : []);
     // 사람꼴 보스: 이번에 싸울 보스 것만
     queueBossSheets(this, A.kind !== 'field' ? [] : A.rift ? riftIds : A.boss ? [A.boss.id] : []);
   }
