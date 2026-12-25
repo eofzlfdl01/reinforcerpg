@@ -26,7 +26,7 @@ export class BootScene extends Phaser.Scene {
     for (const k of BLENDER_UI) this.load.image(k, base + 'ui/' + k + '.png' + V);
     // 스킬 이펙트 (data/skillFx.ts)
     for (const k of FX_IMAGES) this.load.image(k, base + 'fx/' + k + '.png' + V);
-    for (const [k, f] of Object.entries(FX_SHEETS)) this.load.spritesheet(k, base + 'fx/' + k + '.png' + V, { frameWidth: f.w, frameHeight: f.h });
+    for (const [k, f] of Object.entries(FX_SHEETS)) this.load.spritesheet(k, base + 'fx/' + k + '.' + (f.ext ?? 'png') + V, { frameWidth: f.w, frameHeight: f.h });
     // 스킬 아이콘: AI 그림 (유저 14~19번). 같은 이름이면 UIScene 이 코드 그림을 만들지 않음
     for (const id of LEARNABLE_SKILLS) this.load.image(`skillicon_${id}`, base + 'skills/' + id + '.png' + V);
     for (const k of BLENDER_NPCS) this.load.image(BLENDER_PREFIX + k, base + 'npcs/' + k + '.png' + V);

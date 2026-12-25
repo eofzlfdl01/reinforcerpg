@@ -5,15 +5,40 @@
 export const FX_IMAGES = [
   'fx_hammer', 'fx_meteor', 'fx_iceshard', 'fx_icicle', 'fx_bonespear', 'fx_bonespike_0', 'fx_bonespike_1', 'fx_bonespike_2', 'fx_arrow',
   'fx_trap_open', 'fx_trap_shut', 'fx_bone_rib', 'fx_bone_long', 'fx_bone_skull', 'fx_shield', 'fx_thorns', 'fx_swirl', 'fx_pillar', 'fx_cut', 'fx_trail',
+  'fx_char', 'fx_charglow',
 ] as const;
 
 /** 장면 묶음: 한 장 크기와 장 수 (fx_sheets.py 와 같아야 함) */
-export const FX_SHEETS: Record<string, { w: number; h: number; n: number; fps: number }> = {
+export const FX_SHEETS: Record<string, { w: number; h: number; n: number; fps: number; ext?: string }> = {
   fx_flame: { w: 72, h: 112, n: 12, fps: 16 }, // 두 줄 = 두 가지 불꽃 (0~11, 12~23)
-  fx_boom: { w: 200, h: 200, n: 15, fps: 30 },
+  fx_blast: { w: 320, h: 244, n: 16, fps: 0, ext: 'webp' }, // 불길 폭발 두 가지 (0~15, 16~31). 장마다 보이는 때는 BLAST.at
   fx_firecomet: { w: 128, h: 60, n: 8, fps: 18 },
   fx_icecomet: { w: 128, h: 60, n: 8, fps: 18 },
   fx_puff: { w: 96, h: 96, n: 4, fps: 0 },
+};
+
+/** 불길 폭발: 실제 기체 계산으로 구운 장면 (tools/blender/fx_fire_sim.py) */
+export const BLAST = {
+  /** 장마다 나타나는 때 (초) — 계산할 때의 SHOTS 와 같다. 앞은 빠르게, 연기는 천천히 */
+  at: [0.012, 0.03, 0.05, 0.075, 0.105, 0.14, 0.18, 0.225, 0.275, 0.33, 0.39, 0.455, 0.53, 0.61, 0.7, 0.8],
+  kinds: 2,
+  /** 그림에서 피해 범위 반지름 1 = 몇 픽셀, 바닥 가운데의 세로 자리 (0~1) */
+  unit: 128,
+  foot: 164 / 244,
+  /** 불길 크기: 반지름 full 까지는 범위 그대로, 그보다 넓으면 조금씩만 커짐 (넓은 범위는 바닥의 그을음이 보여줌) */
+  size: 0.78,
+  full: 1,
+  more: 0.38,
+  /** 바닥에 남는 그을음·붉은 금 (초) */
+  /** 바닥 자국·불빛 크기 (피해 범위의 몇 배) */
+  charSize: 0.62,
+  charLife: 3.5,
+  charAlpha: 0.8,
+  glowLife: 1.5,
+  /** 이 시간 안에 비슷한 자리에서 또 터지면 자국을 겹치지 않음 (연달아 쏘면 새까매짐) */
+  charGap: 0.9,
+  /** 튀는 불티: 기본 수 + 반지름마다, 최대 */
+  cinders: { base: 5, perRadius: 4, max: 16 },
 };
 
 /** 날아가는 것의 모습 */

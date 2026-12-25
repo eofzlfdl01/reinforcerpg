@@ -1,0 +1,352 @@
+# 불길 폭발을 진짜로 퍼지고 식는 기체로 계산해서 장면 묶음으로 굽는다 (노이즈로 그린 예전 폭발은 노란 덩어리로 보였음).
+# blender -t 1 --background --factory-startup --python tools/blender/fx_fire_sim.py -- <출력폴더> [이름=fx_blast] [가로칸=64] [씨앗=3]
+# 두 개를 색 다듬어 한 장으로: … fx_fire_sim.py -- join <나갈파일.webp> <a.png> <b.png>
+# (지금 게임 그림: 가로칸 104, 씨앗 21 과 8)
+# 한 단위 = 피해 범위 반지름. 게임과 같은 각도(위에서 30도)로 본다. 장면 크기는 src/data/skillFx.ts 의 표와 같아야 한다.
+import os
+import struct
+import sys
+import time
+import zlib
+
+import numpy as np
+
+A = sys.argv[sys.argv.index('--') + 1:]
+
+
+def join(out, files):
+    """여러 폭발을 아래로 이어 붙이고 불빛을 짙게 (크림색 → 주황)"""
+    import bpy
+    rows = []
+    for f in files:
+        i = bpy.data.images.load(os.path.abspath(f))
+        w, h = i.size
+        a = np.array(i.pixels[:], np.float32).reshape(h, w, 4)[::-1].copy()
+        R, G, B, al = (a[..., k] for k in range(4))
+        fire = np.clip((R - G) * 5 + (R - .55) * 2.2, 0, 1)
+        lum = np.clip(R * .5 + G * .5, 0, 1)
+        g2 = G ** 1.6 * .95
+        b2 = B ** 2.2 * .85
+        r2 = np.clip(R * (.88 + .16 * lum), 0, 1)
+        a[..., 0], a[..., 1], a[..., 2] = R + (r2 - R) * fire, G + (g2 - G) * fire, B + (b2 - B) * fire
+        a[..., 3] = al * (1 - .22 * np.clip(1 - fire * 2, 0, 1))   # 연기는 조금 옅게 (몹이 보이게)
+        a[al < .015] = 0
+        rows.append(a)
+    o = np.concatenate(rows, 0)
+    h, w = o.shape[:2]
+    im = bpy.data.images.new('join', w, h, alpha=True)
+    im.alpha_mode = 'STRAIGHT'
+    im.pixels = o[::-1].ravel()
+    im.filepath_raw = os.path.abspath(out)
+    im.file_format = 'WEBP' if out.endswith('.webp') else 'PNG'
+    im.save(quality=88)
+    print('OUT', out, w, h, os.path.getsize(out) // 1024, 'KB', flush=True)
+
+
+if A[0] == 'join':
+    join(A[1], A[2:])
+    sys.exit()
+OUT = A[0]
+NAME = A[1] if len(A) > 1 else 'fx_blast'
+N = int(A[2]) if len(A) > 2 else 64
+SEED = int(A[3]) if len(A) > 3 else 3
+F = np.float32
+
+SIZE = 2.5            # 가로 세로 너비
+M = int(N * 0.56)     # 높이 칸
+DX = SIZE / N
+DT = 1 / 120
+CURL = .85           # 소용돌이 되살리는 세기
+# 장면으로 남길 때 (초). 앞은 촘촘하게, 연기는 성기게
+SHOTS = [.012, .03, .05, .075, .105, .14, .18, .225, .275, .33, .39, .455, .53, .61, .70, .80]
+W, H, FOOT = 320, 244, 164   # 장면 크기, 바닥 가운데의 세로 자리
+PX = W / SIZE
+
+
+def save(path, px):
+    a = (np.clip(px, 0, 1) * 255 + .5).astype(np.uint8)
+    h, w = a.shape[:2]
+    raw = b''.join(b'\0' + a[y].tobytes() for y in range(h))
+
+    def ch(t, d):
+        return struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
+    with open(path, 'wb') as f:
+        f.write(b'\x89PNG\r\n\x1a\n' + ch(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 6, 0, 0, 0)) + ch(b'IDAT', zlib.compress(raw, 9)) + ch(b'IEND', b''))
+    print('OUT', path, w, h, os.path.getsize(path) // 1024, 'KB', flush=True)
+
+
+rng = np.random.default_rng(SEED)
+
+
+def noise3(freq):
+    """부드러운 덩어리 노이즈 (평균 0)"""
+    g = rng.random((freq + 3,) * 3).astype(F) - .5
+    X = (np.arange(N) + .5) / N * freq
+    Z = (np.arange(M) + .5) / N * freq
+
+    def ax(c):
+        i = np.floor(c).astype(int)
+        f = (c - i).astype(F)
+        return i, f * f * (3 - 2 * f)
+    ix, fx = ax(X)
+    iz, fz = ax(Z)
+    g = g[:, :, iz] * (1 - fz) + g[:, :, iz + 1] * fz
+    g = g[:, ix] * (1 - fx)[None, :, None] + g[:, ix + 1] * fx[None, :, None]
+    return g[ix] * (1 - fx)[:, None, None] + g[ix + 1] * fx[:, None, None]
+
+
+# 칸 자리 (x, y 는 가운데가 0, z 는 바닥이 0)
+c = ((np.arange(N) + .5) * DX - SIZE / 2).astype(F)
+zc = ((np.arange(M) + .5) * DX).astype(F)
+X, Y, Z = np.meshgrid(c, c, zc, indexing='ij')
+I, J, K = np.meshgrid(np.arange(N, dtype=F), np.arange(N, dtype=F), np.arange(M, dtype=F), indexing='ij')
+
+
+def gather(fs, px, py, pz):
+    """여러 값을 같은 자리에서 부드럽게 읽기"""
+    px = np.clip(px, 0, N - 1.001)
+    py = np.clip(py, 0, N - 1.001)
+    pz = np.clip(pz, 0, M - 1.001)
+    i, j, k = px.astype(np.int32), py.astype(np.int32), pz.astype(np.int32)
+    a, b, d = px - i, py - j, pz - k
+    base = (i * N + j) * M + k
+    ws = [((1 - a) if di == 0 else a) * ((1 - b) if dj == 0 else b) * ((1 - d) if dk == 0 else d) for di in (0, 1) for dj in (0, 1) for dk in (0, 1)]
+    off = [(di * N + dj) * M + dk for di in (0, 1) for dj in (0, 1) for dk in (0, 1)]
+    out = []
+    for f in fs:
+        r = f.ravel()
+        s = np.zeros(px.shape, F)
+        for w_, o in zip(ws, off):
+            s += w_ * r[base + o]
+        out.append(s)
+    return out
+
+
+def sharp(f, u, v, w, back):
+    """덜 뭉개지게 옮기기 (앞뒤로 옮겨 본 차이만큼 바로잡음)"""
+    k = DT / DX
+    a = gather([f], *back)[0]
+    b = gather([a], I + u * k, J + v * k, K + w * k)[0]
+    r = a + .5 * gather([f - b], *back)[0]
+    return np.clip(r, a * .85, a * 1.03 + .004)   # 많이 풀어주면 안 꺼지는 불줄이 생김
+
+
+kx = np.fft.fftfreq(N) * 2 * np.pi
+ky = np.fft.rfftfreq(N) * 2 * np.pi
+LAM = (2 - 2 * np.cos(kx))[:, None] + (2 - 2 * np.cos(ky))[None, :]
+
+
+def grad(p):
+    return np.gradient(p, axis=0), np.gradient(p, axis=1), np.gradient(p, axis=2)
+
+
+def project(u, v, w, src):
+    """바닥(z=0)을 못 뚫게, 부푸는 만큼(src)만 퍼지게"""
+    dv = np.gradient(u, axis=0) + np.gradient(v, axis=1)
+    ww = np.concatenate([-w[:, :, :1], w, w[:, :, -1:]], 2)
+    dv = (dv + (ww[:, :, 2:] - ww[:, :, :-2]) * .5) - src * DX
+    h = np.fft.rfft2(dv, axes=(0, 1))
+    # z 방향은 칸마다 이어 풀기
+    diag = -(LAM + 2)[..., None] * np.ones(M)
+    diag[..., 0] += 1
+    cp = np.zeros_like(diag)
+    dp = np.zeros_like(h)
+    cp[..., 0] = 1 / diag[..., 0]
+    dp[..., 0] = h[..., 0] / diag[..., 0]
+    for k in range(1, M):
+        m = 1 / (diag[..., k] - cp[..., k - 1])
+        cp[..., k] = m
+        dp[..., k] = (h[..., k] - dp[..., k - 1]) * m
+    p = dp
+    for k in range(M - 2, -1, -1):
+        p[..., k] -= cp[..., k] * p[..., k + 1]
+    p = np.fft.irfft2(p, s=(N, N), axes=(0, 1)).astype(F)
+    gx, gy = np.gradient(p, axis=0), np.gradient(p, axis=1)
+    pp = np.concatenate([p[:, :, :1], p, np.zeros_like(p[:, :, :1])], 2)
+    return u - gx, v - gy, w - (pp[:, :, 2:] - pp[:, :, :-2]) * .5
+
+
+# ── 처음: 가운데 불덩이 + 사방으로 튀어 나가는 불줄기 (낮게 깔리는 것이 많고, 몇 개는 위로)
+lump = noise3(7) + noise3(14) * .7 + noise3(28) * .45
+rough = noise3(11) * .7 + noise3(24) * .6
+fuel = np.zeros((N, N, M), F)
+heat = np.zeros((N, N, M), F)
+u, v, w = noise3(9) * 2.5, noise3(9) * 2.5, noise3(9) * 2
+
+
+def blob(px, py, pz, rad, vel, hot):
+    global fuel, heat, u, v, w
+    d = np.sqrt((X - px) ** 2 + (Y - py) ** 2 + (Z - pz) ** 2)
+    m = np.clip((rad * (1 + rough * 1.5) - d) / (rad * .45), 0, 1).astype(F)
+    fuel = np.maximum(fuel, m)
+    heat = np.maximum(heat, m * hot * (1 + rough * 1.1))
+    g = np.clip(1.4 - d / rad * .8, 0, 1)
+    u, v, w = u * (1 - g) + vel[0] * g, v * (1 - g) + vel[1] * g, w * (1 - g) + vel[2] * g
+
+
+blob(0, 0, .07, .19, (0, 0, .2), .9)
+JETS = 17
+jets = []
+for j in range(JETS):
+    a = (j + rng.uniform(-.4, .4)) / JETS * 2 * np.pi
+    low = j % 3 != 2
+    el = np.radians(rng.uniform(3, 16) if low else rng.uniform(40, 74))
+    reach = rng.uniform(.6, .98) if low else rng.uniform(.35, .62)
+    jets.append(dict(d=np.array([np.cos(a) * np.cos(el), np.sin(a) * np.cos(el), np.sin(el)]), reach=reach, rad=rng.uniform(.075, .125), hot=rng.uniform(.8, 1.1), life=rng.uniform(.1, .18)))
+KJ = 13   # 불줄기가 느려지는 빠르기
+
+
+def push_jets(t):
+    """불줄기 머리가 날아가며 불을 흘린다"""
+    global heat, u, v, w
+    for q in jets:
+        if t > q['life']:
+            continue
+        d_ = .1 + q['reach'] * (1 - np.exp(-KJ * t))
+        sp = q['reach'] * KJ * np.exp(-KJ * t)
+        px, py, pz = q['d'] * d_ + np.array([0, 0, .06])
+        fade = 1 - (t / q['life']) ** 2
+        rad = q['rad'] * (.55 + .45 * fade)
+        d = np.sqrt((X - px) ** 2 + (Y - py) ** 2 + (Z - pz) ** 2)
+        m = np.clip((rad * (1 + rough * 1.8) - d) / (rad * .6), 0, 1).astype(F)
+        heat = np.maximum(heat, m * q['hot'] * (.45 + .55 * fade) * (1 + rough * .9))
+        g = np.clip(1.5 - d / rad * .8, 0, 1) * .8
+        u, v, w = u * (1 - g) + q['d'][0] * sp * g, v * (1 - g) + q['d'][1] * sp * g, w * (1 - g) + q['d'][2] * sp * g
+
+
+soot = fuel * .1
+
+RAMP = np.array([  # 온도 → 빛깔: 검붉음 → 붉은 주황 → 주황 → 노랑 (흰색은 처음 한순간만)
+    (0, 0, 0, 0), (.12, .10, .008, .0), (.28, .42, .045, .004), (.45, .95, .16, .012), (.65, 1.4, .36, .03), (.85, 1.8, .68, .09), (1.05, 2.1, 1.15, .3), (1.3, 2.4, 1.9, 1.0)])
+
+
+def shade(heat, soot):
+    """위에서 30도로 내려다본 한 장. 낮은 층부터 위로 겹친다"""
+    img = np.zeros((H, W, 3))
+    tr = np.ones((H, W))
+    # 불빛이 연기를 물들임
+    kz = np.fft.fftfreq(M) * 2 * np.pi
+    q = np.fft.rfftn(np.clip(heat - .2, 0, None))
+    kr = (np.fft.rfftfreq(M) * 2 * np.pi)
+    g = np.exp(-((kx ** 2)[:, None, None] + (kx ** 2)[None, :, None] + (kr ** 2)[None, None, :]) * (N * .045) ** 2 / 2)
+    glow = np.clip(np.fft.irfftn(q * g, s=heat.shape, axes=(0, 1, 2)), 0, None)
+    # 위쪽에서 드는 약한 빛: 위에 쌓인 연기만큼 어두워짐
+    above = np.cumsum(soot[:, :, ::-1], 2)[:, :, ::-1] * DX
+    top = np.exp(-above * 9)
+    sx = np.clip(((np.arange(W) + .5) / PX) / DX - .5, 0, N - 1.001)
+    x0 = sx.astype(int)
+    xf = sx - x0
+    for kk in range(M * 2 - 1):
+        k = kk // 2
+        up = k + kk % 2
+        ez = (heat[:, :, k] + heat[:, :, up]) * .5
+        es = (soot[:, :, k] + soot[:, :, up]) * .5
+        if ez.max() < .03 and es.max() < .01:
+            continue
+        # 화면 세로 → y 자리 (y 가 클수록 화면 아래)
+        yy = (((np.arange(H) + .5) - FOOT) + (zc[k] + zc[up]) * .5 * .866 * PX) / (.5 * PX)
+        sy = (yy + SIZE / 2) / DX - .5
+        ok = (sy >= 0) & (sy <= N - 1.001)
+        sy = np.clip(sy, 0, N - 1.001)
+        y0 = sy.astype(int)
+        yf = (sy - y0)[:, None]
+
+        def smp(f):
+            a = f[:, y0].T
+            b = f[:, y0 + 1].T
+            m = a * (1 - yf) + b * yf
+            return (m[:, x0] * (1 - xf) + m[:, x0 + 1] * xf) * ok[:, None]
+        t = smp(ez)
+        s = smp(es)
+        gl = smp(glow[:, :, k])
+        tp = smp(top[:, :, k])
+        ln = DX
+        em = np.stack([np.interp(t, RAMP[:, 0], RAMP[:, i + 1]) for i in range(3)], -1)
+        ke = np.clip(t - .1, 0, None) * 11      # 불길의 짙기
+        ks = s * 13                             # 연기의 짙기
+        al = 1 - np.exp(-(ke + ks) * ln)
+        lit = np.stack([.07 + .15 * tp + gl * 2.0, .06 + .135 * tp + gl * .5, .055 + .125 * tp + gl * .08], -1)
+        col = (em * ke[..., None] + lit * ks[..., None]) / np.maximum(ke + ks, 1e-5)[..., None]
+        img = img * (1 - al)[..., None] + col * al[..., None]
+        tr *= 1 - al
+    a = 1 - tr
+    # 가장자리가 잘리지 않게
+    ex = np.clip(np.minimum(np.arange(W), W - 1 - np.arange(W)) / 10, 0, 1)
+    ey = np.clip(np.minimum(np.arange(H), H - 1 - np.arange(H)) / 8, 0, 1)
+    e = ex[None, :] * ey[:, None]
+    img = 1 - np.exp(-img * 1.25)
+    img = img * e[..., None]
+    a = np.maximum(a * e, img.max(-1))
+    return np.dstack([img / np.maximum(a, 1e-4)[..., None], a])
+
+
+def calm(f, k=.1):
+    """칸칸이 튀는 값만 지움 (바둑판 자국)"""
+    for ax in (0, 1, 2):
+        a = np.moveaxis(f, ax, 0)
+        b = a.copy()
+        b[1:-1] += k * (a[2:] - 2 * a[1:-1] + a[:-2])
+        f = np.moveaxis(b, 0, ax)
+    return f
+
+
+frames = []
+t = 0
+step = 0
+t0 = time.time()
+for shot in SHOTS:
+    while t < shot - 1e-6:
+        # 타면서 부풀고 뜨거워짐
+        push_jets(t)
+        burn = fuel * min(1, DT / .035)
+        fuel -= burn
+        heat = heat + burn * .55
+        src = burn / DT * (2.6 + lump * 3.6)
+        u, v, w = project(u, v, w, src)
+        k = DT / DX
+        mid = gather([u, v, w], I - u * k * .5, J - v * k * .5, K - w * k * .5)
+        back = (I - mid[0] * k, J - mid[1] * k, K - mid[2] * k)
+        nu, nv, nw = gather([u, v, w], *back)
+        heat = sharp(heat, u, v, w, back)
+        soot = sharp(soot, u, v, w, back)
+        fuel = gather([fuel], *back)[0]
+        u, v, w = nu, nv, nw
+        # 말려 올라가는 소용돌이를 되살림
+        gu, gv, gw = grad(u), grad(v), grad(w)
+        ox, oy, oz = gw[1] - gv[2], gu[2] - gw[0], gv[0] - gu[1]
+        om = np.sqrt(ox * ox + oy * oy + oz * oz) + 1e-5
+        gx, gy, gz = grad(om)
+        gl = np.sqrt(gx * gx + gy * gy + gz * gz) + 1e-5
+        gx, gy, gz = gx / gl, gy / gl, gz / gl
+        e = CURL * float(np.exp(-t * 2.2))
+        u = u + e * (gy * oz - gz * oy)
+        v = v + e * (gz * ox - gx * oz)
+        w = w + e * (gx * oy - gy * ox)
+        # 뜨거우면 뜨고, 공기에 막혀 느려짐
+        w = w + (heat * 3.6 - soot * .5) * DT
+        # 뜨거운 곳은 계속 들끓음
+        if step % 6 == 0:
+            boil = [noise3(13) * 26 * DT, noise3(13) * 26 * DT, noise3(13) * 20 * DT]
+        bh = np.clip(heat, 0, 1) * 6
+        u, v, w = u + boil[0] * bh, v + boil[1] * bh, w + boil[2] * bh
+        step += 1
+        drag = np.exp(-DT * 5.8)
+        u, v, w = calm(u * drag), calm(v * drag), calm(w * drag)
+        # 식으면서 그을음이 됨 (얇은 곳부터 빨리 식음)
+        cool = DT * (1.6 + 8.5 * (1 - np.clip(heat, 0, 1)) ** 1.5) * (1 + 1.6 * np.clip(t / .3, 0, 1))
+        lost = heat * np.clip(cool, 0, 1)
+        heat = np.clip(heat - lost - DT * .25, 0, 1.6)
+        soot = (soot + lost * .5) * np.exp(-DT * (1.4 + 4.5 * np.clip((t - .2) / .5, 0, 1)))
+        soot = np.clip(soot - DT * .22 * np.clip((t - .2) / .3, 0, 1), 0, None)   # 얇은 곳부터 뚫리며 흩어짐
+        t += DT
+    frames.append(shade(heat, soot))
+    print('shot', round(t, 3), 'heat', round(float(heat.max()), 2), 'soot', round(float(soot.max()), 2), 'sec', round(time.time() - t0, 1), flush=True)
+
+COLS = 4
+rows = [np.concatenate(frames[i:i + COLS], 1) for i in range(0, len(frames), COLS)]
+save(os.path.join(OUT, NAME + '.png'), np.concatenate(rows, 0))
+# 확인용: 게임 바닥 같은 어두운 색 위에
+sheet = np.concatenate(rows, 0)
+bg = np.array([.11, .105, .095])
+prev = sheet[..., :3] * sheet[..., 3:4] + bg * (1 - sheet[..., 3:4])
+save(os.path.join(OUT, NAME + '_view.png'), np.dstack([prev, np.ones(prev.shape[:2])]))

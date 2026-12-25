@@ -81,55 +81,6 @@ def flame():
     save('fx_flame', ramp(np.concatenate(rows, 0) / 1.0, FIRE))
 
 
-def boom():
-    """불길 폭발 15장 (5칸 × 3줄): 번쩍 → 부풀며 뜯기는 불덩이 → 연기"""
-    S, N, SS = 200, 15, 2
-    gs = [lattice(11 + i, 16) for i in range(3)]
-    fr = []
-    y, x = np.mgrid[0:S * SS, 0:S * SS]
-    u = (x + 0.5) / (S * SS) * 2 - 1
-    w = (y + 0.5) / (S * SS) * 2 - 1
-    for k in range(N):
-        t = (k + 0.5) / N * 0.86
-        R = 1.12 * (1 - (1 - t) ** 3.4)
-        lift = 0.16 * t
-        yy = w + lift
-        r = np.hypot(u, yy * 1.08)
-        # 바깥으로 흐르는 덩어리 노이즈
-        q = 1 / (0.35 + R)
-        a1 = noise(u * q * 2.4 + 5, yy * q * 2.4 + 5 + t * 0.8, gs[0])
-        a2 = noise(u * q * 5.2 + 9, yy * q * 5.2 + 2 + t * 1.6, gs[1])
-        a3 = noise(u * q * 11 + 1, yy * q * 11 + 7 + t * 2.4, gs[2])
-        fb = a1 * 0.42 + a2 * 0.34 + a3 * 0.24
-        edge = np.minimum(R * (0.5 + 0.95 * fb), 0.97)
-        d = np.clip((edge - r) / (0.1 + 0.16 * t), 0, 1)
-        # 뒤로 갈수록 구멍이 뚫리며 흩어짐
-        tear = np.clip((fb - (t * 1.25 - 0.45)) * 5, 0, 1)
-        dens = d * tear
-        heat = np.clip(1.25 - t * 1.45 + (fb - 0.5) * 2.1 - r / np.maximum(R, 0.05) * 0.42, 0, 1)
-        fire = ramp(np.clip(heat * dens, 0, 1), FIRE)
-        smoke_a = dens * np.clip(t * 2.2 - 0.45, 0, 1) * (1 - t) * 1.5 * (1 - np.clip(heat * 2, 0, 1))
-        sh = 0.1 + 0.12 * fb
-        px = np.zeros(u.shape + (4,))
-        fa = fire[..., 3] * np.clip((1 - t) * 3, 0, 1)
-        A_ = fa + smoke_a * (1 - fa)
-        for i, c in enumerate((sh, sh * 0.82, sh * 0.72)):
-            px[..., i] = (fire[..., i] * fa + c * smoke_a * (1 - fa)) / np.maximum(A_, 1e-4)
-        px[..., 3] = A_
-        if k == 0:
-            fl = np.clip(1 - np.hypot(u, w) / 0.55, 0, 1) ** 1.5
-            px[..., :3] = px[..., :3] * (1 - fl[..., None]) + np.array([1, 0.95, 0.8]) * fl[..., None]
-            px[..., 3] = np.maximum(px[..., 3], fl)
-        # 줄이기 (투명도 곱해서)
-        pm = px.copy()
-        pm[..., :3] *= px[..., 3:4]
-        pm = pm.reshape(S, SS, S, SS, 4).mean((1, 3))
-        pm[..., :3] /= np.maximum(pm[..., 3:4], 1e-4)
-        fr.append(pm)
-    rows = [np.concatenate(fr[i:i + 5], 1) for i in range(0, N, 5)]
-    save('fx_boom', np.concatenate(rows, 0))
-
-
 def comet(name, pal, seed, tail=1.0):
     """오른쪽으로 날아가는 덩어리 8장 (이어짐): 둥근 머리 + 뜯기며 흐르는 꼬리"""
     W, H, N, SS = 128, 60, 8, 2
@@ -231,6 +182,43 @@ def cut():
     save('fx_cut', px)
 
 
+def char():
+    """폭발 자리: 그을음(fx_char)과 그 위에서 식어가는 붉은 금(fx_charglow). 위에서 본 원, 게임에서 세로로 납작하게"""
+    S, SS = 256, 2
+    gs = [lattice(71 + i, 16) for i in range(4)]
+    y, x = np.mgrid[0:S * SS, 0:S * SS]
+    u = (x + 0.5) / (S * SS) * 2 - 1
+    w = (y + 0.5) / (S * SS) * 2 - 1
+    r, a = np.hypot(u, w), np.arctan2(w, u)
+    n1 = noise(u * 2.2 + 5, w * 2.2 + 5, gs[0]) * 0.6 + noise(u * 5 + 9, w * 5 + 3, gs[1]) * 0.4
+    n2 = noise(u * 11 + 4, w * 11 + 8, gs[2])
+    # 바깥으로 뻗은 그을음 줄기
+    ray = noise(a / np.pi * 8 + 8, r * 1.2 + 2, gs[3])
+    d = r * (1.45 - 0.55 * n1 - 0.5 * ray * np.clip(r * 1.6, 0, 1)) + np.clip(r - 0.62, 0, 1) * 1.6
+    soot = np.clip((0.74 - d) / 0.42, 0, 1) ** 1.2 * (0.72 + 0.28 * n2)
+    px = np.zeros(u.shape + (4,))
+    px[..., 0], px[..., 1], px[..., 2] = 0.045, 0.03, 0.025
+    px[..., 3] = soot * 0.86
+    save('fx_char', px.reshape(S, SS, S, SS, 4).mean((1, 3)))
+    # 갈라진 금: 깨진 조각들 사이의 틈 (가운데는 잘게, 바깥은 크게)
+    rg = np.random.default_rng(75)
+    ang, rad = rg.uniform(0, 2 * np.pi, 46), rg.uniform(0.02, 1, 46) ** 0.8
+    pu, pw = np.cos(ang) * rad, np.sin(ang) * rad
+    uu = u + (noise(u * 6 + 2, w * 6 + 7, gs[1]) - 0.5) * 0.16 + (n2 - 0.5) * 0.05
+    ww = w + (noise(u * 6 + 9, w * 6 + 1, gs[3]) - 0.5) * 0.16 + (noise(u * 13 + 3, w * 13, gs[0]) - 0.5) * 0.05
+    f1 = np.full(u.shape, 9.0)
+    f2 = np.full(u.shape, 9.0)
+    for a_, b_ in zip(pu, pw):
+        q = np.hypot(uu - a_, ww - b_)
+        f2 = np.where(q < f1, f1, np.minimum(f2, q))
+        f1 = np.minimum(f1, q)
+    gap = f2 - f1
+    vein = np.maximum(np.clip(1 - gap / 0.022, 0, 1), np.clip(1 - gap / 0.075, 0, 1) ** 2 * 0.45)
+    vein = vein * np.clip((0.66 - d) / 0.4, 0, 1) * np.clip((n1 - 0.3) * 3.2, 0, 1)
+    ember = np.clip((0.3 - d) / 0.3, 0, 1) * 0.3 * n2
+    save('fx_charglow', ramp(np.clip(vein + ember, 0, 1), [(0, (0.5, 0.04, 0, 0)), (0.3, (0.85, 0.16, 0.01, 0.55)), (0.65, (1, 0.45, 0.08, 0.95)), (1, (1, 0.8, 0.4, 1))]).reshape(S, SS, S, SS, 4).mean((1, 3)))
+
+
 def trail():
     """무기가 지나간 바람 자국: 가로 = 꼬리(0) → 날(1), 세로 = 바깥(날 끝) → 안쪽. 색은 게임에서 입힘"""
     W, H, SS = 256, 64, 3
@@ -254,7 +242,7 @@ def trail():
 
 
 JOBS = {
-    'fx_flame': flame, 'fx_boom': boom, 'fx_firecomet': lambda: comet('fx_firecomet', FIRE, 21), 'fx_icecomet': lambda: comet('fx_icecomet', FROST, 31, 1.2),
+    'fx_char': char, 'fx_flame': flame, 'fx_firecomet': lambda: comet('fx_firecomet', FIRE, 21), 'fx_icecomet': lambda: comet('fx_icecomet', FROST, 31, 1.2),
     'fx_swirl': swirl, 'fx_pillar': pillar, 'fx_puff': puff, 'fx_cut': cut, 'fx_trail': trail,
 }
 for k, f in JOBS.items():

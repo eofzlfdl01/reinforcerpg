@@ -11,7 +11,7 @@ const fx = new Set<string>([...FX_IMAGES, ...Object.keys(FX_SHEETS)]);
 
 describe('그림', () => {
   it('불러오는 그림 파일이 모두 있다', () => {
-    for (const k of fx) expect(file(`fx/${k}.png`), k).toBe(true);
+    for (const k of fx) expect(file(`fx/${k}.${FX_SHEETS[k]?.ext ?? 'png'}`), k).toBe(true);
     for (const k of BLENDER_UI) expect(file(`ui/${k}.png`), k).toBe(true);
     for (const k of BLENDER_PROPS) expect(file(`props/${k}.png`) || file(`town/${k}.png`), k).toBe(true);
   });

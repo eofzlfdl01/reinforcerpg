@@ -347,8 +347,6 @@ export class WorldScene extends Phaser.Scene {
           return;
         }
         this.skillFx.boom(sx, sy, look);
-        this.effects.shockwave(sx, sy, r, 0xff8040, 0.3);
-        this.effects.dustBurst(sx, sy, 6);
         this.punch(FEEL.shake.mySkill);
         sfx.heavyHit();
       },
@@ -357,7 +355,6 @@ export class WorldScene extends Phaser.Scene {
         const sy = isoY(x, y);
         this.skillFx.trapSnap(sx, sy);
         this.skillFx.boom(sx, sy, r);
-        this.effects.shockwave(sx, sy, r, 0xff8030, 0.35);
         this.punch(FEEL.shake.mySkill);
         sfx.heavyHit();
       },
@@ -1867,7 +1864,7 @@ export class WorldScene extends Phaser.Scene {
       if (m.traits.burnT > 0 && !m.gone && shown++ < L.burnMobs && Math.random() < dt * L.burnPerSec) {
         const { sx, sy } = m.screenPos();
         const h = m.bodyHeight();
-        this.effects.elementBurst(sx + (Math.random() - 0.5) * h * 0.4, sy - h * (0.15 + Math.random() * 0.6), 'fire', 1);
+        this.skillFx.wisp(sx + (Math.random() - 0.5) * h * 0.42, sy - h * (0.12 + Math.random() * 0.6), sy + 1);
       }
       if (burn > 0) this.traitDamage(m, burn, 'burn');
     }
@@ -2200,7 +2197,6 @@ export class WorldScene extends Phaser.Scene {
         sfx.cast('fire');
         this.hazards.telegraph([{ x: dest.x, y: dest.y, r: P.radius }], P.delay, () => {
           this.skillFx.boom(sx, sy, P.radius);
-          this.effects.shockwave(sx, sy, P.radius * 1.15, 0xff6020, 0.45);
           this.skillFx.ringPuffs(sx, sy, P.radius * 1.2, 0x6a5040, 14, 0.7);
           this.effects.dustBurst(sx, sy, 14);
           this.effects.decal(TEX.crack, sx, sy, 5, P.radius * 0.6, 0.9);
@@ -2270,7 +2266,6 @@ export class WorldScene extends Phaser.Scene {
               const ex = isoX(at.x, at.y);
               const ey = isoY(at.x, at.y);
               this.skillFx.boom(ex, ey, P.blastRadius);
-              this.effects.shockwave(ex, ey, P.blastRadius, 0xff6030, 0.45);
               this.effects.goreBurst(ex, ey - 10, 18);
               this.effects.decal(TEX.bloodDecal(Math.floor(Math.random() * 4)), ex, ey, 6, 0.8, 0.85);
               this.lighting.addLight(ex, ey - 20, 180, 1);

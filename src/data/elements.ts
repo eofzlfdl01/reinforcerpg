@@ -28,5 +28,5 @@ export const TRAITS = {
   /** 체인 라이트닝: 튕길 적이 없으면 처음 맞은 적을 times 번 더 (피해 mul 배) */
   chainAgain: { times: 2, mul: 0.2, delay: 0.09 },
   /** 화면: 불씨를 한 번에 몇 마리까지, 한 마리에 초당 몇 개 */
-  look: { burnMobs: 10, burnPerSec: 7, frozenTint: 0x5aa8ff, burnTint: 0xffc098 },
+  look: { burnMobs: 10, burnPerSec: 10, frozenTint: 0x5aa8ff, burnTint: 0xffc098 },
 };
