@@ -95,6 +95,62 @@ def crystal(a, b, w, m, sides=6):
     return o1, o2
 
 
+def spin_smear(name, span=26, n=18, fall=1.6):
+    """빙빙 도는 물건을 어둡고 닳은 쇠로 가라앉히고, 돌아온 쪽(시계 반대 방향)으로 span 도만큼 번지게.
+    (유저: 망치가 너무 또렷해서 게임과 안 어울린다) 빛나는 문양만 은은한 금빛으로 남음"""
+    import numpy as np
+    path = os.path.join(OUT, name + '.png')
+    im = bpy.data.images.load(path)
+    im.colorspace_settings.name = 'Non-Color'
+    w, h = im.size
+    p = np.array(im.pixels[:], np.float32).reshape(h, w, 4)[::-1].copy()
+    p[..., :3] *= p[..., 3:]
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    c = (w - 1) / 2
+
+    def rot(q, deg):
+        t = math.radians(deg)
+        dx, dy = xx - c, yy - c
+        u, v = c + dx * math.cos(t) - dy * math.sin(t), c + dx * math.sin(t) + dy * math.cos(t)
+        u0, v0 = np.floor(u).astype(int), np.floor(v).astype(int)
+        fu, fv = (u - u0)[..., None], (v - v0)[..., None]
+
+        def g(a, b):
+            ok = (a >= 0) & (a < w) & (b >= 0) & (b < h)
+            return np.where(ok[..., None], q[np.clip(b, 0, h - 1), np.clip(a, 0, w - 1)], 0)
+        return (g(u0, v0) * (1 - fu) + g(u0 + 1, v0) * fu) * (1 - fv) + (g(u0, v0 + 1) * (1 - fu) + g(u0 + 1, v0 + 1) * fu) * fv
+
+    def blur(q, s):
+        k = np.exp(-(np.arange(-6, 7) / s) ** 2 / 2)
+        k /= k.sum()
+        for ax in (0, 1):
+            q = np.apply_along_axis(lambda m: np.convolve(m, k, 'same'), ax, q)
+        return q
+
+    def smear(q):
+        ws = [math.exp(-fall * i / n) for i in range(n)]
+        return sum(rot(q, span * i / n) * a for i, a in enumerate(ws)) / sum(ws)
+    lum = p[..., :3].max(2, keepdims=True)
+    a = p.copy()
+    a[..., :3] = (p[..., :3] * .45 + lum * np.array([.55, .47, .38]) * .55) * .8
+    a = smear(blur(a, .55))
+    a[..., :3] *= 1.15
+    a = np.clip(a * 1.35, 0, 1)
+    a[..., :3] = np.minimum(a[..., :3], a[..., 3:])
+    rune = np.clip((lum - .88) / .1, 0, 1) * p[..., 3:]
+    q = smear(blur(rune, .8)) * 1.5 + blur(rune, 2.6) * .7
+    a[..., :3] += q * np.array([1, .66, .24])
+    a[..., 3:] = np.clip(a[..., 3:] + q * .8, 0, 1)
+    a = np.clip(a, 0, 1)
+    a[..., :3] = np.clip(a[..., :3] / np.clip(a[..., 3:], 1e-4, 1), 0, 1)
+    o = bpy.data.images.new('smear', w, h, alpha=True)
+    o.colorspace_settings.name = 'Non-Color'
+    o.alpha_mode = 'STRAIGHT'
+    o.pixels = a[::-1].astype(np.float32).ravel()
+    o.filepath_raw, o.file_format = path, 'PNG'
+    o.save()
+
+
 @job
 def fx_hammer():
     """심판의 망치: 어두운 강철 전투 망치에 금테와 빛나는 문양 (예전: 온통 금빛이라 장난감 같았음)"""
@@ -136,6 +192,7 @@ def fx_hammer():
         C.limb((0, 0, q), (0, 0, q - 0.05), 0.075, 0.075, gold, sub=0, verts=10)
     C.limb((0, 0, -1.02), (0, 0, -1.14), 0.075, 0.02, steel, sub=0, verts=8)
     shot('fx_hammer', 128, 128, 58)
+    spin_smear('fx_hammer')
 
 
 @job
