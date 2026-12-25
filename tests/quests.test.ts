@@ -12,7 +12,7 @@ describe('잡화상 의뢰', () => {
     const rng = new SeededRng(1);
     const target = questTarget(1)!;
     expect(questState(c, 1)).toBe('active');
-    expect(onQuestKill(c, 1, 'butcher')).toBe(false);
+    expect(onQuestKill(c, 1, 'forestHorror')).toBe(false);
     expect(onQuestKill(c, 1, target)).toBe(true);
     expect(questState(c, 1)).toBe('ready');
     const item = claimQuest(c, 1, rng);

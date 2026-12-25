@@ -2,8 +2,8 @@
 // 가장 가까운 적에게 다가가 싸우고, 적이 없으면 나를 따라다닌다. 몹은 가까운 소환수를 대신 노린다 (WorldScene).
 
 import Phaser from 'phaser';
-import { BLENDER_PREFIX } from '../data/art';
-import { ALLY_LOOK, MINIONS, MINION_FORMATION, MINION_LEASH, MINION_SEEK, MINION_SPACING, MINION_STRIKE, type MinionKind } from '../data/minions';
+import { ALLY_LOOK, MINIONS, MINION_FADE, MINION_FORMATION, MINION_LEASH, MINION_LIE, MINION_RISE, MINION_SEEK, MINION_SPACING, type MinionKind } from '../data/minions';
+import { MOB_ANIM, MOB_SHEETS, mobSheetKey } from '../data/mobArt';
 import { moveWithCollision, type Grid } from '../core/collision';
 import { normalize, type Vec2 } from '../core/vec';
 import { depthOf, isoX, isoY } from '../render/iso';
@@ -27,10 +27,18 @@ export interface Minion {
   aggro: number;
   atkCd: number;
   img: Phaser.GameObjects.Image;
-  bob: number;
+  /** 그림 속 키 (px) — 체력 막대 자리 */
+  tall: number;
   hurtT: number;
-  /** 공격 자세가 남은 시간 (초) */
-  strikeT: number;
+  /** 흐른 시간 (숨쉬기·일어서기) */
+  t: number;
+  /** 걷기 그림이 어디까지 돌았는지 (0~1) */
+  stride: number;
+  /** 때리려고 팔을 드는 중인지, 든 뒤 흐른 시간 */
+  aim: boolean;
+  swingT: number;
+  /** 때린 뒤 흐른 시간 */
+  hitT: number;
 }
 
 export interface MinionHooks {
@@ -53,10 +61,11 @@ export class MinionManager {
     this.rings = scene.add.graphics().setDepth(LAYER.shadow + 1);
   }
 
-  private tex(kind: MinionKind, strike: boolean): string {
-    const key = BLENDER_PREFIX + MINIONS[kind].art;
-    const has = (k: string) => this.scene.textures.exists(k);
-    return strike && has(key + '_atk') ? key + '_atk' : key;
+  /** 그림을 못 불러왔으면 (끊긴 인터넷) 이 사냥터의 다른 몹 그림으로 */
+  private tex(kind: MinionKind): string {
+    const has = (t: string) => this.scene.textures.exists(mobSheetKey(t));
+    const art = MINIONS[kind].art;
+    return mobSheetKey(has(art) ? art : Object.keys(MOB_SHEETS).find(has) ?? art);
   }
 
   count(kind: MinionKind): number {
@@ -65,12 +74,14 @@ export class MinionManager {
 
   spawn(kind: MinionKind, x: number, y: number, stats: { hp: number; dmgMin: number; dmgMax: number; slowPct?: number; aggro?: number }): Minion {
     const d = MINIONS[kind];
-    const img = this.scene.add.image(0, 0, this.tex(kind, false)).setOrigin(0.5, 0.95).setScale(d.scale).setAlpha(0);
-    this.scene.tweens.add({ targets: img, alpha: 1, duration: 300 });
+    const key = this.tex(kind);
+    const img = this.scene.add.image(0, 0, key, 'idle_0').setScale(d.scale).setAlpha(0);
+    const meta = (this.scene.textures.get(key).customData as { meta?: { foot: number; tall: number } }).meta ?? { foot: 0, tall: img.height };
+    img.setOrigin(0.5, 1 - meta.foot / img.height);
     const mi: Minion = {
       kind, x, y, radius: d.radius, hp: stats.hp, maxHp: stats.hp, alive: true,
       dmgMin: stats.dmgMin, dmgMax: stats.dmgMax, slowPct: stats.slowPct ?? 0, aggro: stats.aggro ?? d.aggro,
-      atkCd: 0.3, img, bob: Math.random() * 6, hurtT: 0, strikeT: 0,
+      atkCd: 0.3, img, tall: meta.tall, hurtT: 0, t: 0, stride: Math.random(), aim: false, swingT: 0, hitT: 9,
     };
     this.list.push(mi);
     return mi;
@@ -92,8 +103,36 @@ export class MinionManager {
   private kill(mi: Minion, byDamage: boolean): void {
     mi.alive = false;
     const img = mi.img;
-    this.scene.tweens.add({ targets: img, alpha: 0, duration: 260, onComplete: () => img.destroy() });
-    if (byDamage) this.hooks?.died(mi);
+    const fade = (delay: number, duration: number) => this.scene.tweens.add({ targets: img, alpha: 0, delay, duration, onComplete: () => img.destroy() });
+    if (!byDamage) {
+      fade(0, 260);
+      return;
+    }
+    // 와르르 무너져 잠깐 누워 있다가 사라진다
+    const A = MOB_ANIM;
+    this.scene.tweens.addCounter({
+      from: 0, to: A.fallN, duration: A.fall * 1000,
+      onUpdate: (tw) => img.active && img.setFrame(`death_${Math.min(A.fallN - 1, Math.floor(tw.getValue() ?? 0))}`),
+      onComplete: () => img.active && img.setDepth(LAYER.corpse).setTint(A.corpseTint),
+    });
+    fade((A.fall + MINION_LIE) * 1000, MINION_FADE * 1000);
+    this.hooks?.died(mi);
+  }
+
+  /** 지금 상태에 맞는 장면 (걸음은 실제로 움직인 거리만큼 나아가서 미끄러지지 않는다) */
+  private frame(mi: Minion, moved: number, dt: number): string {
+    const A = MOB_ANIM;
+    const d = MINIONS[mi.kind];
+    if (mi.t < MINION_RISE) return `death_${Math.max(0, A.fallN - 1 - Math.floor((mi.t / MINION_RISE) * A.fallN))}`;
+    if (mi.aim) {
+      const k = mi.swingT / d.swing;
+      return `a1_${k > A.swingAt ? 2 : k > A.swingAt * 0.4 ? 1 : 0}`;
+    }
+    if (mi.hitT < A.hitHold) return 'a1_3';
+    if (mi.hitT < A.hitTotal) return 'a1_4';
+    if (!moved) return 'idle_0';
+    mi.stride = (mi.stride + Math.min(moved / d.cycle, (A.maxFps / A.walk) * dt)) % 1;
+    return `walk_${Math.floor(mi.stride * A.walk) % A.walk}`;
   }
 
   private hooks: MinionHooks | null = null;
@@ -123,9 +162,10 @@ export class MinionManager {
       }
       const d = MINIONS[mi.kind];
       mi.atkCd -= dt;
-      mi.bob += dt * 6;
       mi.hurtT -= dt;
-      if (mi.strikeT > 0 && (mi.strikeT -= dt) <= 0) mi.img.setTexture(this.tex(mi.kind, false));
+      mi.hitT += dt;
+      mi.t += dt;
+      const rising = mi.t < MINION_RISE;
       // 나에게서 너무 멀어지면 곁으로
       const toP = Math.hypot(player.x - mi.x, player.y - mi.y);
       if (toP > MINION_LEASH) {
@@ -145,26 +185,40 @@ export class MinionManager {
         }
       }
       let moveDir: Vec2 | null = null;
-      if (target) {
+      let face: Vec2 | null = null;
+      if (rising) {
+        // 뼈가 모여 일어서는 중
+      } else if (target) {
         const reach = d.range + target.radius + mi.radius;
         if (best > reach * 0.9) moveDir = normalize(target.x - mi.x, target.y - mi.y);
-        if (best <= reach && mi.atkCd <= 0) {
-          mi.atkCd = d.interval * (0.9 + rng() * 0.2);
+        // 다가가는 끝에 팔을 미리 들어서, 때리는 순간이 공격 간격에 딱 맞게 (움직임이 생겨도 때리는 빠르기는 그대로)
+        const near = best <= reach + d.moveSpeed * d.swing * 0.5;
+        if (!near || mi.atkCd > d.swing) mi.aim = false;
+        else if (mi.aim) mi.swingT += dt;
+        else {
+          mi.aim = true;
+          mi.swingT = mi.atkCd > 0 ? d.swing - mi.atkCd : 0;
+        }
+        if (mi.aim) face = { x: target.x - mi.x, y: target.y - mi.y };
+        if (mi.aim && best <= reach && mi.atkCd <= 0 && mi.swingT >= d.swing) {
+          mi.atkCd = d.interval * (0.9 + rng() * 0.2) + Math.max(-d.swing / 2, mi.atkCd);
+          mi.aim = false;
+          mi.hitT = 0;
           const spec: HitSpec = mi.kind === 'skeletonMage'
             ? { magMin: mi.dmgMin, magMax: mi.dmgMax, element: 'cold', slowPct: mi.slowPct, slowDur: 1.5 }
             : { magMin: mi.dmgMin, magMax: mi.dmgMax, element: 'physical', knock: mi.kind === 'boneGolem' ? 'heavy' : 'basic' };
           if (mi.kind === 'skeletonMage') hooks.bolt(mi.x, mi.y, target.x, target.y, spec);
           else hooks.hit(target, spec, { x: mi.x, y: mi.y });
-          // 공격 동작: 공격 자세로 바뀌며 적 쪽을 보고 살짝 눌림
-          mi.strikeT = MINION_STRIKE[mi.kind];
-          mi.img.setTexture(this.tex(mi.kind, true)).setFlipX(target.x - mi.x - (target.y - mi.y) < 0);
-          this.scene.tweens.add({ targets: mi.img, scaleY: d.scale * 0.9, duration: 70, yoyo: true });
         }
       } else {
+        mi.aim = false;
         const slot = slotOf.get(mi);
         if (slot && Math.hypot(slot.x - mi.x, slot.y - mi.y) > 0.4) moveDir = normalize(slot.x - mi.x, slot.y - mi.y);
       }
+      const x0 = mi.x;
+      const y0 = mi.y;
       if (moveDir) moveWithCollision(grid, mi, moveDir.x * d.moveSpeed * dt, moveDir.y * d.moveSpeed * dt, mi.radius);
+      const moved = Math.hypot(mi.x - x0, mi.y - y0);
       // 서로 밀어내기 (겹쳐 보이지 않게)
       for (const o of alive) {
         if (o === mi) continue;
@@ -182,9 +236,11 @@ export class MinionManager {
       // 그리기
       const sx = isoX(mi.x, mi.y);
       const sy = isoY(mi.x, mi.y);
-      const lift = moveDir ? Math.abs(Math.sin(mi.bob)) * 3 : 0;
-      mi.img.setPosition(sx, sy - lift).setDepth(depthOf(mi.x, mi.y));
-      if (moveDir) mi.img.setFlipX(moveDir.x - moveDir.y < 0);
+      const f = this.frame(mi, moved, dt);
+      const breath = f === 'idle_0' ? 1 + Math.sin(mi.t * MOB_ANIM.breath.speed) * MOB_ANIM.breath.amp : 1;
+      mi.img.setFrame(f).setAlpha(Math.min(1, mi.t / 0.12)).setScale(d.scale, d.scale * breath).setPosition(sx, sy).setDepth(depthOf(mi.x, mi.y));
+      const look = face ?? moveDir;
+      if (look) mi.img.setFlipX(look.x - look.y < 0);
       if (mi.hurtT > 0) mi.img.setTint(0xff9090);
       else mi.img.setTint(A.tint);
       const rw = d.radius * 2 * A.px;
@@ -192,7 +248,7 @@ export class MinionManager {
       // 체력 막대 (다쳤을 때만)
       if (mi.hp < mi.maxHp) {
         const w = 26;
-        const top = sy - mi.img.displayHeight * 0.95 - 6;
+        const top = sy - mi.tall * d.scale - 8;
         g.fillStyle(0x000000, 0.6).fillRect(sx - w / 2, top, w, 3);
         g.fillStyle(0x60e090, 0.9).fillRect(sx - w / 2, top, (w * Math.max(0, mi.hp)) / mi.maxHp, 3);
       }

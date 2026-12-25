@@ -34,13 +34,11 @@ export const BLENDER_PROPS: string[] = [
 ];
 /**
  * Blender로 찍은 몹·보스 그림 (유저 결정). public/art/mobs/<키>.png
- * 한 장짜리 그림: 강령술사 소환수와 준보스만. 필드 몹은 움직이는 그림으로 바뀌었다 (data/mobArt.ts)
+ * 한 장짜리 그림: 준보스만. 필드 몹과 소환수는 움직이는 그림이다 (data/mobArt.ts, data/minions.ts)
  */
 export const BLENDER_MOBS: string[] = [
-  // 강령술사 소환수: 서기 + 공격 자세 (tools/blender/necro_minions.py)
-  ...['skelwarrior', 'skelmage', 'bonegolem'].flatMap((k) => [`art_${k}_necro`, `art_${k}_necro_atk`]),
-  // 준보스 (큰 보스 6종은 public/art/bosses 의 움직이는 그림)
-  'boss_wolfLord', 'boss_witch', 'boss_forestHorror', 'boss_giantToad', 'boss_plagueLord', 'boss_rotMother',
+  // 준보스 (필드 보스와 도살자는 public/art/bosses 의 움직이는 그림)
+  'boss_wolfLord', 'boss_witch', 'boss_giantToad', 'boss_plagueLord', 'boss_rotMother',
   'boss_mummyKing', 'boss_giantScarab', 'boss_sandWitch', 'boss_yetiKing', 'boss_frostWolf', 'boss_iceHeart',
   'boss_gatekeeper', 'boss_fireLord', 'boss_demonWitch',
 ];

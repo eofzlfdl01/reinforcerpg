@@ -50,7 +50,7 @@ function fixCond(r: RiftCond): void {
   if (r.kind === 'boss') r.id = f.boss.id;
   else if (!f.subbosses.some((s) => s.id === r.id)) r.id = f.subbosses.find((s) => s.id in OLD_BOSSES)?.id ?? f.subbosses[0].id;
 }
-const OLD_BOSSES: Record<MonsterId, true> = { forestHorror: true, rotMother: true, iceHeart: true };
+const OLD_BOSSES: Record<MonsterId, true> = { butcher: true, rotMother: true, iceHeart: true };
 
 export function riftCondText(r: RiftCond): string {
   if (r.kind === 'elites') return `${r.act}장 · 정예 무리 대장 ${r.need}마리 처치`;

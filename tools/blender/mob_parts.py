@@ -416,8 +416,8 @@ def fall_front(B, base, t):
     return K.keys([(0, base), (0.25, a), (0.65, b), (1, c)], t)
 
 
-def biped(base, atk, stride=0.18, lift=0.09, duty=0.6, width=0.1, arms=(0.12, 0.12), bob=0.02, twist=8, nod=6, fall=fall_back, extra=None, hover=None):
-    """두 발 몹 자세 함수. atk = [(시각, 바꿀 자세)...], hover = 떠다니는 높이"""
+def biped(base, atk, stride=0.18, lift=0.09, duty=0.6, width=0.1, arms=(0.12, 0.12), bob=0.02, twist=8, nod=6, fall=fall_back, extra=None, hover=None, cast=None):
+    """두 발 몹 자세 함수. atk = [(시각, 바꿀 자세)...], cast = 준보스 기술 동작(a2), hover = 떠다니는 높이"""
     base = {**BASE, **base}
 
     def pose(B, act, t):
@@ -443,8 +443,8 @@ def biped(base, atk, stride=0.18, lift=0.09, duty=0.6, width=0.1, arms=(0.12, 0.
             p['hands'] = {s: (h[0] + 0.02 * math.sin(w + 2), h[1], h[2] + 0.03 * math.sin(w + 0.8)) for s, h in base['hands'].items()}
             f = base['feet']
             p['feet'] = {'L': (f['L'][0] + 0.06 * math.sin(w - 1.2), f['L'][1] + 0.03 * math.cos(w), f['L'][2]), 'R': (f['R'][0] + 0.06 * math.sin(w - 2.2), f['R'][1] + 0.03 * math.cos(w), f['R'][2])}
-        elif act == 'a1':
-            p = K.keys([(0, base)] + [(k, {**base, **d}) for k, d in atk] + [(1, base)], t)
+        elif act in ('a1', 'a2'):
+            p = K.keys([(0, base)] + [(k, {**base, **d}) for k, d in (atk if act == 'a1' or not cast else cast)] + [(1, base)], t)
         elif act == 'death' and fall != 'scatter':
             p = fall(B, base, t)
         M = K.human_pose(B, **p)

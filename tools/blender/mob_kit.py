@@ -171,12 +171,15 @@ class Body:
     def field(self, P, prims):
         d = None
         for p in prims:
-            if p['op'] == '+':
+            if p['op'] == '+' and not p.get('late'):
                 q = self._d(p, P)
                 d = q if d is None else _smin(d, q, p['k'])
         for p in prims:
             if p['op'] == '-':
                 d = -_smin(-d, self._d(p, P), p['k'])
+        for p in prims:
+            if p.get('late'):  # 파낸 뒤에 붙이는 것 (부러진 자리의 나뭇결)
+                d = _smin(d, self._d(p, P), p['k'])
         return d
 
     def build(self, name, cell=0.011, mat=None, ao=(0.03, 0.75), ridge=(0.03, 0.55), blend=0.022, shade=None, keep=False):
@@ -379,8 +382,8 @@ def human_rest(z=1.0, sh=0.17, hip=0.085, arm=1.0, torso=1.0, leg=1.0, neck=0.1,
 
 
 def human_pose(B, root=(0, 0, 0), pelvis=(0, 0, 0), belly=(0, 0, 0), chest=(0, 0, 0), neck=(0, 0, 0), head=(0, 0, 0), jaw=0,
-               hands=None, elbows=None, wrist=None, feet=None, knees=None, toes=(0, 0), extra=None):
-    """각도는 (숙임, 돎, 기울임) 도. hands/feet = {'L': 자리, 'R': 자리} (발밑이 0), wrist = {'L': (숙임, 돎, 기울임)}"""
+               hands=None, elbows=None, wrist=None, feet=None, knees=None, toes=(0, 0), extra=None, aim=None):
+    """각도는 (숙임, 돎, 기울임) 도. hands/feet = {'L': 자리, 'R': 자리} (발밑이 0), wrist = {'L': (숙임, 돎, 기울임)}, aim = {'R': 쥔 것이 가리킬 방향} (손목 각도 대신)"""
     r = B.rest
     M = {}
     M['pelvis'] = Matrix.Translation(V(root)) @ around(r['pelvis'][0], euler(*pelvis))
@@ -400,6 +403,10 @@ def human_pose(B, root=(0, 0, 0), pelvis=(0, 0, 0), belly=(0, 0, 0), chest=(0, 0
         M['uarm' + s] = swing(M['chest'], a, b, sh, el)
         M['farm' + s] = swing(M['uarm' + s], b, c, el, wr)
         M['hand' + s] = M['farm' + s] @ around(c, euler(*(wrist or {}).get(s, (0, 0, 0))))
+        if aim and aim.get(s):
+            R = M['farm' + s].to_3x3()
+            q = (R @ V((1, 0, 0))).rotation_difference(V(aim[s]).normalized())
+            M['hand' + s] = Matrix.Translation(wr) @ (q.to_matrix() @ R).to_4x4() @ Matrix.Translation(-c)
         a, b = r['thigh' + s]
         c = r['shin' + s][1]
         hp = M['pelvis'] @ a

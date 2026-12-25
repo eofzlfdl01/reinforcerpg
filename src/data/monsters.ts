@@ -102,7 +102,7 @@ export const BOSS_MOVE = {
   /** 순간이동형: 이보다 가까우면 순간이동 (재사용 초), 유지 거리 */
   blink: { near: 3.2, cooldown: 4.5, keep: 6 },
   /** 잠수형: 멀면 땅속으로 (재사용 초, 이 거리보다 멀 때) */
-  burrow: { cooldown: 6, farDist: 3.5 },
+  burrow: { cooldown: 6, farDist: 3.5, /** 움직이는 보스가 땅속으로 들어가고 나오는 시간 (초) */ down: 0.45, up: 0.3 },
 };
 
 const base = {
@@ -442,7 +442,7 @@ const BOSS_DESIGN: Record<MonsterId, { movement: BossMovement; patterns: { id: B
   butcher: { movement: 'chase', patterns: [P('hook', 3), P('tripleChop', 3), P('charge', 1)], stages: [{ hpPct: 0.5, add: [P('summon', 1)], shout: '도살자가 굶주린 구울을 부른다!' }] },
   wolfLord: { movement: 'circle', patterns: [P('leapAt', 3), P('slam', 1)], stages: [{ hpPct: 0.5, add: [P('summon', 3)], shout: '늑대 군주가 울부짖는다!' }] },
   witch: { movement: 'blink', patterns: [P('volley', 3), P('pools', 2)], stages: [{ hpPct: 0.5, add: [P('summon', 2)], shout: '마녀가 해골을 일으킨다!' }] },
-  forestHorror: { movement: 'stationary', patterns: [P('rootLine', 3), P('slam', 2), P('pools', 1), P('summon', 1)], stages: [{ hpPct: 0.5, movement: 'burrow', add: [P('burrow', 2)], shout: '타락자가 뿌리를 뻗어 땅속으로 파고든다!' }] },
+  forestHorror: { movement: 'stationary', patterns: [P('rootLine', 3), P('slam', 2), P('pools', 1), P('summon', 1)], stages: [{ hpPct: 0.5, movement: 'burrow', add: [P('burrow', 2)], shout: '타락자가 뿌리를 뽑고 기어온다!' }] },
   // 2장 늪
   giantToad: { movement: 'circle', patterns: [P('leapAt', 3), P('pull', 3)], stages: [{ hpPct: 0.5, add: [P('pools', 2)] }] },
   plagueLord: { movement: 'chase', patterns: [P('charge', 2), P('pools', 2)], stages: [{ hpPct: 0.5, add: [P('eggs', 3)], shout: '역병 군주가 알을 낳는다!' }] },
@@ -537,7 +537,8 @@ for (const [id, scale] of Object.entries(BOSS_ART)) if (MONSTERS[id]) Object.ass
 
 // ───────────────────────── 자리 바꾸기 (유저 결정: 사람처럼 생긴 보스가 필드 보스, 이상하게 생긴 것들은 준보스) ─────────────────────────
 // 체력·방어·피해·경험치·등급은 '자리'를 따라간다: 새 필드 보스는 예전 필드 보스의 수치 그대로, 내려간 보스는 그 준보스의 수치.
-for (const [up, down] of [['butcher', 'forestHorror'], ['swampQueen', 'rotMother'], ['frostQueen', 'iceHeart']]) {
+// 1장만 되돌림 (유저 2026-12-25: 나무를 다시 필드 보스로): 숲의 타락자 = 필드 보스, 도살자 = 준보스
+for (const [up, down] of [['swampQueen', 'rotMother'], ['frostQueen', 'iceHeart']]) {
   const a = MONSTERS[up];
   const b = MONSTERS[down];
   const seat = ({ hp, defense, damage, exp, rank, aggroRange, leashRange, patternInterval }: MonsterData) => ({ hp, defense, damage, exp, rank, aggroRange, leashRange, patternInterval });
@@ -555,6 +556,8 @@ const BODIES: Record<MonsterId, Partial<MonsterData>> = {
   riftLord: { moveSpeed: 2.9, attackInterval: 1.4, radius: 0.85 },
 };
 for (const [id, b] of Object.entries(BODIES)) Object.assign(MONSTERS[id], b, { normals: BOSS_NORMALS[id], ranged: undefined, pool: undefined, summon: undefined, knockbackResist: 1, movement: 'chase' });
+// 숲의 타락자: 제자리에 뿌리박고 싸우다가 절반 아래에서 뿌리를 뽑고 기어온다. 붙으면 두 가지 일반 공격
+Object.assign(MONSTERS.forestHorror, { normals: BOSS_NORMALS.forestHorror, knockbackResist: 1 });
 
 // 보스 기술로 생기는 것들
 MONSTERS.coffin = { ...MONSTERS.egg, id: 'coffin', name: '석관', texture: 'bl_fx_coffin', scale: 0.62, tint: undefined, hp: 60, exp: 0, radius: 0.5, prop: 'coffin', hatch: { after: 6, count: 2 } };

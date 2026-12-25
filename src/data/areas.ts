@@ -201,7 +201,7 @@ const ACTS: ActDef[] = [
   {
     act: 1, theme: 'forest', fieldName: '타락한 숲', townName: '잿빛 야영지', seed: 1337, mirror: false,
     packWeights: { ghoul: 4, wolf: 3, skeleton: 2, archer: 1, cultist: 1, bloater: 1, troll: 1, shaman: 1, crow: 2 }, // 유저: 초반 원거리가 너무 많음 (궁수·광신도 2 → 1)
-    subbosses: ['forestHorror', 'wolfLord', 'witch'], boss: 'butcher', essence: '타락한 숲의 정수',
+    subbosses: ['butcher', 'wolfLord', 'witch'], boss: 'forestHorror', essence: '타락한 숲의 정수',
   },
   {
     act: 2, theme: 'swamp', fieldName: '썩은 늪', townName: '썩은 나루터', seed: 2477, mirror: true,

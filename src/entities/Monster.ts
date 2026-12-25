@@ -5,7 +5,7 @@
 
 import Phaser from 'phaser';
 import { BLENDER_PREFIX } from '../data/art';
-import { BOSS_ANIM_FALLBACK, BOSS_FRAME, BOSS_SHEETS, bossSheetKey, type BossAnim, type BossSheet } from '../data/bossArt';
+import { BOSS_FRAME, BOSS_SHEETS, bossAnim, bossSheetKey, type BossAnim, type BossSheet } from '../data/bossArt';
 import type { BossNormal } from '../data/bossSkills';
 import { MOB_ANIM, MOB_SHEETS, mobSheetKey, type MobSheet } from '../data/mobArt';
 import { FEEL } from '../data/feel';
@@ -67,6 +67,8 @@ export interface MonsterWorld {
   /** 준보스·보스 패턴 시작. 걸리는 시간과 (있다면) 이동을 돌려준다 */
   onPattern(m: Monster, id: BossPatternId): { duration: number; motion?: PatternMotion };
   /** 격노 (체력 50% 아래, 준보스·보스 한 번) */
+  /** 무너지는 몸의 덩어리가 땅에 떨어짐 */
+  onCrash(m: Monster): void;
   onEnrage(m: Monster): void;
   /** 치유사가 동료를 치료 */
   onHeal(m: Monster): void;
@@ -124,6 +126,8 @@ export class Monster implements Targetable {
   private summonT = 0;
   private healT = 0;
   private hiddenT = 0;
+  /** 움직이는 보스가 땅속으로 들어갔다 나오는 중 (sink 를 여기서 움직임) */
+  private digging = false;
   /** 준보스·보스: 마지막으로 맞은 뒤 남은 시간 (0보다 크면 집으로 안 돌아감) */
   private engagedT = 0;
   private patternMul = 1;
@@ -212,6 +216,16 @@ export class Monster implements Targetable {
     return this.data.rank;
   }
 
+  /** 쓰러지는 데 걸리는 시간 (초) */
+  get fallSec(): number {
+    return this.sheet ? this.sheet.fall ?? 1.5 : MOB_ANIM.fall;
+  }
+
+  /** 전리품이 튀어나오는 때 (초): 무너지는 보스는 마지막 덩어리가 땅에 닿을 때, 나머지는 바로 */
+  get lootSec(): number {
+    return Math.max(0, ...(this.sheet?.crash ?? [])) * this.fallSec;
+  }
+
   get isBossLike(): boolean {
     return this.data.rank !== 'normal';
   }
@@ -219,8 +233,7 @@ export class Monster implements Targetable {
   /** 사람꼴 보스 동작 하나 (dur초 동안 한 번, loop 면 되풀이) */
   play(name: BossAnim, dur: number, loop = false): void {
     if (!this.sheet) return;
-    let k: BossAnim = name;
-    while (!this.sheet.anims[k] && BOSS_ANIM_FALLBACK[k]) k = BOSS_ANIM_FALLBACK[k]!;
+    const k = bossAnim(this.sheet, name);
     if (this.sheet.anims[k]) this.act = { name: k, t: 0, dur: Math.max(0.05, dur), loop };
   }
 
@@ -232,8 +245,7 @@ export class Monster implements Targetable {
 
   /** 때리는 순간이 windup초 뒤에 오도록 동작을 시작 */
   strike(name: BossAnim, windup: number): void {
-    const a = this.sheet?.anims[name] ?? this.sheet?.anims[BOSS_ANIM_FALLBACK[name] ?? 'a1'];
-    this.play(name, windup / (a?.hit ?? 0.6));
+    if (this.sheet) this.play(name, windup / (this.sheet.anims[bossAnim(this.sheet, name)]?.hit ?? 0.6));
   }
 
   /** 기술 시간을 더 끈다 (sec초 뒤에 끝남) */
@@ -307,6 +319,7 @@ export class Monster implements Targetable {
     this.gone = this.noShadow = this.facingBack = false;
     this.sink = this.rise = 0;
     this.hiddenT = 0;
+    this.digging = false;
     this.engagedT = 0;
     this.leanNow = 0;
     this.stretchNow = 1;
@@ -375,6 +388,7 @@ export class Monster implements Targetable {
   /** 잠깐 거의 안 보이게 (땅속 잠행) */
   hide(t: number): void {
     this.hiddenT = t;
+    this.digging = !!this.sheet;
   }
 
   takeHit(amount: number, kbDir: Vec2, kbSpeed: number, stun: number): boolean {
@@ -497,7 +511,8 @@ export class Monster implements Targetable {
       this.sink = this.rise = 0;
       this.gone = false;
       this.body.setCrop().clearTint().setAlpha(1);
-      this.play('death', 1.5);
+      this.digging = false;
+      this.play('death', this.fallSec);
       this.drawSheet(isoX(this.x, this.y), isoY(this.x, this.y), false);
       this.shadow.setVisible(false);
       return;
@@ -524,7 +539,9 @@ export class Monster implements Targetable {
     if (this.state === 'dead') {
       this.corpseT -= dt;
       if (this.sheet && this.act) {
+        const { t, dur } = this.act;
         this.act.t += dt;
+        for (const k of this.sheet.crash ?? []) if (t < k * dur && this.act.t >= k * dur) w.onCrash(this);
         this.drawSheet(isoX(this.x, this.y), isoY(this.x, this.y), false);
         if (this.act.t > this.act.dur) this.body.setDepth(LAYER.corpse).setTint(0xa89898);
       }
@@ -548,7 +565,11 @@ export class Monster implements Targetable {
       if (!this.act.loop && this.act.t >= this.act.dur && this.state !== 'pattern' && this.state !== 'windup') this.act = null;
     }
     if (this.engagedT > 0) this.engagedT -= dt;
-    if (this.hiddenT > 0) {
+    if (this.digging) {
+      this.hiddenT -= dt;
+      this.sink = Math.max(0, Math.min(1, this.sink + (this.hiddenT > 0 ? dt / BOSS_MOVE.burrow.down : -dt / BOSS_MOVE.burrow.up)));
+      if (this.hiddenT <= 0 && this.sink <= 0) this.digging = false;
+    } else if (this.hiddenT > 0) {
       this.hiddenT -= dt;
       this.body.setAlpha(0.12);
     } else {
@@ -843,6 +864,7 @@ export class Monster implements Targetable {
       }
     }
 
+    if (this.sheet?.settle && this.act) moveX = moveY = 0;
     if (moveX !== 0 || moveY !== 0) {
       moveWithCollision(w.grid, this, moveX * speed * dt, moveY * speed * dt, this.radius);
       const sd = worldDirToScreen(moveX, moveY);
@@ -923,7 +945,7 @@ export class Monster implements Targetable {
       this.state = 'chase';
       this.motion = null;
       this.lift = 0;
-      this.act = null;
+      if (!this.sheet?.settle || !this.act || this.act.loop || this.act.dur > 5) this.act = null;
       // 기술이 길어도 끝난 뒤에 쉬는 시간이 있게 (그동안 일반 공격)
       if (this.data.normals) this.patternT = Math.max(this.patternT, (this.data.patternInterval ?? 3) * this.patternMul * 0.8);
     }
@@ -956,14 +978,14 @@ export class Monster implements Targetable {
   /** 큰 보스가 앞에 서서 플레이어를 가리는가 (가릴 때만 비치게) */
   private covers(p: Vec2): boolean {
     const dy = isoY(this.x, this.y) - isoY(p.x, p.y);
-    return this.rise === 0 && dy > 0 && dy < this.bodyHeight() * 0.8 && Math.abs(isoX(this.x, this.y) - isoX(p.x, p.y)) < 58;
+    return this.rise === 0 && dy > 0 && dy < this.bodyHeight() * 0.8 && Math.abs(isoX(this.x, this.y) - isoX(p.x, p.y)) < (this.sheet?.half ?? 58);
   }
 
   /** 사람꼴 보스: 지금 상태에 맞는 장면 */
   private drawSheet(sx: number, sy: number, moving: boolean): void {
     const S = this.sheet!;
     const a = this.act;
-    const name: BossAnim = a ? a.name : moving ? 'walk' : 'idle';
+    const name: BossAnim = a ? a.name : moving && S.anims.walk ? 'walk' : 'idle';
     const def = S.anims[name]!;
     let i: number;
     if (a && !a.loop) i = Math.min(def.n - 1, Math.floor((a.t / a.dur) * def.n));
@@ -972,13 +994,14 @@ export class Monster implements Targetable {
       // 지친 자세는 왔다 갔다 (숨 고르기)
       i = name === 'tired' ? [0, 1, 2, 1][Math.floor(t) % 4] : Math.floor(t) % def.n;
     }
-    const dir = name === 'death' || !this.facingBack ? 'f' : 'b';
+    const dir = name === 'death' || S.oneSide || !this.facingBack ? 'f' : 'b';
     const s = S.scale * this.scaleMul;
     this.body.setFrame(`${name}_${dir}_${i}`).setFlipX(this.facingLeft).setRotation(0).setScale(s);
-    const down = this.sink * (S.tall + 30);
+    const skirt = S.skirt ?? 24;
+    const down = this.sink * (S.tall + skirt + 6);
     this.body.setPosition(sx, sy - this.lift - this.rise + down * s).setDepth(depthOf(this.x, this.y));
     const box = S.frame ?? BOSS_FRAME;
-    if (this.sink > 0) this.body.setCrop(0, 0, box.w, Math.max(1, box.h - box.foot + 24 * (1 - this.sink) - down));
+    if (this.sink > 0) this.body.setCrop(0, 0, box.w, Math.max(1, box.h - box.foot + skirt * (1 - this.sink) - down));
     else if (this.body.isCropped) this.body.setCrop();
   }
 

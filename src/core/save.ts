@@ -198,6 +198,8 @@ function normalizeCharacter(c: Character): Character {
   // 예전 저장: 진행 키가 "1" → "normal:1"
   const prog: Character['progress'] = {};
   for (const [k, v] of Object.entries(c.progress ?? {})) prog[k.includes(':') ? k : `normal:${k}`] = v;
+  // 1장 준보스 자리가 숲의 타락자 → 도살자로 바뀜: 이미 잡은 자리는 잡은 채로
+  for (const [k, v] of Object.entries(prog)) if (k.endsWith(':1') && v?.subbossKills?.includes('forestHorror')) v.subbossKills = [...new Set(v.subbossKills.map((id) => (id === 'forestHorror' ? 'butcher' : id)))];
   merged.progress = prog;
   if (!Array.isArray(merged.inventory) || merged.inventory.length !== fresh.inventory.length) {
     const inv = fresh.inventory;

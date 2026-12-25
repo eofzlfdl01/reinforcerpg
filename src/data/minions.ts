@@ -4,10 +4,14 @@
 export type MinionKind = 'skeleton' | 'skeletonMage' | 'boneGolem';
 
 export interface MinionData {
-  /** 그림 (public/art/mobs/<art>.png, 공격 자세는 <art>_atk). 만들기: tools/blender/necro_minions.py */
+  /** 움직이는 그림 (public/art/mobs/mob_<이름>.webp + .json). 만들기: tools/blender/mobs_minion.py */
   art: string;
-  /** 크기 배수 (그림은 2배 해상도라 0.5가 원래 크기) */
+  /** 크기 배수 (해골 그림은 2배 해상도, 골렘은 1.6배) */
   scale: number;
+  /** 걷기 한 바퀴(8장) 동안 가는 거리 (칸) */
+  cycle: number;
+  /** 때리기 전에 팔을 드는 시간 (초). 공격 간격 안에 들어 있어 때리는 빠르기는 그대로 */
+  swing: number;
   radius: number;
   moveSpeed: number;
   /** 공격 사거리 (칸) */
@@ -28,13 +32,15 @@ export interface MinionData {
 export const ALLY_LOOK = { ring: 0x4fe0c8, line: 0.42, fill: 0.09, width: 1.5, px: 52, tint: 0xd2ecec };
 
 export const MINIONS: Record<MinionKind, MinionData> = {
-  skeleton: { art: 'art_skelwarrior_necro', scale: 0.5, radius: 0.32, moveSpeed: 4.6, range: 1.2, interval: 1.0, armor: 0.2, hpPerCharLevel: 14, aggro: 2.4 },
-  skeletonMage: { art: 'art_skelmage_necro', scale: 0.5, radius: 0.32, moveSpeed: 4.4, range: 6.5, interval: 1.4, armor: 0.1, hpPerCharLevel: 9, aggro: 1.6 },
-  boneGolem: { art: 'art_bonegolem_necro', scale: 0.62, radius: 0.55, moveSpeed: 4.0, range: 1.5, interval: 1.6, armor: 0.45, hpPerCharLevel: 36, aggro: 5 },
+  skeleton: { art: 'art_skelwarrior_necro', scale: 0.5, cycle: 1.6, swing: 0.24, radius: 0.32, moveSpeed: 4.6, range: 1.2, interval: 1.0, armor: 0.2, hpPerCharLevel: 14, aggro: 2.4 },
+  skeletonMage: { art: 'art_skelmage_necro', scale: 0.5, cycle: 1.4, swing: 0.3, radius: 0.32, moveSpeed: 4.4, range: 6.5, interval: 1.4, armor: 0.1, hpPerCharLevel: 9, aggro: 1.6 },
+  boneGolem: { art: 'art_bonegolem_necro', scale: 0.625, cycle: 1.9, swing: 0.4, radius: 0.55, moveSpeed: 4.0, range: 1.5, interval: 1.6, armor: 0.45, hpPerCharLevel: 36, aggro: 5 },
 };
 
-/** 공격 자세를 보여주는 시간 (초). 골렘은 주먹을 들었다 내려치므로 조금 길게 */
-export const MINION_STRIKE: Record<MinionKind, number> = { skeleton: 0.24, skeletonMage: 0.3, boneGolem: 0.34 };
+/** 불러낼 때 뼈가 모여 일어서는 시간, 쓰러진 뒤 누워 있는 시간, 사라지는 시간 (초) */
+export const MINION_RISE = 0.4;
+export const MINION_LIE = 0.9;
+export const MINION_FADE = 0.5;
 
 /** 소환수가 나에게서 이만큼 멀어지면 내 옆으로 순간이동 (칸) */
 export const MINION_LEASH = 12;

@@ -20,6 +20,9 @@ import mobs_act2  # noqa: E402
 import mobs_act3  # noqa: E402
 import mobs_act4  # noqa: E402
 import mobs_act5  # noqa: E402
+import mobs_boss1  # noqa: E402
+import mobs_boss2  # noqa: E402
+import mobs_minion  # noqa: E402
 import mobs_rift  # noqa: E402
 import necro_minions as NM  # noqa: E402
 import style  # noqa: E402
@@ -519,10 +522,10 @@ MOBS = {
     'troll_forest': dict(make=troll, pose=troll_pose, tall=80, frame=(230, 190, 60), pal=dict(flesh=(0.19, 0.2, 0.13), belly=(0.3, 0.27, 0.18), back=(0.09, 0.105, 0.06), bone=(0.55, 0.48, 0.33), hide=(0.12, 0.08, 0.05), moss=(0.09, 0.14, 0.04), eye=(1.0, 0.45, 0.05))),
     'skeleton_forest': dict(make=skeleton, pose=skeleton_pose, tall=61, pal=dict(bone=(0.47, 0.375, 0.225), rust=(0.2, 0.135, 0.1), cloth=(0.16, 0.05, 0.035), eye=(1.0, 0.25, 0.04))),
 }
-for m in (mobs_act1, mobs_act2, mobs_act3, mobs_act4, mobs_act5, mobs_rift):
+for m in (mobs_act1, mobs_act2, mobs_act3, mobs_act4, mobs_act5, mobs_rift, mobs_boss1, mobs_boss2, mobs_minion):
     MOBS.update(m.MOBS)
 ANIMS = [('idle', 1), ('walk', 8), ('a1', 5), ('death', 4)]
-TIMES = {'a1': (0.22, 0.45, 0.6, 0.78, 0.92), 'death': (0.25, 0.5, 0.75, 1.0)}  # 때리기: 앞 두 장이 준비, 넷째 장이 맞는 순간
+TIMES = {'a1': (0.22, 0.45, 0.6, 0.78, 0.92), 'a2': (0.22, 0.45, 0.6, 0.78, 0.92)}  # 때리기: 앞 두 장이 준비, 넷째 장이 맞는 순간
 FRAME = (170, 140, 45)  # 칸 (게임 1배): 가로, 세로, 발 높이. 빈 곳은 묶을 때 잘라냄
 
 
@@ -598,7 +601,7 @@ def eyes(k):
 def frames(D):
     for a, n in D.get('anims', ANIMS):
         for i in range(n):
-            yield a, (TIMES[a][i] if a in TIMES else i / n), f'{a}_{i}'
+            yield a, (TIMES[a][i] if a in TIMES and n == len(TIMES[a]) else (i + 1) / n if a == 'death' else i / n), f'{a}_{i}'
 
 
 def pack(out, name, D, dst):
@@ -637,10 +640,66 @@ def pack(out, name, D, dst):
     im.file_format = 'WEBP'
     im.filepath_raw = os.path.join(dst, f'mob_{name}.webp')
     im.save(quality=88)
-    foot = D.get('frame', FRAME)[2] * 2
+    big = D.get('out', 2)    # 게임 크기의 몇 배로 묶나 (필드 보스는 장수가 많아 1.5배)
+    foot = D.get('frame', FRAME)[2] * big
     with open(os.path.join(dst, f'mob_{name}.json'), 'w') as f:
-        json.dump({'frames': fr, 'meta': {'image': f'mob_{name}.webp', 'size': {'w': W, 'h': H}, 'scale': '1', 'foot': foot, 'tall': D['tall'] * 2}}, f, separators=(',', ':'))
+        json.dump({'frames': fr, 'meta': {'image': f'mob_{name}.webp', 'size': {'w': W, 'h': H}, 'scale': '1', 'foot': foot, 'tall': D['tall'] * big}}, f, separators=(',', ':'))
     print('PACK', name, W, H, round(W * H * 4 / 1048576, 2), 'MB', os.path.getsize(im.filepath_raw) // 1024, 'KB')
+
+
+def pack_boss(out, name, D, dst):
+    """필드 보스: 장면이 많아 2048 쪽 여러 장으로 (게임 data/bossArt.ts 의 장면 이름 <동작>_f_<번호>) → boss_<id>.json + _<쪽>.webp"""
+    import hashlib
+    size, items, big = 2048, [], D.get('out', 2)
+    for a, t, nm in frames(D):
+        im = bpy.data.images.load(os.path.join(out, f'{name}_{nm}.png'))
+        w, h = im.size
+        px = np.array(im.pixels[:], np.float32).reshape(h, w, 4)[::-1].copy()
+        bpy.data.images.remove(im)
+        al = px[..., 3]
+        if max(al[0].max(), al[-1].max(), al[:, 0].max(), al[:, -1].max()) > 0.2:
+            print('CLIP', name, nm)
+        ys, xs = np.where(al > 0.03)
+        y0, y1, x0, x1 = max(0, ys.min() - 1), min(h, ys.max() + 2), max(0, xs.min() - 1), min(w, xs.max() + 2)
+        items.append((nm.replace('_', '_f_'), px[y0:y1, x0:x1], x0, y0, w, h))
+    items.sort(key=lambda t: -t[1].shape[0])
+    pages = []  # [선반들 [y, 높이, x], 놓인 것들]
+    for it in items:
+        h, w = it[1].shape[:2]
+        for sh, put in pages:
+            s = next((s for s in sh if h <= s[1] and s[2] + w <= size), None)
+            y = max(s[0] + s[1] + 1 for s in sh)
+            if not s and y + h <= size:
+                s = [y, h, 0]
+                sh.append(s)
+            if s:
+                break
+        else:
+            s, put = [0, h, 0], []
+            pages.append(([s], put))
+        put.append((it, s[2], s[0]))
+        s[2] += w + 1
+    tex = []
+    for n, (sh, put) in enumerate(pages):
+        H = min(size, max(s[0] + s[1] for s in sh) + 1)
+        W = min(size, max(x + it[1].shape[1] for it, x, y in put) + 1)
+        cv = np.zeros((H, W, 4), np.float32)
+        fr = []
+        for it, x, y in put:
+            h, w = it[1].shape[:2]
+            cv[y:y + h, x:x + w] = it[1]
+            fr.append({'filename': it[0], 'rotated': False, 'trimmed': True, 'sourceSize': {'w': it[4], 'h': it[5]},
+                       'spriteSourceSize': {'x': int(it[2]), 'y': int(it[3]), 'w': w, 'h': h}, 'frame': {'x': x, 'y': y, 'w': w, 'h': h}})
+        im = bpy.data.images.new('page', W, H, alpha=True)
+        im.pixels = cv[::-1].ravel()
+        im.file_format = 'WEBP'
+        im.filepath_raw = p = os.path.join(dst, f'boss_{D["boss"]}_{n}.webp')
+        im.save(quality=86)
+        tex.append({'image': f'{os.path.basename(p)}?v={hashlib.md5(open(p, "rb").read()).hexdigest()[:8]}', 'format': 'RGBA8888', 'size': {'w': W, 'h': H}, 'scale': 1, 'frames': fr})
+        print('PAGE', n, W, H, len(fr), round(W * H * 4 / 1048576, 1), 'MB', os.path.getsize(p) // 1024, 'KB')
+    with open(os.path.join(dst, f'boss_{D["boss"]}.json'), 'w') as f:
+        json.dump({'textures': tex}, f, separators=(',', ':'))
+    print('BOSS', D['boss'], 'scale', round(1 / big, 3), 'tall', D['tall'] * big, 'frame', [round(v * big) for v in D.get('frame', FRAME)])
 
 
 def main():
@@ -648,8 +707,8 @@ def main():
     out, name = argv[0], argv[1]
     os.makedirs(out, exist_ok=True)
     opt = {a.split('=')[0]: a.split('=', 1)[1] if '=' in a else '' for a in argv[2:]}
-    res = float(opt.get('res', 4))
     D = MOBS[name]
+    res = float(opt.get('res', D.get('out', 2) * 2))
     if 'packonly' not in opt:
         stage(res, 14)
         B = D['make'](D['pal'])
@@ -663,16 +722,21 @@ def main():
             jobs = [(a, float(t), f'{a}_{t}') for a, t in want]
         else:
             jobs = [j for j in frames(D) if 'only' not in opt or j[0] in opt['only'].split(',')]
-        dim = False
+        dim, pose, off = False, D['pose'], D.get('off', 0.6)
+        jobs.sort(key=lambda j: j[0] == 'death')
         for a, t, nm in jobs:
-            if a == 'death' and t > 0.6 and not dim:
+            if a == 'death' and 'fall' in D and pose is D['pose']:  # 부서지며 쓰러지는 보스: 조각난 몸으로 바꿔 찍는다
+                stage(res, 14)
+                B, pose = D['fall'][0](D['pal']), D['fall'][1]
+                camera(px, *D.get('frame', FRAME))
+            if a == 'death' and t > off and not dim:
                 eyes(0.12)
                 dim = True
-            K.apply(B, D['pose'](B, a, t), face)
+            K.apply(B, pose(B, a, t), face)
             crop(B)
-            style.render_to(os.path.join(out, f'{name}_{nm}.png'), final_scale=1.0 if 'test' in opt else 2.0 / res)
+            style.render_to(os.path.join(out, f'{name}_{nm}.png'), final_scale=1.0 if 'test' in opt else D.get('out', 2) / res)
     if 'pack' in opt or 'packonly' in opt:
-        pack(out, name, D, opt.get('pack') or opt.get('packonly'))
+        (pack_boss if 'boss' in D else pack)(out, name, D, opt.get('pack') or opt.get('packonly'))
 
 
 if __name__ == '__main__':

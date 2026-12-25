@@ -339,7 +339,7 @@ export class WorldScene extends Phaser.Scene {
     // 필드 몹: 이 사냥터에 나오는 것만
     const riftIds = [...this.riftBosses.map((b) => b.id), ...(this.intruder ? [RIFT_INTRUDER.id] : [])];
     const bosses = A.kind !== 'field' ? [] : A.rift ? riftIds : [...A.subbosses.map((s) => s.id), ...(A.boss ? [A.boss.id] : [])];
-    queueMobSheets(this, A.kind === 'field' ? fieldMobs(A.spawn, bosses, !A.rift) : []);
+    queueMobSheets(this, A.kind === 'field' ? fieldMobs(A.spawn, bosses, !A.rift) : [], this.character.className === 'necromancer');
     // 보스·준보스: 이번에 싸울 것만
     queueBossSheets(this, bosses);
   }
@@ -967,7 +967,8 @@ export class WorldScene extends Phaser.Scene {
       [[0, 0], [1.4, -1.4], [-1.4, 1.4], [1, 1]].every(([a, b]) => isWalkable(this.map, x + a, y + b)) &&
       this.interactables.every((i) => i.kind === 'exit' || Math.hypot(i.x - x, i.y - y) >= ACT_GATE_MOVE.apart);
     for (let d = 4; d <= 14; d += 1) {
-      for (const k of [0, -1, 1, -2, 2, -3, 3, 4]) {
+      // 바로 아래쪽(2)은 맨 나중에: 큰 문이 쓰러진 보스와 전리품을 가린다
+      for (const k of [0, -1, 1, -2, -3, 3, 4, 2]) {
         const a = -Math.PI / 4 + (k * Math.PI) / 4;
         const x = at.x + Math.cos(a) * d;
         const y = at.y + Math.sin(a) * d;
@@ -1219,6 +1220,11 @@ export class WorldScene extends Phaser.Scene {
       onBossNormal: (m, n, dir) => this.bossSkills.normal(m, n, dir),
       onSummon: (m) => this.summonMinions(m, m.data.summon?.id ?? 'skeleton', m.data.summon?.count ?? 2, m.data.summon?.max ?? 5),
       onPattern: (m, id) => this.onPattern(m, id),
+      onCrash: (m) => {
+        for (const [dx, dy, n] of [[-46, -4, 9], [0, 10, 14], [48, 0, 9]]) this.effects.dustBurst(isoX(m.x, m.y) + dx, isoY(m.x, m.y) + dy, n);
+        this.punch(FEEL.shake.heavy);
+        sfx.heavyHit();
+      },
       onEnrage: (m) => {
         const { sx, sy } = m.screenPos();
         this.effects.shockwave(sx, sy, 3.5, 0xff3020, 0.6);
@@ -2739,7 +2745,17 @@ export class WorldScene extends Phaser.Scene {
       for (let i = drops.length - 1; i >= 0; i--) if (drops[i].kind === 'gold') drops.splice(i, 1);
     }
     if (!drops.length) return;
-    this.groundItems.spawnDrops(drops, m.x, m.y);
+    // 무너지는 보스: 큰 덩어리가 땅에 떨어지는 순간 전리품이 튀어나온다 (빛기둥이 무너지는 장면을 가리지 않게)
+    const at = { x: m.x, y: m.y };
+    if (m.lootSec) this.time.delayedCall(m.lootSec * 1000, () => !this.transitioning && this.dropLoot(drops, at));
+    else this.dropLoot(drops, at);
+  }
+
+  /** 전리품을 땅에 놓고, 좋은 것이면 빛기둥과 종소리 */
+  private dropLoot(drops: DropResult[], at: Vec2): void {
+    const sx = isoX(at.x, at.y);
+    const sy = isoY(at.x, at.y);
+    this.groundItems.spawnDrops(drops, at.x, at.y);
     if (drops.some((d) => d.kind === 'stone' || d.kind === 'essence')) sfx.stone();
     if (drops.some((d) => d.kind === 'item' || d.kind === 'potion')) sfx.itemDrop();
     // 좋은 아이템: 빛기둥 + 종소리
@@ -2806,8 +2822,9 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private onBossKilled(m: Monster): void {
-    if (this.area.kind !== 'field') return;
-    const prog = actProgress(this.character, this.area.act);
+    const A = this.area;
+    if (A.kind !== 'field') return;
+    const prog = actProgress(this.character, A.act);
     const first = !prog.bossKilled;
     prog.bossKilled = true;
     prog.bossKills++;
@@ -2816,15 +2833,19 @@ export class WorldScene extends Phaser.Scene {
     vibrate([80, 60, 160]);
     sfx.bossDeath();
     this.toast(`${m.data.name} 처치!`, '#ffd890');
-    if (this.area.next) this.toast('지옥문이 열렸다', '#ffd890');
     if (this.area.act === ACT_COUNT && this.character.difficulty === 'normal' && !this.character.hardUnlocked) {
       this.character.hardUnlocked = true;
       this.toast('어려움 난이도가 열렸다! (캐릭터 선택 화면)', '#ff6040');
     }
     if (first) {
       const at = { x: m.x, y: m.y };
-      this.openGate(at);
-      this.time.delayedCall(2500, () => this.actClearPopup(at));
+      // 쓰러지는 장면이 끝난 뒤에 문이 열린다
+      this.time.delayedCall(m.fallSec * 1000 + 300, () => {
+        if (this.transitioning) return;
+        if (A.next) this.toast('지옥문이 열렸다', '#ffd890');
+        this.openGate(at);
+      });
+      this.time.delayedCall(m.fallSec * 1000 + 1900, () => this.actClearPopup(at));
     }
     this.updateAltarLabel();
     void Game.persist();
@@ -3038,6 +3059,7 @@ export class WorldScene extends Phaser.Scene {
         const c = P.slam;
         const x = m.x;
         const y = m.y;
+        m.strike('a2', c.warn);
         this.hazards.telegraph([{ x, y, r: c.radius }], c.warn, () => {
           boom(x, y, c.radius, 0xff6030);
           if (this.playerInside(x, y, c.radius)) this.damagePlayer(this.patternDamage(m, c.damageMul), 'physical', m.level);
@@ -3082,6 +3104,7 @@ export class WorldScene extends Phaser.Scene {
       case 'summon': {
         const c = P.summon;
         const minion = c.minions[m.data.id] ?? 'skeleton';
+        m.strike('s1', c.warn);
         this.hazards.telegraph([{ x: m.x, y: m.y, r: 2 }], c.warn, () => {
           sfx.monsterCast();
           this.summonMinions(m, minion, c.count, 8);
@@ -3256,6 +3279,7 @@ export class WorldScene extends Phaser.Scene {
       case 'rootLine': {
         const c = P.rootLine;
         const dir = normalize(p.x - m.x, p.y - m.y);
+        m.strike('s1', c.warn); // 땅을 치면 앞으로 뿌리가 솟는다
         for (let k = 0; k < c.count; k++) {
           const x = m.x + dir.x * (1.5 + k * c.spacing);
           const y = m.y + dir.y * (1.5 + k * c.spacing);

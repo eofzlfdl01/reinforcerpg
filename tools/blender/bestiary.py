@@ -15,7 +15,6 @@ from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import style  # noqa: E402
 import creatures as C  # noqa: E402
-import necro_minions as NM  # noqa: E402
 
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = argv[0] if argv else os.path.abspath('blender_out')
@@ -32,7 +31,6 @@ PAL = {
     'rift': dict(flesh=(0.25, 0.1, 0.25), cloth=(0.16, 0.06, 0.2), bone=(0.45, 0.38, 0.5), fur=(0.15, 0.07, 0.17), metal=(0.2, 0.16, 0.25), eye=(0.9, 0.3, 1.0), magic=(0.8, 0.25, 1.0), blotch=(0.4, 0.05, 0.3)),
     # 마을 사람: 살색 얼굴, 눈은 빛나지 않게
     'town': dict(flesh=(0.33, 0.19, 0.12), cloth=(0.16, 0.11, 0.07), bone=(0.45, 0.4, 0.3), fur=(0.18, 0.12, 0.08), metal=(0.22, 0.22, 0.24), eye=(0.04, 0.03, 0.02), magic=(1.0, 0.45, 0.1), blotch=(0.25, 0.13, 0.09)),
-    'necro': dict(flesh=(0.3, 0.33, 0.26), cloth=(0.04, 0.07, 0.05), bone=(0.55, 0.56, 0.48), fur=(0.2, 0.22, 0.18), metal=(0.15, 0.2, 0.17), eye=(0.3, 1.0, 0.55), magic=(0.25, 1.0, 0.5), blotch=(0.1, 0.2, 0.12)),
 }
 
 
@@ -531,11 +529,6 @@ mob('art_mummy_desert', 'desert', H, dict(head='mummy', body='cloth', hunch=0.08
 mob('art_scarab_desert', 'desert', insect, dict(horn=True), 56, 36, 0.9)
 mob('art_jackal_desert', 'desert', H, dict(head='jackal', legs='robe', bulk=0.85, weapon='staff', claws=False), 50, 72)
 mob('art_golem_desert', 'desert', golem, dict(body='fur'), 80, 92)
-# 강령술사 소환수: 자세 둘 (서기 + 공격 '<키>_atk'), 카메라는 서 있는 자세 하나에 맞춤 (둘의 크기·발 자리가 같게)
-BONE_C, RAG = (0.6, 0.55, 0.42), (0.085, 0.1, 0.085)
-for key, fn, w, h, pad in (('art_skelwarrior_necro', NM.warrior, 84, 84, 1.14), ('art_skelmage_necro', NM.mage, 76, 84, 1.12), ('art_bonegolem_necro', NM.golem, 120, 116, 1.12)):
-    for atk in (False, True):
-        mob(key + ('_atk' if atk else ''), 'necro', fn, dict(atk=atk, cam=key, pad=pad), w, h, over=dict(bone=BONE_C, cloth=RAG))
 mob('art_wraith_snow', 'snow', H, dict(head='hood', legs='float', bulk=0.85, aura=True, claws=True), 54, 76)
 mob('art_yeti_snow', 'snow', H, dict(head='yeti', body='fur', hunch=0.15, bulk=1.6, arm=1.3), 76, 88)
 mob('art_imp_hell', 'hell', H, dict(head='imp', height=0.75, hunch=0.15, bulk=0.8, horns='straight', wings=0.6, tail=True), 44, 50)

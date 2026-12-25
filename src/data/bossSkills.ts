@@ -1,4 +1,4 @@
-// 사람꼴 보스 6종의 일반 공격과 특별 기술 수치 (유저: 탄막 피하기처럼 미사일만 날리지 말고, 보스마다 특별한 기술과 일반 공격을).
+// 보스의 일반 공격과 특별 기술 수치 (유저: 탄막 피하기처럼 미사일만 날리지 말고, 보스마다 특별한 기술과 일반 공격을).
 // 규칙: 큰 공격 앞에는 몸짓과 바닥 표시, 끝나면 지쳐서 틈(tired)이 생긴다. 움직임은 scenes/bossSkills.ts.
 // 피해 배수는 보스 피해(BOSS_TUNING)에 곱한다. 시간 = 초, 거리 = 칸.
 
@@ -20,11 +20,15 @@ export interface BossNormal {
   damageMul: number;
   /** 맞으면 느려짐 % */
   chill?: number;
-  fx?: 'blood' | 'poison' | 'fire' | 'cold' | 'sand' | 'rift';
+  fx?: 'blood' | 'poison' | 'fire' | 'cold' | 'sand' | 'rift' | 'wood';
 }
 
 /** 보스마다 두 가지 일반 공격 (거리에 맞는 것 중에서 번갈아) */
 export const BOSS_NORMALS: Record<MonsterId, BossNormal[]> = {
+  forestHorror: [
+    { anim: 'a1', windup: 0.7, recover: 0.45, shape: 'arc', range: 2.7, size: 140, damageMul: 0.9, fx: 'wood' }, // 가지 팔로 후려치기
+    { anim: 'a2', windup: 0.8, recover: 0.5, shape: 'spot', range: 2.5, size: 1.4, damageMul: 1.15, fx: 'wood' }, // 두 팔로 내려찍기
+  ],
   butcher: [
     { anim: 'a1', windup: 0.7, recover: 0.45, shape: 'spot', range: 2.3, size: 1.1, damageMul: 1.15, fx: 'blood' }, // 식칼로 내려찍기
     { anim: 'a2', windup: 0.55, recover: 0.4, shape: 'arc', range: 2.5, size: 150, damageMul: 0.9, fx: 'blood' }, // 크게 휘두르기

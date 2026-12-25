@@ -4,7 +4,7 @@ import type { BossPatternId, MonsterId } from './monsters';
 
 export const RIFT_BOSS = {
   /** 이 중 하나가 나온다 */
-  pool: ['butcher', 'swampQueen', 'tombLord', 'frostQueen', 'fallenKing'] as MonsterId[],
+  pool: ['forestHorror', 'swampQueen', 'tombLord', 'frostQueen', 'fallenKing'] as MonsterId[],
   /** 누가 나와도 시간 기록이 공평하게: 균열의 군주와 같은 체력·방어·피해 */
   hp: 2400,
   defense: 60,

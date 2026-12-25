@@ -22,7 +22,7 @@ describe('균열 보스 랜덤 · 이번 주의 균열', () => {
     }
     expect(seen.size).toBe(RIFT_BOSS.pool.length);
     expect(seen.has(RIFT_INTRUDER.id)).toBe(false);
-    expect(MONSTERS.butcher.hp).toBe(900); // 장에서 만나는 보스는 그대로
+    expect(MONSTERS.forestHorror.hp).toBe(900); // 장에서 만나는 보스는 그대로
   });
 
   it('난입 보스는 황금 강화석을 어려움에서만 꼭 준다', () => {

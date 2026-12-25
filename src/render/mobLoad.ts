@@ -2,6 +2,7 @@
 
 import type Phaser from 'phaser';
 import type { FieldAreaData } from '../data/areas';
+import { MINIONS } from '../data/minions';
 import { MOB_SHEETS, mobSheetKey } from '../data/mobArt';
 import { BOSS_PATTERNS, MONSTERS, type MonsterId } from '../data/monsters';
 
@@ -23,9 +24,11 @@ export function fieldMobs(spawn: FieldAreaData['spawn'], bosses: MonsterId[], th
   return [...Object.keys(spawn.packWeights), ...Object.keys(spawn.escort?.weights ?? {}), ...(thief ? ['imp'] : []), ...bosses.flatMap((b) => [M[b], M[`${b}_egg`], M[`${b}_egg`] && 'egg']).filter((x): x is MonsterId => !!x)];
 }
 
-export function queueMobSheets(scene: Phaser.Scene, ids: MonsterId[]): void {
-  const want = new Set(mobTexturesOf(ids));
-  for (const t of Object.keys(MOB_SHEETS)) if (!want.has(t) && scene.textures.exists(mobSheetKey(t))) scene.textures.remove(mobSheetKey(t));
+/** allies = 강령술사: 소환수 그림도 (다른 직업이면 지운다) */
+export function queueMobSheets(scene: Phaser.Scene, ids: MonsterId[], allies = false): void {
+  const minions = Object.values(MINIONS).map((d) => d.art);
+  const want = new Set([...mobTexturesOf(ids), ...(allies ? minions : [])]);
+  for (const t of [...Object.keys(MOB_SHEETS), ...minions]) if (!want.has(t) && scene.textures.exists(mobSheetKey(t))) scene.textures.remove(mobSheetKey(t));
   const base = import.meta.env.BASE_URL + 'art/mobs/';
   for (const t of want) {
     const k = mobSheetKey(t);

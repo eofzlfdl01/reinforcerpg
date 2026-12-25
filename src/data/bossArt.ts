@@ -19,6 +19,20 @@ export interface BossSheet {
   tall: number;
   /** 칸 크기·발 위치가 다르면 (장검이 긴 왕) */
   frame?: { w: number; h: number; foot: number };
+  /** 뒷모습 없이 앞모습만 (장면 이름은 모두 f). 사람 모습이 아닌 필드 보스 */
+  oneSide?: boolean;
+  /** 몸 너비의 절반 (px): 이 안에 플레이어가 가려지면 비쳐 보인다 */
+  half?: number;
+  /** 발 아래로 나온 몸 (그림 px, 앞쪽 뿌리): 땅속으로 들어갈 때 갑자기 잘리지 않게 */
+  skirt?: number;
+  /** 기술이 끝나도 하던 동작을 마저 하고, 그동안은 걷지 않는다 (장면이 많아 끊기면 눈에 띔) */
+  settle?: boolean;
+  /** 쓰러지는 시간 (초) */
+  fall?: number;
+  /** 무너지는 덩어리가 땅에 닿는 때 (쓰러지는 시간의 몇 %): 먼지와 흔들림 */
+  crash?: number[];
+  /** 이 동작 대신 쓸 동작 (다른 보스와 같이 쓰는 기술) */
+  alias?: Partial<Record<BossAnim, BossAnim>>;
   anims: Partial<Record<BossAnim, BossAnimDef>>;
 }
 
@@ -30,6 +44,11 @@ const tired = { n: 3, fps: 3 };
 const death = { n: 7 };
 
 export const BOSS_SHEETS: Partial<Record<string, BossSheet>> = {
+  // 나무는 만드는 곳이 다르다: tools/blender/mobs_boss1.py horror → mobs.py packonly. 배율 = 1 / out(1.5)
+  forestHorror: {
+    scale: 1 / 1.5, tall: 322, frame: { w: 690, h: 600, foot: 165 }, oneSide: true, settle: true, half: 92, skirt: 75, fall: 1.65, crash: [0.58, 0.77], alias: { s1: 'a2', s2: 'a2', land: 'a2' },
+    anims: { idle: { n: 24, fps: 8 }, walk: { n: 16, fps: 11 }, a1: { n: 16, hit: 0.58 }, a2: { n: 24, hit: 0.6 }, death: { n: 20 } },
+  },
   butcher: { scale: 1, tall: 200, anims: { idle, walk: { n: 8, fps: 8 }, a1: { n: 7, hit: 0.71 }, a2: { n: 6, hit: 0.5 }, s1: { n: 6, hit: 0.5 }, s2: { n: 6, hit: 0.5 }, tired, death } },
   swampQueen: { scale: 1, tall: 215, anims: { idle, walk: { n: 8, fps: 8 }, a1: { n: 7, hit: 0.57 }, a2: { n: 6, hit: 0.66 }, s1: { n: 5, hit: 0.8 }, tired, death } },
   tombLord: { scale: 1, tall: 215, anims: { idle, walk: { n: 8, fps: 8 }, a1: { n: 6, hit: 0.66 }, a2: { n: 6, hit: 0.5 }, s1: { n: 4, hit: 0.75 }, s2: { n: 6, hit: 0.5 }, tired, death } },
@@ -40,5 +59,12 @@ export const BOSS_SHEETS: Partial<Record<string, BossSheet>> = {
 
 /** 그 동작이 없는 보스는 이걸로 (훔친 기술을 쓸 때) */
 export const BOSS_ANIM_FALLBACK: Partial<Record<BossAnim, BossAnim>> = { s2: 's1', land: 'a2', a2: 'a1', s1: 'a1', tired: 'idle' };
+
+/** 이 보스가 실제로 가진 동작 (없으면 비슷한 것으로) */
+export function bossAnim(s: BossSheet, name: BossAnim): BossAnim {
+  let k = s.alias?.[name] ?? name;
+  while (!s.anims[k] && BOSS_ANIM_FALLBACK[k]) k = BOSS_ANIM_FALLBACK[k]!;
+  return k;
+}
 
 export const bossSheetKey = (id: string): string => `bossa_${id}`;
