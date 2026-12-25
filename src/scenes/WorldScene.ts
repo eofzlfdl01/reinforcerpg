@@ -2247,7 +2247,8 @@ export class WorldScene extends Phaser.Scene {
         }
         this.skillFx.meteor(sx, sy, P.delay, 1 + (P.radius - 2) * 0.16);
         sfx.cast('fire');
-        this.hazards.telegraph([{ x: dest.x, y: dest.y, r: P.radius }], P.delay, () => {
+        // 바닥 안내는 적의 공격에만 (유저: 캐릭터 것은 없는 게 낫다). 떨어지는 바위가 보이니 충분
+        this.scheduled.push({ t: P.delay, run: () => {
           this.skillFx.boom(sx, sy, P.radius);
           this.punch(FEEL.shake.myBig);
           sfx.heavyHit();
@@ -2257,7 +2258,7 @@ export class WorldScene extends Phaser.Scene {
           for (const i of targetsInRadius(dest, this.monsters, P.radius)) this.applySkillHit(this.monsters[i], spec, dest);
           // 불타는 땅
           this.attacks.zone({ x: dest.x, y: dest.y, r: P.radius * 0.8, t: P.burnDuration, tick: 2, kind: 'burn', spec: { magMin: P.magMin * mm * (P.burnMul ?? 0.08), magMax: P.magMax * mm * (P.burnMul ?? 0.08), element: 'fire', bossMul: P.bossMul, trait: SKILL_TRAIT.meteor } });
-        }, 'fire');
+        } });
         break;
       }
       case 'blizzard':
