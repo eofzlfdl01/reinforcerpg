@@ -639,7 +639,7 @@ export class BossSkills {
     const p = this.h.player;
     const up = 640;
     let locked = false;
-    m.play('s1', c.rise * 1.5);
+    m.play('s1', c.rise * 0.9); // 웅크렸다가 날개를 치며 솟는다 (화면을 벗어나기 전에 다 펴지게)
     sfx.swing();
     this.h.effects.dustBurst(isoX(m.x, m.y), isoY(m.x, m.y), 18);
     this.once('sky', '그림자가 멈추면 피해라! 떨어진 뒤 땅이 갈라진다', '#ffb080');
@@ -647,7 +647,7 @@ export class BossSkills {
     const t2 = t1 + c.lock;
     this.run(m, (dt, t) => {
       if (t < c.rise) {
-        m.rise = up * (t / c.rise) ** 2;
+        m.rise = up * (t / c.rise) ** 3;
         return true;
       }
       if (t < t1) {
