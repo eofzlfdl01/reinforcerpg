@@ -32,7 +32,7 @@ function softDot(c: Ctx, cx: number, cy: number, r: number, core = 0.35): void {
 }
 
 /** 기본 이펙트 텍스처를 새 그림으로 덮어쓴다 (키는 그대로라 쓰는 코드는 안 바뀜) */
-export function makeFxArt(scene: Phaser.Scene, keys: { slash: string; ring: string; spark: string }): void {
+export function makeFxArt(scene: Phaser.Scene, keys: { slash: string; spark: string }): void {
   // 베기 궤적: 칼끝이 가장 밝고 안쪽으로 부드럽게 사라지는 초승달 (0도 = 오른쪽)
   canvasTex(scene, keys.slash, 128, 128, (c) => {
     const cx = 64;
@@ -56,20 +56,6 @@ export function makeFxArt(scene: Phaser.Scene, keys: { slash: string; ring: stri
     c.arc(cx, cy, 60, -0.95, 0.95);
     c.stroke();
     c.restore();
-  });
-
-  // 충격파: 바깥이 밝고 안쪽으로 번지는 고리
-  canvasTex(scene, keys.ring, 128, 128, (c) => {
-    const g = c.createRadialGradient(64, 64, 30, 64, 64, 62);
-    g.addColorStop(0, 'rgba(255,255,255,0)');
-    g.addColorStop(0.6, 'rgba(255,255,255,0.18)');
-    g.addColorStop(0.88, 'rgba(255,255,255,0.9)');
-    g.addColorStop(0.94, 'rgba(255,255,255,1)');
-    g.addColorStop(1, 'rgba(255,255,255,0)');
-    c.fillStyle = g;
-    c.beginPath();
-    c.arc(64, 64, 64, 0, Math.PI * 2);
-    c.fill();
   });
 
   // 불꽃 알갱이: 부드러운 빛 점

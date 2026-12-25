@@ -46,11 +46,9 @@ export const TEX = {
   aura: 'aura',
   light: 'light',
   slash: 'slash',
-  ring: 'ring',
   spark: 'spark',
   dust: 'dust',
   fog: 'fog',
-  crack: 'crack',
 } as const;
 
 export const TILE_FRAME = {
@@ -444,12 +442,6 @@ function makeEffects(scene: Phaser.Scene) {
       g.fillRect(i * 2, 0, 64 - i * 4, 256);
     }
   });
-  gen(scene, TEX.ring, 128, 128, (g) => {
-    g.lineStyle(6, 0xffffff, 1);
-    g.strokeCircle(64, 64, 58);
-    g.lineStyle(3, 0xffffff, 0.5);
-    g.strokeCircle(64, 64, 50);
-  });
   gen(scene, TEX.spark, 8, 8, (g) => {
     g.fillStyle(0xffffff, 1);
     g.fillCircle(4, 4, 4);
@@ -459,22 +451,6 @@ function makeEffects(scene: Phaser.Scene) {
     g.fillCircle(12, 12, 12);
     g.fillStyle(0x6a6458, 0.35);
     g.fillCircle(12, 12, 7);
-  });
-  gen(scene, TEX.crack, 128, 64, (g) => {
-    const r = prng(77);
-    g.lineStyle(3, 0x0a0806, 0.9);
-    for (let k = 0; k < 7; k++) {
-      const a = (k / 7) * Math.PI * 2 + r() * 0.4;
-      let x = 64;
-      let y = 32;
-      for (let s = 0; s < 3; s++) {
-        const nx = x + Math.cos(a + (r() - 0.5) * 0.8) * 16;
-        const ny = y + Math.sin(a + (r() - 0.5) * 0.8) * 8;
-        g.lineBetween(x, y, nx, ny);
-        x = nx;
-        y = ny;
-      }
-    }
   });
 }
 
@@ -488,7 +464,7 @@ export function generateAllTextures(scene: Phaser.Scene): void {
   makeActs(scene);
   makeBossArt(scene);
   makePropArt(scene);
-  makeFxArt(scene, { slash: TEX.slash, ring: TEX.ring, spark: TEX.spark });
+  makeFxArt(scene, { slash: TEX.slash, spark: TEX.spark });
 }
 
 /** 1액트 몬스터·마을·시설 */

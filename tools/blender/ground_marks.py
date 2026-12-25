@@ -254,8 +254,9 @@ def town():
 
 
 JOBS = {'hell': lambda: field('hell'), 'rift': lambda: field('rift'), 'town': town, **{k: (lambda k=k: still(k)) for k in ('swamp', 'forest', 'snow', 'desert')}}
-os.makedirs(OUT, exist_ok=True)
-for k, go in JOBS.items():
-    if not ONLY or k in ONLY:
-        go()
+if __name__ == '__main__':     # ground_warn.py 가 무늬 함수만 빌려 쓴다
+    os.makedirs(OUT, exist_ok=True)
+    for k, go in JOBS.items():
+        if not ONLY or k in ONLY:
+            go()
 print('DONE')

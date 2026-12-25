@@ -3,9 +3,11 @@
 
 import Phaser from 'phaser';
 import { FX_SHEETS } from '../data/skillFx';
+import { WARN, WARN_CELL, warnFrames, warnOf, type WarnKind } from '../data/warnFx';
 import { PROJECTILES, type Element, type ProjectileKind } from '../data/monsters';
 import { isWalkable, type Grid } from '../core/collision';
 import type { Vec2 } from '../core/vec';
+import { GroundLayer } from '../render/groundLayer';
 import { ISO_UNIT, isoX, isoY } from '../render/iso';
 import { LAYER } from '../render/layers';
 import type { Lighting } from '../render/lighting';
@@ -25,39 +27,27 @@ interface Projectile {
   glow: number;
 }
 
+type Circle = { x: number; y: number; r: number };
+type Img = Phaser.GameObjects.Image;
+
 interface Telegraph {
-  circles: { x: number; y: number; r: number }[];
+  /** 겹쳐서 넘기는 두 장 (지금 장, 다음 장) */
+  parts: [Img, Img][];
+  /** 불빛 자리 */
+  lights: Circle[];
+  /** 장 수 */
+  n: number;
   t: number;
   warn: number;
-  color: number;
   onFire: () => void;
-  /** 부채꼴 (왕의 심판·모래폭풍 등): 가운데·반지름·방향·반각 */
-  sector?: { x: number; y: number; r: number; a: number; half: number };
-  /** 안전한 자리 (푸른 고리, 금 없음) */
-  safe?: boolean;
-  /** 금 모양 (원마다 갈래별 꺾인 점들, 0~1 비율) */
-  cracks: { a: number; pts: { r: number; o: number }[] }[][];
+  /** 터진 뒤 사라지는 중 (남은 초) */
+  out?: number;
 }
 
-/** 색을 어둡게 (0~1 배) */
-function dim(color: number, k: number): number {
-  const r = Math.round(((color >> 16) & 255) * k);
-  const g = Math.round(((color >> 8) & 255) * k);
-  const b = Math.round((color & 255) * k);
-  return (r << 16) | (g << 8) | b;
-}
-
-/** 바닥 금: 가운데에서 바깥으로 꺾이며 뻗는 갈래 */
-function makeCracks(): { a: number; pts: { r: number; o: number }[] }[] {
-  const n = 6 + Math.floor(Math.random() * 3);
-  const out = [];
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 + (Math.random() - 0.5) * 0.6;
-    const pts = [];
-    for (let k = 1; k <= 4; k++) pts.push({ r: k / 4, o: (Math.random() - 0.5) * 0.35 });
-    out.push({ a, pts });
-  }
-  return out;
+/** 자리마다 다르지만 같은 자리는 늘 같은 방향 (예고가 그대로 웅덩이로 이어지게) */
+function turnOf(x: number, y: number): number {
+  const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+  return (v - Math.floor(v)) * Math.PI * 2;
 }
 
 interface Pool {
@@ -67,6 +57,7 @@ interface Pool {
   t: number;
   dps: number;
   element: Element;
+  imgs: [Img, Img];
 }
 
 export interface HazardTarget extends Vec2 {
@@ -81,11 +72,15 @@ export class Hazards {
   private pool: Phaser.GameObjects.Image[] = [];
   private telegraphs: Telegraph[] = [];
   private pools: Pool[] = [];
+  /** 여기로 숨으라는 표시 */
+  private safes: { img: Img; t: number }[] = [];
+  private ground: GroundLayer;
   private gfx: Phaser.GameObjects.Graphics;
   private time = 0;
 
   constructor(private scene: Phaser.Scene) {
-    this.gfx = scene.add.graphics().setDepth(LAYER.decal + 30);
+    this.ground = new GroundLayer(scene, LAYER.decal + 30);
+    this.gfx = scene.add.graphics().setDepth(LAYER.decal + 31);
   }
 
   shoot(x: number, y: number, dir: Vec2, kind: ProjectileKind, speed: number, damage: number, element: Element, source?: unknown): void {
@@ -99,19 +94,65 @@ export class Hazards {
     this.projectiles.push({ img, x, y, vx: dir.x * speed, vy: dir.y * speed, life: def.life, radius: def.radius, damage, element, glow: def.glow, source });
   }
 
-  /** 바닥 경고 영역: warn초 동안 차오른 뒤 onFire 호출 */
-  telegraph(circles: { x: number; y: number; r: number }[], warn: number, onFire: () => void, color = 0xff3020): void {
-    this.telegraphs.push({ circles, t: 0, warn, color, onFire, cracks: circles.map(() => makeCracks()) });
+  private pair(key: string): [Img, Img] {
+    return [this.ground.take(key, 0), this.ground.take(key, 1)];
   }
 
-  /** 부채꼴 경고 (dir = 월드 방향 라디안, half = 반각 라디안) */
-  telegraphSector(x: number, y: number, r: number, a: number, half: number, warn: number, onFire: () => void, color = 0xff3020): void {
-    this.telegraphs.push({ circles: [], t: 0, warn, color, onFire, cracks: [], sector: { x, y, r, a, half } });
+  private warnBy(kind: WarnKind, parts: [Img, Img][], lights: Circle[], warn: number, onFire: () => void): void {
+    for (const p of parts) for (const i of p) i.setAlpha(0);
+    this.telegraphs.push({ parts, lights, n: warnFrames(kind), t: 0, warn, onFire });
+  }
+
+  /** 바닥 경고: warn초 동안 땅이 공격 종류대로 변해 간 뒤 onFire 호출 */
+  telegraph(circles: Circle[], warn: number, onFire: () => void, kind: WarnKind = 'slam'): void {
+    const parts = circles.map((c) => {
+      const pr = this.pair(`warn_${kind}`);
+      for (const i of pr) GroundLayer.disc(i, c.x, c.y, c.r, WARN.pad, turnOf(c.x, c.y));
+      return pr;
+    });
+    this.warnBy(kind, parts, circles, warn, onFire);
+  }
+
+  /** 줄 경고: (x, y) 에서 a 방향(월드 라디안)으로 len 만큼, 반너비 half. 시작 쪽부터 번져 간다 */
+  telegraphLane(lanes: { x: number; y: number; a: number; len: number; half: number }[], warn: number, onFire: () => void, kind: 'slam' | 'fire' = 'slam'): void {
+    const lights: Circle[] = [];
+    const parts = lanes.map((l) => {
+      const dx = Math.cos(l.a);
+      const dy = Math.sin(l.a);
+      for (let d = l.half; d < l.len; d += 2.4) lights.push({ x: l.x + dx * d, y: l.y + dy * d, r: l.half * 1.6 });
+      const pr = this.pair(`warn_${kind}_lane`);
+      for (const i of pr) {
+        i.setOrigin(0, 0.5);
+        GroundLayer.at(i, l.x - dx * l.half, l.y - dy * l.half, l.a);
+        i.setScale(((l.len + l.half * 2) * ISO_UNIT) / WARN_CELL.lane.w, (l.half * 2 * WARN.lanePad * ISO_UNIT) / WARN_CELL.lane.h);
+      }
+      return pr;
+    });
+    this.warnBy(kind, parts, lights, warn, onFire);
+  }
+
+  /** 숨결 부채꼴 (a = 월드 방향 라디안, half = 반각 라디안) */
+  telegraphCone(x: number, y: number, r: number, a: number, half: number, warn: number, onFire: () => void, kind: 'fire' | 'cold' | 'poison'): void {
+    const C = WARN.cone;
+    const pr = this.pair(`warn_${kind}_cone`);
+    const s = (r * ISO_UNIT * C.scale) / WARN_CELL.cone.w;
+    for (const i of pr) {
+      i.setOrigin(C.originX, 0.5);
+      GroundLayer.at(i, x, y, a).setScale(s, (s * Math.sin(half)) / Math.sin((C.half * Math.PI) / 180));
+    }
+    this.warnBy(kind, [pr], [{ x: x + Math.cos(a) * r * 0.55, y: y + Math.sin(a) * r * 0.55, r: r * 0.55 }], warn, onFire);
+  }
+
+  /** 앞쪽 절반 (왕의 심판) */
+  telegraphFan(x: number, y: number, r: number, a: number, warn: number, onFire: () => void): void {
+    const pr = this.pair('warn_fire_fan');
+    for (const i of pr) GroundLayer.disc(i, x, y, r, WARN.pad, a);
+    this.warnBy('fire', [pr], [{ x: x + Math.cos(a) * r * 0.5, y: y + Math.sin(a) * r * 0.5, r: r * 0.7 }], warn, onFire);
   }
 
   /** 여기로 숨으라는 표시 */
-  safeSpot(circles: { x: number; y: number; r: number }[], sec: number): void {
-    this.telegraphs.push({ circles, t: 0, warn: sec, color: 0x70c8ff, onFire: () => {}, cracks: circles.map(() => []), safe: true });
+  safeSpot(circles: Circle[], sec: number): void {
+    for (const c of circles) this.safes.push({ img: GroundLayer.disc(this.ground.take('warn_safe'), c.x, c.y, c.r, WARN.pad, turnOf(c.x, c.y)).setAlpha(0), t: sec });
   }
 
   /** 아무 웅덩이 안의 무작위 점 (거품 연출용, 없으면 null) */
@@ -124,7 +165,11 @@ export class Hazards {
   }
 
   addPool(x: number, y: number, r: number, duration: number, dps: number, element: Element): void {
-    this.pools.push({ x, y, r, t: duration, dps, element });
+    const kind = warnOf(element);
+    const last = warnFrames(kind) - 1;
+    const imgs: [Img, Img] = [this.ground.take(`warn_${kind}`, last), this.ground.take(`warn_${kind}`, last - 1)];
+    for (const i of imgs) GroundLayer.disc(i, x, y, r, WARN.pad, turnOf(x, y));
+    this.pools.push({ x, y, r, t: duration, dps, element, imgs });
   }
 
   clear(): void {
@@ -133,8 +178,12 @@ export class Hazards {
       this.pool.push(p.img);
     }
     this.projectiles.length = 0;
+    for (const tg of this.telegraphs) for (const p of tg.parts) for (const i of p) this.ground.release(i);
+    for (const p of this.pools) for (const i of p.imgs) this.ground.release(i);
+    for (const q of this.safes) this.ground.release(q.img);
     this.telegraphs.length = 0;
     this.pools.length = 0;
+    this.safes.length = 0;
     this.gfx.clear();
   }
 
@@ -188,6 +237,7 @@ export class Hazards {
       const p = this.pools[i];
       p.t -= dt;
       if (p.t <= 0) {
+        for (const q of p.imgs) this.ground.release(q);
         this.pools.splice(i, 1);
         continue;
       }
@@ -195,73 +245,56 @@ export class Hazards {
       const w = p.r * ISO_UNIT;
       const sx = isoX(p.x, p.y);
       const sy = isoY(p.x, p.y);
-      g.fillStyle(0x1a2410, 0.5 * fade).fillEllipse(sx, sy, w * 2, w);
-      g.fillStyle(0x4a6a28, 0.16 * fade * (0.7 + Math.sin(this.time * 4 + i) * 0.3)).fillEllipse(sx, sy, w * 1.3, w * 0.65);
+      // 끓는 것처럼 두 장 사이를 오간다
+      p.imgs[0].setAlpha(fade * 0.92);
+      p.imgs[1].setAlpha(fade * (0.4 + Math.sin(this.time * 3 + i * 1.7) * 0.4));
       lighting.addLight(sx, sy, w, 0.12 * fade);
       if (target.alive && !target.invulnerable && (target.x - p.x) ** 2 + (target.y - p.y) ** 2 < p.r * p.r) {
         onHit(p.dps * dt, p.element, undefined, true);
       }
     }
 
-    // 경고 영역 (유저: 밝은 원은 분위기와 안 맞음) → 땅이 어둡게 그늘지고 금이 퍼지다가, 터지기 직전 금 사이가 달아오름
+    // 숨을 자리: 천천히 돌며 숨쉰다
+    for (let i = this.safes.length - 1; i >= 0; i--) {
+      const q = this.safes[i];
+      q.t -= dt;
+      q.img.rotation += dt * 0.35;
+      q.img.setAlpha(Math.min(1, q.img.alpha + dt * 5, Math.max(0, q.t) * 5) * (0.88 + Math.sin(this.time * 6) * 0.12));
+      if (q.t > 0) continue;
+      this.ground.release(q.img);
+      this.safes.splice(i, 1);
+    }
+
+    // 경고: 앞뒤 두 장을 겹쳐 넘기며 땅이 변해 간다
     for (let i = this.telegraphs.length - 1; i >= 0; i--) {
       const tg = this.telegraphs[i];
-      tg.t += dt;
-      const k = Math.min(1, tg.t / tg.warn);
-      const hot = Math.max(0, (k - 0.6) / 0.4); // 마지막 40% 동안 달아오름
-      const crack = dim(tg.color, 0.35 + 0.45 * hot);
-      if (tg.sector) {
-        const s = tg.sector;
-        const fan = (r: number) => {
-          g.beginPath();
-          g.moveTo(isoX(s.x, s.y), isoY(s.x, s.y));
-          const n = 28;
-          for (let q = 0; q <= n; q++) {
-            const a = s.a - s.half + (2 * s.half * q) / n;
-            g.lineTo(isoX(s.x + Math.cos(a) * r, s.y + Math.sin(a) * r), isoY(s.x + Math.cos(a) * r, s.y + Math.sin(a) * r));
-          }
-          g.closePath();
-        };
-        g.fillStyle(0x000000, 0.16 + 0.2 * k);
-        fan(s.r);
-        g.fillPath();
-        g.fillStyle(dim(tg.color, 0.5), 0.1 + 0.28 * k);
-        fan(s.r * k);
-        g.fillPath();
-        g.lineStyle(2, dim(tg.color, 0.55 + 0.4 * hot), 0.5 + 0.4 * k);
-        fan(s.r);
-        g.strokePath();
-      }
-      if (tg.safe) {
-        for (const c of tg.circles) {
-          const w = c.r * ISO_UNIT;
-          const pulse = 0.6 + Math.sin(tg.t * 9) * 0.25;
-          g.fillStyle(tg.color, 0.1 + 0.1 * pulse).fillEllipse(isoX(c.x, c.y), isoY(c.x, c.y), w * 2, w);
-          g.lineStyle(2.5, tg.color, 0.45 + 0.4 * pulse).strokeEllipse(isoX(c.x, c.y), isoY(c.x, c.y), w * 2, w);
-        }
-      } else tg.circles.forEach((c, ci) => {
-        const w = c.r * ISO_UNIT;
-        const sx = isoX(c.x, c.y);
-        const sy = isoY(c.x, c.y);
-        // 그늘: 바깥 테두리는 처음부터 희미하게, 안쪽 그늘은 점점 진하게
-        g.fillStyle(0x000000, 0.18 + 0.3 * k).fillEllipse(sx, sy, w * 2, w);
-        g.lineStyle(1.5, dim(tg.color, 0.4), 0.35 + 0.3 * k).strokeEllipse(sx, sy, w * 2, w);
-        // 금: 가운데에서 차오르는 만큼 뻗는다 (아이소라 세로는 절반)
-        g.lineStyle(2, crack, 0.55 + 0.4 * hot);
-        for (const br of tg.cracks[ci]) {
-          g.beginPath();
-          g.moveTo(sx, sy);
-          for (const pt of br.pts) {
-            if (pt.r > k + 0.001) break;
-            const a = br.a + pt.o;
-            g.lineTo(sx + Math.cos(a) * w * pt.r, sy + Math.sin(a) * w * 0.5 * pt.r);
-          }
-          g.strokePath();
-        }
-        if (hot > 0) lighting.addLight(sx, sy, w * 0.8, 0.25 * hot);
-      });
-      if (tg.t >= tg.warn) {
+      if (!tg) continue; // 터지면서 모두 지워졌을 때
+      if (tg.out !== undefined) {
+        tg.out -= dt;
+        for (const [a] of tg.parts) a.setAlpha(Math.max(0, tg.out / WARN.fadeOut));
+        if (tg.out > 0) continue;
+        for (const p of tg.parts) for (const q of p) this.ground.release(q);
         this.telegraphs.splice(i, 1);
+        continue;
+      }
+      tg.t += dt;
+      const last = tg.n - 1;
+      const k = Math.min(1, tg.t / tg.warn);
+      const f = Math.min(last - 1, Math.floor(k * last));
+      const u = (k * last - f) * (Math.PI / 2);
+      const seen = Math.min(1, tg.t / Math.min(WARN.fadeIn, tg.warn * 0.3));
+      for (const [a, b] of tg.parts) {
+        a.setFrame(f, false, false).setAlpha(Math.cos(u) * seen);
+        b.setFrame(f + 1, false, false).setAlpha(Math.sin(u) * seen);
+      }
+      const hot = Math.max(0, (k - 0.6) / 0.4);
+      for (const c of tg.lights) lighting.addLight(isoX(c.x, c.y), isoY(c.x, c.y), c.r * ISO_UNIT * 0.9, seen * (WARN.light.base + WARN.light.hot * hot));
+      if (tg.t >= tg.warn) {
+        for (const [a, b] of tg.parts) {
+          a.setFrame(last, false, false).setAlpha(1);
+          b.setAlpha(0);
+        }
+        tg.out = WARN.fadeOut;
         tg.onFire();
       }
     }

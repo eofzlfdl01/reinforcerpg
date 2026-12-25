@@ -4,6 +4,7 @@ import { Cloud } from '../game/cloud';
 import { LEARNABLE_SKILLS } from '../data/skills';
 import { FX_IMAGES, FX_SHEETS } from '../data/skillFx';
 import { GROUND_GLOWING, GROUND_MARK } from '../data/townArt';
+import { DENT, WARN_CELL, WARN_SHEETS } from '../data/warnFx';
 import { THEMES } from '../data/themes';
 import { generateAllTextures } from '../render/textures';
 import { setHeroPortrait, setHeroPortraitPart } from '../render/icons';
@@ -29,6 +30,10 @@ export class BootScene extends Phaser.Scene {
     // 스킬 이펙트 (data/skillFx.ts)
     for (const k of FX_IMAGES) this.load.image(k, base + 'fx/' + k + '.png' + V);
     for (const [k, f] of Object.entries(FX_SHEETS)) this.load.spritesheet(k, base + 'fx/' + k + '.' + (f.ext ?? 'png') + V, { frameWidth: f.w, frameHeight: f.h });
+    // 공격 바닥 안내, 충격파, 맞은 자리 (data/warnFx.ts)
+    for (const s of WARN_SHEETS) this.load.spritesheet(s.key, base + 'fx/' + s.key + '.webp' + V, { frameWidth: WARN_CELL[s.shape].w, frameHeight: WARN_CELL[s.shape].h });
+    this.load.spritesheet(DENT.key, base + 'fx/' + DENT.key + '.webp' + V, { frameWidth: DENT.w, frameHeight: DENT.h });
+    for (const k of ['fx_wave', 'fx_aim']) this.load.image(k, base + 'fx/' + k + '.webp' + V);
     // 들판 바닥 무늬 (용암 틈, 늪 웅덩이 …)
     const mark = { frameWidth: GROUND_MARK.w, frameHeight: GROUND_MARK.h };
     for (const k of Object.keys(THEMES)) this.load.spritesheet('gm_' + k, base + 'fx/gm_' + k + '.webp' + V, mark);

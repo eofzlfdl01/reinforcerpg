@@ -696,6 +696,7 @@ export class Monster implements Targetable {
               if (dPlayer <= reach && this.attackCd <= 0) {
                 this.state = 'windup';
                 this.stateT = d.attackWindup;
+                if (d.normals) this.startNormal(d.normals, p, dPlayer);
                 break;
               }
               if (mv === 'circle') {

@@ -14,9 +14,8 @@ import type { Hazards } from '../entities/Hazards';
 import type { Monster } from '../entities/Monster';
 import type { Player } from '../entities/Player';
 import type { Effects } from '../render/effects';
-import { ISO_UNIT, isoX, isoY } from '../render/iso';
+import { isoX, isoY } from '../render/iso';
 import { LAYER } from '../render/layers';
-import { TEX } from '../render/textures';
 
 export interface BossHost {
   scene: Phaser.Scene;
@@ -41,7 +40,7 @@ interface Run {
   end?(): void;
 }
 
-const FX = { blood: 0xc04030, poison: 0x80d060, fire: 0xff7030, cold: 0x90d0ff, sand: 0xd0a860, rift: 0xb070ff };
+const FX = { wood: 0x9a7a48, blood: 0xc04030, poison: 0x80d060, fire: 0xff7030, cold: 0x90d0ff, sand: 0xd0a860, rift: 0xb070ff };
 const DEG = Math.PI / 180;
 
 export class BossSkills {
@@ -109,7 +108,7 @@ export class BossSkills {
     const e = this.h.effects;
     e.shockwave(isoX(x, y), isoY(x, y), r, color, 0.4);
     e.dustBurst(isoX(x, y), isoY(x, y), 12);
-    if (crack) e.decal(TEX.crack, isoX(x, y), isoY(x, y), 3.5, r * 0.5, 0.85);
+    if (crack) e.dent(isoX(x, y), isoY(x, y), r * 0.85, 3.5);
     this.h.shake(true);
     sfx.heavyHit();
   }
@@ -119,7 +118,7 @@ export class BossSkills {
     const sx = isoX(x, y);
     const sy = isoY(x, y) - 12;
     if (fx === 'blood') e.sparkBurst(sx, sy, n);
-    else if (fx === 'sand') e.dustBurst(sx, sy, n);
+    else if (fx === 'sand' || fx === 'wood') e.dustBurst(sx, sy, n);
     else e.elementBurst(sx, sy, fx === 'rift' ? 'light' : fx, n);
   }
 
@@ -183,7 +182,7 @@ export class BossSkills {
       const y = m.y + dir.y * (n.range - (n.size ?? 1) * 0.6);
       hit = this.h.inside(x, y, n.size ?? 1);
       e.shockwave(isoX(x, y), isoY(x, y), n.size ?? 1, color, 0.3);
-      e.decal(TEX.crack, isoX(x, y), isoY(x, y), 2.5, (n.size ?? 1) * 0.45, 0.8);
+      e.dent(isoX(x, y), isoY(x, y), (n.size ?? 1) * 0.8, 2.5);
       this.burst(x, y, n.fx ?? 'blood', 8);
       this.h.shake(false);
     } else {
@@ -225,14 +224,10 @@ export class BossSkills {
     const c = K.hook;
     const p = this.h.player;
     const dir = normalize(p.x - m.x, p.y - m.y);
-    const circles = [];
     let len = 0;
-    for (let d = 1; d <= c.length && this.ok(m.x + dir.x * d, m.y + dir.y * d); d += 1) {
-      circles.push({ x: m.x + dir.x * d, y: m.y + dir.y * d, r: c.width / 2 + 0.1 });
-      len = d;
-    }
+    for (let d = 1; d <= c.length && this.ok(m.x + dir.x * d, m.y + dir.y * d); d += 1) len = d;
     m.strike('s1', c.warn);
-    this.h.hazards.telegraph(circles, c.warn, () => {
+    this.h.hazards.telegraphLane([{ x: m.x, y: m.y, a: Math.atan2(dir.y, dir.x), len, half: c.width / 2 + 0.1 }], c.warn, () => {
       if (!m.alive) return;
       sfx.swing();
       const along = Math.max(0, Math.min(len, (p.x - m.x) * dir.x + (p.y - m.y) * dir.y));
@@ -267,7 +262,7 @@ export class BossSkills {
         });
         return false;
       });
-    }, 0xc0a060);
+    });
     return { duration: c.warn + 0.6 };
   }
 
@@ -382,7 +377,7 @@ export class BossSkills {
           }
           this.burst(x, y, 'poison', 16);
           if (this.h.inside(x, y, c.radius)) this.h.hurt(m, c.damageMul, 'poison');
-        }, 0x70c060);
+        }, 'poison');
       }
       const u = (t - c.down - c.chase - c.lock) / c.up;
       if (u > 0) {
@@ -480,7 +475,7 @@ export class BossSkills {
     if (safe.length) {
       this.once('storm', '모래폭풍이다! 석관 뒤 푸른 자리로 숨어라!', '#ffe0a0');
       this.h.hazards.safeSpot(safe, c.warn);
-    } else this.h.hazards.telegraph([{ x: m.x, y: m.y, r: radius }], c.warn, () => {}, 0xd0a860);
+    } else this.h.hazards.telegraph([{ x: m.x, y: m.y, r: radius }], c.warn, () => {}, 'sand');
     const cam = this.h.scene.cameras.main;
     const veil = this.h.scene.add.rectangle(cam.width / 2, cam.height / 2, cam.width * 2, cam.height * 2, 0x9a7440).setAlpha(0).setScrollFactor(0).setDepth(LAYER.darkness + 6);
     let puff = 0;
@@ -537,7 +532,7 @@ export class BossSkills {
         this.h.effects.dustBurst(isoX(s.x, s.y), isoY(s.x, s.y), 16);
       }
       this.once('coffins', '석관이 열리기 전에 부숴라!', '#ffe0a0');
-    }, 0xd0a860);
+    }, 'sand');
     return { duration: c.cast + 0.4 };
   }
 
@@ -566,7 +561,7 @@ export class BossSkills {
           if (!m.alive || !this.h.inside(x, y, c.radius)) return;
           this.h.hurt(m, c.damageMul, 'cold');
           this.h.chill(c.chill, c.chillSec);
-        }, 0x80c8ff);
+        }, 'cold');
       }
       if (t < total + 0.2) return true;
       this.tired(m, c.tired);
@@ -595,7 +590,7 @@ export class BossSkills {
       this.h.shake(false);
       sfx.cast('cold');
       this.once('prison', '얼음 벽을 하나 부수고 빠져나가라!', '#a0d8ff');
-      this.h.hazards.telegraph([{ x: cx, y: cy, r: c.end + 0.4 }], c.close, () => {}, 0x80c8ff);
+      this.h.hazards.telegraph([{ x: cx, y: cy, r: c.end + 0.4 }], c.close, () => {}, 'cold');
       let out = false;
       m.hold(c.close + 0.4);
       this.run(m, (_dt, t) => {
@@ -665,7 +660,7 @@ export class BossSkills {
       }
       if (!locked) {
         locked = true;
-        this.h.hazards.telegraph([{ x: m.x, y: m.y, r: c.radius }], c.lock, () => {});
+        this.h.hazards.telegraph([{ x: m.x, y: m.y, r: c.radius }], c.lock, () => {}, 'fire');
       }
       if (t < t2) {
         const left = t2 - t;
@@ -683,19 +678,24 @@ export class BossSkills {
       // 갈라지는 땅: 바깥으로 뻗는 금 (금 사이는 안전)
       const base = randRange(this.h.rng, 0, Math.PI * 2);
       const cracks: { x: number; y: number; r: number }[] = [];
+      const lanes: { x: number; y: number; a: number; len: number; half: number }[] = [];
       for (let i = 0; i < c.cracks; i++) {
         const a = base + (i / c.cracks) * Math.PI * 2;
+        let len = -1;
         for (let k = 1; k <= c.crackLen; k++) {
           const q = { x: x + Math.cos(a) * (c.radius * 0.7 + k * c.crackStep), y: y + Math.sin(a) * (c.radius * 0.7 + k * c.crackStep), r: c.crackRadius };
           if (!this.ok(q.x, q.y)) break;
           cracks.push(q);
+          len = (k - 1) * c.crackStep;
         }
+        const near = c.radius * 0.7 + c.crackStep;
+        if (len >= 0) lanes.push({ x: x + Math.cos(a) * near, y: y + Math.sin(a) * near, a, len, half: c.crackRadius });
       }
-      this.h.hazards.telegraph(cracks, c.crackWarn, () => {
+      this.h.hazards.telegraphLane(lanes, c.crackWarn, () => {
         for (const q of cracks) this.burst(q.x, q.y, 'fire', 5);
         sfx.cast('fire');
         if (m.alive && cracks.some((q) => this.h.inside(q.x, q.y, q.r))) this.h.hurt(m, c.crackMul, 'fire');
-      }, 0xff6020);
+      }, 'fire');
       m.hold(0.5 + c.tired);
       this.after(m, 0.45, () => this.tired(m, c.tired));
       return false;
@@ -714,7 +714,7 @@ export class BossSkills {
     m.strike('s2', c.warn);
     sfx.monsterCast();
     this.once('judge', '앞쪽을 모두 벤다! 등 뒤로 돌아가라!', '#ffb080');
-    this.h.hazards.telegraphSector(m.x, m.y, c.radius, a, c.halfDeg * DEG, c.warn, () => {
+    this.h.hazards.telegraphFan(m.x, m.y, c.radius, a, c.warn, () => {
       if (!m.alive) return;
       const sx = isoX(m.x, m.y);
       const sy = isoY(m.x, m.y);
@@ -732,7 +732,7 @@ export class BossSkills {
       if (da <= c.halfDeg * DEG && this.h.inside(m.x, m.y, c.radius)) this.h.hurt(m, c.damageMul, m.element);
       m.hold(0.6 + c.tired);
       this.after(m, 0.6, () => this.tired(m, c.tired));
-    }, 0xff5020);
+    });
     return { duration: c.warn + 0.7 };
   }
 
@@ -768,7 +768,7 @@ export class BossSkills {
           if (last) this.h.shake(true);
           sfx.cast('light');
           if (m.alive && this.h.inside(x, y, r)) this.h.hurt(m, last ? c.lastMul : c.damageMul, 'light');
-        }, 0xe0a0ff);
+        }, 'rift');
       }
       return t < c.cast + (c.count - 1) * c.gap + c.warn;
     }, () => ghost?.destroy());
@@ -782,7 +782,6 @@ export class BossSkills {
     m.play('s2', c.warn);
     sfx.portal();
     this.once('collapse', '빨려 들어간다! 바깥으로 뛰어라!', '#d8a0ff');
-    const g = this.h.scene.add.graphics().setDepth(LAYER.decal + 35);
     this.h.hazards.telegraph([{ x: m.x, y: m.y, r: c.radius }], c.warn, () => {
       if (!m.alive) return;
       this.boom(m.x, m.y, c.radius, 0xb070ff);
@@ -791,24 +790,15 @@ export class BossSkills {
       if (this.h.inside(m.x, m.y, c.radius)) this.h.hurt(m, c.damageMul, 'light');
       m.hold(0.3 + c.tired);
       this.after(m, 0.3, () => this.tired(m, c.tired));
-    }, 0xe0a0ff);
+    }, 'rift');
     this.run(m, (dt, t) => {
       const d = Math.hypot(p.x - m.x, p.y - m.y);
       if (p.alive && !p.isAirborne && d < c.range && d > 0.9) {
         const n = normalize(m.x - p.x, m.y - p.y);
         moveWithCollision(this.h.grid, p, n.x * c.pull * dt, n.y * c.pull * dt, p.radius);
       }
-      // 안쪽으로 감겨 드는 소용돌이
-      const sx = isoX(m.x, m.y);
-      const sy = isoY(m.x, m.y);
-      g.clear();
-      for (let i = 0; i < 5; i++) {
-        const q = 1 - ((t * 0.9 + i / 5) % 1);
-        const w = q * c.range * 0.55 * ISO_UNIT;
-        g.lineStyle(2 + (1 - q) * 3, 0x9050e0, 0.5 * (1 - q) + 0.12).strokeEllipse(sx, sy, w * 2, w);
-      }
       return t < c.warn;
-    }, () => g.destroy());
+    });
     return { duration: c.warn + 0.7 };
   }
 
@@ -821,7 +811,7 @@ export class BossSkills {
       const c = K.threeQueens;
       const dps = ((m.damageMin + m.damageMax) / 2 / c.fakeDamage) * c.poolDps;
       this.burst(x, y, 'poison', 16);
-      this.h.hazards.telegraph([{ x, y, r: c.poolRadius }], c.poolWarn, () => this.h.hazards.addPool(x, y, c.poolRadius, c.poolSec, dps, 'poison'), 0x70e050);
+      this.h.hazards.telegraph([{ x, y, r: c.poolRadius }], c.poolWarn, () => this.h.hazards.addPool(x, y, c.poolRadius, c.poolSec, dps, 'poison'), 'poison');
       sfx.gore();
     } else {
       this.burst(x, y, m.data.prop === 'wall' ? 'cold' : 'sand', 16);
@@ -881,7 +871,7 @@ export class BossSkills {
     cam.flash(350, 90, 30, 140);
     const tick = scene.time.addEvent({ delay: 45, loop: true, callback: draw });
     scene.tweens.add({ targets: st, open: 1, duration: tear * 1000, ease: 'Cubic.in' });
-    this.h.hazards.telegraph([{ x, y, r: 2.6 }], tear + 0.45, () => {}, 0xa060ff);
+    this.h.hazards.telegraph([{ x, y, r: 2.6 }], tear + 0.45, () => {}, 'rift');
     scene.time.delayedCall(tear * 1000, () => {
       cam.flash(260, 90, 40, 140);
       const m = land();

@@ -3,6 +3,7 @@
 
 import Phaser from 'phaser';
 import { FEEL } from '../data/feel';
+import { DENT, WARN } from '../data/warnFx';
 import { ISO_UNIT } from './iso';
 import { LAYER } from './layers';
 import { TEX } from './textures';
@@ -242,13 +243,13 @@ export class Effects {
 
   /** 바닥 충격파 고리 */
   shockwave(sx: number, sy: number, radiusWorld: number, tint: number, life = 0.35): void {
-    const s = this.getSprite(TEX.ring);
+    const s = this.getSprite('fx_wave');
     s.kind = 'ring';
     s.life = s.maxLife = life;
     s.holder.setPosition(sx, sy).setDepth(LAYER.decal + 10).setVisible(true);
     s.holder.setScale(1, 0.5);
-    s.baseScale = (radiusWorld * ISO_UNIT) / 58;
-    s.img.setRotation(0).setScale(s.baseScale * 0.3).setTint(tint).setAlpha(1);
+    s.baseScale = (radiusWorld * ISO_UNIT * WARN.pad * 2) / s.img.width;
+    s.img.setRotation(Math.random() * Math.PI * 2).setScale(s.baseScale * 0.3).setTint(tint).setAlpha(1);
     this.sprites.push(s);
   }
 
@@ -357,10 +358,15 @@ export class Effects {
   }
 
   /** 바닥에 남는 자국 (핏자국, 균열). 시간이 지나면 사라짐 */
-  decal(key: string, sx: number, sy: number, life: number, scale = 1, alpha = 0.85, tint?: number): void {
+  /** 맞은 자리에 눌리고 튄 흙 (반지름 r 칸) */
+  dent(sx: number, sy: number, r: number, life = 3): void {
+    this.decal(DENT.key, sx, sy, life, (r * ISO_UNIT * DENT.pad * 2) / DENT.w, 0.85, undefined, Math.floor(Math.random() * DENT.n));
+  }
+
+  decal(key: string, sx: number, sy: number, life: number, scale = 1, alpha = 0.85, tint?: number, frame?: number): void {
     let img = this.decalPool.pop();
     if (!img) img = this.scene.add.image(0, 0, key);
-    img.setTexture(key).setPosition(sx, sy).setScale(scale).setAlpha(alpha).setDepth(LAYER.decal).setVisible(true).setFlipX(Math.random() < 0.5);
+    img.setTexture(key, frame).setPosition(sx, sy).setScale(scale).setAlpha(alpha).setDepth(LAYER.decal).setVisible(true).setFlipX(Math.random() < 0.5);
     if (tint === undefined) img.clearTint();
     else img.setTint(tint);
     this.decals.push({ img, life, maxLife: life, alpha });
