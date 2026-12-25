@@ -75,6 +75,8 @@ export interface MonsterData {
   flees?: boolean;
   /** 지나간 자리에 불 (지옥견): 간격 초 */
   fireTrail?: number;
+  /** 틈새로 뛰어넘기 (틈새 사냥개): 이 거리 사이일 때, 재사용 초, 플레이어에게서 이만큼 떨어진 곳에 나타남 */
+  riftStep?: { min: number; max: number; cooldown: number; land: number };
 }
 
 /**
@@ -368,7 +370,7 @@ const ADD: MonsterData[] = [
     patterns: [{ id: 'ring', weight: 3 }, { id: 'rootLine', weight: 3 }, { id: 'pools', weight: 2 }, { id: 'slam', weight: 2 }, { id: 'volley', weight: 2 }, { id: 'summon', weight: 1 }],
     patternInterval: 1.6,
   }),
-  variant('shaman', 'eyeStalk', '눈알 기둥', { texture: 'mon_eye', scale: 1.1, tint: undefined, element: 'light', moveSpeed: 0.6, ranged: { preferDist: 8, projectile: 'darkBolt', speed: 8 }, summon: { id: 'fleshMass', count: 1, interval: 9, max: 3 } }),
+  variant('shaman', 'eyeStalk', '눈알 기둥', { texture: 'mon_eye', scale: 1.1, tint: undefined, element: 'light', moveSpeed: 0.6, ranged: { preferDist: 8, projectile: 'darkBolt', speed: 8 }, summon: undefined }),
 ];
 
 for (const m of ADD) MONSTERS[m.id] = m;
@@ -426,6 +428,10 @@ const NEW_MOBS: MonsterData[] = [
   variant('archer', 'iceSpirit', '얼음 정령', { texture: 'art_spirit_snow', scale: 0.5, element: 'cold', hp: 18, ranged: { preferDist: 5.5, projectile: 'iceBolt', speed: 7 }, deathBurst: { radius: 1.8, delay: 0.5, damageMul: 0.9 }, packSize: { min: 2, max: 4 }, exp: 12 }),
   // 5장: 지옥견 — 불 발자국을 남기며 돌진
   variant('wolf', 'hellhound', '지옥견', { texture: 'art_hellhound_hell', scale: 0.5, element: 'fire', hp: 22, damage: { min: 3, max: 5 }, moveSpeed: 4.8, packSize: { min: 3, max: 5 }, exp: 10, fireTrail: 0.35 }),
+  // 균열 전용 (유저 결정): 팔이 낫인 몹(두 번 베기) · 틈새로 뛰어넘어 오는 사냥개 · 등에 수정이 돋은 거인
+  variant('ghoul', 'ripper', '찢는 자', { texture: 'art_ripper_rift', scale: 0.5, hp: 30, damage: { min: 3, max: 5 }, moveSpeed: 2.8, attackRange: 1.1, attackInterval: 1.5, exp: 13, doubleHit: true }),
+  variant('wolf', 'stalker', '틈새 사냥개', { texture: 'art_stalker_rift', scale: 0.5, hp: 26, damage: { min: 3, max: 5 }, moveSpeed: 3.8, attackInterval: 1, packSize: { min: 3, max: 5 }, exp: 11, radius: 0.34, riftStep: { min: 3.5, max: 8, cooldown: 5, land: 1.6 } }),
+  variant('troll', 'crystalHulk', '수정 거수', { texture: 'art_hulk_rift', scale: 0.5, hp: 85, attackInterval: 1.9, exp: 32, radius: 0.5 }),
 ];
 for (const m of NEW_MOBS) MONSTERS[m.id] = m;
 

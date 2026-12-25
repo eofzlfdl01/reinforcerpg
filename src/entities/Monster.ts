@@ -11,7 +11,7 @@ import { MOB_ANIM, MOB_SHEETS, mobSheetKey, type MobSheet } from '../data/mobArt
 import { FEEL } from '../data/feel';
 import { BOSS_ENGAGE_SEC, BOSS_MOVE, type BossMovement, MONSTER_SCALING, monsterDefense, RANGED_RETREAT, BOSS_PATTERNS, type BossPatternId, type Element, type MonsterData, type MonsterId } from '../data/monsters';
 import type { EliteAffix } from '../data/elites';
-import { moveWithCollision, type Grid } from '../core/collision';
+import { isWalkable, moveWithCollision, type Grid } from '../core/collision';
 import { fleeDir } from '../core/fieldEvents';
 import { THIEF } from '../data/fieldEvents';
 import { newTraits, resetTraits } from '../core/elements';
@@ -43,6 +43,7 @@ export interface SpawnMods {
   hpMul?: number;
   damageMul?: number;
   speedMul?: number;
+  expMul?: number;
   scaleMul?: number;
   knockbackResist?: number;
   element?: Element;
@@ -74,6 +75,8 @@ export interface MonsterWorld {
   onStage(m: Monster, shout?: string): void;
   /** 지나간 자리에 불 (지옥견) */
   onTrail(m: Monster): void;
+  /** 틈새로 사라졌다 나타남 (틈새 사냥개): 떠난 자리 */
+  onRiftStep(m: Monster, from: Vec2): void;
 }
 
 export class Monster implements Targetable {
@@ -281,7 +284,7 @@ export class Monster implements Targetable {
     this.element = mods.element ?? data.element;
     this.knockbackResist = mods.knockbackResist ?? data.knockbackResist;
     this.elite = mods.elite ?? null;
-    this.expValue = Math.round(data.exp * (1 + MONSTER_SCALING.exp * L));
+    this.expValue = Math.round(data.exp * (1 + MONSTER_SCALING.exp * L) * (mods.expMul ?? 1));
     this.x = this.homeX = x;
     this.y = this.homeY = y;
     this.radius = data.radius;
@@ -312,7 +315,7 @@ export class Monster implements Targetable {
     this.moveMode = data.movement ?? 'chase';
     this.curPatterns = data.patterns ? [...data.patterns] : [];
     this.stageIdx = 0;
-    this.blinkCd = 2;
+    this.blinkCd = data.riftStep ? Math.random() * 3 : 2;
     this.burrowCd = 3;
     this.orbitSign = Math.random() < 0.5 ? 1 : -1;
     this.comboLeft = 0;
@@ -744,6 +747,21 @@ export class Monster implements Targetable {
               this.stateT = d.attackWindup;
             }
             break;
+          }
+          // 틈새 사냥개: 조금 떨어져 있으면 틈새로 뛰어넘어 온다 (무리가 한꺼번에 넘어오지 않게 저마다 다른 때)
+          const rs = d.riftStep;
+          if (rs && dPlayer > rs.min && dPlayer < rs.max && this.blinkCd <= 0) {
+            this.blinkCd = rs.cooldown * randRange(w.rng, 0.7, 1.3);
+            const a = Math.atan2(this.y - p.y, this.x - p.x) + randRange(w.rng, -1.2, 1.2);
+            const to = { x: p.x + Math.cos(a) * rs.land, y: p.y + Math.sin(a) * rs.land };
+            if (isWalkable(w.grid, to.x, to.y)) {
+              const from = { x: this.x, y: this.y };
+              this.x = to.x;
+              this.y = to.y;
+              this.attackCd = Math.max(this.attackCd, 0.45); // 나타나자마자 물지는 않음
+              w.onRiftStep(this, from);
+              break;
+            }
           }
           if (dPlayer <= reach) {
             if (this.attackCd <= 0) {

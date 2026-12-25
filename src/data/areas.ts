@@ -3,6 +3,7 @@
 
 import { josa } from '../core/josa';
 import type { MonsterId } from './monsters';
+import type { RiftThemeId } from './riftThemes';
 import type { ThemeId } from './themes';
 
 export type AreaId = string;
@@ -62,8 +63,8 @@ export interface FieldAreaData {
   boss: { id: MonsterId; landmark: string } | null;
   subbossRespawn: { min: number; max: number };
   essence: { id: string; name: string } | null;
-  /** 균열: 드랍률 배율, 몹 레벨 고정 */
-  rift?: { itemRateMul: number; stoneRateMul: number; protectChance: number };
+  /** 균열: 드랍률 배율, 몹 레벨 고정. theme·mul 은 들어갈 때 뽑은 균열에만 (core/riftRoll.ts): 일반 몹의 힘 맞추기 배율 */
+  rift?: { itemRateMul: number; stoneRateMul: number; protectChance: number; theme?: RiftThemeId; mul?: { hp: number; damage: number; exp: number } };
 }
 
 export interface NpcData {
@@ -379,7 +380,7 @@ for (const a of ACTS) {
   };
 }
 
-/** 균열 (카우방): 5액트 마을의 균열 문에서 보스의 정수 5종을 바쳐 입장 */
+/** 균열 (카우방). 실제로 들어가는 균열은 매판 땅·맵·몹이 바뀐다 (core/riftRoll.ts). 여기 적힌 몹·무리는 마릿수·전체 체력·피해의 기준 */
 AREAS.rift = {
   id: 'rift', kind: 'field', act: 5, name: '균열', subtitle: '뒤틀린 차원', theme: 'rift',
   town: 'act5Town', next: null,

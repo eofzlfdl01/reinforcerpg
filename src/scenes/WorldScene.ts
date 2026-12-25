@@ -27,7 +27,8 @@ import { sfx } from '../audio/sfx';
 import { ACT_COUNT, AREAS, FIELD_ZONES, PODIUM, WAYPOINTS, type AreaId, type FieldAreaData, type NpcData, type TownAreaData } from '../data/areas';
 import { ACT_LEVELS, ACT_MUL, DIFFICULTY, FIELD_DENSITY } from '../data/difficulty';
 import { ELITE, ELITE_AFFIXES } from '../data/elites';
-import { THEMES } from '../data/themes';
+import { RIFT_THEMES } from '../data/riftThemes';
+import { THEMES, type ThemeData } from '../data/themes';
 import { ACT_GATE_MOVE, ACT_GATE_SCALE, TOWN_GATE, CAMERA, FOG, LIGHTING, PODIUM_VIEW, TOWN } from '../data/display';
 import { COMBAT, CHEAT_DEATH } from '../data/combat';
 import { DROPS } from '../data/drops';
@@ -60,6 +61,7 @@ import { mathRng, randInt, randRange, SeededRng } from '../core/rng';
 import { applySynergy, skillValues, stormGap, synergyPct, type SkillValues } from '../core/skillcalc';
 import { quakeSpots } from '../core/quake';
 import { Spawner, type PointSnapshot } from '../core/spawner';
+import { riftArea, rollRift, type RiftRoll } from '../core/riftRoll';
 import { riftItemsToKeep, riftOnStart, type RiftRun } from '../core/riftRun';
 import { packGear, usedTest, type RankRow } from '../core/rank';
 import { townArtOf, townBlocks } from '../core/town';
@@ -196,6 +198,8 @@ export class WorldScene extends Phaser.Scene {
   private riftBossDone = false;
   /** 이번 균열의 보스들 (subbosses 와 같은 순서) */
   private riftBosses: RiftBoss[] = [];
+  /** 이번(또는 바로 앞) 균열의 땅·맵·몹 */
+  private riftRoll: RiftRoll | null = null;
   private riftWeekNo = 0;
   /** 걸린 시간 (초). null = 재지 않음 */
   private riftSec: number | null = null;
@@ -241,6 +245,12 @@ export class WorldScene extends Phaser.Scene {
     return this.area.kind === 'town';
   }
 
+  /** 땅·나무·안개 색: 균열은 이번에 뽑힌 것 */
+  private get look(): ThemeData {
+    const rift = this.area.kind === 'field' ? this.area.rift?.theme : undefined;
+    return rift ? RIFT_THEMES[rift].look : THEMES[this.area.theme];
+  }
+
   init(data: { area?: AreaId; entry?: Entry }): void {
     this.areaId = data.area ?? (this.character.lastArea as AreaId) ?? 'act1Town';
     if (!AREAS[this.areaId]) this.areaId = 'act1Town';
@@ -249,7 +259,7 @@ export class WorldScene extends Phaser.Scene {
     // 하던 균열 이어하기 (앱이 꺼졌다 켜졌을 때만). 닫힌 균열이면 마을로
     this.riftResume = null;
     if (this.area.kind === 'field' && this.area.rift && this.entry === 'start') {
-      const how = riftOnStart(this.character.riftRun, this.character.difficulty, this.area.map.width);
+      const how = riftOnStart(this.character.riftRun, this.character.difficulty);
       if (how === 'resume') this.riftResume = this.character.riftRun!;
       else if (how === 'closed') {
         this.areaId = this.area.town;
@@ -267,6 +277,9 @@ export class WorldScene extends Phaser.Scene {
     this.intruderMob = null;
     if (this.area.kind === 'field' && this.area.rift) {
       const run = this.riftResume;
+      // 땅·맵·몹 뽑기 (유저 결정: 매판 전부 무작위)
+      this.riftRoll = run?.roll ?? rollRift(this.rng, this.riftRoll);
+      this.area = riftArea(this.area, this.riftRoll);
       this.intruder = run ? !!run.intruder : rollIntruder(this.rng);
       // [ONLINE] 몇째 주인지는 서버 시간으로
       this.riftWeekNo = run?.week ?? riftWeek(Date.now());
@@ -322,7 +335,7 @@ export class WorldScene extends Phaser.Scene {
     // 필드 몹: 이 사냥터에 나오는 것만
     const riftIds = [...this.riftBosses.map((b) => b.id), ...(this.intruder ? [RIFT_INTRUDER.id] : [])];
     const bosses = A.kind !== 'field' ? [] : A.rift ? riftIds : [...A.subbosses.map((s) => s.id), ...(A.boss ? [A.boss.id] : [])];
-    queueMobSheets(this, A.kind === 'field' ? fieldMobs(A.spawn, bosses) : []);
+    queueMobSheets(this, A.kind === 'field' ? fieldMobs(A.spawn, bosses, !A.rift) : []);
     // 사람꼴 보스: 이번에 싸울 보스 것만
     queueBossSheets(this, A.kind !== 'field' ? [] : A.rift ? riftIds : A.boss ? [A.boss.id] : []);
   }
@@ -334,9 +347,9 @@ export class WorldScene extends Phaser.Scene {
     // 보스 패턴 첫 사용 때 한 번 멈칫하던 것 (유저: 1장 보스 부르니 화면이 멈춤) → 필드에 들어오면 효과를 화면 밖에서 미리 한 번 만들어 둠
     if (this.area.kind === 'field') this.time.delayedCall(300, () => this.warmUpEffects());
 
-    const theme = THEMES[this.area.theme];
-    this.ground = new GroundRenderer(this, this.map, tilesKey(this.area.theme));
-    this.props = new PropRenderer(this, this.map.props, this.map.decor, this.area.theme);
+    const theme = this.look;
+    this.ground = new GroundRenderer(this, this.map, tilesKey(this.area.theme, this.area.kind === 'field' ? this.area.rift?.theme : undefined));
+    this.props = new PropRenderer(this, this.map.props, this.map.decor, this.area.theme, theme);
     if (theme.poolLit) for (const d of this.map.decor) if (d.kind === 'pool') this.glowPools.push({ sx: isoX(d.x, d.y), sy: isoY(d.x, d.y) });
     for (const p of this.map.props) {
       if (p.kind === 'campfire') this.lightProps.push({ sx: isoX(p.x, p.y), sy: isoY(p.x, p.y) - 20, r: 260 });
@@ -1235,6 +1248,9 @@ export class WorldScene extends Phaser.Scene {
         const dps = ((m.damageMin + m.damageMax) / 2) * 0.35;
         this.hazards.addPool(m.x, m.y, 0.6, 1.6, dps, 'fire');
       },
+      onRiftStep: (m, from) => {
+        for (const q of [from, m]) this.effects.hitBurst(isoX(q.x, q.y), isoY(q.x, q.y) - 18, 'shadow', 6);
+      },
       alertPack: (m) => {
         sfx.growl(m.isBossLike);
         for (const o of this.monsters) {
@@ -1340,7 +1356,13 @@ export class WorldScene extends Phaser.Scene {
     const d = DIFFICULTY[this.character.difficulty];
     const a = ACT_MUL[Math.min(ACT_COUNT, this.area.act) - 1] ?? 1;
     const w = boss ? null : this.riftMod;
-    return { hpMul: d.hpMul * a * (boss ? d.bossHpMul : 1) * (w?.hpMul ?? 1), damageMul: d.damageMul * a * (boss ? d.bossDamageMul : 1) * (w?.damageMul ?? 1), speedMul: w?.speedMul ?? 1 };
+    const t = boss || this.area.kind !== 'field' ? null : this.area.rift?.mul; // 어느 균열이든 힘이 같게
+    return {
+      hpMul: d.hpMul * a * (boss ? d.bossHpMul : 1) * (w?.hpMul ?? 1) * (t?.hp ?? 1),
+      damageMul: d.damageMul * a * (boss ? d.bossDamageMul : 1) * (w?.damageMul ?? 1) * (t?.damage ?? 1),
+      speedMul: w?.speedMul ?? 1,
+      expMul: t?.exp ?? 1,
+    };
   }
 
   /** 몇 번째 구역인가 (0부터): 입구에서 대각선으로 얼마나 올라왔는지를 준보스 길목과 비교 */
@@ -3562,7 +3584,7 @@ export class WorldScene extends Phaser.Scene {
     });
     this.character.riftRun = {
       difficulty: this.character.difficulty,
-      size: this.area.map.width,
+      roll: this.riftRoll!,
       x: this.player.x,
       y: this.player.y,
       points: this.packSnapshot(),
@@ -3881,7 +3903,7 @@ export class WorldScene extends Phaser.Scene {
       this.lighting.addLight(q.sx, q.sy - m.bodyHeight() * 0.45, 170, 0.65);
     }
     if (this.curseT > 0) this.lighting.addLight(sx, sy - 30, 60, 0.3);
-    this.lighting.render(dt, sx, sy - 30, this.isTown ? TOWN.darkness : THEMES[this.area.theme].darkness);
+    this.lighting.render(dt, sx, sy - 30, this.isTown ? TOWN.darkness : this.look.darkness);
   }
 
   private updateMonsters(dt: number, simDt: number): void {

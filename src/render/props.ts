@@ -6,7 +6,7 @@ import type { MapDecor, MapProp } from '../core/mapgen';
 import { isoX, isoY } from './iso';
 import { LAYER } from './layers';
 import { TEX } from './textures';
-import { THEMES, type ThemeId } from '../data/themes';
+import { THEMES, type ThemeData, type ThemeId } from '../data/themes';
 import { ART_SHEETS, BLENDER_PREFIX, THEME_ART } from '../data/art';
 import { GROUND_GLOW, GROUND_GLOWING, GROUND_MARK, TOWN_ART, type FireSpot } from '../data/townArt';
 import { groundGlow, LivePool, townFire, type Live } from './live';
@@ -47,9 +47,9 @@ export class PropRenderer {
   private lastX = Infinity;
   private lastY = Infinity;
 
-  constructor(private scene: Phaser.Scene, props: MapProp[], decor: MapDecor[], theme: ThemeId = 'forest') {
+  constructor(private scene: Phaser.Scene, props: MapProp[], decor: MapDecor[], theme: ThemeId = 'forest', look?: ThemeData) {
     this.livePool = new LivePool(scene);
-    const th = THEMES[theme];
+    const th = look ?? THEMES[theme];
     const art = THEME_ART[theme];
     // 자리마다 늘 같은 그림이 나오게 (좌표로 정하는 난수)
     const hash = (x: number, y: number, k: number) => {

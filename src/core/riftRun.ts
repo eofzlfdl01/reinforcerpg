@@ -5,6 +5,7 @@
 import type { Difficulty } from '../data/difficulty';
 import { RIFT } from '../data/spawn';
 import type { DropResult } from './drops';
+import { riftRollOk, type RiftRoll } from './riftRoll';
 import type { RiftBoss } from './riftWeek';
 import type { PointSnapshot } from './spawner';
 
@@ -17,8 +18,8 @@ export interface RiftItem {
 
 export interface RiftRun {
   difficulty: Difficulty;
-  /** 균열 맵 크기: 업데이트로 맵이 바뀌면 이어할 수 없다 */
-  size: number;
+  /** 뽑힌 땅·맵·몹 */
+  roll?: RiftRoll;
   x: number;
   y: number;
   points: PointSnapshot[];
@@ -46,8 +47,8 @@ export function riftItemsToKeep(items: RiftItem[]): RiftItem[] {
  * 게임을 켰을 때 마지막 자리가 균열이면: 'resume' 이어하기 / 'closed' 이미 닫힌 균열 → 마을로 / 'fresh' 새 균열
  * (기록이 없거나 맵이 바뀐 저장은 열쇠를 잃지 않게 새 균열로)
  */
-export function riftOnStart(run: RiftRun | null | undefined, difficulty: Difficulty, size: number): 'resume' | 'closed' | 'fresh' {
+export function riftOnStart(run: RiftRun | null | undefined, difficulty: Difficulty): 'resume' | 'closed' | 'fresh' {
   if (run === null) return 'closed';
-  if (!run || run.difficulty !== difficulty || run.size !== size || !Array.isArray(run.points) || !run.points.length) return 'fresh';
+  if (!run || run.difficulty !== difficulty || !riftRollOk(run.roll) || !Array.isArray(run.points) || !run.points.length) return 'fresh';
   return 'resume';
 }

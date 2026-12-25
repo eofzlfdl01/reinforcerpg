@@ -6,7 +6,8 @@ import { makeBossArt } from './bossArt';
 import { makePropArt } from './propArt';
 import { makeFxArt } from './fxArt';
 import { ISO } from '../data/display';
-import { THEMES, type ThemeId } from '../data/themes';
+import { RIFT_THEMES, type RiftThemeId } from '../data/riftThemes';
+import { THEMES, type ThemeData, type ThemeId } from '../data/themes';
 
 export const TEX = {
   tiles: 'tiles',
@@ -86,7 +87,8 @@ function diamond(g: G, ox: number, oy: number, w: number, h: number) {
 }
 
 /** 지역 분위기별 바닥 타일 텍스처 이름 */
-export function tilesKey(theme: ThemeId): string {
+export function tilesKey(theme: ThemeId, rift?: RiftThemeId): string {
+  if (rift) return `tiles_rift_${rift}`;
   return theme === 'forest' ? TEX.tiles : `tiles_${theme}`;
 }
 
@@ -95,8 +97,11 @@ function makeTiles(scene: Phaser.Scene) {
   const H = ISO.tileHeight;
   const cellW = W + 4;
   const cellH = H + 4;
-  for (const [id, th] of Object.entries(THEMES) as [ThemeId, (typeof THEMES)[ThemeId]][]) {
-    const key = tilesKey(id);
+  const looks: [string, ThemeData][] = [
+    ...(Object.keys(THEMES) as ThemeId[]).map((id): [string, ThemeData] => [tilesKey(id), THEMES[id]]),
+    ...(Object.keys(RIFT_THEMES) as RiftThemeId[]).map((id): [string, ThemeData] => [tilesKey('rift', id), RIFT_THEMES[id].look]),
+  ];
+  for (const [key, th] of looks) {
     gen(scene, key, cellW * 4, cellH * 2, (g) => {
       for (let i = 0; i < 4; i++) {
         const r = prng(i + 3);

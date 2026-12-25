@@ -59,6 +59,9 @@ export const MOB_SHEETS: Partial<Record<string, MobSheet>> = {
   art_hellhound_hell: { cycle: 1.7 },
   // 균열
   art_bloater_rift: { cycle: 1 },
+  art_ripper_rift: { cycle: 1.1 },
+  art_stalker_rift: { cycle: 1.5 },
+  art_hulk_rift: { cycle: 0.95 },
   art_eye_rift: { cycle: 9, loop: 2.6 },
   // 여러 곳
   art_egg_swamp: { cycle: 9, loop: 1.5 },

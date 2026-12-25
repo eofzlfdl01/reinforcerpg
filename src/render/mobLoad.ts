@@ -17,10 +17,10 @@ export function mobTexturesOf(ids: MonsterId[]): string[] {
   return [...new Set([...seen].map((id) => MONSTERS[id].texture))].filter((t) => MOB_SHEETS[t]);
 }
 
-/** 이 사냥터에 나올 수 있는 몹: 무리 + 무리에 섞이는 몹(균열) + 준보스·보스가 데려오는 졸개(호위·소환·알) + 도둑 */
-export function fieldMobs(spawn: FieldAreaData['spawn'], bosses: MonsterId[]): MonsterId[] {
+/** 이 사냥터에 나올 수 있는 몹: 무리 + 무리에 섞이는 몹(균열) + 준보스·보스가 데려오는 졸개(호위·소환·알) + 도둑(균열에는 없음) */
+export function fieldMobs(spawn: FieldAreaData['spawn'], bosses: MonsterId[], thief = true): MonsterId[] {
   const M = BOSS_PATTERNS.summon.minions as Partial<Record<string, MonsterId>>;
-  return [...Object.keys(spawn.packWeights), ...Object.keys(spawn.escort?.weights ?? {}), 'imp', ...bosses.flatMap((b) => [M[b], M[`${b}_egg`], M[`${b}_egg`] && 'egg']).filter((x): x is MonsterId => !!x)];
+  return [...Object.keys(spawn.packWeights), ...Object.keys(spawn.escort?.weights ?? {}), ...(thief ? ['imp'] : []), ...bosses.flatMap((b) => [M[b], M[`${b}_egg`], M[`${b}_egg`] && 'egg']).filter((x): x is MonsterId => !!x)];
 }
 
 export function queueMobSheets(scene: Phaser.Scene, ids: MonsterId[]): void {

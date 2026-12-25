@@ -46,7 +46,7 @@ const BY_ID: Partial<Record<MonsterId, HitStuff>> = {
   mummyKing: 'stone', giantScarab: 'goo', sandWitch: 'stone', tombLord: 'bone',
   yetiKing: 'blood', frostWolf: 'ice', frostQueen: 'ice', iceHeart: 'ice',
   gatekeeper: 'ember', fireLord: 'ember', demonWitch: 'ember', fallenKing: 'ember', riftLord: 'shadow',
-  egg: 'goo', crow: 'shadow', leech: 'goo', jackalWarrior: 'blood', iceSpirit: 'ice', hellhound: 'ember', coffin: 'stone', iceWall: 'ice',
+  egg: 'goo', crow: 'shadow', leech: 'goo', jackalWarrior: 'blood', iceSpirit: 'ice', hellhound: 'ember', ripper: 'shadow', stalker: 'shadow', crystalHulk: 'shadow', coffin: 'stone', iceWall: 'ice',
 };
 
 export function hitStuff(id: MonsterId): HitStuff {
