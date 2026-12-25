@@ -417,7 +417,7 @@ for (const [id, t] of Object.entries(BOSS_TUNING)) if (MONSTERS[id]) Object.assi
 // ───────────────────────── 장별 새 몹 (유저 결정: 장마다 새 몹 1종) ─────────────────────────
 const NEW_MOBS: MonsterData[] = [
   // 1장: 까마귀 떼 — 날아와 쪼고 빠진다
-  variant('wolf', 'crow', '시체 까마귀 떼', { texture: 'bl_art_crow_forest', scale: 0.5, hp: 10, damage: { min: 2, max: 3 }, moveSpeed: 5.2, packSize: { min: 5, max: 8 }, exp: 4, radius: 0.26, hitAndRun: 0.9 }),
+  variant('wolf', 'crow', '시체 까마귀 떼', { texture: 'art_crow_forest', scale: 0.5, hp: 10, damage: { min: 2, max: 3 }, moveSpeed: 5.2, packSize: { min: 5, max: 8 }, exp: 4, radius: 0.26, hitAndRun: 0.9 }),
   // 2장: 거머리 — 달라붙어 피를 빨아 회복
   variant('ghoul', 'leech', '늪 거머리', { texture: 'bl_art_leech_swamp', scale: 0.5, hp: 26, damage: { min: 3, max: 5 }, moveSpeed: 1.9, packSize: { min: 3, max: 5 }, exp: 9, radius: 0.32, lifeLeechPct: 60 }),
   // 3장: 자칼 전사 — 빠른 두 번 베기

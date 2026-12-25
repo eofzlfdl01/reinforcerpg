@@ -987,8 +987,9 @@ export class Monster implements Targetable {
     }
     if (this.hitT < A.hitHold) return 'a1_3';
     if (this.hitT < A.hitTotal) return 'a1_4';
-    if (!moving) return 'idle_0';
-    this.stride = (this.stride + Math.min(d / this.mob!.cycle, (A.maxFps / A.walk) * dt)) % 1;
+    const { cycle, loop } = this.mob!;
+    if (!moving && !loop) return 'idle_0';
+    this.stride = (this.stride + Math.max(loop ? dt / loop : 0, Math.min(d / cycle, (A.maxFps / A.walk) * dt))) % 1;
     return `walk_${Math.floor(this.stride * A.walk) % A.walk}`;
   }
 

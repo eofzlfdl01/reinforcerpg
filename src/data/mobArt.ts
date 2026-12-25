@@ -4,14 +4,22 @@
 export interface MobSheet {
   /** 걷기 한 바퀴(8장) 동안 가는 거리 (칸) — 실제로 움직인 만큼 다리가 나아가서 미끄러지지 않는다 */
   cycle: number;
+  /** 떠다니는 몹: 가만히 있어도 이 시간(초)에 한 바퀴씩 계속 움직인다 (날갯짓·일렁임) */
+  loop?: number;
 }
 
 /** 키 = 몹 그림 이름 (monsters.ts texture) */
 export const MOB_SHEETS: Partial<Record<string, MobSheet>> = {
+  // 1장 숲
   art_ghoul_forest: { cycle: 0.95 },
   art_wolf_forest: { cycle: 1.5 },
   art_skeleton_forest: { cycle: 0.9 },
   art_troll_forest: { cycle: 1.05 },
+  art_archer_forest: { cycle: 0.95 },
+  art_cultist_forest: { cycle: 0.95 },
+  art_bloater_forest: { cycle: 0.8 },
+  art_shaman_forest: { cycle: 1 },
+  art_crow_forest: { cycle: 2.2, loop: 0.42 },
 };
 
 export const mobSheetKey = (texture: string): string => texture.replace(/^art_/, 'mob_');

@@ -148,6 +148,7 @@ class Body:
         self.rigids = []  # 딱딱한 것: [물체, 뼈, 쉬는 자세 행렬]
         self.col = (0.3, 0.3, 0.3)
         self.k = 0.03
+        self.lie = 0.1  # 쓰러졌을 때 골반 높이
 
     # ── 덩어리 ──
     def cone(self, bone, a, b, ra, rb, k=None, col=None, op='+', fur=0.0):
@@ -564,7 +565,8 @@ def beast_rest():
 def beast_pose(B, root=(0, 0, 0), body=(0, 0, 0), arch=0, yaw=0, neck=(0, 0, 0), head=(0, 0, 0), jaw=0, tail=(0, 0, 0), feet=None, toes=None, limp=0.0):
     """arch + = 등을 둥글게. feet = {'FL','FR','BL','BR': 발 자리}, limp = 발이 몸을 따라감 (쓰러질 때)"""
     r = B.rest
-    mid = V((-0.06, 0, 0.56))
+    mid = V(getattr(B, 'mid', (-0.06, 0, 0.56)))
+    hF, hB = getattr(B, 'hints', ((-1, 0, 0.1), (1, 0, 0.1)))
     M = {}
     M['belly'] = Matrix.Translation(V(root)) @ around(mid, euler(*body))
     M['pelvis'] = M['belly'] @ around(r['pelvis'][0], euler(-arch, -yaw))
@@ -575,7 +577,8 @@ def beast_pose(B, root=(0, 0, 0), body=(0, 0, 0), arch=0, yaw=0, neck=(0, 0, 0),
     M['tail1'] = M['pelvis'] @ around(r['tail1'][0], euler(*tail))
     M['tail2'] = M['tail1'] @ around(r['tail2'][0], euler(*(x * 0.7 for x in tail)))
     for s in 'LR':
-        for leg, (u, f, p), par, hint in (('F' + s, ('fu', 'ff', 'fp'), 'chest', (-1, 0, 0.1)), ('B' + s, ('hu', 'hs', 'hm'), 'pelvis', (1, 0, 0.1))):
+        for leg, (u, f, p), par, hint in (('F' + s, ('fu', 'ff', 'fp'), 'chest', hF), ('B' + s, ('hu', 'hs', 'hm'), 'pelvis', hB)):
+            hint = (hint[0], hint[1] * (1 if s == 'L' else -1), hint[2])
             a, b = r[u + s]
             c, e = r[p + s]
             t = V((feet or {}).get(leg, e))

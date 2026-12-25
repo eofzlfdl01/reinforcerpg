@@ -15,6 +15,11 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import creatures as C  # noqa: E402
 import mob_kit as K  # noqa: E402
+import mobs_act1  # noqa: E402
+import mobs_act2  # noqa: E402
+import mobs_act3  # noqa: E402
+import mobs_act4  # noqa: E402
+import mobs_act5  # noqa: E402
 import necro_minions as NM  # noqa: E402
 import style  # noqa: E402
 
@@ -42,6 +47,14 @@ def ghoul(P):
     for y in (1, -1):
         B.cone('neck', (0.03, 0.025 * y, nz - 0.03), (0.015, 0.05 * y, hz + 0.05), 0.012, 0.013, k=0.012, col=f)
     B.build('body', cell=0.0105, mat=skin)
+    if P.get('moss'):  # 늪: 어깨와 팔에 늘어진 이끼
+        L = B.last
+        v, n = L['verts'], L['nor']
+        L['fur'] = np.where((n[:, 2] > 0.0) & (v[:, 2] > B.rest['chest'][0].z + 0.08) | (np.abs(v[:, 1]) > 0.24), 0.11, 0).astype(np.float32)
+        B.tufts(260, lambda p: V((p[0], p[1], -1.6)), skin, width=0.011, col=P['moss'], dark=0.45, tip=1.7, jitter=0.2, lift=0.25, seed=6)
+    if P.get('ice'):  # 설원: 등과 어깨에 얼어붙은 고드름
+        z = B.rest['neck'][0].z
+        mobs_act1.icicles(B, P['ice'], [('chest', (-0.09, 0.055 * i, z - 0.03 - 0.03 * abs(i)), (-0.8, 0.35 * i, 0.7), 0.16 - 0.02 * abs(i)) for i in (-2, -1, 0, 1, 2)] + [('farm' + s, V(B.rest['farm' + s][0]).lerp(V(B.rest['farm' + s][1]), 0.25 + 0.25 * i) + V((-0.02, 0, 0)), (-0.6, 0, -0.8), 0.1) for s in 'LR' for i in range(3)], r=0.022)
     head_ghoul(B, hz, f, skin, bone, dark, P)
     for s in 'LR':
         K.hand(B, s, tuple((a * 0.4 + b * 0.6) for a, b in zip(f, dirt)), skin, bone, size=1.25, claw=0.1, curl=0.5)
@@ -498,10 +511,15 @@ def skeleton_pose(B, act, t):
 # ───────────── 목록: 만들기, 자세, 색, 키(게임 px) ─────────────
 MOBS = {
     'ghoul_forest': dict(make=ghoul, pose=ghoul_pose, tall=57, pal=dict(flesh=(0.25, 0.265, 0.165), dirt=(0.085, 0.065, 0.045), bone=(0.5, 0.45, 0.33), cloth=(0.13, 0.085, 0.05), hair=(0.05, 0.045, 0.04), eye=(1.0, 0.2, 0.05))),
+    'ghoul_swamp': dict(make=ghoul, pose=ghoul_pose, tall=57, pal=dict(flesh=(0.175, 0.21, 0.09), dirt=(0.05, 0.05, 0.025), bone=(0.45, 0.42, 0.25), cloth=(0.09, 0.08, 0.04), hair=(0.09, 0.12, 0.035), moss=(0.12, 0.16, 0.04), eye=(1.0, 0.62, 0.1))),
+    'ghoul_snow': dict(make=ghoul, pose=ghoul_pose, tall=57, pal=dict(flesh=(0.3, 0.34, 0.43), dirt=(0.15, 0.17, 0.23), bone=(0.5, 0.5, 0.5), cloth=(0.12, 0.13, 0.18), hair=(0.5, 0.52, 0.56), ice=(0.36, 0.52, 0.82), eye=(1.0, 0.62, 0.1))),
+    'wolf_snow': dict(make=wolf, pose=wolf_pose, tall=37, face=math.radians(14), pal=dict(fur=(0.44, 0.45, 0.48), back=(0.22, 0.24, 0.3), belly=(0.56, 0.56, 0.57), bone=(0.62, 0.57, 0.45), eye=(1.0, 0.55, 0.08))),
     'wolf_forest': dict(make=wolf, pose=wolf_pose, tall=37, face=math.radians(14), pal=dict(fur=(0.13, 0.115, 0.1), back=(0.05, 0.045, 0.045), belly=(0.2, 0.175, 0.145), bone=(0.6, 0.55, 0.42), eye=(1.0, 0.55, 0.08))),
     'troll_forest': dict(make=troll, pose=troll_pose, tall=80, frame=(230, 190, 60), pal=dict(flesh=(0.19, 0.2, 0.13), belly=(0.3, 0.27, 0.18), back=(0.09, 0.105, 0.06), bone=(0.55, 0.48, 0.33), hide=(0.12, 0.08, 0.05), moss=(0.09, 0.14, 0.04), eye=(1.0, 0.45, 0.05))),
     'skeleton_forest': dict(make=skeleton, pose=skeleton_pose, tall=61, pal=dict(bone=(0.47, 0.375, 0.225), rust=(0.2, 0.135, 0.1), cloth=(0.16, 0.05, 0.035), eye=(1.0, 0.25, 0.04))),
 }
+for m in (mobs_act1, mobs_act2, mobs_act3, mobs_act4, mobs_act5):
+    MOBS.update(m.MOBS)
 ANIMS = [('idle', 1), ('walk', 8), ('a1', 5), ('death', 4)]
 TIMES = {'a1': (0.22, 0.45, 0.6, 0.78, 0.92), 'death': (0.25, 0.5, 0.75, 1.0)}  # 때리기: 앞 두 장이 준비, 넷째 장이 맞는 순간
 FRAME = (170, 140, 45)  # 칸 (게임 1배): 가로, 세로, 발 높이. 빈 곳은 묶을 때 잘라냄
