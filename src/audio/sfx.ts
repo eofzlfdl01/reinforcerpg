@@ -218,6 +218,25 @@ class Sfx {
     this.noiseBurst('bandpass', 500, 3, this.vol('whirl'), 0.04, 0.14, 1600);
   }
 
+  /** 회전베기 한 바퀴에 맞은 소리: 몇 마리든 한 번, 살에 박히는 낮은 소리를 겹쳐 묵직하게. big = 강타가 났거나 여러 마리 */
+  whirlHit(big: boolean): void {
+    if (!this.gate('whirlHit', 110)) return;
+    big = big && this.gate('whirlBig', 300); // 묵직한 소리는 한 번 걸러 한 번 (계속이면 귀가 피곤)
+    const v = this.vol('whirlHit');
+    this.file('gore', v * (big ? 0.8 : 0.55), 0.85);
+    if (this.file(big ? 'heavyHit' : 'hit', v, big ? 0.85 : 0.95)) return;
+    this.noiseBurst('lowpass', big ? 1400 : 2200, 1, v * 0.7, 0.002, big ? 0.2 : 0.1, 300);
+    this.tone('sine', big ? 110 : 140, 40, v, 0.002, big ? 0.24 : 0.14);
+  }
+
+  /** 기본 공격이 한 번에 여러 마리를 때렸을 때 덧붙는 묵직한 소리 */
+  crowdHit(): void {
+    if (!this.gate('crowd', 110)) return;
+    const v = this.vol('whirlHit');
+    this.file('heavyHit', v * 0.7, 0.85);
+    this.file('gore', v * 0.6, 0.85);
+  }
+
   gold(): void {
     if (!this.gate('gold', 50)) return;
     const v = this.vol('gold');

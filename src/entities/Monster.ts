@@ -139,6 +139,14 @@ export class Monster implements Targetable {
   private kby = 0;
   private flashT = 0;
   private flashCd = 0;
+  /** 맞고 움찔 (그림만): 남은 시간, 다시 움찔하기까지, 화면에서 밀리는 쪽, 세기 */
+  private flinchT = 0;
+  private flinchCd = 0;
+  private flinchX = 0;
+  private flinchY = 0;
+  private flinchP = 0;
+  /** 젖혀지는 각도 (보스는 키에 맞춰 작게) */
+  private flinchLean = 0;
   private stunT = 0;
   private animT = Math.random() * 10;
   private corpseT = 0;
@@ -306,6 +314,7 @@ export class Monster implements Targetable {
     this.motion = null;
     this.kbx = this.kby = 0;
     this.flashT = 0;
+    this.flinchT = this.flinchCd = 0;
     this.stunT = 0;
     this.lift = 0;
     const tex = this.body.scene.textures;
@@ -371,6 +380,26 @@ export class Monster implements Targetable {
       return true;
     }
     return false;
+  }
+
+  /** 맞고 움찔: dir = 맞은 방향 (월드). 그림만 젖혀지고 자리는 그대로 */
+  flinch(dir: Vec2, power: number, light: boolean): void {
+    if (!this.alive || this.gone || this.data.prop || this.flinchCd > 0) return;
+    const F = FEEL.flinch;
+    const x = isoX(dir.x, dir.y);
+    const y = isoY(dir.x, dir.y);
+    const l = Math.hypot(x, y) || 1;
+    this.flinchX = x / l;
+    this.flinchY = y / l;
+    this.flinchP = power * (light ? F.light.mul : 1) * (this.isBossLike ? F.boss.mul : 1) * (this.state === 'windup' || this.state === 'pattern' ? F.windup : 1);
+    this.flinchLean = this.isBossLike ? Math.min(F.lean, F.boss.tipPx / (this.bodyHeight() * this.flinchP)) : F.lean;
+    this.flinchT = F.time;
+    this.flinchCd = this.isBossLike ? F.boss.gap : light ? F.light.gap : F.gap;
+  }
+
+  /** 지금 움찔한 만큼 (맞은 순간 1 → 부드럽게 0) */
+  private flinchNow(): number {
+    return this.flinchT > 0 ? (this.flinchT / FEEL.flinch.time) ** 2 * this.flinchP : 0;
   }
 
   /** 냉기: 잠시 느려진다 */
@@ -496,6 +525,8 @@ export class Monster implements Targetable {
     }
     this.flashT -= dt;
     this.flashCd -= dt;
+    this.flinchT -= dt;
+    this.flinchCd -= dt;
     this.attackCd -= dt;
     this.retreatCd -= dt;
     this.retreatLeft -= dt;
@@ -871,6 +902,8 @@ export class Monster implements Targetable {
     const sy = isoY(this.x, this.y);
     if (this.sheet) {
       this.drawSheet(sx, sy, moving);
+      const q = this.sink > 0 ? 0 : this.flinchNow();
+      if (q > 0) this.body.setPosition(this.body.x + this.flinchX * FEEL.flinch.px * q, this.body.y + this.flinchY * FEEL.flinch.px * q).setRotation(this.flinchX * this.flinchLean * q);
       this.shadow.setPosition(sx, sy).setVisible(!this.noShadow && this.sink < 0.5);
       this.aura.setVisible(!this.noShadow && this.isBossLike && !this.gone).setPosition(sx, sy).setAlpha(0.4 + Math.sin(this.animT * 3) * 0.15);
       if (this.flashT > 0) this.body.setTint(FEEL.flashColor);
@@ -912,12 +945,14 @@ export class Monster implements Targetable {
       scaleY = this.stretchNow;
     }
     const flip = this.artFacesRight ? this.facingLeft : !this.facingLeft;
+    const F = FEEL.flinch;
+    const q = this.flinchNow();
     this.body
-      .setPosition(sx, sy - bob - this.lift)
+      .setPosition(sx + this.flinchX * F.px * q, sy - bob - this.lift + this.flinchY * F.px * q)
       .setDepth(depthOf(this.x, this.y))
       .setFlipX(flip)
-      .setRotation(lean)
-      .setScale(s, s * scaleY);
+      .setRotation(lean + this.flinchX * this.flinchLean * q)
+      .setScale(s * (1 + F.squash * 0.6 * q), s * scaleY * (1 - F.squash * q));
     if (this.flashT > 0) this.body.setTint(FEEL.flashColor);
     else if (this.slowT > 0) this.body.setTint(0x80b8ff);
     else if (this.enraged) this.body.setTint(0xff7060);

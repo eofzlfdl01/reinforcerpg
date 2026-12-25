@@ -289,6 +289,8 @@ export class WorldScene extends Phaser.Scene {
     this.hitstopT = 0;
     this.hitstopReadyAt = 0;
     this.elapsed = 0;
+    this.punchAt = -1; // 지난 구역의 시각이 남으면 한동안 안 흔들림
+    this.nudge = { t: 9, x: 0, y: 0, nowX: 0, nowY: 0, at: -9 };
     this.paused = false;
     this.previewingNine = false;
     this.transitioning = false;
@@ -1451,10 +1453,12 @@ export class WorldScene extends Phaser.Scene {
     };
   }
 
-  private applyHit(m: Monster, skillMul: number, kind: FeelKind, kbDir: Vec2, stun = 0): void {
-    if (!m.alive) return;
+  /** 강타가 났으면 true */
+  private applyHit(m: Monster, skillMul: number, kind: FeelKind, kbDir: Vec2, stun = 0): boolean {
+    if (!m.alive) return false;
     const res = computeDamage(this.playerAttack(skillMul), { defense: m.defense }, this.rng);
     this.dealDamage(m, res.amount, res.crushing, kind, kbDir, stun);
+    return res.crushing;
   }
 
   /** 피해를 주고 손맛(넉백·경직·숫자·피·소리)을 낸다 */
@@ -1481,6 +1485,9 @@ export class WorldScene extends Phaser.Scene {
     }
     const res = { amount, crushing };
     const killed = m.takeHit(res.amount, kbDir, FEEL.knockback[kind], Math.max(stun, kind === 'heavy' ? 0.2 : 0));
+    // 맞은 몹은 제자리에서 움찔, 근접 강타·처치는 화면이 때린 쪽으로 툭
+    if (!killed) m.flinch(kbDir, res.crushing ? FEEL.flinch.crit : kind === 'heavy' ? FEEL.flinch.heavy : 1, light);
+    if (!light && (res.crushing || killed)) this.nudgeCamera(kbDir, killed);
     // 스킬 투사체·바닥 피해는 화면 멈춤 연출을 하지 않는다 (여러 발이면 버벅임)
     // 회전베기도 안 멈추고, 한 번 멈추면 잠깐 쉰다 (강타·처치가 이어지면 계속 멈춰서 끊겨 보였음)
     if (!light && kind !== 'whirl' && this.elapsed >= this.hitstopReadyAt) {
@@ -1500,20 +1507,35 @@ export class WorldScene extends Phaser.Scene {
     this.fxBudget -= kind === 'whirl' ? FEEL.hitFx.whirlCost : 1;
     const { sx, sy } = m.screenPos();
     const top = sy - m.bodyHeight() * 0.7;
+    const B = FEEL.blood;
     this.effects.damageNumber(sx, top - 10, res.amount, res.crushing ? 'crushing' : kind === 'heavy' ? 'heavy' : 'normal');
     if (element && element !== 'physical') this.effects.elementBurst(sx, top + 10, element, light ? 4 : 8);
     // 타격감: 강타는 피가 더 튐
-    else this.effects.bloodBurst(sx, top + 10, res.crushing ? 30 : kind === 'heavy' ? 24 : 11);
-    if (!element && Math.random() < 0.35) this.effects.decal(TEX.bloodDecal(Math.floor(Math.random() * 4)), sx + (Math.random() - 0.5) * 30, sy + (Math.random() - 0.5) * 12, FEEL.bloodLife, 0.45, 0.8);
+    else this.effects.bloodBurst(sx, top + 10, kind === 'whirl' ? (res.crushing ? B.whirlCrit : B.whirl) : res.crushing ? B.crit : B[kind]);
+    if (!element && Math.random() < FEEL.crowd.decal[this.crowd ? 1 : 0]) this.effects.decal(TEX.bloodDecal(Math.floor(Math.random() * 4)), sx + (Math.random() - 0.5) * 30, sy + (Math.random() - 0.5) * 12, FEEL.bloodLife, 0.45, 0.8);
     this.effects.sparkBurst(sx, top + 10, kind === 'heavy' ? 10 : 4);
-    if (kind === 'heavy') sfx.heavyHit();
-    else sfx.hit();
-    if (res.crushing) {
-      vibrate(15);
-      if (kind !== 'whirl' && (this.elapsed - this.punchAt) * 1000 >= FEEL.shake.critGapMs) this.punch(FEEL.shake.myHit);
-      sfx.heavyHit();
+    if (res.crushing) vibrate(15);
+    // 회전베기 소리는 한 바퀴에 한 번 (onChannelTick)
+    if (kind !== 'whirl') {
+      if (kind === 'heavy') sfx.heavyHit();
+      else sfx.hit();
+      if (res.crushing) sfx.heavyHit();
     }
     if (killed) this.onKill(m);
+  }
+
+  /** 지금 휘두름이 여러 마리를 맞혔나 (FEEL.crowd: 피·소리를 묵직하게) */
+  private crowd = false;
+  /** 화면 툭: 지난 시간, 밀 거리, 지금 밀려 있는 만큼, 마지막으로 민 때 */
+  private nudge = { t: 9, x: 0, y: 0, nowX: 0, nowY: 0, at: -9 };
+  private nudgeCamera(dir: Vec2, killed: boolean): void {
+    const N = FEEL.nudge;
+    const n = this.nudge;
+    if (!Settings.shake || this.elapsed - n.at < N.gap) return;
+    const x = isoX(dir.x, dir.y);
+    const y = isoY(dir.x, dir.y);
+    const k = (N.px * (killed ? N.kill : 1)) / (Math.hypot(x, y) || 1);
+    Object.assign(n, { t: 0, x: x * k, y: y * k, at: this.elapsed });
   }
 
   /** 내 공격의 화면 흔들림. 너무 자주 흔들리지 않게 쉬는 시간을 두고, 더 센 것은 바로 (유저: 강타·강력한 스킬은 조금씩, 멀미는 안 나게) */
@@ -1605,10 +1627,14 @@ export class WorldScene extends Phaser.Scene {
       this.effects.sparkBurst(hx, hy - 24, 10);
     } else this.swingTrail('attack', p.cls === 'paladin' ? 'mace' : 'basic');
     const kind: FeelKind = spec.id === 'shieldBash' || spec.id === 'justiceStrike' ? 'heavy' : 'basic';
-    for (const i of targetsInArc(p, facing, this.monsters, spec.reach, spec.arcDeg)) {
+    const hit = targetsInArc(p, facing, this.monsters, spec.reach, spec.arcDeg);
+    this.crowd = hit.length >= FEEL.crowd.from;
+    for (const i of hit) {
       const m = this.monsters[i];
       this.applyHit(m, mul * (ds?.bossMul && this.isStrong(m) ? ds.bossMul : 1), kind, normalize(m.x - p.x, m.y - p.y), ds?.stun ?? 0);
     }
+    if (this.crowd) sfx.crowdHit();
+    this.crowd = false;
   }
 
   private onChannelTick(id: LearnableSkillId): void {
@@ -1622,10 +1648,15 @@ export class WorldScene extends Phaser.Scene {
     const a = Math.random() * Math.PI * 2;
     const R = v.p.radius * ISO_UNIT * 0.85;
     this.effects.dustBurst(sx + Math.cos(a) * R, sy + Math.sin(a) * R * 0.5, 2);
-    for (const i of targetsInRadius(p, this.monsters, v.p.radius)) {
+    const hit = targetsInRadius(p, this.monsters, v.p.radius);
+    this.crowd = hit.length >= FEEL.crowd.from;
+    let crit = false;
+    for (const i of hit) {
       const m = this.monsters[i];
-      this.applyHit(m, v.p.damage * (this.isStrong(m) ? v.p.bossMul : 1), 'whirl', normalize(m.x - p.x, m.y - p.y));
+      if (this.applyHit(m, v.p.damage * (this.isStrong(m) ? v.p.bossMul : 1), 'whirl', normalize(m.x - p.x, m.y - p.y))) crit = true;
     }
+    if (hit.length) sfx.whirlHit(crit || this.crowd);
+    this.crowd = false;
   }
 
   /** 준보스·보스·정예 대장 */
@@ -4085,8 +4116,17 @@ export class WorldScene extends Phaser.Scene {
     const tx = sx - cam.width / 2;
     const ty = sy - 40 - this.podiumLift() - cam.height / 2;
     const k = 1 - Math.pow(1 - CAMERA.followLerp, dt * 60);
-    cam.scrollX += (tx - cam.scrollX) * k;
-    cam.scrollY += (ty - cam.scrollY) * k;
+    // 화면 툭 (FEEL.nudge): 따라가는 자리는 그대로 두고 밀린 만큼만 얹음
+    const n = this.nudge;
+    const baseX = cam.scrollX - n.nowX;
+    const baseY = cam.scrollY - n.nowY;
+    n.t += dt;
+    const N = FEEL.nudge;
+    const q = n.t < N.out ? n.t / N.out : Math.max(0, 1 - (n.t - N.out) / N.back) ** 2;
+    n.nowX = n.x * q;
+    n.nowY = n.y * q;
+    cam.scrollX = baseX + (tx - baseX) * k + n.nowX;
+    cam.scrollY = baseY + (ty - baseY) * k + n.nowY;
     const vw = cam.width / cam.zoom;
     const vh = cam.height / cam.zoom;
     const view = new Phaser.Geom.Rectangle(cam.scrollX + (cam.width - vw) / 2, cam.scrollY + (cam.height - vh) / 2, vw, vh);

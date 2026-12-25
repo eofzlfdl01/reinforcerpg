@@ -6,7 +6,9 @@ export const AUDIO = {
   music: 0.22,
   hit: 0.5,
   heavyHit: 0.8,
-  whirl: 0.25,
+  /** 회전베기 바람 소리 / 맞는 소리 (유저 12-25: 타격감이 없음 — 바람 소리에 맞는 소리가 묻혔음) */
+  whirl: 0.13,
+  whirlHit: 0.62,
   swing: 0.25,
   gold: 0.35,
   stone: 0.5,
