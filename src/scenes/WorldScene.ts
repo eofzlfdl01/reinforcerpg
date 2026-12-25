@@ -337,7 +337,7 @@ export class WorldScene extends Phaser.Scene {
     this.bossSkills = this.makeBossSkills();
     this.events.once('shutdown', () => this.bossSkills.clear());
     this.attacks = new PlayerAttacks(this, {
-      burst: (x, y, r, element) => {
+      burst: (x, y, r, element, powder) => {
         const sx = isoX(x, y);
         const sy = isoY(x, y);
         const look = r < SMALL_BURST.under ? Math.min(r, SMALL_BURST.look) : r;
@@ -346,7 +346,7 @@ export class WorldScene extends Phaser.Scene {
           this.skillFx.iceBurst(sx, sy, look);
           return;
         }
-        this.skillFx.boom(sx, sy, look);
+        this.skillFx.boom(sx, sy, look, { powder });
         this.punch(FEEL.shake.mySkill);
         sfx.heavyHit();
       },
@@ -354,7 +354,7 @@ export class WorldScene extends Phaser.Scene {
         const sx = isoX(x, y);
         const sy = isoY(x, y);
         this.skillFx.trapSnap(sx, sy);
-        this.skillFx.boom(sx, sy, r);
+        this.skillFx.boom(sx, sy, r, { powder: true });
         this.punch(FEEL.shake.mySkill);
         sfx.heavyHit();
       },

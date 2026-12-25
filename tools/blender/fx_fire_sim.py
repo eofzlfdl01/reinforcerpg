@@ -1,8 +1,9 @@
 # 불길 폭발을 진짜로 퍼지고 식는 기체로 계산해서 장면 묶음으로 굽는다 (노이즈로 그린 예전 폭발은 노란 덩어리로 보였음).
 # blender -t 1 --background --factory-startup --python tools/blender/fx_fire_sim.py -- <출력폴더> [이름=fx_blast] [가로칸=64] [씨앗=3]
 # 두 개를 색 다듬어 한 장으로: … fx_fire_sim.py -- join <나갈파일.webp> <a.png> <b.png>
-# (지금 게임 그림: 가로칸 104, 씨앗 21 과 8)
+# (지금 게임 그림: 폭발 = 가로칸 104, 씨앗 21 과 8 / 화약 = 104, 4 와 12 / 타는 불 = 64, "5 .23" "9 .25" "14 .29")
 # 이름이 fx_burn… 이면 제자리에서 타는 불 (24장 이어짐): … -- <출력폴더> fx_burn_1 64 <씨앗> <불자리 반지름=.2>
+# 이름이 fx_powder… 이면 화약 폭발: 번쩍하고 금방 꺼지며 잿빛 연기가 남음 (폭발 화살·덫)
 # 한 단위 = 피해 범위 반지름 (타는 불은 한 칸). 게임과 같은 각도(위에서 30도)로 본다. 장면 크기는 src/data/skillFx.ts 의 표와 같아야 한다.
 import os
 import struct
@@ -61,6 +62,7 @@ DX = SIZE / N
 DT = 1 / 120
 CURL = .85           # 소용돌이 되살리는 세기
 BURN = NAME.startswith('fx_burn')
+POWDER = NAME.startswith('fx_powder')
 R0 = float(A[4]) if len(A) > 4 else .2
 # 장면으로 남길 때 (초). 앞은 촘촘하게, 연기는 성기게
 SHOTS = [.012, .03, .05, .075, .105, .14, .18, .225, .275, .33, .39, .455, .53, .61, .70, .80]
@@ -198,7 +200,7 @@ def blob(px, py, pz, rad, vel, hot):
 
 if not BURN:
     blob(0, 0, .07, .19, (0, 0, .2), .9)
-JETS = 0 if BURN else 17
+JETS = 0 if BURN else 23 if POWDER else 17
 jets = []
 for j in range(JETS):
     a = (j + rng.uniform(-.4, .4)) / JETS * 2 * np.pi
@@ -298,6 +300,8 @@ def shade(heat, soot):
         ke = np.clip(t - .1, 0, None) * 11      # 불길의 짙기
         ks = s * 13                             # 연기의 짙기
         al = 1 - np.exp(-(ke + ks) * ln)
+        if POWDER:   # 화약 연기: 밝은 잿빛, 아래쪽은 어둡게
+            tp = tp * 1.9 + .25
         lit = np.stack([.07 + .15 * tp + gl * 2.0, .06 + .135 * tp + gl * .5, .055 + .125 * tp + gl * .08], -1)
         col = (em * ke[..., None] + lit * ks[..., None]) / np.maximum(ke + ks, 1e-5)[..., None]
         img = img * (1 - al)[..., None] + col * al[..., None]
@@ -371,9 +375,11 @@ for shot in SHOTS:
         cool = DT * (1.6 + 8.5 * (1 - np.clip(heat, 0, 1)) ** 1.5) * (1 + 1.6 * np.clip(t / .3, 0, 1))
         if BURN:
             cool = DT * (1.7 + 7.5 * (1 - np.clip(heat, 0, 1)) ** 1.3)
+        if POWDER:
+            cool = cool * (1.5 + 3 * np.clip((t - .03) / .08, 0, 1))
         lost = heat * np.clip(cool, 0, 1)
         heat = np.clip(heat - lost - DT * .25, 0, 1.6)
-        soot = (soot + lost * (.1 if BURN else .5)) * np.exp(-DT * (1.4 + 4.5 * np.clip((t - .2) / .5, 0, 1)))
+        soot = (soot + lost * (.1 if BURN else .62 if POWDER else .5)) * np.exp(-DT * (1.4 + 4.5 * np.clip((t - .2) / .5, 0, 1)))
         soot = np.clip(soot - DT * .22 * np.clip((t - .2) / .3, 0, 1), 0, None)   # 얇은 곳부터 뚫리며 흩어짐
         t += DT
     frames.append(shade(heat, soot))

@@ -267,26 +267,53 @@ def fx_bonespike():
         shot(f'fx_bonespike_{v}', 116, 168, 78, foot=34, side=False)
 
 
+def arrow(bomb=False):
+    """가늘고 어두운 화살 (예전: 하얗고 뭉툭한 깃 + 굵은 테두리라 장난감 같았음)"""
+    begin(outline=False, exposure=0.55)
+    wood = mat('wood', (0.2, 0.12, 0.065), rough=0.75, noise_scale=20, noise_mix=0.4, dark=0.5, bump=0.3)
+    steel = mat('steel', (0.5, 0.52, 0.58), rough=0.22, noise_scale=20, noise_mix=0.35, dark=0.45, bump=0.2)
+    fea = mat('fea', (0.24, 0.2, 0.17), rough=0.95, noise_scale=26, noise_mix=0.6, dark=0.35, bump=0.7)
+    band = mat('band', (0.34, 0.25, 0.12), rough=0.5, noise_scale=20, noise_mix=0.4, dark=0.5, bump=0.2)
+    C.limb((-1.26, 0, 0), (0.95, 0, 0), 0.021, 0.021, wood, sub=0, verts=8)
+
+    def sheet(vs, fs, m, th=0.012):
+        me = bpy.data.meshes.new('s')
+        me.from_pydata(vs, [], fs)
+        o = bpy.data.objects.new('s', me)
+        bpy.context.scene.collection.objects.link(o)
+        me.materials.append(m)
+        if th:
+            o.modifiers.new('s', 'SOLIDIFY').thickness = th
+    # 좁고 긴 촉
+    sheet([(1.32, 0, 0), (0.98, 0, 0.062), (0.86, 0, 0.085), (0.92, -0.04, 0), (0.86, 0, -0.085), (0.98, 0, -0.062), (0.92, 0.04, 0)],
+          [(0, 1, 3), (1, 2, 3), (0, 3, 5), (3, 4, 5), (0, 6, 1), (1, 6, 2), (0, 5, 6), (5, 4, 6)], steel, 0)
+    for q in (0.84, -0.78, -1.22):
+        C.limb((q, 0, 0), (q + 0.05, 0, 0), 0.028, 0.028, band, sub=0, verts=8)
+    # 뒤로 누운 좁은 깃 (끝이 해짐)
+    for s in (-1, 1):
+        sheet([(-0.8, 0, s * 0.015), (-0.92, 0, s * 0.075), (-1.05, 0, s * 0.088), (-1.09, 0, s * 0.07), (-1.16, 0, s * 0.1), (-1.25, 0, s * 0.085), (-1.18, 0, s * 0.015)], [(0, 1, 2, 3, 4, 5, 6)], fea)
+    if bomb:
+        # 촉 뒤에 묶은 작은 화약통 + 타들어가는 심지
+        iron = mat('iron', (0.1, 0.085, 0.08), rough=0.45, noise_scale=14, noise_mix=0.5, dark=0.4, bump=0.5)
+        hide = mat('hide', (0.3, 0.13, 0.06), rough=0.8, noise_scale=12, noise_mix=0.5, dark=0.4, bump=0.5)
+        C.limb((0.3, 0, -0.02), (0.72, 0, -0.02), 0.13, 0.13, hide, sub=1, verts=16)
+        for q in (0.3, 0.48, 0.67):
+            bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.128, depth=0.05, location=(q + 0.025, 0, -0.02), rotation=(0, math.radians(90), 0))
+            bpy.context.object.data.materials.append(iron)
+        C.limb((0.3, 0, 0.02), (0.16, 0, 0.13), 0.018, 0.014, wood, sub=0, verts=6)
+        C.ball((0.14, -0.02, 0.145), 0.045, glow('fuse', (1.0, 0.55, 0.12), 5.0), sub=2)
+
+
 @job
 def fx_arrow():
-    begin()
-    wood = mat('wood', (0.32, 0.19, 0.09), rough=0.7, noise_scale=20, noise_mix=0.4, dark=0.5, bump=0.3)
-    steel = mat('steel', (0.62, 0.64, 0.7), rough=0.25, noise_scale=20, noise_mix=0.3, dark=0.5, bump=0.2)
-    fea = mat('fea', (0.55, 0.5, 0.42), rough=0.9, noise_scale=30, noise_mix=0.5, dark=0.45, bump=0.6)
-    C.limb((-1.2, 0, 0), (0.85, 0, 0), 0.03, 0.03, wood, sub=0, verts=8)
-    me = bpy.data.meshes.new('h')
-    me.from_pydata([(1.3, 0, 0), (0.78, 0, 0.13), (0.88, -0.05, 0), (0.78, 0, -0.13), (0.88, 0.05, 0)], [], [(0, 1, 2), (0, 2, 3), (0, 4, 1), (0, 3, 4), (1, 4, 2), (2, 4, 3)])
-    o = bpy.data.objects.new('h', me)
-    bpy.context.scene.collection.objects.link(o)
-    me.materials.append(steel)
-    for s in (-1, 1):
-        me = bpy.data.meshes.new('f')
-        me.from_pydata([(-0.72, 0, s * 0.02), (-0.9, 0, s * 0.15), (-1.32, 0, s * 0.17), (-1.2, 0, s * 0.02)], [], [(0, 1, 2, 3)])
-        o = bpy.data.objects.new('f', me)
-        bpy.context.scene.collection.objects.link(o)
-        me.materials.append(fea)
-        o.modifiers.new('s', 'SOLIDIFY').thickness = 0.02
+    arrow()
     shot('fx_arrow', 128, 32, 46)
+
+
+@job
+def fx_bombarrow():
+    arrow(True)
+    shot('fx_bombarrow', 128, 32, 46)
 
 
 @job

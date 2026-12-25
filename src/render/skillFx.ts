@@ -4,7 +4,7 @@
 
 import Phaser from 'phaser';
 import { BLENDER_PREFIX } from '../data/art';
-import { BLAST, BUFF_LOOK, BURN, FX_SHEETS, MARKS, type BuffLook } from '../data/skillFx';
+import { ARROW_RAIN, BLAST, BUFF_LOOK, BURN, FX_SHEETS, MARKS, type BuffLook } from '../data/skillFx';
 import { Settings } from '../game/settings';
 import type { Effects } from './effects';
 import { ISO_UNIT, isoX, isoY } from './iso';
@@ -123,15 +123,16 @@ export class SkillFx {
 
   // ───────────── 한 번 터지는 것 ─────────────
 
-  /** 불길 폭발. radiusWorld = 피해 범위 */
-  boom(sx: number, sy: number, radiusWorld: number, o: { depth?: number } = {}): void {
-    if (!this.has('fx_blast')) return;
+  /** 불길 폭발. radiusWorld = 피해 범위. powder = 화약 (번쩍하고 잿빛 연기, 조각이 튐) */
+  boom(sx: number, sy: number, radiusWorld: number, o: { depth?: number; powder?: boolean } = {}): void {
+    const key = o.powder ? 'fx_powder' : 'fx_blast';
+    if (!this.has(key)) return;
     const B = BLAST;
-    const n = FX_SHEETS.fx_blast.n;
+    const n = FX_SHEETS[key].n;
     const first = Math.floor(Math.random() * B.kinds) * n;
     const shown = radiusWorld <= B.full ? radiusWorld : B.full + (radiusWorld - B.full) * B.more;
     const scale = (shown * ISO_UNIT * B.size) / B.unit;
-    const img = this.take('fx_blast', first).setOrigin(0.5, B.foot).setPosition(sx, sy).setDepth(o.depth ?? sy).setFlipX(Math.random() < 0.5).setScale(scale); // 몹과 앞뒤 순서를 맞춤
+    const img = this.take(key, first).setOrigin(0.5, B.foot).setPosition(sx, sy).setDepth(o.depth ?? sy).setFlipX(Math.random() < 0.5).setScale(scale); // 몹과 앞뒤 순서를 맞춤
     const life = B.at[n - 1] + 0.1;
     this.play(img, life, (k, i) => {
       const t = k * life;
@@ -139,24 +140,72 @@ export class SkillFx {
       while (f < n - 1 && t >= B.at[f + 1]) f++;
       i.setFrame(first + f);
     });
-    this.char(sx, sy, radiusWorld * B.charSize);
-    this.cinders(sx, sy, shown * B.size);
-    this.groundGlow(sx, sy, radiusWorld * 0.9 * B.charSize, 0xa83c10, 0.3);
-    this.light(sx, sy - 20, 110 + radiusWorld * 80, 0.42);
+    this.char(sx, sy, radiusWorld * B.charSize, o.powder);
+    if (o.powder) this.debris(sx, sy, shown * B.size);
+    else this.cinders(sx, sy, shown * B.size);
+    this.groundGlow(sx, sy, radiusWorld * 0.9 * B.charSize, 0xa83c10, o.powder ? 0.16 : 0.3);
+    this.light(sx, sy - 20, 110 + radiusWorld * 80, o.powder ? 0.8 : 0.42);
   }
 
   /** 폭발 자리: 그을음과, 그 위에서 식어가는 붉은 금 */
-  private char(sx: number, sy: number, radiusWorld: number): void {
+  private char(sx: number, sy: number, radiusWorld: number, sootOnly = false): void {
     const d = radiusWorld * ISO_UNIT * 2.1;
     this.chars = this.chars.filter((c) => this.clock - c.t < BLAST.charGap);
     if (this.chars.some((c) => Math.hypot(c.sx - sx, (c.sy - sy) * 2) < d * 0.3)) return;
     this.chars.push({ sx, sy, t: this.clock });
     const rot = Math.random() < 0.5;
     const soot = this.take('fx_char').setPosition(sx, sy).setDepth(LAYER.decal + 1).setFlip(rot, !rot).setDisplaySize(d, d * 0.5);
-    this.play(soot, BLAST.charLife, (k, i) => i.setAlpha(BLAST.charAlpha * (k < 0.02 ? k * 50 : Math.min(1, (1 - k) * 2))));
-    if (!this.has('fx_charglow')) return;
+    const dark = BLAST.charAlpha * (sootOnly ? BLAST.powderChar : 1);
+    this.play(soot, BLAST.charLife, (k, i) => i.setAlpha(dark * (k < 0.02 ? k * 50 : Math.min(1, (1 - k) * 2))));
+    if (sootOnly || !this.has('fx_charglow')) return;
     const glow = this.take('fx_charglow').setPosition(sx, sy).setDepth(LAYER.decal + 11).setFlip(rot, !rot).setBlendMode(ADD).setDisplaySize(d, d * 0.5);
     this.play(glow, BLAST.glowLife, (k, i) => i.setAlpha((1 - k) ** 1.6 * (0.86 + Math.sin(k * 38) * 0.14)));
+  }
+
+  /** 화약 폭발에서 튀는 나무·쇳조각 */
+  private debris(sx: number, sy: number, radiusWorld: number): void {
+    const n = low() ? BLAST.debris / 2 : BLAST.debris;
+    for (let q = 0; q < n; q++) {
+      const a = rnd(0, Math.PI * 2);
+      const far = radiusWorld * ISO_UNIT * rnd(0.7, 1.7);
+      const up = rnd(24, 62);
+      const s = rnd(0.22, 0.42);
+      const spin = rnd(-16, 16);
+      const img = this.take('fx_shard').setTint(q % 3 ? 0x5a4028 : 0x8a8480);
+      const ey = sy + Math.sin(a) * far * 0.5;
+      this.play(img, rnd(0.4, 0.7), (k, i) => {
+        const go = 1 - (1 - k) ** 1.6;
+        const y = sy - 8 * (1 - k) + (ey - sy) * go;
+        i.setPosition(sx + Math.cos(a) * far * go, y - Math.sin(k * Math.PI) * up).setDepth(y).setRotation(spin * k).setScale(s * 0.7, s * 1.2).setAlpha(k > 0.8 ? (1 - k) * 5 : 1);
+      });
+    }
+  }
+
+  /** 화살이 날아가며 흘리는 것. ux, uy = 날아가는 쪽 */
+  drip(kind: 'ember' | 'frost' | 'fuse', sx: number, sy: number, ux: number, uy: number, depth: number): void {
+    if (kind === 'ember') {
+      // 촉에서 떨어져 나와 뒤로 밀리다 가라앉는 불티 (제자리에 서면 촛불이 줄지어 선 것 같음)
+      const img = this.take('fx_ember').setBlendMode(ADD).setDepth(depth);
+      const s = rnd(0.14, 0.34);
+      const v = rnd(20, 70);
+      const vy = rnd(-20, 12);
+      const y0 = sy + rnd(-4, 4);
+      this.play(img, rnd(0.18, 0.42), (k, i) => i.setPosition(sx + ux * v * k, y0 + uy * v * k + vy * k + 20 * k * k).setRotation(Math.atan2(uy, ux) + Math.PI / 2).setScale(s * 0.6 * (1 - k * 0.5), s * 1.3 * (1 - k * 0.4)).setTint(k < 0.35 ? 0xffa848 : 0xe04c14).setAlpha(1 - k * k));
+      return;
+    }
+    if (kind === 'frost') {
+      const img = this.take('fx_shard').setBlendMode(ADD).setTint(Math.random() < 0.5 ? 0x9cd4ff : 0xe0f4ff).setDepth(depth).setRotation(rnd(0, 6.28));
+      const s = rnd(0.14, 0.28);
+      const dx = rnd(-7, 7);
+      this.play(img, rnd(0.3, 0.55), (k, i) => i.setPosition(sx + dx * k, sy + 16 * k * k).setScale(s * (1 - k * 0.6)).setAlpha(0.85 * (1 - k)));
+      return;
+    }
+    // 심지: 뒤로 튀는 불티
+    const img = this.take('fx_ember').setBlendMode(ADD).setTint(Math.random() < 0.4 ? 0xffe0a0 : 0xff9030).setDepth(depth);
+    const side = rnd(-0.7, 0.7);
+    const v = rnd(18, 40);
+    const s = rnd(0.16, 0.3);
+    this.play(img, rnd(0.14, 0.28), (k, i) => i.setPosition(sx - (ux - uy * side) * v * k, sy - (uy + ux * side) * v * k - 6 * k + 18 * k * k).setScale(s * (1 - k * 0.6)).setAlpha(1 - k * k));
   }
 
   /** 포물선으로 튀어 떨어지는 불티 */
@@ -343,9 +392,9 @@ export class SkillFx {
   }
 
   /** 조준 고리가 조여들며 찍힘 */
-  lockOn(sx: number, sy: number, tint: number, size = 74): void {
+  lockOn(sx: number, sy: number, tint: number, size = 54): void {
     const img = this.take('fx_reticle').setPosition(sx, sy).setTint(tint).setBlendMode(ADD).setDepth(LAYER.glowOverDark);
-    this.play(img, 0.3, (k, i) => i.setDisplaySize(size * (1.7 - 0.8 * easeOut(k)), size * (1.7 - 0.8 * easeOut(k))).setRotation(k * 0.9).setAlpha(k < 0.6 ? 0.9 : (1 - k) * 2.2));
+    this.play(img, 0.3, (k, i) => i.setDisplaySize(size * (1.7 - 0.8 * easeOut(k)), size * (1.7 - 0.8 * easeOut(k))).setRotation(k * 0.9).setAlpha(k < 0.6 ? 0.55 : (1 - k) * 1.35));
   }
 
   /** 위에서 비스듬히 떨어지는 물건 (고드름·화살). 바닥에 닿으면 onLand */
@@ -403,8 +452,8 @@ export class SkillFx {
     else if (kind === 'ice') this.iceBurst(sx, sy, 0.5);
     else if (kind === 'spark') this.fx.elementBurst(sx, sy - 28, 'light', 5);
     else if (kind === 'wind') {
-      this.cut(sx, sy - 32, rnd(-0.6, 0.6), 74, 0xb8ff98, 0.16);
-      this.fx.sparkBurst(sx, sy - 30, 6);
+      this.cut(sx, sy - 32, rnd(-0.6, 0.6), 50, 0xb8e0a0, 0.14);
+      this.fx.sparkBurst(sx, sy - 30, 3);
     } else if (kind === 'bone') {
       this.fx.dustBurst(sx, sy - 24, 3);
       for (let i = 0; i < 2; i++) this.shardOff('fx_bone_long', sx, sy - 28);
@@ -595,13 +644,13 @@ export class SkillFx {
         shade.setAlpha(0.45 * Math.min(1, t * 4) * fade);
         next -= dt;
         while (next <= 0 && fade > 0.35) {
-          next += (low() ? 0.05 : 0.02) * (3.4 / r);
+          next += (low() ? ARROW_RAIN.everyLow : ARROW_RAIN.every) * (3.4 / r);
           const a = rnd(0, 6.283);
           const q = Math.sqrt(Math.random()) * r * 0.97;
           const px = isoX(x + Math.cos(a) * q, y + Math.sin(a) * q);
           const py = isoY(x + Math.cos(a) * q, y + Math.sin(a) * q);
           this.fall('fx_arrow', px, py + 4, {
-            h: 330, dx: -118, dur: rnd(0.16, 0.22), scale: rnd(0.44, 0.54), rot: Math.atan2(330, 118) + rnd(-0.07, 0.07), stick: 0.55, originX: 0.93, originY: 0.5,
+            h: 330, dx: -118, dur: rnd(0.16, 0.22), scale: rnd(ARROW_RAIN.scale[0], ARROW_RAIN.scale[1]), rot: Math.atan2(330, 118) + rnd(-0.07, 0.07), stick: ARROW_RAIN.stick, originX: 0.93, originY: 0.5,
             onLand: () => {
               if (Math.random() < 0.3) this.fx.dustBurst(px, py, 1);
             },

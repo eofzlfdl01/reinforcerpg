@@ -180,6 +180,18 @@ function makeSigils(scene: Phaser.Scene): void {
 
   // 부드러운 빛 (불 바닥·망치 둘레)
   canvasTex(scene, 'fx_glow', 128, 128, (c) => softDot(c, 64, 64, 64, 0.12));
+  // 화살이 지나간 빛줄기: 왼쪽 끝에서 사라지고 오른쪽(촉)으로 갈수록 또렷, 위아래로 부드럽게
+  canvasTex(scene, 'fx_streak', 128, 16, (c) => {
+    const im = c.createImageData(128, 16);
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 128; x++) {
+      const k = (x + 0.5) / 128;
+      const v = (y + 0.5 - 8) / 8;
+      const w = 0.12 + 0.4 * k;
+      const a = k ** 1.7 * Math.min(1, (1 - k) * 9) * Math.exp(-((v / w) ** 2) * 1.6);
+      im.data.set([255, 255, 255, Math.round(255 * a)], (y * 128 + x) * 4);
+    }
+    c.putImageData(im, 0, 0);
+  });
   // 신성: 햇살이 뻗는 십자
   canvasTex(scene, 'fx_sigil_holy', S, S, (c) => {
     glow(c, 10, 3);

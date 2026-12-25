@@ -12,7 +12,7 @@ import { ISO_UNIT, isoX, isoY } from '../render/iso';
 import { LAYER } from '../render/layers';
 import type { Lighting } from '../render/lighting';
 import type { SkillFx, ZoneLook } from '../render/skillFx';
-import { FX_SHEETS, type ShotLook } from '../data/skillFx';
+import { DRIP_GAP, FX_SHEETS, type ShotLook } from '../data/skillFx';
 import type { Monster } from './Monster';
 
 /** 맞았을 때 피해 내용 (월드가 계산) */
@@ -60,6 +60,10 @@ interface Shot {
   look: ShotLook;
   /** 뒤에 끌고 가는 불·서리 */
   behind: Phaser.GameObjects.Image | null;
+  /** 지나온 길의 빛줄기 */
+  streak: Phaser.GameObjects.Image | null;
+  /** 다음에 흘릴 때까지 (px) */
+  dripIn: number;
   /** 날아온 거리 (화면 px): 빛줄기가 쏜 사람 뒤로 삐져나오지 않게 */
   flown: number;
   onExplode?: (x: number, y: number) => void;
@@ -110,7 +114,7 @@ interface Hammer {
 
 export interface FxCallbacks {
   /** 폭발 연출 (element: 불·얼음에 맞는 모습) */
-  burst(x: number, y: number, radius: number, element?: Element): void;
+  burst(x: number, y: number, radius: number, element?: Element, powder?: boolean): void;
   /** 덫이 물림 */
   trap(x: number, y: number, radius: number): void;
   /** 바닥 불에서 튀는 불씨 */
@@ -157,10 +161,12 @@ export class PlayerAttacks {
     if (FX_SHEETS[L.tex]) img.setOrigin(0.82, 0.5);
     if (L.tint) img.setTint(L.tint);
     if (L.add) img.setBlendMode(Phaser.BlendModes.ADD);
-    const behind = L.behind ? this.img(L.behind.tex).setScale(L.behind.scale).setRotation(rot).setOrigin(0.54, 0.5).setBlendMode(Phaser.BlendModes.ADD) : null;
+    const behind = L.behind ? this.img(L.behind.tex).setScale(L.behind.scale).setRotation(rot).setOrigin(0.8, 0.5).setBlendMode(Phaser.BlendModes.ADD).setAlpha(L.behind.alpha ?? 1) : null;
+    if (behind && L.behind!.tint) behind.setTint(L.behind!.tint);
+    const streak = L.trail ? this.img('fx_streak').setRotation(rot).setOrigin(1, 0.5).setBlendMode(L.trail.smoke ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.ADD).setTint(L.trail.color).setAlpha(L.trail.a ?? 0.7).setVisible(false) : null;
     this.shots.push({
       img, x: o.x, y: o.y, vx: o.dir.x * o.speed, vy: o.dir.y * o.speed, life: o.range / o.speed, radius: o.radius,
-      pierce: o.pierce, hit: new Set(), spec: o.spec, explode: o.explode ?? 0, look: L, behind, flown: 0, onExplode: o.onExplode, volley: o.volley,
+      pierce: o.pierce, hit: new Set(), spec: o.spec, explode: o.explode ?? 0, look: L, behind, streak, dripIn: 20, flown: 0, onExplode: o.onExplode, volley: o.volley,
     });
   }
 
@@ -209,6 +215,7 @@ export class PlayerAttacks {
   private freeShot(s: Shot): void {
     this.free(s.img);
     if (s.behind) this.free(s.behind);
+    if (s.streak) this.free(s.streak);
   }
 
   private inRadius(monsters: readonly Monster[], x: number, y: number, r: number): Monster[] {
@@ -263,21 +270,45 @@ export class PlayerAttacks {
       }
       if (blasted) {
         for (const m of this.inRadius(monsters, s.x, s.y, s.explode)) hit(m, s.spec, { x: s.x, y: s.y });
-        this.fx.burst(s.x, s.y, s.explode, s.spec.element);
+        this.fx.burst(s.x, s.y, s.explode, s.spec.element, s.look.hit === 'powder');
         s.onExplode?.(s.x, s.y);
       }
       const sx = isoX(s.x, s.y);
       const sy = isoY(s.x, s.y) - 28;
-      s.flown += Math.hypot(isoX(s.vx, s.vy), isoY(s.vx, s.vy)) * dt;
+      const pv = Math.hypot(isoX(s.vx, s.vy), isoY(s.vx, s.vy)) || 1;
+      const ux = isoX(s.vx, s.vy) / pv;
+      const uy = isoY(s.vx, s.vy) / pv;
+      s.flown += pv * dt;
       s.img.setPosition(sx, sy).setDepth(isoY(s.x, s.y) + 3);
       const S = FX_SHEETS[s.look.tex];
       if (S) s.img.setFrame(Math.floor(this.time * S.fps + i * 3) % S.n);
       if (s.behind) {
         const B = FX_SHEETS[s.look.behind!.tex];
-        s.behind.setPosition(sx, sy).setDepth(isoY(s.x, s.y) + 2.9).setFrame(Math.floor(this.time * B.fps + i * 3) % B.n);
+        const at = s.look.behind!.at;
+        s.behind.setPosition(sx + ux * at, sy + uy * at).setDepth(isoY(s.x, s.y) + 3.1).setFrame(Math.floor(this.time * B.fps + i * 3) % B.n);
       }
       if (s.look.light) lighting.addLight(sx, sy, s.look.light, 0.75);
-      if (!dead) this.drawTrail(s, sx, sy);
+      if (!dead) {
+        if (s.look.tex === 'zap') this.drawZap(s, sx, sy, ux, uy);
+        if (s.streak) {
+          const T = s.look.trail!;
+          const len = Math.min(T.len, s.flown);
+          // 빛줄기 끝 = 그림 앞쪽 (촉 바로 뒤)
+          const fwd = s.img.displayWidth * (0.92 - s.img.originX);
+          s.streak.setVisible(len > 6).setPosition(sx + ux * fwd, sy + uy * fwd).setDisplaySize(len + fwd, T.width * 2).setDepth(isoY(s.x, s.y) + 2.8);
+        }
+        const D = s.look.drip;
+        if (D) {
+          s.dripIn -= pv * dt;
+          if (s.dripIn <= 0) {
+            s.dripIn += Math.max(DRIP_GAP[D] * (0.4 + Math.random() * 1.2), pv * dt);
+            // 심지는 화약통 뒤쪽 위, 나머지는 촉
+            const q = D === 'fuse' ? 0.05 : 0.36;
+            const lift = D === 'fuse' ? 7 * s.look.scale : 0;
+            this.skillFx.drip(D, sx + ux * s.img.displayWidth * q, sy + uy * s.img.displayWidth * q - lift, ux, uy, isoY(s.x, s.y) + 3.2);
+          }
+        }
+      }
       if (dead) {
         this.freeShot(s);
         this.shots.splice(i, 1);
@@ -389,35 +420,21 @@ export class PlayerAttacks {
     return { x: z.x + Math.cos(a) * d, y: z.y + Math.sin(a) * d };
   }
 
-  /** 지나온 길의 빛줄기 / 전격의 지직거리는 줄기 */
-  private drawTrail(s: Shot, sx: number, sy: number): void {
+  /** 전격: 지직거리는 번개 줄기 */
+  private drawZap(s: Shot, sx: number, sy: number, ux: number, uy: number): void {
     const g = this.gfx;
-    const v = { x: isoX(s.vx, s.vy), y: isoY(s.vx, s.vy) };
-    const L = Math.hypot(v.x, v.y) || 1;
-    const ux = v.x / L;
-    const uy = v.y / L;
-    if (s.look.tex === 'zap') {
-      const len = Math.min(46, 10 + s.flown * 0.6);
-      const c = s.look.tint ?? 0xb090ff;
-      const pts: number[] = [];
-      for (let k = 0; k <= 5; k++) {
-        const j = k === 0 ? 0 : (Math.random() - 0.5) * 17;
-        pts.push(sx - ux * len * (k / 5) - uy * j, sy - uy * len * (k / 5) + ux * j);
-      }
-      for (const [w, col, a] of [[7, c, 0.12], [2.6, c, 0.55], [1.1, 0xffffff, 0.9]] as const) {
-        g.lineStyle(w, col, a).beginPath().moveTo(pts[0], pts[1]);
-        for (let k = 2; k < pts.length; k += 2) g.lineTo(pts[k], pts[k + 1]);
-        g.strokePath();
-      }
-      g.fillStyle(c, 0.28).fillCircle(sx, sy, 5.5 + Math.random() * 2).fillStyle(0xffffff, 0.9).fillCircle(sx, sy, 2.2);
-      return;
+    const len = Math.min(46, 10 + s.flown * 0.6);
+    const c = s.look.tint ?? 0xb090ff;
+    const pts: number[] = [];
+    for (let k = 0; k <= 5; k++) {
+      const j = k === 0 ? 0 : (Math.random() - 0.5) * 17;
+      pts.push(sx - ux * len * (k / 5) - uy * j, sy - uy * len * (k / 5) + ux * j);
     }
-    const t = s.look.trail;
-    if (!t) return;
-    const len = Math.min(t.len, s.flown);
-    const tri = (w: number, col: number, a: number, l: number) => g.fillStyle(col, a).fillTriangle(sx - uy * w, sy + ux * w, sx + uy * w, sy - ux * w, sx - ux * l, sy - uy * l);
-    tri(t.width / 2, t.color, 0.35, len);
-    tri(t.width / 4, t.color, 0.5, len * 0.75);
-    tri(t.width / 9, 0xffffff, 0.8, len * 0.5);
+    for (const [w, col, a] of [[7, c, 0.12], [2.6, c, 0.55], [1.1, 0xffffff, 0.9]] as const) {
+      g.lineStyle(w, col, a).beginPath().moveTo(pts[0], pts[1]);
+      for (let k = 2; k < pts.length; k += 2) g.lineTo(pts[k], pts[k + 1]);
+      g.strokePath();
+    }
+    g.fillStyle(c, 0.28).fillCircle(sx, sy, 5.5 + Math.random() * 2).fillStyle(0xffffff, 0.9).fillCircle(sx, sy, 2.2);
   }
 }

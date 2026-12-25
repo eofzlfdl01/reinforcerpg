@@ -3,7 +3,7 @@
 
 /** 한 장짜리 그림 (게임 표시 크기의 2배로 그려져 있음) */
 export const FX_IMAGES = [
-  'fx_hammer', 'fx_meteor', 'fx_iceshard', 'fx_icicle', 'fx_bonespear', 'fx_bonespike_0', 'fx_bonespike_1', 'fx_bonespike_2', 'fx_arrow',
+  'fx_hammer', 'fx_meteor', 'fx_iceshard', 'fx_icicle', 'fx_bonespear', 'fx_bonespike_0', 'fx_bonespike_1', 'fx_bonespike_2', 'fx_arrow', 'fx_bombarrow',
   'fx_trap_open', 'fx_trap_shut', 'fx_bone_rib', 'fx_bone_long', 'fx_bone_skull', 'fx_shield', 'fx_thorns', 'fx_swirl', 'fx_pillar', 'fx_cut', 'fx_trail',
   'fx_char', 'fx_charglow',
 ] as const;
@@ -12,6 +12,7 @@ export const FX_IMAGES = [
 export const FX_SHEETS: Record<string, { w: number; h: number; n: number; fps: number; ext?: string }> = {
   fx_flame: { w: 72, h: 112, n: 12, fps: 16 }, // 두 줄 = 두 가지 불꽃 (0~11, 12~23)
   fx_burn: { w: 104, h: 112, n: 24, fps: 24, ext: 'webp' }, // 타는 불 세 가지 (0~23, 24~47, 48~71)
+  fx_powder: { w: 320, h: 244, n: 16, fps: 0, ext: 'webp' }, // 화약 폭발 두 가지 (폭발 화살·덫)
   fx_blast: { w: 320, h: 244, n: 16, fps: 0, ext: 'webp' }, // 불길 폭발 두 가지 (0~15, 16~31). 장마다 보이는 때는 BLAST.at
   fx_firecomet: { w: 128, h: 60, n: 8, fps: 18 },
   fx_icecomet: { w: 128, h: 60, n: 8, fps: 18 },
@@ -40,6 +41,9 @@ export const BLAST = {
   charGap: 0.9,
   /** 튀는 불티: 기본 수 + 반지름마다, 최대 */
   cinders: { base: 5, perRadius: 4, max: 16 },
+  /** 화약 폭발에서 튀는 나무·쇳조각 수, 그을음 진하기 */
+  debris: 8,
+  powderChar: 0.6,
 };
 
 /** 바닥에서 계속 타는 불 (화염벽, 메테오 자리) */
@@ -65,36 +69,39 @@ export interface ShotLook {
   tint?: number;
   /** 빛나게 겹치기 */
   add?: boolean;
-  /** 뒤에 끌고 가는 불·서리 덩이 */
-  behind?: { tex: string; scale: number };
-  /** 지나온 길에 남는 빛줄기 */
-  trail?: { color: number; width: number; len: number };
+  /** 촉에 붙어 뒤로 흐르는 불·서리. at = 그림 가운데에서 촉까지 (px) */
+  behind?: { tex: string; scale: number; at: number; tint?: number; alpha?: number };
+  /** 지나온 길에 남는 빛줄기 (a = 진하기, smoke = 빛이 아니라 연기) */
+  trail?: { color: number; width: number; len: number; a?: number; smoke?: boolean };
+  /** 날아가며 흘리는 것 */
+  drip?: 'ember' | 'frost' | 'fuse';
   /** 둘레를 밝히는 반지름 (px) */
   light?: number;
   /** 맞은 자리 */
-  hit?: 'fire' | 'ice' | 'spark' | 'bone' | 'wind';
+  hit?: 'fire' | 'ice' | 'spark' | 'bone' | 'wind' | 'powder';
 }
 
 const ARROW = 'fx_arrow';
 export const SHOT_LOOK: Record<string, ShotLook> = {
-  arrow: { tex: ARROW, scale: 0.5 },
+  arrow: { tex: ARROW, scale: 0.36, trail: { color: 0xd8d0bc, width: 5, len: 46, a: 0.35 } },
   magicMissile: { tex: 'fx_icecomet', scale: 0.42, tint: 0xd8a8ff, add: true, light: 70 },
   minionBolt: { tex: 'fx_icecomet', scale: 0.42, tint: 0xa8e0ff, add: true, light: 60 },
   // 마법사
   fireBolt: { tex: 'fx_firecomet', scale: 0.62, add: true, light: 110, hit: 'fire' },
   fireball: { tex: 'fx_firecomet', scale: 1.15, add: true, light: 170, hit: 'fire' },
   frostBolt: { tex: 'fx_icecomet', scale: 0.66, add: true, light: 100, hit: 'ice' },
-  iceShard: { tex: 'fx_iceshard', scale: 0.6, trail: { color: 0x90d0ff, width: 9, len: 70 }, light: 90, hit: 'ice' },
+  iceShard: { tex: 'fx_iceshard', scale: 0.6, trail: { color: 0x90d0ff, width: 12, len: 120 }, light: 90, hit: 'ice' },
   chargedBolt: { tex: 'zap', scale: 1, tint: 0xb090ff, light: 70, hit: 'spark' },
-  // 궁수
-  aimedShot: { tex: ARROW, scale: 0.62, trail: { color: 0xc8ff90, width: 7, len: 170 }, light: 60, hit: 'wind' },
-  multishot: { tex: ARROW, scale: 0.5, trail: { color: 0xe8e0c0, width: 3, len: 34 } },
-  pierceShot: { tex: ARROW, scale: 0.68, trail: { color: 0x70ffa8, width: 15, len: 230 }, light: 80, hit: 'wind' },
-  fireArrow: { tex: ARROW, scale: 0.54, behind: { tex: 'fx_firecomet', scale: 0.62 }, light: 100, hit: 'fire' },
-  coldArrow: { tex: ARROW, scale: 0.54, behind: { tex: 'fx_icecomet', scale: 0.62 }, light: 90, hit: 'ice' },
-  explosiveArrow: { tex: ARROW, scale: 0.6, behind: { tex: 'fx_firecomet', scale: 0.95 }, light: 140, hit: 'fire' },
+  // 궁수 (유저: 화살이 너무 크고 정신없다 → 가늘고 작게, 불·서리는 촉에만)
+  aimedShot: { tex: ARROW, scale: 0.42, trail: { color: 0xc4e8a0, width: 6, len: 120, a: 0.7 }, light: 45, hit: 'wind' },
+  multishot: { tex: ARROW, scale: 0.32, trail: { color: 0xd8d0bc, width: 4, len: 36, a: 0.28 } },
+  pierceShot: { tex: ARROW, scale: 0.44, trail: { color: 0x7ee0b0, width: 10, len: 180, a: 0.75 }, light: 55, hit: 'wind' },
+  fireArrow: { tex: ARROW, scale: 0.38, behind: { tex: 'fx_firecomet', scale: 0.3, at: 21, tint: 0xffa868, alpha: 0.95 }, drip: 'ember', light: 70, hit: 'fire' },
+  coldArrow: { tex: ARROW, scale: 0.38, behind: { tex: 'fx_icecomet', scale: 0.28, at: 21, alpha: 0.85 }, drip: 'frost', light: 60, hit: 'ice' },
+  // 폭발 화살은 불 마법이 아니라 화약: 화약통이 달린 화살, 타들어가는 심지, 잿빛 연기
+  explosiveArrow: { tex: 'fx_bombarrow', scale: 0.46, trail: { color: 0x9a9088, width: 7, len: 120, a: 0.4, smoke: true }, drip: 'fuse', light: 50, hit: 'powder' },
   // 강령술사
-  boneSpear: { tex: 'fx_bonespear', scale: 0.62, trail: { color: 0xb8c8a0, width: 9, len: 80 }, hit: 'bone' },
+  boneSpear: { tex: 'fx_bonespear', scale: 0.62, trail: { color: 0xb8c8a0, width: 12, len: 140, a: 0.55 }, hit: 'bone' },
 };
 
 /** 켜둔 스킬이 몸에 보이는 모습 (유저에게 알려 준 문제: 켜도 아무 표시가 없음). 바닥 원 하나로 때우지 않는다 */
@@ -131,6 +138,12 @@ export const BUFF_LOOK: Record<string, BuffLook> = {
 
 /** 저주·공포에 걸린 몹 머리 위 표시 (폰이 버겁지 않게 한 번에 이만큼만) */
 export const MARKS = { size: 26, max: 26, maxLow: 12 };
+
+/** 화살비: 화살 사이 시간 (초, 반지름 3.4칸일 때), 크기, 땅에 꽂혀 있는 시간 */
+export const ARROW_RAIN = { every: 0.03, everyLow: 0.06, scale: [0.3, 0.36] as const, stick: 0.9 };
+
+/** 날아가며 흘리는 것: 이만큼 날 때마다 하나 (px) */
+export const DRIP_GAP = { ember: 30, frost: 34, fuse: 16 };
 
 /** 연달아 쏘는 작은 폭발(불·냉기 화살): 맞는 범위는 그대로, 그림은 이 크기까지만 (유저: 불 이펙트가 과함, 몹을 가림) */
 export const SMALL_BURST = { under: 1.5, look: 0.95 };
