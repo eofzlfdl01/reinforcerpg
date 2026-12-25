@@ -21,6 +21,12 @@ export interface MinionData {
   aggro: number;
 }
 
+/**
+ * 내 편 표시: 청록빛은 내 소환수만 쓴다 (필드 해골과 헷갈리지 않게, 유저 2026-12-25).
+ * 발밑 원 (색, 테두리·속 진하기, 테두리 굵기, 반지름 px / 몸 반지름 1칸) + 뼈를 창백하게 물들이는 색
+ */
+export const ALLY_LOOK = { ring: 0x4fe0c8, line: 0.42, fill: 0.09, width: 1.5, px: 52, tint: 0xd2ecec };
+
 export const MINIONS: Record<MinionKind, MinionData> = {
   skeleton: { art: 'art_skelwarrior_necro', scale: 0.5, radius: 0.32, moveSpeed: 4.6, range: 1.2, interval: 1.0, armor: 0.2, hpPerCharLevel: 14, aggro: 2.4 },
   skeletonMage: { art: 'art_skelmage_necro', scale: 0.5, radius: 0.32, moveSpeed: 4.4, range: 6.5, interval: 1.4, armor: 0.1, hpPerCharLevel: 9, aggro: 1.6 },

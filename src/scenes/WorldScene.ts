@@ -19,6 +19,7 @@ import { armorLookOf } from '../data/armorLooks';
 import { heroHelmOf, heroLookOf } from '../data/art';
 import { queueHeroAtlases, queuePortraitMasks } from '../render/heroLoad';
 import { queueBossSheets } from '../render/bossLoad';
+import { fieldMobs, queueMobSheets } from '../render/mobLoad';
 import { BossSkills } from './bossSkills';
 import { FOOTSTEP_BY_THEME, FOOTSTEP_INTERVAL } from '../data/audio';
 import { music } from '../audio/music';
@@ -318,8 +319,12 @@ export class WorldScene extends Phaser.Scene {
         if (TOWN_ART[k]?.glow && !this.textures.exists(key + '_glow')) this.load.spritesheet(key + '_glow', `${url}_glow.webp?v=${__ASSET_V__}`, { frameWidth: 460, frameHeight: 220 });
       }
     }
+    // 필드 몹: 이 사냥터에 나오는 것만
+    const riftIds = [...this.riftBosses.map((b) => b.id), ...(this.intruder ? [RIFT_INTRUDER.id] : [])];
+    const bosses = A.kind !== 'field' ? [] : A.rift ? riftIds : [...A.subbosses.map((s) => s.id), ...(A.boss ? [A.boss.id] : [])];
+    queueMobSheets(this, A.kind === 'field' ? fieldMobs(Object.keys(A.spawn.packWeights) as MonsterId[], bosses) : []);
     // 사람꼴 보스: 이번에 싸울 보스 것만
-    queueBossSheets(this, A.kind !== 'field' ? [] : A.rift ? [...this.riftBosses.map((b) => b.id), ...(this.intruder ? [RIFT_INTRUDER.id] : [])] : A.boss ? [A.boss.id] : []);
+    queueBossSheets(this, A.kind !== 'field' ? [] : A.rift ? riftIds : A.boss ? [A.boss.id] : []);
   }
 
   create(): void {

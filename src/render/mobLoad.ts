@@ -1,0 +1,33 @@
+// 움직이는 몹 그림 불러오기: 이 사냥터에 나오는 몹만 (폰 메모리). 필요 없어진 것은 지운다.
+
+import type Phaser from 'phaser';
+import { MOB_SHEETS, mobSheetKey } from '../data/mobArt';
+import { BOSS_PATTERNS, MONSTERS, type MonsterId } from '../data/monsters';
+
+/** 나올 수 있는 몹 → 그림 이름 (불러내는 졸개까지) */
+export function mobTexturesOf(ids: MonsterId[]): string[] {
+  const seen = new Set<MonsterId>();
+  const add = (id: MonsterId | undefined): void => {
+    if (!id || seen.has(id) || !MONSTERS[id]) return;
+    seen.add(id);
+    add(MONSTERS[id].summon?.id as MonsterId | undefined);
+  };
+  ids.forEach(add);
+  return [...new Set([...seen].map((id) => MONSTERS[id].texture))].filter((t) => MOB_SHEETS[t]);
+}
+
+/** 이 사냥터에 나올 수 있는 몹: 무리 + 준보스·보스가 데려오는 졸개(호위·소환·알) + 도둑 */
+export function fieldMobs(pack: MonsterId[], bosses: MonsterId[]): MonsterId[] {
+  const M = BOSS_PATTERNS.summon.minions as Partial<Record<string, MonsterId>>;
+  return [...pack, 'imp', ...bosses.flatMap((b) => [M[b], M[`${b}_egg`]]).filter((x): x is MonsterId => !!x)];
+}
+
+export function queueMobSheets(scene: Phaser.Scene, ids: MonsterId[]): void {
+  const want = new Set(mobTexturesOf(ids));
+  for (const t of Object.keys(MOB_SHEETS)) if (!want.has(t) && scene.textures.exists(mobSheetKey(t))) scene.textures.remove(mobSheetKey(t));
+  const base = import.meta.env.BASE_URL + 'art/mobs/';
+  for (const t of want) {
+    const k = mobSheetKey(t);
+    if (!scene.textures.exists(k)) scene.load.atlas(k, `${base}${k}.webp?v=${__ASSET_V__}`, `${base}${k}.json?v=${__ASSET_V__}`);
+  }
+}

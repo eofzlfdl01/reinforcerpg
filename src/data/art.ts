@@ -47,9 +47,10 @@ export const BLENDER_MOBS: string[] = [
   'art_crow_forest', 'art_leech_swamp', 'art_jackalw_desert', 'art_spirit_snow', 'art_hellhound_hell',
   // 강령술사 소환수: 서기 + 공격 자세 (tools/blender/necro_minions.py)
   ...['skelwarrior', 'skelmage', 'bonegolem'].flatMap((k) => [`art_${k}_necro`, `art_${k}_necro_atk`]),
-  'boss_butcher', 'boss_wolfLord', 'boss_witch', 'boss_forestHorror', 'boss_giantToad', 'boss_plagueLord', 'boss_swampQueen', 'boss_rotMother',
-  'boss_mummyKing', 'boss_giantScarab', 'boss_sandWitch', 'boss_tombLord', 'boss_yetiKing', 'boss_frostWolf', 'boss_frostQueen', 'boss_iceHeart',
-  'boss_gatekeeper', 'boss_fireLord', 'boss_demonWitch', 'boss_fallenKing', 'boss_riftLord',
+  // 준보스 (큰 보스 6종은 public/art/bosses 의 움직이는 그림)
+  'boss_wolfLord', 'boss_witch', 'boss_forestHorror', 'boss_giantToad', 'boss_plagueLord', 'boss_rotMother',
+  'boss_mummyKing', 'boss_giantScarab', 'boss_sandWitch', 'boss_yetiKing', 'boss_frostWolf', 'boss_iceHeart',
+  'boss_gatekeeper', 'boss_fireLord', 'boss_demonWitch',
 ];
 /** Blender로 찍은 마을 NPC (public/art/npcs/npc_<장>_<역할>.png). 없으면 기본 NPC 그림에 색만 입힘 */
 export const BLENDER_NPCS: string[] = [1, 2, 3, 4, 5].flatMap((a) => ['general', 'weapon', 'armor', 'smith'].map((r) => `npc_${a}_${r}`));

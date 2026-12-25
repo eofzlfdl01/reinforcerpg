@@ -1,0 +1,34 @@
+// 움직이는 필드 몹 그림 (public/art/mobs/mob_<이름>.webp + .json, 만들기: tools/blender/mobs.py).
+// 여기 없는 몹은 예전 그림 한 장으로 나온다. 발 자리·키는 그림 묶음(json meta)에 적혀 있다.
+
+export interface MobSheet {
+  /** 걷기 한 바퀴(8장) 동안 가는 거리 (칸) — 실제로 움직인 만큼 다리가 나아가서 미끄러지지 않는다 */
+  cycle: number;
+}
+
+/** 키 = 몹 그림 이름 (monsters.ts texture) */
+export const MOB_SHEETS: Partial<Record<string, MobSheet>> = {
+  art_ghoul_forest: { cycle: 0.95 },
+  art_wolf_forest: { cycle: 1.5 },
+  art_skeleton_forest: { cycle: 0.9 },
+  art_troll_forest: { cycle: 1.05 },
+};
+
+export const mobSheetKey = (texture: string): string => texture.replace(/^art_/, 'mob_');
+
+export const MOB_ANIM = {
+  walk: 8,
+  /** 걷기 그림이 바뀌는 가장 빠른 속도 (장/초) — 더 빠르면 파닥거려 보임 */
+  maxFps: 22,
+  /** 때리기 5장: 준비 동안 앞 두 장 → 끝나 갈 때 셋째(휘두르는 중) → 맞는 순간부터 넷째·다섯째 */
+  swingAt: 0.72,
+  hitHold: 0.16,
+  hitTotal: 0.28,
+  /** 쓰러지는 시간 (초), 장 수 */
+  fall: 0.36,
+  fallN: 4,
+  /** 쓰러진 뒤 그늘진 색 */
+  corpseTint: 0x8f8a84,
+  /** 숨쉬기: 서 있을 때 위아래로 늘어나는 정도, 빠르기 */
+  breath: { amp: 0.018, speed: 2.4 },
+};

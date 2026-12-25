@@ -23,7 +23,8 @@ export const FEEL = {
   /** 피격 번쩍임 색 (유저: 하얗게 대신 짧은 붉은 번쩍임 — 그림 무늬는 살아 있게 곱하기 색) */
   flashColor: 0xff5a48,
   /** 죽을 때 튕겨 나감: 맞은 방향으로 최소 이 속도 (칸/초), 보스급은 없음 */
-  deathFling: { minSpeed: 7, mul: 1.6 },
+  /** stop = 미끄러짐이 멎는 빠르기, max = 가장 빠른 속도 (움직이는 몹 그림: 최대 max ÷ stop 칸 밀려남) */
+  deathFling: { minSpeed: 7, mul: 1.6, stop: 11, max: 8 },
   /** 피격 번쩍임 사이 최소 간격 (초): 다단히트로 계속 하얗게 보이지 않게 (유저) */
   flashCooldown: 0.22,
   /** 화면 흔들림 (지속 ms, 강도) */

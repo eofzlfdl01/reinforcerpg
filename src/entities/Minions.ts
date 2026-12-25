@@ -3,10 +3,11 @@
 
 import Phaser from 'phaser';
 import { BLENDER_PREFIX } from '../data/art';
-import { MINIONS, MINION_FORMATION, MINION_LEASH, MINION_SEEK, MINION_SPACING, MINION_STRIKE, type MinionKind } from '../data/minions';
+import { ALLY_LOOK, MINIONS, MINION_FORMATION, MINION_LEASH, MINION_SEEK, MINION_SPACING, MINION_STRIKE, type MinionKind } from '../data/minions';
 import { moveWithCollision, type Grid } from '../core/collision';
 import { normalize, type Vec2 } from '../core/vec';
 import { depthOf, isoX, isoY } from '../render/iso';
+import { LAYER } from '../render/layers';
 import type { Monster } from './Monster';
 import type { HitSpec } from './PlayerAttacks';
 
@@ -44,9 +45,12 @@ export interface MinionHooks {
 export class MinionManager {
   readonly list: Minion[] = [];
   private gfx: Phaser.GameObjects.Graphics;
+  /** 내 편 발밑 원 */
+  private rings: Phaser.GameObjects.Graphics;
 
   constructor(private scene: Phaser.Scene) {
     this.gfx = scene.add.graphics().setDepth(1e6);
+    this.rings = scene.add.graphics().setDepth(LAYER.shadow + 1);
   }
 
   private tex(kind: MinionKind, strike: boolean): string {
@@ -98,6 +102,8 @@ export class MinionManager {
     this.hooks = hooks;
     const g = this.gfx;
     g.clear();
+    const A = ALLY_LOOK;
+    const ground = this.rings.clear().fillStyle(A.ring, A.fill).lineStyle(A.width, A.ring, A.line);
     // 따라올 자리: 살아 있는 순서대로 내 주변 원 위에 (여러 줄)
     const alive = this.list.filter((m) => m.alive);
     const F = MINION_FORMATION;
@@ -180,7 +186,9 @@ export class MinionManager {
       mi.img.setPosition(sx, sy - lift).setDepth(depthOf(mi.x, mi.y));
       if (moveDir) mi.img.setFlipX(moveDir.x - moveDir.y < 0);
       if (mi.hurtT > 0) mi.img.setTint(0xff9090);
-      else mi.img.clearTint();
+      else mi.img.setTint(A.tint);
+      const rw = d.radius * 2 * A.px;
+      ground.fillEllipse(sx, sy, rw, rw / 2).strokeEllipse(sx, sy, rw, rw / 2);
       // 체력 막대 (다쳤을 때만)
       if (mi.hp < mi.maxHp) {
         const w = 26;
@@ -195,5 +203,6 @@ export class MinionManager {
     for (const mi of this.list) mi.img.destroy();
     this.list.length = 0;
     this.gfx.clear();
+    this.rings.clear();
   }
 }
