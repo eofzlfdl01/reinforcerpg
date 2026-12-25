@@ -291,10 +291,10 @@ export const RANGED_RETREAT = { time: 1.0, cooldown: 3.5 };
 /** 몹이 쏘는 것. 그림은 data/skillFx.ts 것을 같이 씀 (tests/art.test.ts 가 없는 그림을 잡아냄) */
 export const PROJECTILES: Record<ProjectileKind, { texture: string; scale: number; tint?: number; radius: number; glow: number; life: number }> = {
   arrow: { texture: 'fx_arrow', scale: 0.46, tint: 0xfff0e0, radius: 0.25, glow: 0, life: 1.6 },
-  darkBolt: { texture: 'fx_icecomet', scale: 0.5, tint: 0xb070f0, radius: 0.3, glow: 0xa050ff, life: 2.5 },
-  poisonBolt: { texture: 'fx_icecomet', scale: 0.5, tint: 0x90d060, radius: 0.3, glow: 0x70e050, life: 2.5 },
-  fireBolt: { texture: 'fx_firecomet', scale: 0.5, tint: 0xe0c0b0, radius: 0.3, glow: 0xff7020, life: 2.5 },
-  iceBolt: { texture: 'fx_icecomet', scale: 0.5, tint: 0xc0d8f0, radius: 0.3, glow: 0x80c0ff, life: 2.5 },
+  darkBolt: { texture: 'fx_wisp', scale: 1, tint: 0xc890ff, radius: 0.3, glow: 0xa050ff, life: 2.5 },
+  poisonBolt: { texture: 'fx_wisp', scale: 1, tint: 0xa8f070, radius: 0.3, glow: 0x70e050, life: 2.5 },
+  fireBolt: { texture: 'fx_firecomet', scale: 0.8, tint: 0xffffff, radius: 0.3, glow: 0xff7020, life: 2.5 },
+  iceBolt: { texture: 'fx_frostbolt', scale: 0.46, tint: 0xffffff, radius: 0.3, glow: 0x80c0ff, life: 2.5 },
 };
 
 // ───────────────────────── 2~5액트 · 균열 몬스터 ─────────────────────────

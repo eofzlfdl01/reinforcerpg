@@ -81,31 +81,6 @@ def flame():
     save('fx_flame', ramp(np.concatenate(rows, 0) / 1.0, FIRE))
 
 
-def comet(name, pal, seed, tail=1.0):
-    """오른쪽으로 날아가는 덩어리 8장 (이어짐): 둥근 머리 + 뜯기며 흐르는 꼬리"""
-    W, H, N, SS = 128, 60, 8, 2
-    g1, g2 = lattice(seed, 8), lattice(seed + 1, 8)
-    fr = []
-    y, x = np.mgrid[0:H * SS, 0:W * SS]
-    X = (x + 0.5) / (H * SS) * 2  # 높이 = 2 단위
-    Y = (y + 0.5) / (H * SS) * 2 - 1
-    L = W / H * 2
-    hx = L - 0.78  # 머리 가운데
-    for k in range(N):
-        t = k / N
-        s = np.clip((hx - X) / hx, 0, 1)  # 0 = 머리, 1 = 꼬리 끝
-        n1 = noise(X * 1.6 + t * 8, Y * 1.7 + 4, g1)
-        n2 = noise(X * 3.6 + t * 16, Y * 3.4 + 4, g2)
-        yy = Y + (n1 - 0.5) * 0.75 * s
-        wid = 0.5 * (1 - s) ** 0.7
-        head = 1 - np.hypot(X - hx, Y) / 0.56
-        tl = (1 - np.abs(yy) / np.maximum(wid, 1e-3)) * (X < hx)
-        f = np.maximum(head * 1.5, tl * 1.15 - s * 0.55 * tail + (n2 - 0.5) * (0.25 + 1.1 * s))
-        f = np.clip(f, 0, 1.1) * np.clip(X * 3, 0, 1) * np.clip((1 - np.abs(Y)) * 5, 0, 1)
-        fr.append(f.reshape(H, SS, W, SS).mean((1, 3)))
-    save(name, ramp(np.concatenate(fr, 1), pal))
-
-
 def swirl():
     """눈보라 소용돌이 (위에서 본 원, 게임에서 돌리며 세로로 납작하게). 흰색 바탕"""
     S, SS = 320, 2
@@ -242,7 +217,7 @@ def trail():
 
 
 JOBS = {
-    'fx_char': char, 'fx_flame': flame, 'fx_firecomet': lambda: comet('fx_firecomet', FIRE, 21), 'fx_icecomet': lambda: comet('fx_icecomet', FROST, 31, 1.2),
+    'fx_char': char, 'fx_flame': flame,
     'fx_swirl': swirl, 'fx_pillar': pillar, 'fx_puff': puff, 'fx_cut': cut, 'fx_trail': trail,
 }
 for k, f in JOBS.items():

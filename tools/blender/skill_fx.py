@@ -198,7 +198,7 @@ def fx_hammer():
 @job
 def fx_meteor():
     """검은 바위. 떨어지는 쪽(왼쪽 아래)만 달아올라 있고 위는 식은 돌 (온통 금이 간 옛 모습은 기린 무늬 같았음)"""
-    begin(outline=False, exposure=0.35)
+    begin(outline=False, exposure=-0.1)
     m = bpy.data.materials.new('lava')
     m.use_nodes = True
     nt = m.node_tree
@@ -269,16 +269,112 @@ def fx_meteor():
     shot('fx_meteor', 160, 160, 62)
 
 
+def icemats():
+    """짙은 얼음: 어두운 남색 → 옅은 하늘색 다섯 단계 (유저: 하얗게 떠서 너무 밝다)"""
+    out = []
+    for k, col in enumerate(((0.012, 0.03, 0.06), (0.03, 0.08, 0.14), (0.06, 0.17, 0.27), (0.14, 0.32, 0.45), (0.42, 0.66, 0.78))):
+        m = bpy.data.materials.new(f'ice{k}')
+        m.use_nodes = True
+        nt = m.node_tree
+        nt.nodes.clear()
+        e = nt.nodes.new('ShaderNodeEmission')
+        e.inputs['Color'].default_value = (*col, 1)
+        nt.links.new(e.outputs[0], nt.nodes.new('ShaderNodeOutputMaterial').inputs['Surface'])
+        out.append(m)
+    return out
+
+
+def dash_smear(name, px=9, soft=.4):
+    """날아가는 물건: 뒤쪽(왼쪽)으로 살짝 끌린 번짐 + 윤곽을 부드럽게"""
+    import numpy as np
+    path = os.path.join(OUT, name + '.png')
+    im = bpy.data.images.load(path)
+    im.colorspace_settings.name = 'Non-Color'
+    w, h = im.size
+    p = np.array(im.pixels[:], np.float32).reshape(h, w, 4)
+    p[..., :3] *= p[..., 3:]
+    k = np.exp(-(np.arange(-4, 5) / soft) ** 2 / 2)
+    k /= k.sum()
+    for ax in (0, 1):
+        p = np.apply_along_axis(lambda m: np.convolve(m, k, 'same'), ax, p)
+    ws = np.exp(-np.arange(px * 2) / (px * .6))
+    tail = sum(np.pad(p, ((0, 0), (0, q), (0, 0)))[:, q:] * a for q, a in enumerate(ws)) / ws.sum()
+    p = np.clip(p * .9 + tail * .3, 0, 1)
+    p[..., :3] = np.clip(p[..., :3] / np.clip(p[..., 3:], 1e-4, 1), 0, 1)
+    o = bpy.data.images.new('dash', w, h, alpha=True)
+    o.colorspace_settings.name = 'Non-Color'
+    o.alpha_mode = 'STRAIGHT'
+    o.pixels = p.astype(np.float32).ravel()
+    o.filepath_raw, o.file_format = path, 'PNG'
+    o.save()
+
+
+def splinter(a, b, w, mats, rnd, sides=5, flat=0.7):
+    """깨져 나온 얼음 조각: 각진 면이 불규칙하고, 뒤는 부러졌고, 앞은 뾰족. 깎인 면마다 밝기를 따로 칠함"""
+    a, b = V(a), V(b)
+    d = b - a
+    q = V((1, 0, 0)).rotation_difference(d.normalized())
+    ts = (0, rnd.uniform(0.1, 0.2), rnd.uniform(0.36, 0.5), rnd.uniform(0.64, 0.76))
+    rs = (0.55, 0.95, 1.0, 0.62)
+    vs, fs = [], []
+    for t, r in zip(ts, rs):
+        for k in range(sides):
+            g = k / sides * math.tau + rnd.uniform(-0.28, 0.28)
+            z = w * r * rnd.uniform(0.72, 1.15)
+            back = rnd.uniform(-0.09, 0.05) * d.length if t == 0 else rnd.uniform(-0.03, 0.03) * d.length
+            vs.append(a + q @ V((t * d.length + back, math.cos(g) * z * flat, math.sin(g) * z)))
+    n = len(ts)
+    vs += [a + q @ V((d.length * 0.03, 0, 0)), b]
+    for t in range(n - 1):
+        for k in range(sides):
+            k2 = (k + 1) % sides
+            x = (t * sides + k, t * sides + k2, (t + 1) * sides + k2, (t + 1) * sides + k)
+            fs += [(x[0], x[1], x[2]), (x[0], x[2], x[3])] if rnd.random() < 0.5 else [(x[0], x[1], x[3]), (x[1], x[2], x[3])]
+    for k in range(sides):
+        fs += [(k, n * sides, (k + 1) % sides), ((n - 1) * sides + k, (n - 1) * sides + (k + 1) % sides, n * sides + 1)]
+    me = bpy.data.meshes.new('ice')
+    me.from_pydata(vs, [], fs)
+    for m in mats:
+        me.materials.append(m)
+    o = bpy.data.objects.new('ice', me)
+    bpy.context.scene.collection.objects.link(o)
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    L = V((0.25, -0.35, 0.9)).normalized()
+    for f in bm.faces:
+        v = max(0, f.normal.dot(L) * 0.5 + 0.5) ** 1.7 * 0.8 + rnd.uniform(-0.12, 0.2)
+        f.material_index = min(len(mats) - 1, max(0, int(v * len(mats))))
+    bm.to_mesh(me)
+    return o
+
+
 @job
 def fx_iceshard():
-    begin(outline=False, exposure=1.0)
-    ice = mat('ice', (0.4, 0.68, 0.95), rough=0.08, noise_scale=5, noise_mix=0.45, dark=0.4, bump=0.2)
-    core = glow('core', (0.5, 0.85, 1.0), 1.3)
-    crystal((-1.0, 0, 0), (1.25, 0, 0), 0.17, ice)
-    crystal((-0.8, -0.16, 0.05), (0.95, -0.12, 0.03), 0.075, core, 5)
-    crystal((-0.9, 0.02, 0.1), (0.35, 0.02, 0.22), 0.08, ice, 5)
-    crystal((-0.95, 0.0, -0.1), (0.15, 0, -0.24), 0.075, ice, 5)
+    """얼음 파편: 꿰뚫고 나가는 길고 날카로운 얼음 칼날"""
+    begin(outline=False, exposure=-0.1)
+    ice = icemats()
+    rnd = random.Random(11)
+    splinter((-0.8, 0, 0), (1.25, 0, 0.0), 0.15, ice, rnd, 5)
+    splinter((-0.98, -0.07, 0.09), (0.3, -0.06, 0.17), 0.07, ice, rnd, 4)
+    splinter((-0.9, -0.06, -0.09), (0.55, -0.05, -0.12), 0.06, ice, rnd, 4)
     shot('fx_iceshard', 150, 52, 60)
+    dash_smear('fx_iceshard', 11)
+
+
+@job
+def fx_frostbolt():
+    """서리 화살: 거친 얼음 조각 뭉치 (예전: 파이어볼을 파랗게 칠한 것이라 파란 불처럼 보였음)"""
+    begin(outline=False, exposure=-0.1)
+    ice = icemats()
+    rnd = random.Random(23)
+    splinter((-0.4, 0, 0), (0.66, 0, 0.0), 0.19, ice, rnd, 5, 0.9)
+    # 길이가 제각각인 조각들이 나란히 엉겨 붙음
+    for z, y, x0, x1, lean, w in ((0.1, -0.06, -0.3, 0.3, 0.13, 0.085), (-0.1, -0.08, -0.46, 0.2, -0.12, 0.08), (0.03, 0.06, -0.62, -0.08, 0.16, 0.06)):
+        splinter((x0, y, z), (x1, y, z + lean), w, ice, rnd, 5)
+    shot('fx_frostbolt', 100, 56, 66)
+    dash_smear('fx_frostbolt', 9)
 
 
 @job

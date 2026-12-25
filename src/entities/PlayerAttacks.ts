@@ -65,6 +65,8 @@ interface Shot {
   streak: Phaser.GameObjects.Image | null;
   /** 다음에 흘릴 때까지 (px) */
   dripIn: number;
+  /** 전격: 지금 번개 모양 (앞뒤 px, 옆 px) 과 다음 모양까지 남은 시간 */
+  zap?: { pts: number[]; fork: number[]; t: number; lag: number };
   /** 날아온 거리 (화면 px): 빛줄기가 쏜 사람 뒤로 삐져나오지 않게 */
   flown: number;
   onExplode?: (x: number, y: number) => void;
@@ -163,7 +165,7 @@ export class PlayerAttacks {
     if (FX_SHEETS[L.tex]) img.setOrigin(0.82, 0.5);
     if (L.tint) img.setTint(L.tint);
     if (L.add) img.setBlendMode(Phaser.BlendModes.ADD);
-    const behind = L.behind ? this.img(L.behind.tex).setScale(L.behind.scale).setRotation(rot).setOrigin(0.8, 0.5).setBlendMode(Phaser.BlendModes.ADD).setAlpha(L.behind.alpha ?? 1) : null;
+    const behind = L.behind ? this.img(L.behind.tex).setScale(L.behind.scale).setRotation(rot).setOrigin(0.82, 0.5).setBlendMode(L.behind.tex === 'fx_firecomet' ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.ADD).setAlpha(L.behind.alpha ?? 1) : null;
     if (behind && L.behind!.tint) behind.setTint(L.behind!.tint);
     const streak = L.trail ? this.img('fx_streak').setRotation(rot).setOrigin(1, 0.5).setBlendMode(L.trail.smoke ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.ADD).setTint(L.trail.color).setAlpha(L.trail.a ?? 0.7).setVisible(false) : null;
     this.shots.push({
@@ -295,7 +297,7 @@ export class PlayerAttacks {
       }
       if (s.look.light) lighting.addLight(sx, sy, s.look.light, 0.75);
       if (!dead) {
-        if (s.look.tex === 'zap') this.drawZap(s, sx, sy, ux, uy);
+        if (s.look.tex === 'zap') this.drawZap(s, sx, sy, ux, uy, dt);
         if (s.streak) {
           const T = s.look.trail!;
           const len = Math.min(T.len, s.flown);
@@ -308,8 +310,8 @@ export class PlayerAttacks {
           s.dripIn -= pv * dt;
           if (s.dripIn <= 0) {
             s.dripIn += Math.max(DRIP_GAP[D] * (0.4 + Math.random() * 1.2), pv * dt);
-            // 심지는 화약통 뒤쪽 위, 나머지는 촉
-            const q = D === 'fuse' ? 0.05 : 0.36;
+            // 심지는 화약통 뒤쪽 위, 불덩이는 몸통 뒤, 나머지는 촉
+            const q = D === 'fuse' ? 0.05 : S ? -0.12 : 0.36;
             const lift = D === 'fuse' ? 7 * s.look.scale : 0;
             this.skillFx.drip(D, sx + ux * s.img.displayWidth * q, sy + uy * s.img.displayWidth * q - lift, ux, uy, isoY(s.x, s.y) + 3.2);
           }
@@ -427,21 +429,43 @@ export class PlayerAttacks {
     return { x: z.x + Math.cos(a) * d, y: z.y + Math.sin(a) * d };
   }
 
-  /** 전격: 지직거리는 번개 줄기 */
-  private drawZap(s: Shot, sx: number, sy: number, ux: number, uy: number): void {
+  /** 전격: 둥근 머리 없이 짧은 번개 줄기. 모양을 잠깐 붙들었다가 확 바꿈 (매 순간 바꾸면 꼬리가 꿈틀거려 올챙이 같음 — 유저) */
+  private drawZap(s: Shot, sx: number, sy: number, ux: number, uy: number, dt: number): void {
+    const len = Math.min(34, 8 + s.flown * 0.4);
+    let z = s.zap;
+    if (!z || (z.t -= dt) <= 0) {
+      const n = 5;
+      const pts: number[] = [];
+      for (let k = 0; k <= n; k++) {
+        const end = k === 0 || k === n;
+        pts.push(end ? k / n : (k + (Math.random() - 0.5) * 0.7) / n, end ? (Math.random() - 0.5) * 3 : (Math.random() - 0.5) * 10);
+      }
+      // 가끔 곁가지 하나
+      const q = 1 + Math.floor(Math.random() * 3);
+      const f = pts[q * 2 + 1] < 0 ? -1 : 1;
+      const fork = Math.random() < 0.4 ? [pts[q * 2], pts[q * 2 + 1], pts[q * 2] + 0.16, pts[q * 2 + 1] + f * 4, pts[q * 2] + 0.34, pts[q * 2 + 1] + f * (5 + Math.random() * 4)] : [];
+      // lag: 여러 개가 나란히 날 때 앞뒤로 어긋나 그물처럼 겹치지 않게
+      z = s.zap = { pts, fork, t: 0.05 + Math.random() * 0.05, lag: z?.lag ?? Math.random() * 1.3 - 0.3 };
+    }
     const g = this.gfx;
-    const len = Math.min(46, 10 + s.flown * 0.6);
-    const c = s.look.tint ?? 0xb090ff;
-    const pts: number[] = [];
-    for (let k = 0; k <= 5; k++) {
-      const j = k === 0 ? 0 : (Math.random() - 0.5) * 17;
-      pts.push(sx - ux * len * (k / 5) - uy * j, sy - uy * len * (k / 5) + ux * j);
+    const c = s.look.tint ?? 0x9c80f0;
+    const lag = z.lag;
+    const at = (a: number, b: number): [number, number] => [sx - ux * len * (a - 0.35 + lag) - uy * b, sy - uy * len * (a - 0.35 + lag) + ux * b];
+    const line = (p: number[], w: number, col: number, alpha: number) => {
+      // 양 끝으로 갈수록 가늘게
+      const m = p.length / 2 - 1;
+      for (let k = 0; k < m; k++) {
+        const thick = p === z!.fork ? 0.6 * (1 - k / m) + 0.2 : 0.45 + 0.75 * Math.sin(((k + 0.5) / m) * Math.PI);
+        const [x1, y1] = at(p[k * 2], p[k * 2 + 1]);
+        const [x2, y2] = at(p[k * 2 + 2], p[k * 2 + 3]);
+        g.lineStyle(w * thick, col, alpha).lineBetween(x1, y1, x2, y2);
+      }
+    };
+    const flick = z.t > 0.045 ? 1 : 0.72;   // 모양이 바뀌는 순간만 번쩍
+    for (const p of [z.pts, z.fork]) {
+      line(p, 7, c, 0.09 * flick);
+      line(p, 2.4, c, 0.5 * flick);
+      line(p, 1, 0xd8ccff, 0.8 * flick);
     }
-    for (const [w, col, a] of [[7, c, 0.12], [2.6, c, 0.55], [1.1, 0xffffff, 0.9]] as const) {
-      g.lineStyle(w, col, a).beginPath().moveTo(pts[0], pts[1]);
-      for (let k = 2; k < pts.length; k += 2) g.lineTo(pts[k], pts[k + 1]);
-      g.strokePath();
-    }
-    g.fillStyle(c, 0.28).fillCircle(sx, sy, 5.5 + Math.random() * 2).fillStyle(0xffffff, 0.9).fillCircle(sx, sy, 2.2);
   }
 }

@@ -422,10 +422,10 @@ export class SkillFx {
     const h = 460;
     const rot = Math.atan2(h, -dx);
     const S = FX_SHEETS.fx_firecomet;
-    const tail = this.take('fx_firecomet', 0).setOrigin(0.8, 0.5).setBlendMode(ADD).setTint(0xffa070).setAlpha(0.85).setRotation(rot).setDepth(LAYER.glowOverDark);
+    const tail = this.take('fx_firecomet', 0).setOrigin(0.82, 0.5).setAlpha(0.95).setRotation(rot).setDepth(LAYER.glowOverDark);
     this.play(tail, delay, (k, i) => {
       const q = Math.pow(k, 1.7);
-      i.setPosition(sx + dx * (1 - q), sy - h * (1 - q)).setFrame(Math.floor(this.clock * S.fps) % S.n).setScale(size * 1.7, size * 1.75);
+      i.setPosition(sx + dx * (1 - q), sy - h * (1 - q)).setFrame(Math.floor(this.clock * S.fps) % S.n).setScale(size * 2.5, size * 2.3);
     });
     const rock = this.take('fx_meteor').setDepth(LAYER.glowOverDark + 1);
     this.play(rock, delay, (k, i, dt) => {

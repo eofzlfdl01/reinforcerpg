@@ -3,7 +3,7 @@
 
 /** 한 장짜리 그림 (게임 표시 크기의 2배로 그려져 있음) */
 export const FX_IMAGES = [
-  'fx_hammer', 'fx_meteor', 'fx_iceshard', 'fx_icicle', 'fx_bonespear', 'fx_bonespike_0', 'fx_bonespike_1', 'fx_bonespike_2', 'fx_arrow', 'fx_bombarrow',
+  'fx_hammer', 'fx_meteor', 'fx_iceshard', 'fx_frostbolt', 'fx_icicle', 'fx_bonespear', 'fx_bonespike_0', 'fx_bonespike_1', 'fx_bonespike_2', 'fx_arrow', 'fx_bombarrow',
   'fx_trap_open', 'fx_trap_shut', 'fx_bone_rib', 'fx_bone_long', 'fx_bone_skull', 'fx_shield', 'fx_swirl', 'fx_pillar', 'fx_cut', 'fx_trail',
   'fx_char', 'fx_charglow',
 ] as const;
@@ -15,8 +15,8 @@ export const FX_SHEETS: Record<string, { w: number; h: number; n: number; fps: n
   fx_holyburn: { w: 104, h: 112, n: 24, fps: 24, ext: 'webp' }, // 같은 불을 금빛으로 (신성 화염 오라)
   fx_powder: { w: 320, h: 244, n: 16, fps: 0, ext: 'webp' }, // 화약 폭발 두 가지 (폭발 화살·덫)
   fx_blast: { w: 320, h: 244, n: 16, fps: 0, ext: 'webp' }, // 불길 폭발 두 가지 (0~15, 16~31). 장마다 보이는 때는 BLAST.at
-  fx_firecomet: { w: 128, h: 60, n: 8, fps: 18 },
-  fx_icecomet: { w: 128, h: 60, n: 8, fps: 18 },
+  fx_firecomet: { w: 128, h: 64, n: 24, fps: 24, ext: 'webp' }, // 날아가는 불덩이 (바람에 뜯기는 불길을 계산)
+  fx_wisp: { w: 128, h: 64, n: 24, fps: 24, ext: 'webp' }, // 같은 계산의 흰 기운 (물들여 씀)
   fx_puff: { w: 96, h: 96, n: 4, fps: 0 },
 };
 
@@ -109,20 +109,20 @@ export interface ShotLook {
 const ARROW = 'fx_arrow';
 export const SHOT_LOOK: Record<string, ShotLook> = {
   arrow: { tex: ARROW, scale: 0.36, trail: { color: 0xd8d0bc, width: 5, len: 46, a: 0.35 } },
-  magicMissile: { tex: 'fx_icecomet', scale: 0.42, tint: 0xd8a8ff, add: true, light: 70 },
-  minionBolt: { tex: 'fx_icecomet', scale: 0.42, tint: 0xa8e0ff, add: true, light: 60 },
-  // 마법사
-  fireBolt: { tex: 'fx_firecomet', scale: 0.62, add: true, light: 110, hit: 'fire' },
-  fireball: { tex: 'fx_firecomet', scale: 1.15, add: true, light: 170, hit: 'fire' },
-  frostBolt: { tex: 'fx_icecomet', scale: 0.66, add: true, light: 100, hit: 'ice' },
-  iceShard: { tex: 'fx_iceshard', scale: 0.6, trail: { color: 0x90d0ff, width: 12, len: 120 }, light: 90, hit: 'ice' },
-  chargedBolt: { tex: 'zap', scale: 1, tint: 0xb090ff, light: 70, hit: 'spark' },
+  magicMissile: { tex: 'fx_wisp', scale: 0.62, tint: 0xa878e8, add: true, light: 55 },
+  minionBolt: { tex: 'fx_wisp', scale: 0.58, tint: 0x78b8d8, add: true, light: 50 },
+  // 마법사 (유저: 너무 밝고 꼬리가 꼬물거린다 → 하얀 공 머리와 휘는 꼬리를 없앰)
+  fireBolt: { tex: 'fx_firecomet', scale: 0.72, drip: 'ember', light: 80, hit: 'fire' },
+  fireball: { tex: 'fx_firecomet', scale: 1.4, drip: 'ember', light: 125, hit: 'fire' },
+  frostBolt: { tex: 'fx_frostbolt', scale: 0.42, trail: { color: 0x8fb4cc, width: 11, len: 70, a: 0.34, smoke: true }, drip: 'frost', light: 60, hit: 'ice' },
+  iceShard: { tex: 'fx_iceshard', scale: 0.5, trail: { color: 0x6aa8d0, width: 7, len: 110, a: 0.45 }, light: 55, hit: 'ice' },
+  chargedBolt: { tex: 'zap', scale: 1, tint: 0x9c80f0, light: 55, hit: 'spark' },
   // 궁수 (유저: 화살이 너무 크고 정신없다 → 가늘고 작게, 불·서리는 촉에만)
   aimedShot: { tex: ARROW, scale: 0.42, trail: { color: 0xc4e8a0, width: 6, len: 120, a: 0.7 }, light: 45, hit: 'wind' },
   multishot: { tex: ARROW, scale: 0.32, trail: { color: 0xd8d0bc, width: 4, len: 36, a: 0.28 } },
   pierceShot: { tex: ARROW, scale: 0.44, trail: { color: 0x7ee0b0, width: 10, len: 180, a: 0.75 }, light: 55, hit: 'wind' },
-  fireArrow: { tex: ARROW, scale: 0.38, behind: { tex: 'fx_firecomet', scale: 0.3, at: 21, tint: 0xffa868, alpha: 0.95 }, drip: 'ember', light: 70, hit: 'fire' },
-  coldArrow: { tex: ARROW, scale: 0.38, behind: { tex: 'fx_icecomet', scale: 0.28, at: 21, alpha: 0.85 }, drip: 'frost', light: 60, hit: 'ice' },
+  fireArrow: { tex: ARROW, scale: 0.38, behind: { tex: 'fx_firecomet', scale: 0.36, at: 21, alpha: 0.95 }, drip: 'ember', light: 70, hit: 'fire' },
+  coldArrow: { tex: ARROW, scale: 0.38, behind: { tex: 'fx_wisp', scale: 0.34, at: 21, tint: 0x88c8f0, alpha: 0.75 }, drip: 'frost', light: 60, hit: 'ice' },
   // 폭발 화살은 불 마법이 아니라 화약: 화약통이 달린 화살, 타들어가는 심지, 잿빛 연기
   explosiveArrow: { tex: 'fx_bombarrow', scale: 0.46, trail: { color: 0x9a9088, width: 7, len: 120, a: 0.4, smoke: true }, drip: 'fuse', light: 50, hit: 'powder' },
   // 강령술사
