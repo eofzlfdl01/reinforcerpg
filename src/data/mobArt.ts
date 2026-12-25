@@ -39,6 +39,15 @@ export const MOB_SHEETS: Partial<Record<string, MobSheet>> = {
   art_golem_desert: { cycle: 0.9 },
   art_shaman_desert: { cycle: 1 },
   art_jackalw_desert: { cycle: 1.35 },
+  // 4장 설원
+  art_ghoul_snow: { cycle: 0.95 },
+  art_wolf_snow: { cycle: 1.5 },
+  art_archer_snow: { cycle: 0.95 },
+  art_wraith_snow: { cycle: 9, loop: 2.2 },
+  art_bloater_snow: { cycle: 0.8 },
+  art_yeti_snow: { cycle: 1.2 },
+  art_shaman_snow: { cycle: 1 },
+  art_spirit_snow: { cycle: 9, loop: 2.4 },
 };
 
 export const mobSheetKey = (texture: string): string => texture.replace(/^art_/, 'mob_');

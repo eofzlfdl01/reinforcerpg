@@ -423,7 +423,7 @@ const NEW_MOBS: MonsterData[] = [
   // 3장: 자칼 전사 — 빠른 두 번 베기
   variant('skeleton', 'jackalWarrior', '자칼 전사', { texture: 'art_jackalw_desert', scale: 0.5, hp: 24, damage: { min: 3, max: 6 }, moveSpeed: 3.4, packSize: { min: 3, max: 5 }, exp: 11, doubleHit: true }),
   // 4장: 얼음 정령 — 떠다니며 냉기 화살, 죽으면 냉기 폭발
-  variant('archer', 'iceSpirit', '얼음 정령', { texture: 'bl_art_spirit_snow', scale: 0.5, element: 'cold', hp: 18, ranged: { preferDist: 5.5, projectile: 'iceBolt', speed: 7 }, deathBurst: { radius: 1.8, delay: 0.5, damageMul: 0.9 }, packSize: { min: 2, max: 4 }, exp: 12 }),
+  variant('archer', 'iceSpirit', '얼음 정령', { texture: 'art_spirit_snow', scale: 0.5, element: 'cold', hp: 18, ranged: { preferDist: 5.5, projectile: 'iceBolt', speed: 7 }, deathBurst: { radius: 1.8, delay: 0.5, damageMul: 0.9 }, packSize: { min: 2, max: 4 }, exp: 12 }),
   // 5장: 지옥견 — 불 발자국을 남기며 돌진
   variant('wolf', 'hellhound', '지옥견', { texture: 'bl_art_hellhound_hell', scale: 0.5, element: 'fire', hp: 22, damage: { min: 3, max: 5 }, moveSpeed: 4.8, packSize: { min: 3, max: 5 }, exp: 10, fireTrail: 0.35 }),
 ];
