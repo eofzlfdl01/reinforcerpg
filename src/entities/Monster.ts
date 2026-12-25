@@ -223,7 +223,7 @@ export class Monster implements Targetable {
 
   /** 전리품이 튀어나오는 때 (초): 무너지는 보스는 마지막 덩어리가 땅에 닿을 때, 나머지는 바로 */
   get lootSec(): number {
-    return Math.max(0, ...(this.sheet?.crash ?? [])) * this.fallSec;
+    return (this.sheet?.loot ?? Math.max(0, ...(this.sheet?.crash ?? []))) * this.fallSec;
   }
 
   get isBossLike(): boolean {
@@ -239,8 +239,15 @@ export class Monster implements Targetable {
 
   /** 한 장면으로 멈춰 있기 (frac = 동작의 어디쯤, 0~1) */
   pose(name: BossAnim, frac: number): void {
+    const k = this.sheet && bossAnim(this.sheet, name);
+    if (k && this.act?.name === k && this.sheet!.anims[k]!.from !== undefined) return; // 되풀이하는 자세는 그대로 이어진다
     this.play(name, 1000);
     if (this.act) this.act.t = Math.min(0.99, frac) * 1000;
+  }
+
+  /** 기술을 부르는 동안의 자세: 되풀이할 수 있는 동작이면 sec초 내내, 아니면 짧게 한 번 */
+  channel(name: BossAnim, sec: number, once: number): void {
+    this.play(name, this.sheet?.anims[bossAnim(this.sheet, name)]?.from !== undefined ? sec : once);
   }
 
   /** 때리는 순간이 windup초 뒤에 오도록 동작을 시작 */
@@ -988,11 +995,14 @@ export class Monster implements Targetable {
     const name: BossAnim = a ? a.name : moving && S.anims.walk ? 'walk' : 'idle';
     const def = S.anims[name]!;
     let i: number;
-    if (a && !a.loop) i = Math.min(def.n - 1, Math.floor((a.t / a.dur) * def.n));
+    if (a && !a.loop && def.from !== undefined) {
+      i = Math.floor(a.t * Math.max(def.fps ?? 12, def.n / a.dur));
+      if (i >= def.n) i = def.from + ((i - def.from) % (def.n - def.from));
+    } else if (a && !a.loop) i = Math.min(def.n - 1, Math.floor((a.t / a.dur) * def.n));
     else {
       const t = (a ? a.t : this.animT) * (def.fps ?? 6) * (name === 'walk' ? Math.max(0.7, this.speedMul) : 1);
       // 지친 자세는 왔다 갔다 (숨 고르기)
-      i = name === 'tired' ? [0, 1, 2, 1][Math.floor(t) % 4] : Math.floor(t) % def.n;
+      i = name === 'tired' && def.n === 3 ? [0, 1, 2, 1][Math.floor(t) % 4] : Math.floor(t) % def.n;
     }
     const dir = name === 'death' || S.oneSide || !this.facingBack ? 'f' : 'b';
     const s = S.scale * this.scaleMul;

@@ -469,7 +469,7 @@ export class BossSkills {
         break;
       }
     }
-    m.play('s1', 0.7);
+    m.channel('s1', c.warn, 0.7);
     sfx.bossRoar();
     const radius = safe.length ? c.radius : c.narrow;
     if (safe.length) {

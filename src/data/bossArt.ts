@@ -8,6 +8,8 @@ export interface BossAnimDef {
   n: number;
   /** 되풀이 동작의 빠르기 */
   fps?: number;
+  /** 기술이 동작보다 길면 이 장면부터 끝까지를 fps 빠르기로 되풀이 (폭풍을 부르는 동안) */
+  from?: number;
   /** 때리는 순간이 동작의 몇 %인가 (0~1): 공격 준비 시간에 맞춰 이 장면이 나온다 */
   hit?: number;
 }
@@ -31,6 +33,8 @@ export interface BossSheet {
   fall?: number;
   /** 무너지는 덩어리가 땅에 닿는 때 (쓰러지는 시간의 몇 %): 먼지와 흔들림 */
   crash?: number[];
+  /** 전리품이 튀어나오는 때 (쓰러지는 시간의 몇 %). 안 적으면 마지막 덩어리가 땅에 닿을 때, 그것도 없으면 바로 */
+  loot?: number;
   /** 이 동작 대신 쓸 동작 (다른 보스와 같이 쓰는 기술) */
   alias?: Partial<Record<BossAnim, BossAnim>>;
   anims: Partial<Record<BossAnim, BossAnimDef>>;
@@ -50,8 +54,16 @@ export const BOSS_SHEETS: Partial<Record<string, BossSheet>> = {
     anims: { idle: { n: 24, fps: 8 }, walk: { n: 16, fps: 11 }, a1: { n: 16, hit: 0.58 }, a2: { n: 24, hit: 0.6 }, death: { n: 20 } },
   },
   butcher: { scale: 1, tall: 200, anims: { idle, walk: { n: 8, fps: 8 }, a1: { n: 7, hit: 0.71 }, a2: { n: 6, hit: 0.5 }, s1: { n: 6, hit: 0.5 }, s2: { n: 6, hit: 0.5 }, tired, death } },
-  swampQueen: { scale: 1, tall: 215, anims: { idle, walk: { n: 8, fps: 8 }, a1: { n: 7, hit: 0.57 }, a2: { n: 6, hit: 0.66 }, s1: { n: 5, hit: 0.8 }, tired, death } },
-  tombLord: { scale: 1, tall: 215, anims: { idle, walk: { n: 8, fps: 8 }, a1: { n: 6, hit: 0.66 }, a2: { n: 6, hit: 0.5 }, s1: { n: 4, hit: 0.75 }, s2: { n: 6, hit: 0.5 }, tired, death } },
+  // 늪의 여왕: tools/blender/mobs_boss2.py queen (배율 = 1 / 1.5)
+  swampQueen: {
+    scale: 1 / 1.5, tall: 333, frame: { w: 690, h: 600, foot: 165 }, oneSide: true, settle: true, half: 80, skirt: 60, fall: 2, loot: 0.72,
+    anims: { idle: { n: 24, fps: 9 }, walk: { n: 16, fps: 13 }, a1: { n: 16, hit: 0.58 }, a2: { n: 20, hit: 0.6 }, s1: { n: 20, hit: 0.7 }, tired: { n: 12, fps: 8 }, death: { n: 20 } },
+  },
+  // 무덤의 군주: tools/blender/mobs_boss3.py. s1 은 폭풍을 부르는 동안 8번째 장면부터 되풀이
+  tombLord: {
+    scale: 1 / 1.5, tall: 322, frame: { w: 720, h: 630, foot: 172 }, oneSide: true, settle: true, half: 70, skirt: 40, fall: 2.2, crash: [0.27, 0.84],
+    anims: { idle: { n: 20, fps: 8 }, walk: { n: 16, fps: 11 }, a1: { n: 14, hit: 0.58 }, a2: { n: 18, hit: 0.6 }, s1: { n: 24, from: 8, fps: 14, hit: 0.33 }, s2: { n: 14, hit: 0.6 }, tired: { n: 10, fps: 7 }, death: { n: 20 } },
+  },
   frostQueen: { scale: 1, tall: 200, anims: { idle, walk: { n: 8, fps: 8 }, a1: { n: 6, hit: 0.34 }, a2: { n: 7, hit: 0.71 }, s1: { n: 6, hit: 0.5 }, s2: { n: 5, hit: 0.8 }, tired, death } },
   fallenKing: { scale: 1.19, tall: 195, frame: { w: 840, h: 700, foot: 220 }, anims: { idle, walk: { n: 8, fps: 9 }, a1: { n: 6, hit: 0.66 }, a2: { n: 6, hit: 0.34 }, s1: { n: 4, hit: 0.5 }, land: { n: 4, hit: 0.25 }, s2: { n: 9, hit: 0.88 }, tired, death } },
   riftLord: { scale: 1.1, tall: 210, anims: { idle, walk: { n: 8, fps: 8 }, a1: { n: 6, hit: 0.34 }, a2: { n: 7, hit: 0.57 }, s1: { n: 5, hit: 0.8 }, s2: { n: 5, hit: 0.6 }, tired, death } },
