@@ -30,6 +30,15 @@ export const MOB_SHEETS: Partial<Record<string, MobSheet>> = {
   art_bogbeast_swamp: { cycle: 0.85 },
   art_shaman_swamp: { cycle: 1 },
   art_leech_swamp: { cycle: 1 },
+  // 3장 사막
+  art_mummy_desert: { cycle: 0.85 },
+  art_scarab_desert: { cycle: 1.6 },
+  art_archer_desert: { cycle: 0.95 },
+  art_jackal_desert: { cycle: 0.95 },
+  art_bloater_desert: { cycle: 0.8 },
+  art_golem_desert: { cycle: 0.9 },
+  art_shaman_desert: { cycle: 1 },
+  art_jackalw_desert: { cycle: 1.35 },
 };
 
 export const mobSheetKey = (texture: string): string => texture.replace(/^art_/, 'mob_');

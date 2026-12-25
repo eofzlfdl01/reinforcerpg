@@ -31,13 +31,13 @@ export const STUFF: Record<HitStuff, StuffLook> = {
 /** 몸 그림마다 (지역 피부 SKIN 이 먼저) */
 const BODY: Record<string, HitStuff> = {
   ghoul: 'ichor', wolf: 'blood', skeleton: 'bone', archer: 'bone', cultist: 'blood', bloater: 'goo', troll: 'blood', shaman: 'bone',
-  insect: 'goo', toad: 'goo', hag: 'ichor', bogbeast: 'wood', mummy: 'stone', scarab: 'goo', jackal: 'blood', golem: 'stone',
+  insect: 'goo', rat: 'blood', toad: 'goo', hag: 'ichor', bogbeast: 'wood', mummy: 'stone', scarab: 'goo', jackal: 'blood', golem: 'stone',
   wraith: 'shadow', yeti: 'blood', imp: 'ember', hound: 'ember', demon: 'ember', eye: 'shadow',
 };
 const SKIN: Partial<Record<string, Partial<Record<string, HitStuff>>>> = {
   desert: { bloater: 'stone' },
   snow: { ghoul: 'ice', archer: 'ice', bloater: 'ice', shaman: 'ice' },
-  hell: { archer: 'ember', cultist: 'ember', bloater: 'ember', shaman: 'ember' },
+  hell: { ghoul: 'ember', archer: 'ember', cultist: 'ember', bloater: 'ember', shaman: 'ember' },
   rift: { bloater: 'shadow' },
 };
 const BY_ID: Partial<Record<MonsterId, HitStuff>> = {
