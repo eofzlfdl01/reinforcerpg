@@ -2,7 +2,8 @@
 # blender -t 1 --background --factory-startup --python tools/blender/fx_fire_sim.py -- <출력폴더> [이름=fx_blast] [가로칸=64] [씨앗=3]
 # 두 개를 색 다듬어 한 장으로: … fx_fire_sim.py -- join <나갈파일.webp> <a.png> <b.png>
 # (지금 게임 그림: 가로칸 104, 씨앗 21 과 8)
-# 한 단위 = 피해 범위 반지름. 게임과 같은 각도(위에서 30도)로 본다. 장면 크기는 src/data/skillFx.ts 의 표와 같아야 한다.
+# 이름이 fx_burn… 이면 제자리에서 타는 불 (24장 이어짐): … -- <출력폴더> fx_burn_1 64 <씨앗> <불자리 반지름=.2>
+# 한 단위 = 피해 범위 반지름 (타는 불은 한 칸). 게임과 같은 각도(위에서 30도)로 본다. 장면 크기는 src/data/skillFx.ts 의 표와 같아야 한다.
 import os
 import struct
 import sys
@@ -18,6 +19,8 @@ def join(out, files):
     """여러 폭발을 아래로 이어 붙이고 불빛을 짙게 (크림색 → 주황)"""
     import bpy
     rows = []
+    # 타는 불은 작아서 너무 누르면 붉은 풀처럼 보임
+    pg, pb = (1.12, 1.5) if 'burn' in os.path.basename(out) else (1.6, 2.2)
     for f in files:
         i = bpy.data.images.load(os.path.abspath(f))
         w, h = i.size
@@ -25,8 +28,8 @@ def join(out, files):
         R, G, B, al = (a[..., k] for k in range(4))
         fire = np.clip((R - G) * 5 + (R - .55) * 2.2, 0, 1)
         lum = np.clip(R * .5 + G * .5, 0, 1)
-        g2 = G ** 1.6 * .95
-        b2 = B ** 2.2 * .85
+        g2 = G ** pg * .95
+        b2 = B ** pb * .85
         r2 = np.clip(R * (.88 + .16 * lum), 0, 1)
         a[..., 0], a[..., 1], a[..., 2] = R + (r2 - R) * fire, G + (g2 - G) * fire, B + (b2 - B) * fire
         a[..., 3] = al * (1 - .22 * np.clip(1 - fire * 2, 0, 1))   # 연기는 조금 옅게 (몹이 보이게)
@@ -57,9 +60,18 @@ M = int(N * 0.56)     # 높이 칸
 DX = SIZE / N
 DT = 1 / 120
 CURL = .85           # 소용돌이 되살리는 세기
+BURN = NAME.startswith('fx_burn')
+R0 = float(A[4]) if len(A) > 4 else .2
 # 장면으로 남길 때 (초). 앞은 촘촘하게, 연기는 성기게
 SHOTS = [.012, .03, .05, .075, .105, .14, .18, .225, .275, .33, .39, .455, .53, .61, .70, .80]
 W, H, FOOT = 320, 244, 164   # 장면 크기, 바닥 가운데의 세로 자리
+LOOP, MIX = 24, 8            # 타는 불: 이어지는 장 수, 이음새를 섞는 장 수
+if BURN:
+    SIZE = 1.3
+    M = int(N * 1.1)
+    DX = SIZE / N
+    SHOTS = [.75 + k / 24 for k in range(LOOP + MIX)]
+    W, H, FOOT = 104, 112, 92
 PX = W / SIZE
 
 
@@ -80,7 +92,7 @@ rng = np.random.default_rng(SEED)
 
 def noise3(freq):
     """부드러운 덩어리 노이즈 (평균 0)"""
-    g = rng.random((freq + 3,) * 3).astype(F) - .5
+    g = rng.random((freq + 3, freq + 3, max(freq, int(freq * M / N)) + 3)).astype(F) - .5
     X = (np.arange(N) + .5) / N * freq
     Z = (np.arange(M) + .5) / N * freq
 
@@ -184,8 +196,9 @@ def blob(px, py, pz, rad, vel, hot):
     u, v, w = u * (1 - g) + vel[0] * g, v * (1 - g) + vel[1] * g, w * (1 - g) + vel[2] * g
 
 
-blob(0, 0, .07, .19, (0, 0, .2), .9)
-JETS = 17
+if not BURN:
+    blob(0, 0, .07, .19, (0, 0, .2), .9)
+JETS = 0 if BURN else 17
 jets = []
 for j in range(JETS):
     a = (j + rng.uniform(-.4, .4)) / JETS * 2 * np.pi
@@ -212,6 +225,26 @@ def push_jets(t):
         heat = np.maximum(heat, m * q['hot'] * (.45 + .55 * fade) * (1 + rough * .9))
         g = np.clip(1.5 - d / rad * .8, 0, 1) * .8
         u, v, w = u * (1 - g) + q['d'][0] * sp * g, v * (1 - g) + q['d'][1] * sp * g, w * (1 - g) + q['d'][2] * sp * g
+
+
+# 타는 불: 혀 몇 개가 자리를 옮겨 가며 세졌다 약해졌다
+LICK = [dict(a=rng.uniform(0, 6.28), d=rng.uniform(.25, .8), f=rng.uniform(1.0, 2.3), p=rng.uniform(0, 6.28), r=rng.uniform(.4, .75)) for _ in range(5)]
+R2 = [noise3(9), noise3(9), noise3(18)]
+
+
+def burner(t):
+    """바닥에서 계속 피는 불"""
+    global heat
+    m = np.zeros_like(heat)
+    for q in LICK:
+        a = q['a'] + np.sin(t * q['f'] * 2 + q['p']) * .5
+        px, py = np.cos(a) * q['d'] * R0, np.sin(a) * q['d'] * R0
+        pw = .7 + .3 * np.sin(t * q['f'] * 6.28 + q['p'])
+        rad = R0 * q['r'] * (.75 + .35 * pw)
+        d = np.sqrt((X - px) ** 2 + (Y - py) ** 2 + (Z * 1.4) ** 2)
+        n = R2[0] * np.sin(t * 9 + q['p']) + R2[1] * np.cos(t * 7) + R2[2] * .6
+        m = np.maximum(m, np.clip((rad * (1 + n * 1.3) - d) / (rad * .5), 0, 1) * (.62 + .4 * pw))
+    heat = np.maximum(heat, m.astype(F))
 
 
 soot = fuel * .1
@@ -298,6 +331,8 @@ for shot in SHOTS:
     while t < shot - 1e-6:
         # 타면서 부풀고 뜨거워짐
         push_jets(t)
+        if BURN:
+            burner(t)
         burn = fuel * min(1, DT / .035)
         fuel -= burn
         heat = heat + burn * .55
@@ -318,31 +353,40 @@ for shot in SHOTS:
         gx, gy, gz = grad(om)
         gl = np.sqrt(gx * gx + gy * gy + gz * gz) + 1e-5
         gx, gy, gz = gx / gl, gy / gl, gz / gl
-        e = CURL * float(np.exp(-t * 2.2))
+        e = .5 if BURN else CURL * float(np.exp(-t * 2.2))
         u = u + e * (gy * oz - gz * oy)
         v = v + e * (gz * ox - gx * oz)
         w = w + e * (gx * oy - gy * ox)
         # 뜨거우면 뜨고, 공기에 막혀 느려짐
-        w = w + (heat * 3.6 - soot * .5) * DT
+        w = w + (heat * (62 if BURN else 3.6) - soot * .5) * DT
         # 뜨거운 곳은 계속 들끓음
         if step % 6 == 0:
             boil = [noise3(13) * 26 * DT, noise3(13) * 26 * DT, noise3(13) * 20 * DT]
-        bh = np.clip(heat, 0, 1) * 6
+        bh = np.clip(heat, 0, 1) * (4 if BURN else 6)
         u, v, w = u + boil[0] * bh, v + boil[1] * bh, w + boil[2] * bh
         step += 1
-        drag = np.exp(-DT * 5.8)
+        drag = np.exp(-DT * (1.6 if BURN else 5.8))
         u, v, w = calm(u * drag), calm(v * drag), calm(w * drag)
         # 식으면서 그을음이 됨 (얇은 곳부터 빨리 식음)
         cool = DT * (1.6 + 8.5 * (1 - np.clip(heat, 0, 1)) ** 1.5) * (1 + 1.6 * np.clip(t / .3, 0, 1))
+        if BURN:
+            cool = DT * (1.7 + 7.5 * (1 - np.clip(heat, 0, 1)) ** 1.3)
         lost = heat * np.clip(cool, 0, 1)
         heat = np.clip(heat - lost - DT * .25, 0, 1.6)
-        soot = (soot + lost * .5) * np.exp(-DT * (1.4 + 4.5 * np.clip((t - .2) / .5, 0, 1)))
+        soot = (soot + lost * (.1 if BURN else .5)) * np.exp(-DT * (1.4 + 4.5 * np.clip((t - .2) / .5, 0, 1)))
         soot = np.clip(soot - DT * .22 * np.clip((t - .2) / .3, 0, 1), 0, None)   # 얇은 곳부터 뚫리며 흩어짐
         t += DT
     frames.append(shade(heat, soot))
     print('shot', round(t, 3), 'heat', round(float(heat.max()), 2), 'soot', round(float(soot.max()), 2), 'sec', round(time.time() - t0, 1), flush=True)
 
-COLS = 4
+if BURN:
+    # 끝과 처음을 섞어 끊김 없이 (색에 투명도를 곱해서 섞음)
+    pm = [np.dstack([f[..., :3] * f[..., 3:4], f[..., 3:4]]) for f in frames]
+    for k in range(MIX):
+        q = k / MIX
+        pm[k] = pm[k + LOOP] * (1 - q) + pm[k] * q
+    frames = [np.dstack([f[..., :3] / np.maximum(f[..., 3:4], 1e-4), f[..., 3:4]]) for f in pm[:LOOP]]
+COLS = 8 if BURN else 4
 rows = [np.concatenate(frames[i:i + COLS], 1) for i in range(0, len(frames), COLS)]
 save(os.path.join(OUT, NAME + '.png'), np.concatenate(rows, 0))
 # 확인용: 게임 바닥 같은 어두운 색 위에

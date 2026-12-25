@@ -11,6 +11,7 @@ export const FX_IMAGES = [
 /** 장면 묶음: 한 장 크기와 장 수 (fx_sheets.py 와 같아야 함) */
 export const FX_SHEETS: Record<string, { w: number; h: number; n: number; fps: number; ext?: string }> = {
   fx_flame: { w: 72, h: 112, n: 12, fps: 16 }, // 두 줄 = 두 가지 불꽃 (0~11, 12~23)
+  fx_burn: { w: 104, h: 112, n: 24, fps: 24, ext: 'webp' }, // 타는 불 세 가지 (0~23, 24~47, 48~71)
   fx_blast: { w: 320, h: 244, n: 16, fps: 0, ext: 'webp' }, // 불길 폭발 두 가지 (0~15, 16~31). 장마다 보이는 때는 BLAST.at
   fx_firecomet: { w: 128, h: 60, n: 8, fps: 18 },
   fx_icecomet: { w: 128, h: 60, n: 8, fps: 18 },
@@ -39,6 +40,21 @@ export const BLAST = {
   charGap: 0.9,
   /** 튀는 불티: 기본 수 + 반지름마다, 최대 */
   cinders: { base: 5, perRadius: 4, max: 16 },
+};
+
+/** 바닥에서 계속 타는 불 (화염벽, 메테오 자리) */
+export const BURN = {
+  kinds: 3,
+  /** 그림에서 바닥의 세로 자리 (0~1) */
+  foot: 92 / 112,
+  /** 화염벽: 불꽃 사이 (칸), 불꽃 크기 */
+  wall: { gap: 0.4, scale: [1.0, 1.4] as const, jitter: 0.12 },
+  /** 불타는 땅: 반지름 1칸마다 불꽃 수, 불꽃 크기 */
+  ground: { perRadius: 2.6, scale: [0.6, 1.05] as const },
+  /** 바닥의 붉은 금: 진하기 (숨쉬듯 흔들림) */
+  crack: 0.6,
+  /** 바닥에 번지는 불빛 진하기 */
+  glow: 0.24,
 };
 
 /** 날아가는 것의 모습 */

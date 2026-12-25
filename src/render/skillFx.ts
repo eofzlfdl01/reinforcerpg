@@ -4,7 +4,7 @@
 
 import Phaser from 'phaser';
 import { BLENDER_PREFIX } from '../data/art';
-import { BLAST, BUFF_LOOK, FX_SHEETS, MARKS, type BuffLook } from '../data/skillFx';
+import { BLAST, BUFF_LOOK, BURN, FX_SHEETS, MARKS, type BuffLook } from '../data/skillFx';
 import { Settings } from '../game/settings';
 import type { Effects } from './effects';
 import { ISO_UNIT, isoX, isoY } from './iso';
@@ -290,13 +290,6 @@ export class SkillFx {
     this.play(img, life, (k, i) => i.setDisplaySize(d * (0.5 + 0.5 * easeOut(Math.min(1, k * 3))), d * 0.5 * (0.5 + 0.5 * easeOut(Math.min(1, k * 3)))).setAlpha(0.85 * (1 - k)));
   }
 
-  /** 그을린 자국 */
-  scorch(sx: number, sy: number, radiusWorld: number, life: number): void {
-    const d = radiusWorld * ISO_UNIT * 2.3;
-    const img = this.take('fx_glow').setPosition(sx, sy).setTint(0x080403).setDepth(LAYER.decal + 1);
-    this.play(img, life, (k, i) => i.setDisplaySize(d, d * 0.5).setAlpha(0.75 * (k < 0.05 ? k * 20 : Math.min(1, (1 - k) * 2))));
-  }
-
   /** 연기·냉기 뭉치 */
   puff(sx: number, sy: number, tint: number, scale: number, life: number, vx = 0, vy = -14, alpha = 0.55): void {
     if (!this.has('fx_puff')) return;
@@ -380,18 +373,17 @@ export class SkillFx {
     const h = 460;
     const rot = Math.atan2(h, -dx);
     const S = FX_SHEETS.fx_firecomet;
-    const tail = this.take('fx_firecomet', 0).setOrigin(0.8, 0.5).setBlendMode(ADD).setRotation(rot).setDepth(LAYER.glowOverDark);
+    const tail = this.take('fx_firecomet', 0).setOrigin(0.8, 0.5).setBlendMode(ADD).setTint(0xffa070).setAlpha(0.85).setRotation(rot).setDepth(LAYER.glowOverDark);
     this.play(tail, delay, (k, i) => {
       const q = Math.pow(k, 1.7);
-      i.setPosition(sx + dx * (1 - q), sy - h * (1 - q)).setFrame(Math.floor(this.clock * S.fps) % S.n).setScale(size * 2.6, size * 3.1);
+      i.setPosition(sx + dx * (1 - q), sy - h * (1 - q)).setFrame(Math.floor(this.clock * S.fps) % S.n).setScale(size * 1.7, size * 1.75);
     });
     const rock = this.take('fx_meteor').setDepth(LAYER.glowOverDark + 1);
     this.play(rock, delay, (k, i, dt) => {
       const q = Math.pow(k, 1.7);
-      i.setPosition(sx + dx * (1 - q), sy - h * (1 - q)).setScale(size * 0.62);
-      i.rotation -= dt * 5;
+      i.setPosition(sx + dx * (1 - q), sy - h * (1 - q)).setScale(size * 0.42).setRotation(Math.sin(k * 9) * 0.12);
       if (dt > 0) this.light(i.x, i.y, 130, 0.05);
-      if (Math.random() < 0.5) this.fx.elementBurst(i.x + rnd(-10, 10), i.y - 10, 'fire', 1);
+      if (Math.random() < 0.6) this.wisp(i.x + rnd(-16, 16), i.y - 10, LAYER.glowOverDark);
     });
   }
 
@@ -437,38 +429,61 @@ export class SkillFx {
   // ───────────── 바닥에 계속되는 것 ─────────────
 
   /** 제자리에서 타는 불꽃 하나 */
-  private flame(x: number, y: number, scale: number, add = false): { set(fade: number, grow: number): void; free(): void } {
-    const S = FX_SHEETS.fx_flame;
-    const row = Math.random() < 0.5 ? 0 : S.n;
+  private flame(x: number, y: number, scale: number): { set(fade: number, grow: number): void; free(): void } {
+    const S = FX_SHEETS.fx_burn;
+    const row = Math.floor(Math.random() * BURN.kinds) * S.n;
     const off = Math.random() * S.n;
     const speed = rnd(0.85, 1.2);
-    const img = this.take('fx_flame', row).setOrigin(0.5, 0.955).setPosition(isoX(x, y), isoY(x, y) + 3).setDepth(isoY(x, y)).setBlendMode(add ? ADD : NORMAL).setFlipX(Math.random() < 0.5);
+    const img = this.take('fx_burn', row).setOrigin(0.5, BURN.foot).setPosition(isoX(x, y), isoY(x, y)).setDepth(isoY(x, y)).setFlipX(Math.random() < 0.5);
     return {
       set: (fade, grow) => img.setFrame(row + (Math.floor(this.clock * S.fps * speed + off) % S.n)).setScale(scale * (0.6 + 0.4 * grow), scale * grow * (0.45 + 0.55 * fade)).setAlpha(Math.min(1, fade * 1.6)),
       free: () => this.give(img),
     };
   }
 
-  /** 화염벽: 선을 따라 두 줄로 선 불꽃 */
+  /** 바닥에서 계속 달아 있는 붉은 금 (그을음과 함께) */
+  private embers(x: number, y: number, r: number): { set(fade: number): void; free(): void } {
+    const d = r * ISO_UNIT * 2.1;
+    const flip = Math.random() < 0.5;
+    const seed = Math.random() * 9;
+    const at = (key: string, depth: number) => this.take(key).setPosition(isoX(x, y), isoY(x, y)).setDepth(depth).setFlip(flip, !flip).setDisplaySize(d, d * 0.5);
+    const soot = at('fx_char', LAYER.decal + 1);
+    const glow = at('fx_charglow', LAYER.decal + 7).setBlendMode(ADD);
+    return {
+      set: (fade) => {
+        soot.setAlpha(BLAST.charAlpha * fade);
+        glow.setAlpha(BURN.crack * fade * (0.8 + Math.sin(this.clock * 5 + seed) * 0.13 + Math.sin(this.clock * 11.3 + seed * 2) * 0.07));
+      },
+      free: () => {
+        this.give(soot);
+        this.give(glow);
+      },
+    };
+  }
+
+  /** 화염벽: 선을 따라 타는 불 */
   fireWall(x1: number, y1: number, x2: number, y2: number): ZoneLook {
     const len = Math.hypot(x2 - x1, y2 - y1);
-    const gap = low() ? 0.62 : 0.4;
+    const G = BURN.wall;
+    const gap = low() ? G.gap * 1.5 : G.gap;
     const n = Math.max(4, Math.round(len / gap));
     const nx = -(y2 - y1) / len;
     const ny = (x2 - x1) / len;
     const fl: { f: ReturnType<SkillFx['flame']>; at: number }[] = [];
     for (let i = 0; i <= n; i++) {
       const k = i / n;
-      const side = i % 2 ? 0.2 : -0.2;
-      fl.push({ f: this.flame(x1 + (x2 - x1) * k + nx * side + rnd(-0.08, 0.08), y1 + (y2 - y1) * k + ny * side + rnd(-0.08, 0.08), rnd(0.72, 1.02), i % 4 === 0), at: Math.abs(k - 0.5) * 0.5 });
+      const side = i % 2 ? G.jitter : -G.jitter;
+      fl.push({ f: this.flame(x1 + (x2 - x1) * k + nx * side + rnd(-0.08, 0.08), y1 + (y2 - y1) * k + ny * side + rnd(-0.08, 0.08), rnd(G.scale[0], G.scale[1])), at: Math.abs(k - 0.5) * 0.5 });
     }
     // 바닥 불빛 (겹친 동그라미가 벌집처럼 보이던 것 → 부드러운 빛 몇 개)
     const glows: Img[] = [];
     const g = Math.max(2, Math.round(len / 1.6));
+    const cracks: ReturnType<SkillFx['embers']>[] = [];
     for (let i = 0; i <= g; i++) {
       const x = x1 + ((x2 - x1) * i) / g;
       const y = y1 + ((y2 - y1) * i) / g;
-      glows.push(this.take('fx_glow').setPosition(isoX(x, y), isoY(x, y)).setTint(0xff5a14).setBlendMode(ADD).setDepth(LAYER.decal + 6).setDisplaySize(190, 95));
+      glows.push(this.take('fx_glow').setPosition(isoX(x, y), isoY(x, y)).setTint(0xff5a14).setBlendMode(ADD).setDepth(LAYER.decal + 6).setDisplaySize(170, 85));
+      if (i < g) cracks.push(this.embers(x + (x2 - x1) / g / 2, y + (y2 - y1) / g / 2, 0.85));
     }
     let t = 0;
     return {
@@ -476,24 +491,28 @@ export class SkillFx {
         t += dt;
         // 가운데부터 양쪽으로 번져 올라옴
         for (const q of fl) q.f.set(fade, easeOut(Math.max(0, Math.min(1, (t - q.at) / 0.28))));
-        glows.forEach((q, i) => q.setAlpha(0.42 * fade * Math.min(1, t * 4) * (0.85 + Math.sin(this.clock * 11 + i * 2) * 0.15)));
+        for (const q of cracks) q.set(fade * Math.min(1, t * 4));
+        glows.forEach((q, i) => q.setAlpha(BURN.glow * fade * Math.min(1, t * 4) * (0.85 + Math.sin(this.clock * 11 + i * 2) * 0.15)));
       },
       free: () => {
         for (const q of fl) q.f.free();
+        for (const q of cracks) q.free();
         for (const q of glows) this.give(q);
       },
     };
   }
 
-  /** 불타는 땅: 동그란 자리에 듬성듬성 */
+  /** 불타는 땅: 달아 있는 바닥에 낮은 불 몇 개 */
   burning(x: number, y: number, r: number): ZoneLook {
-    const n = Math.max(4, Math.round(r * (low() ? 3 : 5.5)));
+    const G = BURN.ground;
+    const n = Math.max(4, Math.round(r * (low() ? G.perRadius * 0.6 : G.perRadius)));
     const fl: { f: ReturnType<SkillFx['flame']>; at: number }[] = [];
     for (let i = 0; i < n; i++) {
       const a = i * 2.4;
       const d = Math.sqrt((i + 0.5) / n) * r * 0.92;
-      fl.push({ f: this.flame(x + Math.cos(a) * d, y + Math.sin(a) * d, rnd(0.34, 0.66)), at: d * 0.08 });
+      fl.push({ f: this.flame(x + Math.cos(a) * d, y + Math.sin(a) * d, rnd(G.scale[0], G.scale[1])), at: d * 0.08 });
     }
+    const crack = this.embers(x, y, r);
     const w = r * ISO_UNIT * 2.7;
     const glow = this.take('fx_glow').setPosition(isoX(x, y), isoY(x, y)).setTint(0xff4a10).setBlendMode(ADD).setDepth(LAYER.decal + 6).setDisplaySize(w, w / 2);
     let t = 0;
@@ -501,10 +520,12 @@ export class SkillFx {
       update: (dt, fade) => {
         t += dt;
         for (const q of fl) q.f.set(fade, easeOut(Math.max(0, Math.min(1, (t - q.at) / 0.3))));
-        glow.setAlpha(0.5 * fade * (0.85 + Math.sin(this.clock * 9) * 0.15));
+        crack.set(fade * Math.min(1, t * 3));
+        glow.setAlpha(BURN.glow * fade * (0.85 + Math.sin(this.clock * 9) * 0.15));
       },
       free: () => {
         for (const q of fl) q.f.free();
+        crack.free();
         this.give(glow);
       },
     };

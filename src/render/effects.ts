@@ -134,7 +134,7 @@ export class Effects {
       // 불씨: 위로 피어오르며 사그라듦
       fire: scene.add.particles(0, 0, FX_TEX.ember, {
         emitting: false, lifespan: { min: 350, max: 700 }, speed: { min: 30, max: 120 }, angle: { min: 230, max: 310 },
-        gravityY: -160, scale: { start: 0.9, end: 0.1 }, alpha: { start: 1, end: 0 }, tint: [0xffd060, 0xff8020, 0xff4010], blendMode: add,
+        gravityY: -160, scale: { start: 0.5, end: 0.08 }, alpha: { start: 1, end: 0 }, tint: [0xffa040, 0xff6a18, 0xd83c0c], blendMode: add,
       }),
       // 얼음 조각: 튀어 흩어지며 떨어짐, 돌면서
       cold: scene.add.particles(0, 0, FX_TEX.shard, {

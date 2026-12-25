@@ -118,42 +118,74 @@ def fx_hammer():
 
 @job
 def fx_meteor():
-    begin(exposure=0.4)
+    """검은 바위. 떨어지는 쪽(왼쪽 아래)만 달아올라 있고 위는 식은 돌 (온통 금이 간 옛 모습은 기린 무늬 같았음)"""
+    begin(outline=False, exposure=0.35)
     m = bpy.data.materials.new('lava')
     m.use_nodes = True
     nt = m.node_tree
+    L = nt.links.new
     b = nt.nodes['Principled BSDF']
     b.inputs['Roughness'].default_value = 0.95
+
+    def math_(op, x, y):
+        n = nt.nodes.new('ShaderNodeMath')
+        n.operation = op
+        for k, q in enumerate((x, y)):
+            if isinstance(q, (int, float)):
+                n.inputs[k].default_value = q
+            else:
+                L(q, n.inputs[k])
+        return n.outputs[0]
+
+    def noise(scale, detail=6):
+        n = nt.nodes.new('ShaderNodeTexNoise')
+        n.inputs['Scale'].default_value = scale
+        n.inputs['Detail'].default_value = detail
+        L(co.outputs['Object'], n.inputs['Vector'])
+        return n
+    co = nt.nodes.new('ShaderNodeTexCoord')
+    n1, n2 = noise(2.2), noise(5)
+    # 떨어지는 쪽을 보는 정도
+    geo = nt.nodes.new('ShaderNodeNewGeometry')
+    dot = nt.nodes.new('ShaderNodeVectorMath')
+    dot.operation = 'DOT_PRODUCT'
+    dot.inputs[1].default_value = V((-0.42, -0.25, -0.87)).normalized()
+    L(geo.outputs['Normal'], dot.inputs[0])
+    hot = math_('ADD', math_('MULTIPLY', dot.outputs['Value'], 0.62), math_('MULTIPLY', math_('SUBTRACT', n1.outputs['Fac'], 0.5), 1.5))
+    # 가는 금 (달아오른 쪽에서만 보임)
+    warp = nt.nodes.new('ShaderNodeVectorMath')
+    warp.operation = 'MULTIPLY_ADD'
+    warp.inputs[1].default_value = (0.7, 0.7, 0.7)
+    L(n1.outputs['Color'], warp.inputs[0])
+    L(co.outputs['Object'], warp.inputs[2])
     vo = nt.nodes.new('ShaderNodeTexVoronoi')
     vo.feature = 'DISTANCE_TO_EDGE'
-    vo.inputs['Scale'].default_value = 2.6
-    ns = nt.nodes.new('ShaderNodeTexNoise')
-    ns.inputs['Scale'].default_value = 3
-    ns.inputs['Detail'].default_value = 6
-    co = nt.nodes.new('ShaderNodeTexCoord')
-    add = nt.nodes.new('ShaderNodeVectorMath')
-    add.operation = 'MULTIPLY_ADD'
-    add.inputs[1].default_value = (0.35, 0.35, 0.35)
-    nt.links.new(ns.outputs['Color'], add.inputs[0])
-    nt.links.new(co.outputs['Object'], add.inputs[2])
-    nt.links.new(add.outputs[0], vo.inputs['Vector'])
+    vo.inputs['Scale'].default_value = 2.3
+    L(warp.outputs[0], vo.inputs['Vector'])
+    crack = math_('MAXIMUM', math_('SUBTRACT', 1.0, math_('MULTIPLY', vo.outputs['Distance'], 26.0)), 0.0)
+    e = math_('ADD', math_('MULTIPLY', crack, math_('MAXIMUM', math_('ADD', hot, 0.22), 0.0)), math_('MAXIMUM', math_('SUBTRACT', hot, 0.3), 0.0))
     r1 = nt.nodes.new('ShaderNodeValToRGB')
-    r1.color_ramp.elements[0].color = (1.0, 0.2, 0.015, 1)
-    r1.color_ramp.elements[1].position = 0.075
-    r1.color_ramp.elements[1].color = (0, 0, 0, 1)
-    nt.links.new(vo.outputs['Distance'], r1.inputs['Fac'])
-    nt.links.new(r1.outputs['Color'], b.inputs['Emission Color'])
-    b.inputs['Emission Strength'].default_value = 1.9
+    r1.color_ramp.elements[0].color = (0, 0, 0, 1)
+    r1.color_ramp.elements[1].color = (1.0, 0.42, 0.06, 1)
+    for p, c in ((0.18, (0.35, 0.02, 0.0, 1)), (0.48, (0.95, 0.13, 0.01, 1))):
+        r1.color_ramp.elements.new(p).color = c
+    L(e, r1.inputs['Fac'])
+    L(r1.outputs['Color'], b.inputs['Emission Color'])
+    b.inputs['Emission Strength'].default_value = 1.7
     r2 = nt.nodes.new('ShaderNodeValToRGB')
-    r2.color_ramp.elements[0].color = (0.03, 0.016, 0.012, 1)
-    r2.color_ramp.elements[1].color = (0.16, 0.085, 0.06, 1)
-    nt.links.new(ns.outputs['Fac'], r2.inputs['Fac'])
-    nt.links.new(r2.outputs['Color'], b.inputs['Base Color'])
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=5, radius=1)
+    r2.color_ramp.elements[0].color = (0.02, 0.014, 0.012, 1)
+    r2.color_ramp.elements[1].color = (0.17, 0.115, 0.09, 1)
+    L(n2.outputs['Fac'], r2.inputs['Fac'])
+    L(r2.outputs['Color'], b.inputs['Base Color'])
+    bp = nt.nodes.new('ShaderNodeBump')
+    bp.inputs['Strength'].default_value = 0.9
+    L(n2.outputs['Fac'], bp.inputs['Height'])
+    L(bp.outputs['Normal'], b.inputs['Normal'])
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=5, radius=0.95)
     o = bpy.context.object
-    o.scale = (1.05, 0.95, 0.92)
-    C.displace(o, 0.55, 0.9, seed=4)
-    C.displace(o, 0.16, 0.25, seed=9)
+    o.scale = (0.98, 0.95, 1.05)
+    C.displace(o, 0.75, 0.8, seed=4)
+    C.displace(o, 0.3, 0.32, seed=9)
     o.data.materials.append(m)
     shot('fx_meteor', 160, 160, 62)
 

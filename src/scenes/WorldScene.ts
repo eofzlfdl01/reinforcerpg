@@ -358,7 +358,7 @@ export class WorldScene extends Phaser.Scene {
         this.punch(FEEL.shake.mySkill);
         sfx.heavyHit();
       },
-      spark: (x, y) => this.effects.elementBurst(isoX(x, y), isoY(x, y) - 10, 'fire', 1),
+      spark: (x, y) => this.skillFx.wisp(isoX(x, y), isoY(x, y) - 14, isoY(x, y) + 1),
     }, this.skillFx);
     this.lighting = new Lighting(this);
     this.flow = new FlowField(this.map, 32);
@@ -2197,9 +2197,6 @@ export class WorldScene extends Phaser.Scene {
         sfx.cast('fire');
         this.hazards.telegraph([{ x: dest.x, y: dest.y, r: P.radius }], P.delay, () => {
           this.skillFx.boom(sx, sy, P.radius);
-          this.skillFx.ringPuffs(sx, sy, P.radius * 1.2, 0x6a5040, 14, 0.7);
-          this.effects.dustBurst(sx, sy, 14);
-          this.effects.decal(TEX.crack, sx, sy, 5, P.radius * 0.6, 0.9);
           this.punch(FEEL.shake.myBig);
           sfx.heavyHit();
           sfx.bossRoar();
