@@ -36,11 +36,11 @@ export class BootScene extends Phaser.Scene {
 
   create(): void {
     generateAllTextures(this);
-    // 사람 모델 초상화 (상태창·캐릭터 만들기): 정면 초상화가 있으면 도끼에 기대 서서 숨쉬는 장면들, 없으면 옆모습 서기 장면.
-    // 몸 + 무기 단계 층을 겹쳐 3:4 로 잘라 한 줄로 이어 붙임 (CSS 로 장면을 넘겨 숨쉬기)
-    const cache = new Map<string, { still: string; strip: string; frames: number; sec: number; aspect: number }>();
+    // 사람 모델 초상화 (상태창·캐릭터 만들기): 정면 초상화가 있으면 그 서기 장면, 없으면 옆모습 서기 장면.
+    // 몸 + 무기 단계 층을 겹쳐 3:4 로 자른 한 장 (숨쉬기는 CSS 가 통째로)
+    const cache = new Map<string, { still: string; aspect: number }>();
     /** 초상화마다 잘라낸 자리 (부위 빛 띠를 똑같이 자르려고) */
-    const crops = new Map<string, { x0: number; sy: number; sw: number; sh: number; OW: number; OH: number; n: number; fw: number; fh: number }>();
+    const crops = new Map<string, { x0: number; sy: number; sw: number; sh: number; OW: number; OH: number; fw: number; fh: number }>();
     const partCache = new Map<string, string | null>();
     setHeroPortrait((cls, tier, off, look, helm) => {
       const key = `${cls}${tier}${off ? 'o' : ''}${look}h${helm}`;
@@ -55,12 +55,9 @@ export class BootScene extends Phaser.Scene {
       const fw = front ? H.portrait!.frameW : H.frameW;
       const fh = front ? H.portrait!.frameH : H.frameH;
       const foot = front ? H.portrait!.foot : H.foot;
-      const n = front ? H.portrait!.idle : 1;
-      // 숨쉬기: 서기 동작이 한 바퀴 이어지므로 처음부터 끝까지 차례로 (끝나면 처음으로)
-      const order = [...Array(n).keys()];
       const offKey = heroOffKey(cls, off, front);
       const layers = [bodyKey, ...(offKey ? [offKey] : []), ...(helm ? [pre + `helm${helm}`] : []), pre + `w${tier}`].filter((tk) => this.textures.exists(tk));
-      const frameName = (fi: number) => (front ? `idle_p_${fi}` : 'idle_f_0');
+      const frameName = front ? 'idle_p_0' : 'idle_f_0';
       type Sss = { x: number; y: number; w: number; h: number };
       const sssOf = (fr: Phaser.Textures.Frame): Sss => (fr.customData as { spriteSourceSize?: Sss }).spriteSourceSize ?? { x: 0, y: 0, w: fr.cutWidth, h: fr.cutHeight };
       // 잘라낼 곳: 캐릭터를 크게 (정면 초상화는 칸 높이의 약 62% 가 사람 키 → 잘라낸 그림의 약 84%)
@@ -70,44 +67,35 @@ export class BootScene extends Phaser.Scene {
       let x0 = fw / 2 - (sh * 3) / 8;
       let x1 = fw / 2 + (sh * 3) / 8;
       for (const tk of layers) {
-        for (const fi of order) {
-          const fr = this.textures.getFrame(tk, frameName(fi));
-          if (!fr) continue;
-          const s = sssOf(fr);
-          x0 = Math.min(x0, s.x - 8);
-          x1 = Math.max(x1, s.x + s.w + 8);
-        }
+        const fr = this.textures.getFrame(tk, frameName);
+        if (!fr) continue;
+        const s = sssOf(fr);
+        x0 = Math.min(x0, s.x - 8);
+        x1 = Math.max(x1, s.x + s.w + 8);
       }
       const sw = x1 - x0;
       const OH = 320;
       const OW = Math.round((OH * sw) / sh);
-      const strip = document.createElement('canvas');
-      strip.width = OW * order.length;
-      strip.height = OH;
-      const so = strip.getContext('2d')!;
-      order.forEach((fi, k) => {
-        const c = document.createElement('canvas');
-        c.width = fw;
-        c.height = fh;
-        const g = c.getContext('2d')!;
-        for (const tk of layers) {
-          const fr = this.textures.getFrame(tk, frameName(fi));
-          if (!fr) continue;
-          const sss = sssOf(fr);
-          g.drawImage(fr.source.image as CanvasImageSource, fr.cutX, fr.cutY, fr.cutWidth, fr.cutHeight, sss.x, sss.y, fr.cutWidth, fr.cutHeight);
-        }
-        so.drawImage(c, x0, sy, sw, sh, OW * k, 0, OW, OH);
-      });
+      const c = document.createElement('canvas');
+      c.width = fw;
+      c.height = fh;
+      const g = c.getContext('2d')!;
+      for (const tk of layers) {
+        const fr = this.textures.getFrame(tk, frameName);
+        if (!fr) continue;
+        const sss = sssOf(fr);
+        g.drawImage(fr.source.image as CanvasImageSource, fr.cutX, fr.cutY, fr.cutWidth, fr.cutHeight, sss.x, sss.y, fr.cutWidth, fr.cutHeight);
+      }
       const still = document.createElement('canvas');
       still.width = OW;
       still.height = OH;
-      still.getContext('2d')!.drawImage(strip, 0, 0, OW, OH, 0, 0, OW, OH);
-      const out = { still: still.toDataURL(), strip: strip.toDataURL(), frames: order.length, sec: front ? H.portrait!.idleSec : 1, aspect: OW / OH };
+      still.getContext('2d')!.drawImage(c, x0, sy, sw, sh, 0, 0, OW, OH);
+      const out = { still: still.toDataURL(), aspect: OW / OH };
       cache.set(key, out);
-      if (front) crops.set(key, { x0, sy, sw, sh, OW, OH, n: order.length, fw, fh });
+      if (front) crops.set(key, { x0, sy, sw, sh, OW, OH, fw, fh });
       return out;
     });
-    // 강화 빛 층 (가방·캐릭터 만들기 초상화): 부위 하나만 초상화와 같은 자리로 자른 띠.
+    // 강화 빛 층 (가방·캐릭터 만들기 초상화): 부위 하나만 초상화와 같은 자리로 자른 그림.
     // part = w(무기) / off(보조) / helm(투구) / r·b·g·f(부위 지도: 갑옷·바지·장갑·신발). 앞에 있는 무기·보조·투구에 가려지는 곳은 뺌
     setHeroPortraitPart((cls, tier, off, look, helm, part) => {
       const key = `${cls}${tier}${off ? 'o' : ''}${look}h${helm}`;
@@ -134,28 +122,23 @@ export class BootScene extends Phaser.Scene {
         partCache.set(pk, null);
         return null;
       }
-      const strip = document.createElement('canvas');
-      strip.width = cr.OW * cr.n;
-      strip.height = cr.OH;
-      const so = strip.getContext('2d')!;
       const c = document.createElement('canvas');
       c.width = cr.fw;
       c.height = cr.fh;
       const g = c.getContext('2d')!;
-      const draw = (tk: string, fi: number) => {
-        const fr = this.textures.getFrame(tk, `idle_p_${fi}`);
+      const draw = (tk: string) => {
+        const fr = this.textures.getFrame(tk, 'idle_p_0');
         const k = tk.includes('_p_mask') ? 1 / PMASK_SCALE : 1; // 부위 지도는 절반 크기 그림
         if (fr) g.drawImage(fr.source.image as CanvasImageSource, fr.cutX, fr.cutY, fr.cutWidth, fr.cutHeight, fr.x * k, fr.y * k, fr.cutWidth * k, fr.cutHeight * k);
       };
-      for (let fi = 0; fi < cr.n; fi++) {
-        g.globalCompositeOperation = 'source-over';
-        g.clearRect(0, 0, cr.fw, cr.fh);
-        draw(src, fi);
-        g.globalCompositeOperation = 'destination-out';
-        for (const tk of cut) if (tk && this.textures.exists(tk)) draw(tk, fi);
-        so.drawImage(c, cr.x0, cr.sy, cr.sw, cr.sh, cr.OW * fi, 0, cr.OW, cr.OH);
-      }
-      const url = strip.toDataURL();
+      draw(src);
+      g.globalCompositeOperation = 'destination-out';
+      for (const tk of cut) if (tk && this.textures.exists(tk)) draw(tk);
+      const cut1 = document.createElement('canvas');
+      cut1.width = cr.OW;
+      cut1.height = cr.OH;
+      cut1.getContext('2d')!.drawImage(c, cr.x0, cr.sy, cr.sw, cr.sh, 0, 0, cr.OW, cr.OH);
+      const url = cut1.toDataURL();
       partCache.set(pk, url);
       return url;
     });

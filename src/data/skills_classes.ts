@@ -320,11 +320,11 @@ export const MAGE_SKILLS: Record<string, SkillDef> = {
     params: {
       magMin: { base: 8, perLevel: 5 },
       magMax: { base: 60, perLevel: 12 },
-      count: { base: 20, perLevel: 0.6, at: { 10: 8, 20: 12 } }, // 유저: 벼락 수 2배
+      count: { base: 12, perLevel: 0.36, at: { 10: 5, 20: 7 } }, // 유저(12-25): 너무 많은 것 같음 → 0.6배, 한 발 피해는 그만큼 세게
       radius: { base: 8 },
       interval: { base: 0.1 },
     },
-    milestones: { 10: '벼락 +8', 20: '벼락 +12' },
+    milestones: { 10: '벼락 +5', 20: '벼락 +7' },
   },
 };
 

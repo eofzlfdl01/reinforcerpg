@@ -11,6 +11,7 @@ import { queuePortraitMasks } from '../render/heroLoad';
 import { HERO_SHEETS, weaponTierOf, heroBodyKey, heroHelmOf, heroLookOf, heroOffKey } from '../data/art';
 import { createCharacter, type Character } from '../core/character';
 import { CLASSES, type ClassId } from '../data/classes';
+import { heroBreath } from '../render/heroBreath';
 import { portraitHtml, portraitUrl } from '../render/icons';
 import { CHARACTER_SLOTS } from '../core/save';
 import { Game } from '../game/state';
@@ -344,22 +345,17 @@ export class TitleScene extends Phaser.Scene {
       if (!f.hero) continue;
       const cls = Game.save.characters[f.slot]?.className ?? 'berserker';
       const P = HERO_SHEETS[cls]!.portrait!;
-      let name: string;
+      let name = 'idle_p_0';
+      let br = { sy: 1, rot: 0 };
       if (f.attackT >= 0) {
         f.attackT += dt;
         const k = f.attackT / CAMP.attackTime;
         if (k >= 1) f.attackT = -1;
         name = `attack_p_${Math.min(P.attack - 1, Math.floor(k * P.attack))}`;
-      } else {
-        // 숨쉬기: 서기 동작을 한 바퀴씩 이어서
-        const n = P.idle;
-        name = `idle_p_${Math.floor(((this.t + f.phase) / P.idleSec) * n) % n}`;
-      }
-      (f.body as Phaser.GameObjects.Sprite).setFrame(name);
-      f.wpn?.setFrame(name);
-      f.off?.setFrame(name);
-      f.helm?.setFrame(name);
-      f.glow?.update(this.t, name, f.body.depth);
+      } else br = heroBreath(this.t + f.phase);
+      // 몸·무기·보조·투구가 한 덩어리로 (x 배율 = 원래 크기)
+      for (const s of [f.body as Phaser.GameObjects.Sprite, f.wpn, f.off, f.helm]) s?.setFrame(name).setScale(s.scaleX, s.scaleX * br.sy).setRotation(br.rot);
+      f.glow?.update(this.t, name, f.body.depth, br);
     }
   }
 

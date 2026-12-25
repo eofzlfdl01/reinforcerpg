@@ -1,7 +1,7 @@
 // 스킬 레벨에 따른 수치 계산 (설계서 6장 스킬 레벨 성장). 순수 로직.
 
 import { PERCENT_SKILL_PARAMS } from '../data/affixes';
-import { SKILL_MAX_LEVEL, SKILL_TABLE_MAX, SKILLS, SYNERGIES, type LearnableSkillId, type Scaled } from '../data/skills';
+import { SKILL_BALANCE, SKILL_MAX_LEVEL, SKILL_TABLE_MAX, SKILLS, SYNERGIES, type LearnableSkillId, type Scaled } from '../data/skills';
 
 /** 실제 스킬 레벨(최대 10) → 수치표 레벨(최대 20). 1→1, 10→20, 아이템으로 넘으면 계속 늘어남 */
 export function tableLevel(level: number): number {
@@ -22,6 +22,11 @@ export function scaled(s: Scaled, level: number): number {
     }
   }
   return v;
+}
+
+/** 폭풍(번개·뼈) 한 발 간격: 쿨타임이 돌아오기 전에 다 떨어지게 좁힌다 (유저: 벼락이 다 떨어지기 전에 쿨이 다시 돎). cooldown = 쿨타임 감소까지 뺀 초 */
+export function stormGap(count: number, interval: number, cooldown: number): number {
+  return Math.min(interval, (cooldown * SKILL_BALANCE.stormWithin) / Math.max(1, Math.round(count)));
 }
 
 /** 아이템의 특정 스킬 강화 옵션: { 스킬: { 수치이름: 값 } } */

@@ -263,6 +263,7 @@ export class UIScene extends Phaser.Scene {
   private onAreaReady(w: WorldScene): void {
     if (!w.map) return;
     this.releaseAll();
+    this.cameras.main.fadeIn(700, 0, 0, 0); // 워프 때 게임 화면과 같이 켜짐
     this.minimap = new MinimapTexture(this, w.map, w.areaId, w.isTown);
     if (this.minimapImg) this.minimapImg.destroy();
     this.minimapImg = this.add.image(0, 0, this.minimap.key).setOrigin(0, 0).setDepth(5).setAlpha(0.85);

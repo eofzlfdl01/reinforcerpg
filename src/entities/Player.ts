@@ -18,6 +18,7 @@ import { pickSoftTarget, type Targetable } from '../core/targeting';
 import { normalize, type Vec2 } from '../core/vec';
 import type { InputState } from '../input/inputState';
 import { depthOf, isoX, isoY, screenDirToWorld, worldDirToScreen } from '../render/iso';
+import { heroBreath } from '../render/heroBreath';
 import { LAYER } from '../render/layers';
 import { TEX } from '../render/textures';
 import { PlayerBody, type ArmorPart } from '../render/playerParts';
@@ -945,19 +946,19 @@ export class Player {
     } else if (this.hurtT > 0) {
       anim = 'hit';
       k = Math.min(0.999, 1 - this.hurtT / PLAYER_BASE.hurtFlash);
-    } else {
-      k = ((this.animT * (S.anims.idle.fps ?? 6)) / S.anims.idle.n) % 1;
     }
     this.heroPrevState = this.state;
     // 이 직업에 없는 동작 (도약·회전베기·내려찍기 등) → 공격 동작
     if (!S.anims[anim]) anim = 'attack';
     const n = S.anims[anim]!.n;
-    const from = anim === 'idle' ? S.idleFrom : undefined;
+    const still = anim === 'idle' ? S.idleFrom ?? 'idle_0' : undefined;
     // 내려찍기·도약은 장면 순서를 다시 짬 (들어 올림 → 찍음). 표는 data/art.ts
     const seq = S.order?.[anim];
-    const name = from ? `${from.anim}_${dir}_${from.seq[Math.floor(k * from.seq.length)]}` : seq ? seq[Math.min(seq.length - 1, Math.floor(k * seq.length))].replace('_', `_${dir}_`) : `${anim}_${dir}_${fixed >= 0 ? Math.min(n - 1, fixed) : Math.min(n - 1, Math.floor(k * n))}`;
-    // 빌린 장면은 멈춰 있으니 발을 붙인 채 아주 조금 숨쉬게
-    const breathe = 0.5 * (from ? 1 + Math.sin(this.animT * 2.4) * 0.008 : 1);
+    const name = still ? still.replace('_', `_${dir}_`) : seq ? seq[Math.min(seq.length - 1, Math.floor(k * seq.length))].replace('_', `_${dir}_`) : `${anim}_${dir}_${fixed >= 0 ? Math.min(n - 1, fixed) : Math.min(n - 1, Math.floor(k * n))}`;
+    // 서기는 한 장면에 멈춰 두고, 발을 붙인 채 모든 층이 똑같이 숨쉬게
+    const br = still ? heroBreath(this.animT) : null;
+    if (br) rot = br.rot;
+    const breathe = 0.5 * (br?.sy ?? 1);
     const footY = 1 - S.foot / S.frameH;
     const originY = roll ? footY - ROLL_PIVOT / (S.frameH * 0.5) : footY;
     for (const o of [h, wpn, this.heroHelm, this.heroOff, ...Object.values(this.partGlow)]) o?.setScale(0.5, breathe).setOrigin(0.5, originY).setRotation(rot);

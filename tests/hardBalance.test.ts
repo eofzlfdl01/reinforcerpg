@@ -5,8 +5,9 @@ import { makeBaseItem } from '../src/core/items';
 import { SeededRng } from '../src/core/rng';
 import { deriveStats, spellPower } from '../src/core/stats';
 import { ACT_LEVELS, DIFFICULTY } from '../src/data/difficulty';
-import { skillValues } from '../src/core/skillcalc';
-import { SKILLS } from '../src/data/skills';
+import { skillValues, stormGap } from '../src/core/skillcalc';
+import { FIXED_COUNT_AFFIXES } from '../src/data/affixes';
+import { SKILL_BALANCE } from '../src/data/skills';
 
 describe('어려움·균열 밸런스 (2026-12-22)', () => {
   it('어려움 레벨은 35부터 끊기지 않고 이어지고, 보스가 최고 레벨을 넘지 않게', () => {
@@ -53,6 +54,15 @@ describe('어려움·균열 밸런스 (2026-12-22)', () => {
     const meteor = skillValues('meteor', 10, {}).p;
     const hits = Math.ceil(Math.round(storm.count) * 0.4);
     expect((storm.magMax * hits) / meteor.magMax).toBeLessThan(3);
-    expect(SKILLS.thunderStorm.params.count!.base).toBe(20);
+  });
+
+  it('폭풍은 개수 옵션·쿨타임 감소가 있어도 쿨타임 안에 다 떨어진다', () => {
+    for (const [id, more] of [['thunderStorm', FIXED_COUNT_AFFIXES.vStormMore.cap], ['boneStorm', 0]] as const) {
+      for (const cdr of [0, 20, 40]) {
+        const p = skillValues(id, 10, { [id]: { count: more } }).p;
+        const cd = SKILL_BALANCE.limits.cooldown[id]! * (1 - cdr / 100);
+        expect(Math.round(p.count) * stormGap(p.count, p.interval, cd)).toBeLessThan(cd);
+      }
+    }
   });
 });

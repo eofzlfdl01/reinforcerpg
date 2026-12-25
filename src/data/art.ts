@@ -57,16 +57,18 @@ export const BLENDER_NPCS: string[] = [1, 2, 3, 4, 5].flatMap((a) => ['general',
 export const BLENDER_UI: string[] = ['ui_orb_frame', 'ui_orb_hp', 'ui_orb_mp', 'ui_ring', 'ui_slot', 'ui_bar', 'ui_panel', 'ui_icon_bag', 'ui_icon_stats', 'ui_icon_skills', 'ui_icon_menu', 'ui_btn_sq', 'ui_potion_hp', 'ui_potion_mp', 'ui_rift_key', 'ui_town_scroll', 'ui_gold', 'ui_stone', 'ui_goldstone', 'ui_protect'];
 /** 바닥에 떨어진 골드·강화석·주문서·정수 그림과 긴 변 크기(px). 그림이 없으면 코드 그림 */
 export const GROUND_ART: Partial<Record<string, { key: string; size: number }>> = {
-  gold: { key: 'ui_gold', size: 30 },
-  stone: { key: 'ui_stone', size: 34 },
-  goldStone: { key: 'ui_goldstone', size: 38 },
-  protect: { key: 'ui_protect', size: 36 },
-  essence: { key: 'ui_rift_key', size: 40 },
-  hp: { key: 'ui_potion_hp', size: 34 },
-  mp: { key: 'ui_potion_mp', size: 34 },
+  gold: { key: 'ui_gold', size: 20 },
+  stone: { key: 'ui_stone', size: 23 },
+  goldStone: { key: 'ui_goldstone', size: 29 },
+  protect: { key: 'ui_protect', size: 26 },
+  essence: { key: 'ui_rift_key', size: 32 },
+  hp: { key: 'ui_potion_hp', size: 22 },
+  mp: { key: 'ui_potion_mp', size: 22 },
 };
 /** 바닥에 떨어진 장비 = 가방 아이콘 그대로 (public/art/items). 종류별 긴 변 크기(px) */
-export const GROUND_ITEM_SIZE: Partial<Record<string, number>> & { other: number } = { weapon: 54, offhand: 44, ring: 26, amulet: 32, other: 42 };
+export const GROUND_ITEM_SIZE: Partial<Record<string, number>> & { other: number } = { weapon: 40, offhand: 32, ring: 20, amulet: 24, other: 31 };
+/** 바닥 물건 밝기 (그림에 곱하는 색)와 이름표 (유저 12-25: 너무 크고 밝음). auto = 저절로 주워지는 것: 배경 없이 작은 글자 */
+export const GROUND_LOOK = { tint: 0xc4c0bc, label: { size: 14, back: 'rgba(8,6,6,0.55)', padX: 6, padY: 2 }, auto: { size: 12 } };
 /**
  * UI 그림 안의 비율. 구슬·고리·칸·아래 띠는 유저가 AI로 만든 그림 (원본 art_src/ui, 다듬기 tools/blender/cutout.py — 구멍 크기를 출력함)
  * orbFrameDiv = 구슬 테두리 그림 크기 ÷ 구슬 반지름 (그림 폭 ÷ 구멍 반지름 3.047 × 구멍이 액체 가장자리를 살짝 덮게 0.95)
@@ -97,8 +99,8 @@ export interface HeroSheet {
   foot: number;
   /** 무기 단계 수 (아이템 기본 단계 1~5와 같음) */
   tiers: number;
-  /** 서 있을 때 다른 동작의 장면을 빌려 씀: 동작 이름 + 장면 순서 */
-  idleFrom?: { anim: HeroAnim; seq: number[] };
+  /** 서 있을 때 쓰는 장면 하나 (없으면 서기 0번). 숨쉬기는 render/heroBreath.ts 가 모든 층에 똑같이 */
+  idleFrom?: string;
   /** 장면 순서를 다시 짠 동작: '<동작>_<번호>' 를 처음부터 끝까지 같은 간격으로 */
   order?: Partial<Record<HeroAnim, readonly string[]>>;
   anims: Record<'idle' | 'walk' | 'attack' | 'hit' | 'death', { n: number; fps?: number }> & Partial<Record<HeroAnim, { n: number; fps?: number }>>;
@@ -114,41 +116,42 @@ export interface HeroSheet {
   helms?: boolean;
   /** 부위 지도 층 mask1..N (강화 빛: 빨강 = 갑옷·허리띠, 초록 = 장갑, 파랑 = 신발) */
   mask?: boolean;
-  /** 정면 초상화 (캐릭터 선택·상태창): <atlas>_p_body / _p_w<t>, 장면 idle_p_<n> (도끼에 기대 서서 숨쉬기)·attack_p_<n> */
-  /** 정면 초상화 (선택창·상태창): idle = 서기 장 수 (한 바퀴 이어지는 동작), idleSec = 서기 한 바퀴 초 */
-  portrait?: { frameW: number; frameH: number; foot: number; idle: number; idleSec: number; attack: number };
+  /** 정면 초상화 (선택창·상태창): <atlas>_p_body / _p_w<t>, 장면 idle_p_0 (서기)·attack_p_<n> (attack = 장 수) */
+  portrait?: { frameW: number; frameH: number; foot: number; attack: number };
 }
+/** 서 있을 때 숨쉬기 (모든 층이 한 덩어리로): 한 번 쉬는 시간(초), 위아래로 늘어나는 비율, 좌우로 기우는 각도(라디안, 두 번 쉴 때 한 번) */
+export const HERO_BREATH = { sec: 2.6, stretch: 0.006, sway: 0.0035 };
 export const HERO_SHEETS: Partial<Record<string, HeroSheet>> = {
   berserker: {
     atlas: 'heroes/hero_berserker', frameW: 320, frameH: 340, foot: 92, tiers: 5, looks: 3, helms: true, mask: true, pmask: true,
     // 유저: 서 있을 때 왼팔이 등 뒤로 돌아감. idle·smash·hit·leap 끝 장면은 모두 왼손이 등 뒤에 붙어 있어서 쓰면 안 됨
-    // → 유저: 편안해 보이는 자세로. 쓰러지기 직전 장면(death 0번) = 왼팔은 옆에 내리고 오른손에만 도끼를 든 편한 서기 (숨쉬기는 살짝 늘었다 줄기)
-    idleFrom: { anim: 'death', seq: [0] },
+    // → 유저: 편안해 보이는 자세로. 쓰러지기 직전 장면(death 0번) = 왼팔은 옆에 내리고 오른손에만 도끼를 든 편한 서기
+    idleFrom: 'death_0',
     // 내려찍기 원래 장면은 도끼가 이미 땅에 박힌 데서 시작함 → 머리 위로 든 장면(도약 3번)을 앞에 붙임. 도약은 땅에 닿을 때 찍히게
     order: {
       smash: ['leap_3', 'leap_3', 'leap_3', 'smash_0', 'smash_1', 'smash_2', 'smash_3', 'smash_4'],
       leap: ['leap_1', 'leap_2', 'leap_2', 'leap_2', 'leap_3', 'leap_3', 'leap_4', 'leap_5'],
     },
     anims: { idle: { n: 6, fps: 6 }, walk: { n: 8, fps: 14 }, attack: { n: 8 }, smash: { n: 8 }, leap: { n: 8 }, hit: { n: 3 }, death: { n: 6 }, spin: { n: 8 } },
-    portrait: { frameW: 400, frameH: 480, foot: 48, idle: 16, idleSec: 2.5, attack: 12 },
+    portrait: { frameW: 400, frameH: 480, foot: 48, attack: 12 },
   },
   // 성기사 (철퇴 + 방패): 휘두르기·주문(오라·망치)·서기는 칼 서기 자세
   paladin: {
     atlas: 'heroes/hero_paladin', frameW: 320, frameH: 340, foot: 92, tiers: 5, offhand: true, offTiers: 5, looks: 3, helms: true, mask: true, pmask: true,
     anims: { idle: { n: 6, fps: 6 }, walk: { n: 8, fps: 14 }, attack: { n: 8 }, cast: { n: 6 }, hit: { n: 3 }, death: { n: 6 } },
-    portrait: { frameW: 400, frameH: 480, foot: 48, idle: 16, idleSec: 2.5, attack: 12 },
+    portrait: { frameW: 400, frameH: 480, foot: 48, attack: 12 },
   },
   // 강령술사 (뼈 단검 + 해골): 찌르기·주문(소환·저주)
   necromancer: {
     atlas: 'heroes/hero_necromancer', frameW: 320, frameH: 340, foot: 92, tiers: 5, offhand: true, offTiers: 5, looks: 3, helms: true, mask: true, pmask: true,
     anims: { idle: { n: 6, fps: 6 }, walk: { n: 8, fps: 11 }, attack: { n: 6 }, cast: { n: 6 }, hit: { n: 3 }, death: { n: 6 } },
-    portrait: { frameW: 400, frameH: 480, foot: 48, idle: 16, idleSec: 2.5, attack: 12 },
+    portrait: { frameW: 400, frameH: 480, foot: 48, attack: 12 },
   },
   // 마법사 (지팡이 + 구슬): 공격 = 주문 쏘기 (원거리라 주문 동작 하나로)
   mage: {
     atlas: 'heroes/hero_mage', frameW: 320, frameH: 340, foot: 92, tiers: 5, offhand: true, offTiers: 5, looks: 3, helms: true, mask: true, pmask: true,
     anims: { idle: { n: 6, fps: 6 }, walk: { n: 8, fps: 11 }, attack: { n: 6 }, hit: { n: 3 }, death: { n: 6 } },
-    portrait: { frameW: 400, frameH: 480, foot: 48, idle: 16, idleSec: 2.5, attack: 12 },
+    portrait: { frameW: 400, frameH: 480, foot: 48, attack: 12 },
   },
   // 궁수 (활 + 화살통): 공격 = 시위 당겼다 놓기
   archer: {
@@ -156,7 +159,7 @@ export const HERO_SHEETS: Partial<Record<string, HeroSheet>> = {
     // 화살은 누르자마자 나가므로: 다 당긴 자세 → 놓음 → 다음 화살 당기기 (attack_0 은 손이 활 앞으로 튀어나와 안 씀)
     order: { attack: ['attack_3', 'attack_4', 'attack_5', 'attack_5', 'attack_1', 'attack_2'] },
     anims: { idle: { n: 6, fps: 6 }, walk: { n: 8, fps: 14 }, attack: { n: 6 }, hit: { n: 3 }, death: { n: 6 } },
-    portrait: { frameW: 400, frameH: 480, foot: 48, idle: 16, idleSec: 2.5, attack: 12 },
+    portrait: { frameW: 400, frameH: 480, foot: 48, attack: 12 },
   },
 };
 /** 방어구 기본 아이템 → 몸 모습 번호 (1·2 → 1, 3·4 → 2, 5 → 3).

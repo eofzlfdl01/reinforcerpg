@@ -5,7 +5,7 @@
 import Phaser from 'phaser';
 import { Settings } from '../game/settings';
 import { LIGHTING } from '../data/display';
-import { GROUND_ART, GROUND_ITEM_SIZE } from '../data/art';
+import { GROUND_ART, GROUND_ITEM_SIZE, GROUND_LOOK } from '../data/art';
 import { itemArtFile } from '../render/icons';
 import { DROPS } from '../data/drops';
 import { GOLD_STONE } from '../data/enhance';
@@ -119,21 +119,18 @@ export class GroundItems {
     if (useArt) key = art.key;
     const img = this.scene.add.image(isoX(ox, oy), isoY(ox, oy), key).setOrigin(0.5, 0.8);
     const scale = useArt ? art.size / Math.max(img.width, img.height) : 1;
-    img.setScale(scale);
+    img.setScale(scale).setTint(GROUND_LOOK.tint);
     if (d.kind === 'stone' || d.kind === 'goldStone' || d.kind === 'essence') img.setDepth(LAYER.glowOverDark); // 어둠 속에서도 혼자 빛남
     if (d.kind === 'potion' && !useArt) img.setTint(POTIONS[d.potion].colorNum);
     let label: Phaser.GameObjects.Text | null = null;
     if (d.kind !== 'gold') {
       const color = labelColor(d);
       const text = labelText(d);
+      const L = GROUND_LOOK.label;
       label = this.scene.add
-        .text(0, 0, text, {
-          fontFamily: 'serif',
-          fontSize: '18px',
-          color,
-          backgroundColor: 'rgba(8,6,6,0.82)',
-          padding: { x: 8, y: 4 },
-        })
+        .text(0, 0, text, d.kind === 'item'
+          ? { fontFamily: 'serif', fontSize: `${L.size}px`, color, backgroundColor: L.back, padding: { x: L.padX, y: L.padY } }
+          : { fontFamily: 'serif', fontSize: `${GROUND_LOOK.auto.size}px`, color, stroke: '#000', strokeThickness: 3 })
         .setOrigin(0.5, 1)
         .setDepth(LAYER.label);
     }
@@ -214,7 +211,7 @@ export class GroundItems {
   /** 화면(월드 픽셀) 좌표로 라벨을 눌렀는지 확인 */
   labelAt(wx: number, wy: number): GroundEntry | null {
     // 약간 넉넉한 터치 영역
-    const pad = 8;
+    const pad = 11;
     for (let i = this.entries.length - 1; i >= 0; i--) {
       const e = this.entries[i];
       const l = e.label;

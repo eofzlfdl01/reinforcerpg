@@ -349,7 +349,7 @@ export const SKILL_BALANCE = {
   spellWeapon: { pct: { mage: 1.94, necromancer: 1.94, paladin: 1.8, archer: 1.58, berserker: 1.8 } as Record<string, number>, lvBase: 0.7, lvPer: 0.033 },
   /** 직업별·스킬별 추가 피해 배율 (잘 안 쓰이던 스킬 살리기, 광전사 하향) */
   // 큰 광역기는 쿨타임이 길어진 만큼 한 방 ×1.8 (4초) / ×1.6 (3초) / ×1.3 (2초)
-  damageMul: { whirlwind: 0.9, frostBolt: 1.3, iceShard: 1.3, fireWall: 1.3 * 1.6, divineWrath: 1.4 * 1.6, thunderStorm: (1.4 * 1.4) / 6, /* 유저: 벼락 수는 그대로, 한 번 피해만 1/6 (메테오의 12배였음) */ trap: 2, pierceShot: 1.2 * 1.35, warRoar: 1.3, arrowRain: 0.75 * 1.6, justiceStrike: 1.25,
+  damageMul: { whirlwind: 0.9, frostBolt: 1.3, iceShard: 1.3, fireWall: 1.3 * 1.6, divineWrath: 1.4 * 1.6, thunderStorm: ((1.4 * 1.4) / 6) * 1.615, /* 유저: 메테오의 12배였음 → 한 번 피해 1/6. 12-25: 벼락 수를 0.6배로 줄인 만큼 한 발을 세게 (보스가 맞는 합계는 전과 같음) */ trap: 2, pierceShot: 1.2 * 1.35, warRoar: 1.3, arrowRain: 0.75 * 1.6, justiceStrike: 1.25,
     meteor: 1.6, blizzard: 1.6, boneStorm: 1.4, earthquake: 1.6, judgmentHammer: 1.3 * 1.35,
     // 앞 단계 스킬보다 약하던 것들 (유저: 다음 스킬이 더 강해야)
     explosiveArrow: 1.5, coldArrow: 1.2, leapSlam: 1.35,
@@ -366,6 +366,8 @@ export const SKILL_BALANCE = {
   aoeSkills: ['whirlwind', 'warRoar', 'leapSlam', 'earthquake', 'shieldCharge', 'holyFireAura', 'judgmentHammer', 'divineWrath', 'fireball', 'fireWall', 'meteor', 'blizzard', 'chainLightning', 'thunderStorm', 'multishot', 'pierceShot', 'arrowRain', 'explosiveArrow', 'trap', 'corpseExplosion'] as LearnableSkillId[],
   /** 낙뢰 간격 (천벌·번개 폭풍) 빠르게 */
   stormInterval: 0.07,
+  /** 폭풍(번개·뼈)은 쿨타임의 이 비율 안에 다 떨어진다 (발수가 많으면 간격이 좁아짐) */
+  stormWithin: 0.8,
   /**
    * 스킬 마나: 기본 ×base, 레벨당 증가 ×perLevel (레벨이 오를수록 더 빨리 늘어 후반엔 마나 장비가 필요).
    * 버프·순간이동은 제외, 오라(초당)는 aura 배율.

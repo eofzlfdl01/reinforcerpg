@@ -225,7 +225,7 @@ export const FIXED_COUNT_AFFIXES: Record<string, { each: number; cap: number }> 
   quakeCount: { each: 1, cap: 2 }, // 폭발 수(+3/+6) → 여진 (유저 12-24: 지진을 바로 앞에만). 가진 아이템도 같이 바뀜
   vQuakeMore: { each: 1, cap: 2 }, // 지진 개수 옵션이 두 종류였음 → 새로 붙는 건 quakeCount 하나만
   vChargedMore: { each: 3, cap: 6 },
-  vStormMore: { each: 10, cap: 20 },
+  vStormMore: { each: 6, cap: 12 }, // 벼락 수를 0.6배로 줄일 때 같이 (12-25, 피해 비율은 그대로)
   multiArrows: { each: 2, cap: 4 },
   chainBounce: { each: 2, cap: 4 },
   vDoubleHits: { each: 1, cap: 2 },

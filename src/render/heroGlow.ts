@@ -23,7 +23,7 @@ export interface HeroGlowInput {
 }
 
 export class HeroGlow {
-  private parts: { spr: Phaser.GameObjects.Sprite; band: Phaser.GameObjects.Graphics; color: number; alpha: number; every: number; phase: number; helm: boolean }[] = [];
+  private parts: { spr: Phaser.GameObjects.Sprite; band: Phaser.GameObjects.Graphics; color: number; alpha: number; every: number; phase: number; helm: boolean; scale: number }[] = [];
   private fx: { fx: Phaser.FX.Glow; base: number; amp: number }[] = [];
 
   /**
@@ -65,19 +65,19 @@ export class HeroGlow {
       else spr.setTint(st.color);
       const band = scene.make.graphics({}, false);
       spr.setMask(band.createGeometryMask());
-      this.parts.push({ spr, band, color: st.color, alpha: st.alpha, every: st.every, phase: PHASE[p] * st.every, helm: p === 'helm' });
+      this.parts.push({ spr, band, color: st.color, alpha: st.alpha, every: st.every, phase: PHASE[p] * st.every, helm: p === 'helm', scale: spr.scaleX });
     }
   }
 
-  /** t = 초, frame = 지금 장면 이름 */
-  update(t: number, frame: string, depth: number): void {
+  /** t = 초, frame = 지금 장면 이름, breath = 몸과 같은 숨쉬기 (render/heroBreath.ts) */
+  update(t: number, frame: string, depth: number, breath = { sy: 1, rot: 0 }): void {
     for (const f of this.fx) f.fx.outerStrength = f.base * (1 + Math.sin(t * 5 + 1.3) * f.amp);
     const H = this.height;
     for (const p of this.parts) {
       const k = ((t + p.phase) % p.every) / ARMOR_SHINE.sweep;
       p.spr.setVisible(k < 1);
       if (k >= 1) continue;
-      p.spr.setFrame(frame).setDepth(depth + (p.helm ? 0.004 : 0.002)).setAlpha(p.alpha * Math.sin(k * Math.PI));
+      p.spr.setFrame(frame).setScale(p.scale, p.scale * breath.sy).setRotation(breath.rot).setDepth(depth + (p.helm ? 0.004 : 0.002)).setAlpha(p.alpha * Math.sin(k * Math.PI));
       // 필드 띠(키 약 100px 기준)를 이 키에 맞게 키움: 왼쪽 위 → 오른쪽 아래로 비스듬히
       const u = H / 100;
       const top = this.y - H * 1.15;

@@ -853,7 +853,7 @@ function glowLayers(layer: GlowLayer | null, kind: 'arm' | 'wpn'): string {
 export function portraitHtml(eq: Record<string, Item | null>, cls: ClassId, extraClass = ''): string {
   // 사람 모델 초상화: 숨쉬는 장면들을 CSS 로 넘김 (예전 코드 그림 모양의 강화 빛 층은 안 씀)
   const hero = heroPortrait?.(cls, heroTier(eq), eq.offhand ? weaponTierOf(eq.offhand.baseId) : 0, heroLookOf(eq.armor?.baseId), heroHelmOf(eq.helm?.baseId));
-  if (hero) return `<div class="pwrap hero ${extraClass}"><div class="hstrip" style="background-image:url(${hero.strip});--n:${hero.frames};aspect-ratio:${hero.aspect.toFixed(3)};animation-duration:${hero.sec}s;animation-timing-function:steps(${hero.frames}, jump-none)"></div>${heroGlowHtml(eq, cls, hero)}</div>`;
+  if (hero) return `<div class="pwrap hero ${extraClass}"><div class="hlive"><div class="hstrip" style="background-image:url(${hero.still});aspect-ratio:${hero.aspect.toFixed(3)}"></div>${heroGlowHtml(eq, cls, hero)}</div></div>`;
   return `<div class="pwrap ${extraClass}"><img class="pbase" src="${portraitUrl(eq, cls)}" alt="">${glowLayers(armorGlow(eq, cls), 'arm') + glowLayers(weaponGlow(eq, cls), 'wpn')}</div>`;
 }
 
@@ -861,8 +861,8 @@ export function portraitHtml(eq: Record<string, Item | null>, cls: ClassId, extr
  * 사람 모델 초상화 (data/art.ts HERO_SHEETS 가 있는 직업): 게임이 그림을 다 읽은 뒤 연결한다 (BootScene).
  * (직업, 무기 단계) → 그림 주소, 없으면 null 이면 예전 코드 그림
  */
-type HeroPortrait = { still: string; strip: string; frames: number; sec: number; aspect: number };
-/** 초상화와 같은 자리로 자른 부위 하나의 띠 (강화 빛 층용, BootScene) */
+type HeroPortrait = { still: string; aspect: number };
+/** 초상화와 같은 자리로 자른 부위 하나 (강화 빛 층용, BootScene) */
 let heroPortraitPart: ((cls: ClassId, tier: number, off: number, look: number, helm: number, part: string) => string | null) | null = null;
 export function setHeroPortraitPart(fn: (cls: ClassId, tier: number, off: number, look: number, helm: number, part: string) => string | null): void {
   heroPortraitPart = fn;
@@ -873,13 +873,12 @@ const PART_CH: Record<string, string> = { helm: 'helm', armor: 'r', pants: 'b', 
 const PART_PHASE: Record<string, number> = { helm: 0, armor: 0.37, gloves: 0.71, boots: 0.19, pants: 0.55 };
 /**
  * 가방·캐릭터 만들기 초상화 강화 빛 (유저: 필드처럼 강화한 만큼 빛나게): 무기·보조 = 외곽선 빛이 은은히 맥동, 방어구 = 부위마다 빛 띠가 가끔 스쳐 지나감.
- * 층마다 숨쉬기 장면을 같은 시간으로 넘겨서 몸 그림과 겹쳐짐
+ * 몸 그림과 한 통(.hlive)에 들어 있어서 같이 숨쉰다
  */
 function heroGlowHtml(eq: Record<string, Item | null>, cls: ClassId, hero: HeroPortrait): string {
   if (!heroPortraitPart) return '';
   const a = [heroTier(eq), eq.offhand ? weaponTierOf(eq.offhand.baseId) : 0, heroLookOf(eq.armor?.baseId), heroHelmOf(eq.helm?.baseId)] as const;
-  const base = `--n:${hero.frames};aspect-ratio:${hero.aspect.toFixed(3)};`;
-  const steps = `${hero.sec}s steps(${hero.frames}, jump-none) infinite`;
+  const base = `aspect-ratio:${hero.aspect.toFixed(3)};`;
   let out = '';
   for (const [part, it] of [['off', eq.offhand], ['w', eq.weapon]] as const) {
     const g = weaponGlowOf(it?.enhance ?? 0);
@@ -887,7 +886,7 @@ function heroGlowHtml(eq: Record<string, Item | null>, cls: ClassId, hero: HeroP
     if (!g || !url) continue;
     const c = cssColor(g.color);
     const r = 1.5 + g.strength;
-    out += `<div class="hstrip hwglow" style="background-image:url(${url});${base}animation:hbreath ${steps}, hpulse 1.25s ease-in-out infinite;filter:drop-shadow(0 0 ${(r * 0.5).toFixed(1)}px ${c}) drop-shadow(0 0 ${r.toFixed(1)}px ${c})"></div>`;
+    out += `<div class="hstrip hwglow" style="background-image:url(${url});${base}animation:hpulse 1.25s ease-in-out infinite;filter:drop-shadow(0 0 ${(r * 0.5).toFixed(1)}px ${c}) drop-shadow(0 0 ${r.toFixed(1)}px ${c})"></div>`;
   }
   const cycle = ARMOR_SHINE.sweep / 0.4; // 빛 띠: 한 바퀴의 40% 동안 지나감 (CSS hsweep)
   for (const p of ['helm', 'armor', 'pants', 'gloves', 'boots']) {
@@ -895,7 +894,7 @@ function heroGlowHtml(eq: Record<string, Item | null>, cls: ClassId, hero: HeroP
     const url = st && heroPortraitPart(cls, ...a, PART_CH[p]);
     if (!st || !url) continue;
     const every = Math.max(cycle, st.every);
-    out += `<div class="hstrip hsweep" style="${base}--c:${cssColor(st.color, st.alpha)};-webkit-mask-image:url(${url});mask-image:url(${url});animation:hmask ${steps}, hsweep ${every.toFixed(2)}s linear ${(-PART_PHASE[p] * every).toFixed(2)}s infinite"></div>`;
+    out += `<div class="hstrip hsweep" style="${base}--c:${cssColor(st.color, st.alpha)};-webkit-mask-image:url(${url});mask-image:url(${url});animation:hsweep ${every.toFixed(2)}s linear ${(-PART_PHASE[p] * every).toFixed(2)}s infinite"></div>`;
   }
   return out;
 }

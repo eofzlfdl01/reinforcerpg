@@ -265,7 +265,7 @@ export class TownPanel {
     }
     const sub = this.talkPage !== 'menu';
     // 상인 둘레만 밝게
-    const bg = `radial-gradient(circle 200px at ${npc.x}px ${npc.y}px, transparent 35%, rgba(5,3,2,0.74) 100%)`;
+    const bg = `radial-gradient(circle 200px at ${npc.x}px ${npc.y}px, transparent 35%, rgba(5,3,2,0.45) 100%)`;
     renderKeepScroll(this.root, `<div class="talkbg" data-a="close" style="background:${bg}"></div>
       <div class="plate ${sub ? 'wide' : ''}" data-a="noop"><div class="who">${esc(this.npcName)}</div>${page}${sub ? `${this.lastResult}<button class="opt sub" data-a="backTalk"><i>◀</i>뒤로</button>` : ''}</div>`, `town:talk:${this.talkPage}`);
     const plate = this.root.querySelector<HTMLElement>('.plate')!;

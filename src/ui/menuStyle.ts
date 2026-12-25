@@ -1,6 +1,17 @@
 // 메뉴·상점·타이틀 화면 스타일
 // 다크 판타지 톤은 유지하되, 오래 봐도 눈이 덜 피곤하게: 글씨 크게, 대비 높게, 테두리·장식 줄이고, 여백 넉넉히.
 
+import { HERO_BREATH } from '../data/art';
+import { heroBreath } from '../render/heroBreath';
+
+/** 가방·캐릭터 만들기 사람 그림의 숨쉬기 (필드·선택창과 같은 움직임, 두 번 쉬면 한 바퀴) */
+const BREATH_FRAMES = [...Array(17).keys()]
+  .map((i) => {
+    const b = heroBreath((i / 16) * HERO_BREATH.sec * 2);
+    return `${(i / 16) * 100}% { transform: scaleY(${b.sy.toFixed(5)}) rotate(${b.rot.toFixed(5)}rad); }`;
+  })
+  .join(' ');
+
 /** UI 그림 폴더 (public/art/ui) */
 const UI = import.meta.env.BASE_URL + 'art/ui/';
 /** 그림 버전 (새로 올린 그림이 폰 캐시에 막히지 않게) */
@@ -175,13 +186,13 @@ export const MENU_CSS = `
 /* 초상화 + 강화 반짝임 층 (모든 층이 같은 크기·같은 맞춤이라 겹쳐진다) */
 .pwrap { position: relative; overflow: hidden; }
 .pwrap > img, .pwrap > .psheen { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-/* 숨쉬기 장면 띠: 칸 높이에 맞춘 그림을 가운데 아래에 (가로세로 비율·장 수·시간·넘김은 그림마다 style 로) */
-.pwrap > .hstrip { position: absolute; bottom: 0; left: 50%; height: 100%; aspect-ratio: 3 / 4; transform: translateX(-50%); background-repeat: no-repeat; background-size: calc(var(--n) * 100%) 100%; animation: hbreath 2.5s linear infinite; }
-@keyframes hbreath { from { background-position: 0% 0; } to { background-position: 100% 0; } }
+/* 사람 그림: 칸 높이에 맞춰 가운데 아래에 (가로세로 비율은 그림마다 style 로). .hlive 가 몸·무기·강화 빛을 통째로 숨쉬게 (축 = 발) */
+.pwrap > .hlive { position: absolute; inset: 0; transform-origin: 50% 95%; animation: hlive ${HERO_BREATH.sec * 2}s linear infinite; }
+@keyframes hlive { ${BREATH_FRAMES} }
+.hlive > .hstrip { position: absolute; bottom: 0; left: 50%; height: 100%; aspect-ratio: 3 / 4; transform: translateX(-50%); background-repeat: no-repeat; background-size: 100% 100%; }
 /* 강화 빛 층 (무기·보조 외곽선 / 방어구 부위 빛 띠) */
-.pwrap > .hstrip.hsweep { background-image: linear-gradient(115deg, transparent 48.6%, var(--c) 50%, transparent 51.4%); background-size: 300% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-size: calc(var(--n) * 100%) 100%; mask-size: calc(var(--n) * 100%) 100%; mix-blend-mode: screen; pointer-events: none; }
-.pwrap > .hstrip.hwglow { pointer-events: none; }
-@keyframes hmask { from { -webkit-mask-position: 0% 0; mask-position: 0% 0; } to { -webkit-mask-position: 100% 0; mask-position: 100% 0; } }
+.hlive > .hstrip.hsweep { background-image: linear-gradient(115deg, transparent 48.6%, var(--c) 50%, transparent 51.4%); background-size: 300% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; mix-blend-mode: screen; pointer-events: none; }
+.hlive > .hstrip.hwglow { pointer-events: none; }
 @keyframes hsweep { 0% { background-position: 90% 0; } 40%, 100% { background-position: 10% 0; } }
 @keyframes hpulse { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
 .pwrap > .pglow { mix-blend-mode: screen; opacity: 0.25; animation: pglow 2s ease-in-out infinite; }

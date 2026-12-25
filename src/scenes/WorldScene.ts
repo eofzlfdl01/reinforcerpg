@@ -35,7 +35,7 @@ import { ENHANCE_STONE, GRADES, type ItemGrade } from '../data/items';
 import { BOSS_PATTERNS, MONSTERS, type BossPatternId, type Element, type MonsterId, DEATH_BURST_JITTER } from '../data/monsters';
 import { DEATH_PENALTY, INVENTORY, PLAYER_BASE } from '../data/player';
 import { AUTO_POTION, POTIONS, POTION_COOLDOWN, type PotionKind } from '../data/potions';
-import { BASIC_ATTACK, SKILLS, classSkills, SKILL_BALANCE, isToggleSkill, type LearnableSkillId } from '../data/skills';
+import { BASIC_ATTACK, SKILLS, classSkills, SKILL_BALANCE, SKILL_MAX_LEVEL, isToggleSkill, type LearnableSkillId } from '../data/skills';
 import { BUFF_LOOK, SHOT_LOOK } from '../data/skillFx';
 import { josa } from '../core/josa';
 import { SkillFx } from '../render/skillFx';
@@ -54,7 +54,7 @@ import { FlowField } from '../core/flowfield';
 import { generateItem, type Item } from '../core/items';
 import { generateFieldMap, generateTownMap, type FieldMap } from '../core/mapgen';
 import { mathRng, randInt, randRange, SeededRng } from '../core/rng';
-import { applySynergy, skillValues, synergyPct, type SkillValues } from '../core/skillcalc';
+import { applySynergy, skillValues, stormGap, synergyPct, type SkillValues } from '../core/skillcalc';
 import { quakeSpots } from '../core/quake';
 import { Spawner, type PointSnapshot } from '../core/spawner';
 import { riftItemsToKeep, riftOnStart, type RiftRun } from '../core/riftRun';
@@ -121,8 +121,6 @@ export interface Interactable {
   sprite: Phaser.GameObjects.Image;
   /** 이름표 말고도 눌러지는 자리 (단상 위 사람, 균열 문) */
   hit?: Phaser.Geom.Rectangle;
-  /** 화면 위에 걸려서 이름표를 내린 만큼 */
-  drop?: number;
 }
 
 interface SubbossSlot {
@@ -602,18 +600,15 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
-  /** 화면 맨 위(이름·레벨 줄)에 걸린 이름표는 그 아래로 내림. 몸이 화면에 보일 때만 */
-  private keepLabelsInView(): void {
-    const v = this.cameras.main.worldView;
-    const top = v.y + TOWN.labelTop / this.cameras.main.zoom;
+  /** 화면 맨 위(이름·레벨 줄)에 걸린 이름표는 제자리에서 옅어짐 (유저: 아래로 밀어 내렸더니 균열 문 글자가 화면을 따라다님) */
+  private fadeTopLabels(): void {
+    const cam = this.cameras.main;
+    const top = cam.worldView.y + TOWN.labelTop / cam.zoom;
     for (const it of this.interactables) {
       const l = it.label;
-      const base = l.y - (it.drop ?? 0);
-      const over = top - (base - l.displayHeight * l.originY);
-      it.drop = over > 0 && it.sprite.y - 20 > top ? over : 0;
-      l.setY(base + it.drop);
-      // 의뢰 표시는 이름표 위, 자리가 없으면 옆
-      if (it.kind === 'general') this.questMark?.setPosition(it.drop ? l.x - l.displayWidth / 2 - 14 : l.x, it.drop ? l.y + 2 : l.y - 22);
+      if (it.kind === 'gate') continue; // 들보 간판: 문과 같이 비침 (fadeGates)
+      l.setAlpha(Phaser.Math.Clamp(1 - (top - (l.y - l.displayHeight * l.originY)) / l.displayHeight, 0, 1));
+      if (it.kind === 'general') this.questMark?.setAlpha(l.alpha);
     }
   }
 
@@ -1566,10 +1561,10 @@ export class WorldScene extends Phaser.Scene {
       const tgt = idx >= 0 ? this.monsters[idx] : null;
       const tx = tgt ? tgt.x : p.x + facing.x * spec.reach * 0.8;
       const ty = tgt ? tgt.y : p.y + facing.y * spec.reach * 0.8;
-      const lv = v.level;
-      this.swingTrail('smash', lv >= 20 ? 'smash20' : 'smash');
-      this.effects.shockwave(isoX(tx, ty), isoY(tx, ty), Math.max(1.4, v.p.splashRadius), lv >= 20 ? 0xff5040 : 0xffb070);
-      this.effects.decal(TEX.crack, isoX(tx, ty), isoY(tx, ty), 4, lv >= 20 ? 1.2 : 0.8, 0.9);
+      const top = v.level >= SKILL_MAX_LEVEL;
+      this.swingTrail('smash', top ? 'smash20' : 'smash');
+      this.effects.shockwave(isoX(tx, ty), isoY(tx, ty), Math.max(1.4, v.p.splashRadius), top ? 0xff5040 : 0xffb070);
+      this.effects.decal(TEX.crack, isoX(tx, ty), isoY(tx, ty), 4, top ? 1.2 : 0.8, 0.9);
       this.effects.dustBurst(isoX(tx, ty), isoY(tx, ty), 10);
       this.punch(FEEL.shake.mySkill);
       if (tgt) this.applyHit(tgt, v.p.damage * (this.isStrong(tgt) ? (v.p.bossMul ?? 1) : 1), 'heavy', normalize(tgt.x - p.x, tgt.y - p.y), v.p.stun);
@@ -1623,7 +1618,7 @@ export class WorldScene extends Phaser.Scene {
     const { sx, sy } = p.screenPos();
     sfx.whirlTick();
     // 도끼날을 따라 도는 바람 자국 + 발밑 가장자리에서 이는 먼지 (유저: 하얀 반달이 어색함)
-    this.bladeTrail.setSpin(TRAIL_LOOK[v.level >= 20 ? 'whirl20' : 'whirl'], v.p.radius);
+    this.bladeTrail.setSpin(TRAIL_LOOK[v.level >= SKILL_MAX_LEVEL ? 'whirl20' : 'whirl'], v.p.radius);
     const a = Math.random() * Math.PI * 2;
     const R = v.p.radius * ISO_UNIT * 0.85;
     this.effects.dustBurst(sx + Math.cos(a) * R, sy + Math.sin(a) * R * 0.5, 2);
@@ -2013,9 +2008,10 @@ export class WorldScene extends Phaser.Scene {
     // 한 몹에게 떨어지는 수 상한 (보스 하나에 전부 몰리지 않게)
     const cap = Math.max(1, Math.ceil(Math.round(P.count) * SKILL_BALANCE.limits.stormTargetShare));
     const got = new Map<Monster, number>();
+    const gap = stormGap(P.count, P.interval, this.cooldownTotal(id) * (1 - this.stats.cdrPct / 100));
     for (let k = 0; k < Math.round(P.count); k++) {
       this.scheduled.push({
-        t: k * P.interval,
+        t: k * gap,
         run: () => {
           const near = this.monsters.filter((m) => m.alive && !m.asleep && Math.hypot(m.x - p.x, m.y - p.y) < P.radius && (got.get(m) ?? 0) < cap);
           let x: number;
@@ -2401,7 +2397,7 @@ export class WorldScene extends Phaser.Scene {
           run: () => {
             const sx = isoX(x, y);
             const sy = isoY(x, y);
-            this.effects.shockwave(sx, sy, r, v.level >= 20 ? 0xff4020 : 0xffa050, 0.3);
+            this.effects.shockwave(sx, sy, r, v.level >= SKILL_MAX_LEVEL ? 0xff4020 : 0xffa050, 0.3);
             this.effects.dustBurst(sx, sy, 6);
             this.effects.rockSpikes(sx, sy, r, wave ? 0.6 : 1);
             if (!wave) this.effects.decal(TEX.crack, sx, sy, 3, 0.4 + r * 0.45, 0.8);
@@ -3176,7 +3172,8 @@ export class WorldScene extends Phaser.Scene {
     const pad = 10;
     for (const it of this.interactables) {
       const b = it.label.getBounds();
-      if ((wp.x >= b.x - pad && wp.x <= b.right + pad && wp.y >= b.y - pad && wp.y <= b.bottom + pad) || it.hit?.contains(wp.x, wp.y)) return () => this.approachInteractable(it);
+      const seen = it.kind === 'gate' || it.label.alpha > 0.3; // 화면 위에 걸려 안 보이는 이름표는 안 눌림
+      if ((seen && wp.x >= b.x - pad && wp.x <= b.right + pad && wp.y >= b.y - pad && wp.y <= b.bottom + pad) || it.hit?.contains(wp.x, wp.y)) return () => this.approachInteractable(it);
     }
     const e = this.groundItems.labelAt(wp.x, wp.y);
     if (!e) return null;
@@ -3454,6 +3451,7 @@ export class WorldScene extends Phaser.Scene {
     this.transitioning = true;
     this.paused = true;
     this.cameras.main.fadeOut(400, 0, 0, 0);
+    this.scene.get('UI').cameras.main?.fadeOut(400, 0, 0, 0); // 미니맵·구슬도 같이 (켜는 건 UIScene.onAreaReady)
     this.cameras.main.once('camerafadeoutcomplete', () => {
       if (entry === 'death') this.registry.remove('vitals');
       this.scene.restart({ area, entry });
@@ -3682,7 +3680,7 @@ export class WorldScene extends Phaser.Scene {
     this.checkProximity();
     if (!this.isTown) this.updateFieldEvents(simDt);
     this.updateTownNpcs();
-    if (this.isTown) this.keepLabelsInView();
+    if (this.isTown) this.fadeTopLabels();
     this.updateTownArt();
 
     // 늑대 울음 (1액트 분위기)

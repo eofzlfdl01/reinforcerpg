@@ -32,8 +32,8 @@ export const LIGHTING = {
   /** 횃불 깜빡임 정도 (0~1) */
   torchFlicker: 0.04,
   /** 바닥 아이템·강화석의 자체 발광 반경 */
-  itemGlowRadius: 70,
-  stoneGlowRadius: 110,
+  itemGlowRadius: 55,
+  stoneGlowRadius: 80,
   /** 스킬 이펙트 발광 반경 */
   effectGlowRadius: 160,
 };

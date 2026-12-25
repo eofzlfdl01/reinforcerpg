@@ -97,7 +97,7 @@ export const TOWN_CSS = `
 /* 선택창 (디아블로처럼 상인 옆에) */
 #townpanel.k-talk { padding: 0; background: none; }
 #townpanel .talkbg { position: absolute; inset: 0; }
-#townpanel .plate { position: absolute; width: 246px; max-height: calc(100% - 12px); overflow-y: auto; background: linear-gradient(90deg, rgba(11,8,7,0.97), rgba(15,11,9,0.93)); border-left: 2px solid #b98a4e; box-shadow: 0 6px 26px #000, inset 0 1px 0 #8f6a3e, inset 0 -1px 0 #5c4429; padding: 10px 0 6px; }
+#townpanel .plate { position: absolute; width: 246px; max-height: calc(100% - 12px); overflow-y: auto; background: linear-gradient(180deg, rgba(14,10,8,0.58), rgba(9,6,5,0.5)); border: 1px solid rgba(185,138,78,0.75); box-shadow: 0 6px 22px rgba(0,0,0,0.55); padding: 10px 0 6px; text-shadow: 0 1px 3px #000; }
 #townpanel .plate.wide { width: 330px; }
 #townpanel .plate .who { padding: 0 16px; font-size: 19px; color: #e8c888; letter-spacing: 1px; }
 #townpanel .plate .line { padding: 2px 16px 9px; font-size: 14px; line-height: 1.4; color: #b8a88c; min-height: 1.4em; }
@@ -111,9 +111,10 @@ export const TOWN_CSS = `
 #townpanel .plate .pg { padding: 4px 16px 8px; }
 #townpanel .plate .pg .say { font-style: italic; color: #d8c8a8; line-height: 1.45; margin: 2px 0 6px; }
 
-/* 균열 문 (크기는 화면에 맞춤: --u = 높이 390px 화면의 1px, 폭이 모자라면 줄임) */
+/* 균열 문 (크기는 화면에 맞춤: --u = 높이 390px 화면의 1px, 폭이 모자라면 줄임).
+   --m = 양옆에 비워 두는 자리: 폰 앞 카메라에 기록 칸이 잘림 (유저). 폰이 알려 주는 값, 안 알려 주면 길쭉한 화면일수록 넓게 */
 #townpanel.k-rift { background: radial-gradient(ellipse 46% 75% at 50% 46%, rgba(26,8,42,0.72) 0, rgba(10,4,16,0.9) 55%, rgba(4,2,6,0.97) 100%); }
-#townpanel .rift { --u: min(0.2564vh, 0.123vw); position: absolute; left: 0; right: 0; top: 50%; height: calc(390 * var(--u)); transform: translateY(-50%); pointer-events: none; word-break: keep-all; }
+#townpanel .rift { --m: max(env(safe-area-inset-left), env(safe-area-inset-right), (100vw - 177.8vh) / 3); --u: min(0.2564vh, (100vw - 2 * var(--m)) * 0.00123); position: absolute; left: 0; right: 0; top: 50%; height: calc(390 * var(--u)); transform: translateY(-50%); pointer-events: none; word-break: keep-all; }
 #townpanel.k-rift .body { position: static; }
 #townpanel .rift button { pointer-events: auto; }
 #townpanel .rift .glow { position: absolute; left: 50%; top: 44%; width: calc(560 * var(--u)); height: calc(420 * var(--u)); transform: translate(-50%, -50%); background: radial-gradient(closest-side, rgba(154,64,255,0.33), rgba(96,32,192,0.13) 55%, transparent); }
