@@ -63,6 +63,10 @@ export const FEEL = {
     playerHurtColor: '#ff3b30',
     /** 처치 시 바로 들어온 골드 숫자 */
     goldColor: '#e0b850',
+    /** 화상(작게)·방전 숫자 */
+    burnColor: '#ff9a50',
+    burnSize: 17,
+    shockColor: '#a8d4ff',
     normalSize: 22,
     crushingSize: 30,
     /** 강타 숫자가 처음에 이만큼 크게 튀어나왔다 줄어듦 */

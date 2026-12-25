@@ -13,6 +13,8 @@ import type { EliteAffix } from '../data/elites';
 import { moveWithCollision, type Grid } from '../core/collision';
 import { fleeDir } from '../core/fieldEvents';
 import { THIEF } from '../data/fieldEvents';
+import { newTraits, resetTraits } from '../core/elements';
+import { TRAITS } from '../data/elements';
 import type { FlowField } from '../core/flowfield';
 import { randRange, type Rng } from '../core/rng';
 import type { Targetable } from '../core/targeting';
@@ -100,6 +102,8 @@ export class Monster implements Targetable {
   /** 냉기 감속 (0~1) */
   private slowPct = 0;
   private slowT = 0;
+  /** 속성 특성: 화상·얼음·감전 (core/elements.ts) */
+  readonly traits = newTraits();
   element: Element = 'physical';
   knockbackResist = 0;
   elite: SpawnMods['elite'] | null = null;
@@ -316,6 +320,8 @@ export class Monster implements Targetable {
     this.flashT = 0;
     this.flinchT = this.flinchCd = 0;
     this.stunT = 0;
+    this.slowT = this.slowPct = 0;
+    resetTraits(this.traits);
     this.lift = 0;
     const tex = this.body.scene.textures;
     this.artFacesRight = data.texture === TEX.wolf || data.texture.startsWith(BLENDER_PREFIX) || tex.exists(BLENDER_PREFIX + data.texture);
@@ -409,6 +415,23 @@ export class Monster implements Targetable {
     this.slowT = Math.max(this.slowT, dur);
   }
 
+  /** 얼어붙음: 하던 공격도 끊기고 sec 초 동안 못 움직인다 */
+  freeze(sec: number): void {
+    if (!this.alive || this.isBossLike) return;
+    this.stunT = Math.max(this.stunT, sec);
+    if (this.state === 'windup') {
+      this.state = 'recover';
+      this.stateT = 0.25;
+    }
+  }
+
+  /** 특성에 물든 몸 색 (없으면 null). 언 게 먼저, 그다음 느려짐, 불탐 */
+  private traitTint(slow: number): number | null {
+    if (this.traits.frozenT > 0) return TRAITS.look.frozenTint;
+    if (this.slowT > 0) return slow;
+    return this.traits.burnT > 0 ? TRAITS.look.burnTint : null;
+  }
+
   /** 도망만 다니는 몹: 플레이어를 알아챈 뒤 지난 시간 (0 = 아직 모름) */
   fleeT = 0;
   private fleeDirV: Vec2 | null = null;
@@ -460,7 +483,7 @@ export class Monster implements Targetable {
 
   update(dt: number, w: MonsterWorld): void {
     if (!this.inUse) return;
-    this.animT += dt;
+    if (this.traits.frozenT <= 0 || !this.alive) this.animT += dt; // 얼면 그 자세로 굳음
 
     if (this.state === 'dead') {
       this.corpseT -= dt;
@@ -906,8 +929,9 @@ export class Monster implements Targetable {
       if (q > 0) this.body.setPosition(this.body.x + this.flinchX * FEEL.flinch.px * q, this.body.y + this.flinchY * FEEL.flinch.px * q).setRotation(this.flinchX * this.flinchLean * q);
       this.shadow.setPosition(sx, sy).setVisible(!this.noShadow && this.sink < 0.5);
       this.aura.setVisible(!this.noShadow && this.isBossLike && !this.gone).setPosition(sx, sy).setAlpha(0.4 + Math.sin(this.animT * 3) * 0.15);
+      const tint = this.traitTint(0x90c0ff);
       if (this.flashT > 0) this.body.setTint(FEEL.flashColor);
-      else if (this.slowT > 0) this.body.setTint(0x90c0ff);
+      else if (tint !== null) this.body.setTint(tint);
       else if (this.enraged) this.body.setTint(0xffb8a8);
       else this.body.clearTint();
       this.renderHpBar(sx, sy);
@@ -953,8 +977,9 @@ export class Monster implements Targetable {
       .setFlipX(flip)
       .setRotation(lean + this.flinchX * this.flinchLean * q)
       .setScale(s * (1 + F.squash * 0.6 * q), s * scaleY * (1 - F.squash * q));
+    const tint = this.traitTint(0x80b8ff);
     if (this.flashT > 0) this.body.setTint(FEEL.flashColor);
-    else if (this.slowT > 0) this.body.setTint(0x80b8ff);
+    else if (tint !== null) this.body.setTint(tint);
     else if (this.enraged) this.body.setTint(0xff7060);
     else this.applyBaseTint();
 

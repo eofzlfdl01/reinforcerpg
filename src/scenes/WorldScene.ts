@@ -37,6 +37,8 @@ import { DEATH_PENALTY, INVENTORY, PLAYER_BASE } from '../data/player';
 import { AUTO_POTION, POTIONS, POTION_COOLDOWN, type PotionKind } from '../data/potions';
 import { BASIC_ATTACK, SKILLS, classSkills, SKILL_BALANCE, SKILL_MAX_LEVEL, isToggleSkill, type LearnableSkillId } from '../data/skills';
 import { BUFF_LOOK, SHOT_LOOK, SMALL_BURST } from '../data/skillFx';
+import { SKILL_TRAIT, type Trait, TRAITS } from '../data/elements';
+import { addBurn, addCold, addShock, tickTraits } from '../core/elements';
 import { josa } from '../core/josa';
 import { SkillFx } from '../render/skillFx';
 import { BladeTrail } from '../render/bladeTrail';
@@ -1475,8 +1477,9 @@ export class WorldScene extends Phaser.Scene {
   /** 세트 한 방(죽음 버티기) 다시 쓸 수 있는 시각 (ms) */
   private cheatDeathReadyAt = 0;
 
-  private dealDamage(m: Monster, amount: number, crushing: boolean, kind: FeelKind, kbDir: Vec2, stun = 0, element?: Element, light = false): void {
-    if (m.gone) return; // 땅속·하늘에 있는 보스
+  /** 실제로 들어간 피해를 돌려준다 */
+  private dealDamage(m: Monster, amount: number, crushing: boolean, kind: FeelKind, kbDir: Vec2, stun = 0, element?: Element, light = false): number {
+    if (m.gone) return 0; // 땅속·하늘에 있는 보스
     // 무기 +8·+9 완성 옵션: 최종 피해
     if (this.stats.finalDmgPct) amount = Math.round(amount * (1 + this.stats.finalDmgPct / 100));
     // 공포의 외침: 달아나는 적은 피해를 더 받는다
@@ -1507,7 +1510,7 @@ export class WorldScene extends Phaser.Scene {
     // 효과는 한 프레임에 몇 마리까지만 (피해·흡수는 모두 그대로)
     if (this.fxBudget <= 0) {
       if (killed) this.onKill(m);
-      return;
+      return amount;
     }
     this.fxBudget -= kind === 'whirl' ? FEEL.hitFx.whirlCost : 1;
     const { sx, sy } = m.screenPos();
@@ -1527,6 +1530,7 @@ export class WorldScene extends Phaser.Scene {
       if (res.crushing) sfx.heavyHit();
     }
     if (killed) this.onKill(m);
+    return amount;
   }
 
   /** 지금 휘두름이 여러 마리를 맞혔나 (FEEL.crowd: 피·소리를 묵직하게) */
@@ -1790,8 +1794,83 @@ export class WorldScene extends Phaser.Scene {
       amount += computeDamage(this.spellAttack(randRange(this.rng, spec.magMin ?? 0, spec.magMax), spec.skill), { defense: m.defense * (1 - (spec.defIgnorePct ?? 0) / 100) }, this.rng).amount;
     }
     if (spec.bossMul && this.isStrong(m)) amount *= spec.bossMul;
-    this.dealDamage(m, Math.max(1, Math.round(amount)), crushing, spec.knock ?? 'basic', normalize(m.x - from.x, m.y - from.y), spec.stun ?? 0, spec.element, true);
+    const dealt = this.dealDamage(m, Math.max(1, Math.round(amount)), crushing, spec.knock ?? 'basic', normalize(m.x - from.x, m.y - from.y), spec.stun ?? 0, spec.element, true);
     if (spec.slowPct && m.alive) m.slow(spec.slowPct, spec.slowDur ?? 2);
+    if (spec.trait && dealt > 0 && !m.data.prop) this.applyTrait(m, spec.trait, dealt);
+  }
+
+  // ───────────── 속성 특성: 화상·얼리기·방전 (숫자 data/elements.ts) ─────────────
+
+  private applyTrait(m: Monster, trait: Trait, dealt: number): void {
+    if (trait === 'burn') {
+      if (m.alive) addBurn(m.traits, dealt);
+    } else if (trait === 'freeze') {
+      if (!m.alive || m.isBossLike || !addCold(m.traits)) return;
+      m.freeze(TRAITS.freeze.sec);
+      const { sx, sy } = m.screenPos();
+      this.skillFx.iceBurst(sx, sy, 0.5);
+    } else {
+      const amount = addShock(m.traits, dealt);
+      if (amount > 0) this.discharge(m, amount);
+    }
+  }
+
+  /** 방전: 맞은 적과 가까운 적 몇 마리에게 같은 피해 (마지막 한 대에 죽었어도 옆으로는 튄다) */
+  private discharge(m: Monster, amount: number): void {
+    const S = TRAITS.shock;
+    const { x, y } = m;
+    const h = Math.min(60, m.bodyHeight() * 0.5);
+    const near = this.monsters
+      .filter((o) => o !== m && o.alive && !o.asleep && !o.gone && !o.data.prop && Math.hypot(o.x - x, o.y - y) < S.radius + o.radius)
+      .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))
+      .slice(0, S.jumps);
+    this.scheduled.push({
+      t: 0.05,
+      run: () => {
+        const sx = isoX(x, y);
+        const sy = isoY(x, y);
+        this.effects.shockwave(sx, sy, 0.9, 0xa8d4ff, 0.22);
+        this.effects.elementBurst(sx, sy - h, 'light', 8);
+        sfx.cast('light');
+        this.traitDamage(m, amount, 'shock', S.stun);
+        for (const o of near) {
+          if (!o.alive) continue;
+          const at = o.screenPos();
+          this.effects.lightning(sx, sy - h, at.sx, at.sy - Math.min(60, o.bodyHeight() * 0.5), 0xa8d4ff);
+          this.traitDamage(o, amount, 'shock', S.stun);
+        }
+      },
+    });
+  }
+
+  /** 특성 피해: 이미 다 계산된 피해라 배율·흡수·특성을 다시 붙이지 않는다 */
+  private traitDamage(m: Monster, amount: number, kind: 'burn' | 'shock', stun = 0): void {
+    if (!m.alive || m.gone) return;
+    const n = Math.max(1, Math.round(amount));
+    const killed = m.takeHit(n, { x: 0, y: 0 }, 0, m.isBossLike ? 0 : stun);
+    if (this.fxBudget > 0) {
+      this.fxBudget -= 0.5;
+      const { sx, sy } = m.screenPos();
+      this.effects.damageNumber(sx, sy - m.bodyHeight() * 0.7 - 10, n, kind);
+    }
+    if (killed) this.onKill(m);
+  }
+
+  /** 화상 피해와 불씨 */
+  private tickMobTraits(dt: number): void {
+    if (dt <= 0) return;
+    const L = TRAITS.look;
+    let shown = 0;
+    for (const m of this.monsters) {
+      if (!m.alive || m.asleep) continue;
+      const burn = tickTraits(m.traits, dt);
+      if (m.traits.burnT > 0 && !m.gone && shown++ < L.burnMobs && Math.random() < dt * L.burnPerSec) {
+        const { sx, sy } = m.screenPos();
+        const h = m.bodyHeight();
+        this.effects.elementBurst(sx + (Math.random() - 0.5) * h * 0.4, sy - h * (0.15 + Math.random() * 0.6), 'fire', 1);
+      }
+      if (burn > 0) this.traitDamage(m, burn, 'burn');
+    }
   }
 
   private onShoot(id: LearnableSkillId | 'basicAttack', dir: Vec2, focus: Targetable | null): void {
@@ -1836,7 +1915,7 @@ export class WorldScene extends Phaser.Scene {
     const el = def.element;
     const spec: HitSpec = {
       weaponMul: P.damage, magMin: P.magMin, magMax: P.magMax, element: el, bossMul: P.bossMul,
-      slowPct: P.slowPct, slowDur: P.slowDur, ranged: isArrow,
+      slowPct: P.slowPct, slowDur: P.slowDur, ranged: isArrow, trait: SKILL_TRAIT[id],
       // 냉기 폭발은 밀어내지 않고 느리게만 (밀치는 건 불·폭발 쪽 특징)
       knock: P.explodeRadius && el !== 'cold' ? 'heavy' : 'basic',
     };
@@ -1862,7 +1941,7 @@ export class WorldScene extends Phaser.Scene {
   private castChain(id: LearnableSkillId, v: SkillValues, dir: Vec2, focus: Targetable | null): void {
     const P = v.p;
     const p = this.player;
-    const spec: HitSpec = { magMin: P.magMin, magMax: P.magMax, element: SKILLS[id].element, bossMul: P.bossMul };
+    const spec: HitSpec = { magMin: P.magMin, magMax: P.magMax, element: SKILLS[id].element, bossMul: P.bossMul, trait: SKILL_TRAIT[id] };
     let target: Monster | null = focus && focus.alive ? (focus as Monster) : null;
     if (!target) {
       const idx = targetsInArc(p, dir, this.monsters, P.range, 70);
@@ -1882,6 +1961,7 @@ export class WorldScene extends Phaser.Scene {
       this.effects.lightning(fx, fy, isoX(p.x + dir.x * P.range, p.y + dir.y * P.range), isoY(p.x + dir.x * P.range, p.y + dir.y * P.range), 0xb090ff);
       return;
     }
+    const first = target;
     const hit = new Set<Monster>();
     let n = Math.round(P.bounces) + 1;
     let hop = 0;
@@ -1906,6 +1986,22 @@ export class WorldScene extends Phaser.Scene {
         }
       }
       target = next;
+    }
+    // 더 튕길 적이 없으면 처음 맞은 적에게 되돌아가 몇 번 더 (보스 혼자 있어도 감전이 쌓이게)
+    const A = TRAITS.chainAgain;
+    const again: HitSpec = { ...spec, magMin: (spec.magMin ?? 0) * A.mul, magMax: (spec.magMax ?? 0) * A.mul, knock: 'whirl' }; // 거의 안 밀고 소리도 겹치지 않게
+    for (let k = 1; k <= Math.min(A.times, n); k++) {
+      this.scheduled.push({
+        t: k * A.delay,
+        run: () => {
+          if (!first.alive || first.gone) return;
+          const { sx, sy } = first.screenPos();
+          // 혼자면 둘레를 돌아 다시 꽂히고, 여럿이면 마지막 적에게서 돌아온다
+          const alone = hit.size === 1;
+          this.effects.lightning(alone ? sx + (k % 2 ? 70 : -70) : fx, alone ? sy - 90 : fy, sx, sy - 30, 0xb090ff);
+          this.applySkillHit(first, again, from);
+        },
+      });
     }
   }
 
@@ -2042,7 +2138,7 @@ export class WorldScene extends Phaser.Scene {
       return;
     }
     const color = 0xa0c8ff;
-    const spec: HitSpec = { magMin: P.magMin, magMax: P.magMax, element: id === 'boneStorm' ? 'physical' : 'light', bossMul: P.bossMul };
+    const spec: HitSpec = { magMin: P.magMin, magMax: P.magMax, element: id === 'boneStorm' ? 'physical' : 'light', bossMul: P.bossMul, trait: SKILL_TRAIT[id] };
     // 한 몹에게 떨어지는 수 상한 (보스 하나에 전부 몰리지 않게)
     const cap = Math.max(1, Math.ceil(Math.round(P.count) * SKILL_BALANCE.limits.stormTargetShare));
     const got = new Map<Monster, number>();
@@ -2112,16 +2208,16 @@ export class WorldScene extends Phaser.Scene {
           sfx.heavyHit();
           sfx.bossRoar();
           const mm = extraMeteor ? SKILL_BALANCE.extraMeteorMul : 1;
-          const spec: HitSpec = { magMin: P.magMin * mm, magMax: P.magMax * mm, element: 'fire', knock: 'heavy', bossMul: P.bossMul };
+          const spec: HitSpec = { magMin: P.magMin * mm, magMax: P.magMax * mm, element: 'fire', knock: 'heavy', bossMul: P.bossMul, trait: SKILL_TRAIT.meteor };
           for (const i of targetsInRadius(dest, this.monsters, P.radius)) this.applySkillHit(this.monsters[i], spec, dest);
           // 불타는 땅
-          this.attacks.zone({ x: dest.x, y: dest.y, r: P.radius * 0.8, t: P.burnDuration, tick: 2, kind: 'burn', spec: { magMin: P.magMin * mm * (P.burnMul ?? 0.08), magMax: P.magMax * mm * (P.burnMul ?? 0.08), element: 'fire' , bossMul: P.bossMul } });
+          this.attacks.zone({ x: dest.x, y: dest.y, r: P.radius * 0.8, t: P.burnDuration, tick: 2, kind: 'burn', spec: { magMin: P.magMin * mm * (P.burnMul ?? 0.08), magMax: P.magMax * mm * (P.burnMul ?? 0.08), element: 'fire', bossMul: P.bossMul, trait: SKILL_TRAIT.meteor } });
         }, 0xff8020);
         break;
       }
       case 'blizzard':
         sfx.cast('cold');
-        this.attacks.zone({ x: dest.x, y: dest.y, r: P.radius, t: P.duration, tick: P.tickRate, kind: 'blizzard', spec: { magMin: P.magMin, magMax: P.magMax, element: 'cold', slowPct: P.slowPct, slowDur: 1 , bossMul: P.bossMul } });
+        this.attacks.zone({ x: dest.x, y: dest.y, r: P.radius, t: P.duration, tick: P.tickRate, kind: 'blizzard', spec: { magMin: P.magMin, magMax: P.magMax, element: 'cold', slowPct: P.slowPct, slowDur: 1, bossMul: P.bossMul, trait: SKILL_TRAIT.blizzard } });
         break;
       case 'arrowRain':
         sfx.swing();
@@ -2133,7 +2229,7 @@ export class WorldScene extends Phaser.Scene {
         const half = P.length / 2;
         this.attacks.zone({
           x: dest.x - d.y * half, y: dest.y + d.x * half, x2: dest.x + d.y * half, y2: dest.y - d.x * half, r: 0.7,
-          t: P.duration, tick: P.tickRate, kind: 'fire', spec: { magMin: P.magMin, magMax: P.magMax, element: 'fire', bossMul: P.bossMul },
+          t: P.duration, tick: P.tickRate, kind: 'fire', spec: { magMin: P.magMin, magMax: P.magMax, element: 'fire', bossMul: P.bossMul, trait: SKILL_TRAIT.fireWall },
         });
         break;
       }
@@ -3778,6 +3874,7 @@ export class WorldScene extends Phaser.Scene {
     }
     this.fxBudget = FEEL.hitFx.perFrame;
     for (const m of this.monsters) if (!m.asleep) m.update(simDt, this.monsterWorld);
+    this.tickMobTraits(simDt);
     for (const m of this.monsters) {
       if (!m.alive || !m.data.hatch || m.age < m.data.hatch.after) continue;
       const into = m.hatchInto ?? 'ghoul';

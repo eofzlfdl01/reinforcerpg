@@ -5,6 +5,7 @@
 import Phaser from 'phaser';
 import { SKILL_BALANCE } from '../data/skills';
 import type { Element } from '../data/monsters';
+import type { Trait } from '../data/elements';
 import { isWalkable, type Grid } from '../core/collision';
 import type { Vec2 } from '../core/vec';
 import { ISO_UNIT, isoX, isoY } from '../render/iso';
@@ -36,6 +37,8 @@ export interface HitSpec {
   ranged?: boolean;
   /** 넉백 세기 */
   knock?: 'basic' | 'heavy' | 'whirl';
+  /** 속성 특성: 화상·얼리기·감전 */
+  trait?: Trait;
 }
 
 export type HitFn = (m: Monster, spec: HitSpec, from: Vec2) => void;

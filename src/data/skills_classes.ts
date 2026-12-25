@@ -235,7 +235,7 @@ export const MAGE_SKILLS: Record<string, SkillDef> = {
   frostArmor: {
     id: 'frostArmor', cls: 'mage', name: '냉기 갑옷', tree: 'mCold', tier: 2, prereq: 'iceShard', reqLevel: 12,
     kind: 'buff', aim: false,
-    desc: '켜두는 동안 방어력이 오르고, 나를 때린 적은 얼어붙어 느려진다. 켜둔 동안 초당 마나가 닳는다.',
+    desc: '켜두는 동안 방어력이 오르고, 나를 때린 적은 느려진다. 켜둔 동안 초당 마나가 닳는다.',
     mana: { base: 0 },
     params: {
       upkeepPct: { base: 0.8 },

@@ -349,8 +349,8 @@ export const SKILL_BALANCE = {
   spellWeapon: { pct: { mage: 1.94, necromancer: 1.94, paladin: 1.8, archer: 1.58, berserker: 1.8 } as Record<string, number>, lvBase: 0.7, lvPer: 0.033 },
   /** 직업별·스킬별 추가 피해 배율 (잘 안 쓰이던 스킬 살리기, 광전사 하향) */
   // 큰 광역기는 쿨타임이 길어진 만큼 한 방 ×1.8 (4초) / ×1.6 (3초) / ×1.3 (2초)
-  damageMul: { whirlwind: 0.9, frostBolt: 1.3, iceShard: 1.3, fireWall: 1.3 * 1.6, divineWrath: 1.4 * 1.6, thunderStorm: ((1.4 * 1.4) / 6) * 1.615, /* 유저: 메테오의 12배였음 → 한 번 피해 1/6. 12-25: 벼락 수를 0.6배로 줄인 만큼 한 발을 세게 (보스가 맞는 합계는 전과 같음) */ trap: 2, pierceShot: 1.2 * 1.35, warRoar: 1.3, arrowRain: 0.75 * 1.6 * 1.8, /* 12-25: 보스에게 너무 약함 → 1.8배 */ justiceStrike: 1.25,
-    meteor: 1.6, blizzard: 1.6, boneStorm: 1.4, earthquake: 1.6, judgmentHammer: 1.3 * 1.35,
+  damageMul: { whirlwind: 0.9, frostBolt: 1.3, iceShard: 1.3, fireWall: 1.3 * 1.6 * 0.7, /* 12-25 속성 특성: 불은 한 방이 세게 → 화염벽을 내리고 메테오를 올림 */ divineWrath: 1.4 * 1.6, thunderStorm: ((1.4 * 1.4) / 6) * 1.615, /* 유저: 메테오의 12배였음 → 한 번 피해 1/6. 12-25: 벼락 수를 0.6배로 줄인 만큼 한 발을 세게 (보스가 맞는 합계는 전과 같음) */ trap: 2, pierceShot: 1.2 * 1.35, warRoar: 1.3, arrowRain: 0.75 * 1.6 * 1.8, /* 12-25: 보스에게 너무 약함 → 1.8배 */ justiceStrike: 1.25,
+    meteor: 1.6 * 1.8, blizzard: 1.6 * 0.7, /* 유저: 얼음 법사가 너무 강함 → 피해를 내리고 얼리기를 줌 */ boneStorm: 1.4, earthquake: 1.6, judgmentHammer: 1.3 * 1.35,
     // 앞 단계 스킬보다 약하던 것들 (유저: 다음 스킬이 더 강해야)
     explosiveArrow: 1.5, coldArrow: 1.2 * 1.7, leapSlam: 1.35,
     // 유저: 불·냉기 화살이 약하고 한 마리만 맞음 → 피해를 올리고 폭발 범위도 넓힘 (skills_classes.ts)

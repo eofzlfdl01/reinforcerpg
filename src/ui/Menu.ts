@@ -10,6 +10,7 @@ import { errorReport, readErrors } from '../game/errorLog';
 import { AUTO_POTION } from '../data/potions';
 import { showTutorial } from './Tutorial';
 import { GRADES, type EquipSlotKey, type ItemGrade } from '../data/items';
+import { SKILL_TRAIT, TRAIT_TEXT } from '../data/elements';
 import { SKILL_BALANCE, SKILL_MAX_LEVEL, SKILL_TREES, SKILLS, SYNERGIES, isToggleSkill, LEARNABLE_SKILLS, type LearnableSkillId } from '../data/skills';
 import {
   actTimeText, allocateStat, canEquip, canLearn, discardFromInventory, equipFromInventory, expToNext,
@@ -459,7 +460,7 @@ export class Menu {
       </div>${learnBtn}</div>
       ${slotBtns}
       <div class="dim small">남은 스킬 포인트 ${c.skillPoints}</div>
-      <div>${def.desc}</div>
+      <div>${def.desc}${SKILL_TRAIT[id] ? ` ${TRAIT_TEXT[SKILL_TRAIT[id]!]}` : ''}</div>
       <div class="dim small">요구: 캐릭터 Lv ${def.reqLevel} · 선행 스킬 ${prereq}</div>
       ${cmp}
       <div class="dim small">앞의 숫자는 지금 무기·스탯·강화·옵션을 <b>모두 넣은 피해</b>예요 (몹 방어로 줄기 전). 괄호는 무기 피해의 몇 %인지예요.</div>
