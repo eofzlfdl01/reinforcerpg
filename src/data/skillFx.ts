@@ -4,7 +4,7 @@
 /** 한 장짜리 그림 (게임 표시 크기의 2배로 그려져 있음) */
 export const FX_IMAGES = [
   'fx_hammer', 'fx_meteor', 'fx_iceshard', 'fx_icicle', 'fx_bonespear', 'fx_bonespike_0', 'fx_bonespike_1', 'fx_bonespike_2', 'fx_arrow', 'fx_bombarrow',
-  'fx_trap_open', 'fx_trap_shut', 'fx_bone_rib', 'fx_bone_long', 'fx_bone_skull', 'fx_shield', 'fx_thorns', 'fx_swirl', 'fx_pillar', 'fx_cut', 'fx_trail',
+  'fx_trap_open', 'fx_trap_shut', 'fx_bone_rib', 'fx_bone_long', 'fx_bone_skull', 'fx_shield', 'fx_swirl', 'fx_pillar', 'fx_cut', 'fx_trail',
   'fx_char', 'fx_charglow',
 ] as const;
 
@@ -12,6 +12,7 @@ export const FX_IMAGES = [
 export const FX_SHEETS: Record<string, { w: number; h: number; n: number; fps: number; ext?: string }> = {
   fx_flame: { w: 72, h: 112, n: 12, fps: 16 }, // 두 줄 = 두 가지 불꽃 (0~11, 12~23)
   fx_burn: { w: 104, h: 112, n: 24, fps: 24, ext: 'webp' }, // 타는 불 세 가지 (0~23, 24~47, 48~71)
+  fx_holyburn: { w: 104, h: 112, n: 24, fps: 24, ext: 'webp' }, // 같은 불을 금빛으로 (신성 화염 오라)
   fx_powder: { w: 320, h: 244, n: 16, fps: 0, ext: 'webp' }, // 화약 폭발 두 가지 (폭발 화살·덫)
   fx_blast: { w: 320, h: 244, n: 16, fps: 0, ext: 'webp' }, // 불길 폭발 두 가지 (0~15, 16~31). 장마다 보이는 때는 BLAST.at
   fx_firecomet: { w: 128, h: 60, n: 8, fps: 18 },
@@ -59,6 +60,30 @@ export const BURN = {
   crack: 0.6,
   /** 바닥에 번지는 불빛 진하기 */
   glow: 0.24,
+};
+
+/** 응징의 오라: 맞은 쪽에 빛의 방패가 번쩍이고 빛이 때린 적에게 튕겨 나감 (유저: 가시 말고 성기사답게) */
+export const WARD_LOOK = {
+  color: 0xffcc66,
+  /** 몸에서 나온 거리·높이 (px), 방패 크기 (px), 보이는 시간 (초) */
+  out: 26, height: 34, size: 58, life: 0.3,
+  /** 방패가 다시 번쩍일 수 있는 사이 (초), 한꺼번에 날아가는 빛 수 */
+  gap: 0.16, bolts: 6,
+  /** 튕겨 나가는 빛: 날아가는 시간 (초), 길이, 두께 (px) */
+  fly: 0.1, len: 54, width: 14,
+};
+
+/** 심판의 망치 (유저: 너무 크고 번쩍인다) */
+export const HAMMER_LOOK = {
+  scale: 0.42,
+  /** 1초에 도는 각도 (라디안) */
+  spin: 11,
+  /** 뒤에 끌리는 빛 */
+  trail: { color: 0xffc860, len: 58, width: 13, alpha: 0.42 },
+  /** 망치 둘레 옅은 빛 */
+  glow: { color: 0xffb840, size: 74, alpha: 0.2 },
+  /** 땅에서 떠 있는 높이 */
+  height: 24,
 };
 
 /** 날아가는 것의 모습 */
@@ -112,12 +137,12 @@ export interface BuffLook {
   orbit?: { tex: string[]; n: number; rx: number; ry: number; h: number; scale: number; spin: number; roll?: number; tint?: number; add?: boolean; alpha?: number };
   /** 발밑 무늬 (도는 문양) */
   floor?: { tex: string; r: number; spin: number; alpha: number };
-  /** 발밑에 놓인 물건 (돌지 않음) */
-  ground?: { tex: string; scale: number; alpha: number };
   /** 피어오르는 알갱이 */
   motes?: { colors: number[]; every: number; rx: number };
   /** 몸 둘레 작은 불꽃 */
   flames?: { n: number; rx: number; scale: number; tint: number; alpha: number; spin: number };
+  /** 발밑 땅에서 피었다 지는 불: every 초마다 하나, 그 자리에 남아 걸으면 자취가 됨 (범위는 스킬 반지름) */
+  fire?: { every: number; life: [number, number]; scale: [number, number]; alpha: number; glow: number };
   /** 위에서 비추는 옅은 빛 */
   ray?: { color: number; w: number; h: number; alpha: number };
   /** 이따금 퍼지는 고리 */
@@ -131,9 +156,9 @@ export const BUFF_LOOK: Record<string, BuffLook> = {
   arcanePower: { color: 0xa060ff, floor: { tex: 'fx_sigil_arcane', r: 1.25, spin: 0.6, alpha: 0.7 }, motes: { colors: [0xa870ff, 0xd8b0ff, 0x7080ff], every: 0.1, rx: 34 } },
   focus: { color: 0x80ff90, floor: { tex: 'fx_reticle', r: 1.1, spin: -0.45, alpha: 0.6 }, motes: { colors: [0xa0ffa0], every: 0.3, rx: 26 } },
   boneArmor: { color: 0xe0dcc0, orbit: { tex: ['fx_bone_rib', 'fx_bone_long', 'fx_bone_skull', 'fx_bone_rib', 'fx_bone_long'], n: 5, rx: 35, ry: 14, h: 34, scale: 0.44, spin: 1.5, roll: 0.9 } },
-  thornsAura: { color: 0xd8a080, ground: { tex: 'fx_thorns', scale: 0.4, alpha: 0.95 } },
-  holyFireAura: { color: 0xffd060, flames: { n: 8, rx: 58, scale: 0.42, tint: 0xffe8a0, alpha: 0.85, spin: 0.55 } },
-  blessingAura: { color: 0xc8ffb0, ray: { color: 0xe8ffc0, w: 84, h: 210, alpha: 0.42 }, motes: { colors: [0xf0ffb0, 0xa8ff90], every: 0.12, rx: 34 } },
+  thornsAura: { color: 0xffcc66, motes: { colors: [0xffd880, 0xffbc50], every: 0.4, rx: 26 } },
+  holyFireAura: { color: 0xffd060, fire: { every: 0.15, life: [0.8, 1.3], scale: [0.6, 0.95], alpha: 0.82, glow: 0.1 } },
+  blessingAura: { color: 0xc8ffb0, ray: { color: 0xffeeb8, w: 78, h: 190, alpha: 0.26 }, motes: { colors: [0xffeeb0, 0xc8f0a0], every: 0.22, rx: 30 } },
 };
 
 /** 저주·공포에 걸린 몹 머리 위 표시 (폰이 버겁지 않게 한 번에 이만큼만) */

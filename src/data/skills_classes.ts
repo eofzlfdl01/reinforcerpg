@@ -53,9 +53,9 @@ export const PALADIN_SKILLS: Record<string, SkillDef> = {
   },
   // ───────── 오라 (한 번에 하나, 켜두면 마나가 계속 줄어듦) ─────────
   thornsAura: {
-    id: 'thornsAura', cls: 'paladin', name: '가시 오라', tree: 'pAura', tier: 0, prereq: null, reqLevel: 1,
+    id: 'thornsAura', cls: 'paladin', name: '응징의 오라', tree: 'pAura', tier: 0, prereq: null, reqLevel: 1,
     kind: 'aura', aim: false,
-    desc: '공격을 받으면 내 방어력에 비례한 피해를 공격한 적에게 되돌려준다. 원거리 공격은 조금 약하게 되돌린다. 방어력이 높을수록 강하다 (준보스·보스에게는 절반). 오라는 하나만 켤 수 있다.',
+    desc: '공격을 받으면 빛의 방패가 나타나 때린 적에게 내 방어력에 비례한 피해를 되돌려준다. 원거리 공격은 조금 약하게 되돌린다. 방어력이 높을수록 강하다 (준보스·보스에게는 절반). 오라는 하나만 켤 수 있다.',
     mana: { base: 1, perLevel: 0.05 },
     params: {
       // 유저 결정 B: 받은 피해가 아니라 내 방어력 기준 (보스가 세게 때릴수록 자해하던 문제, 방어를 올릴수록 약해지는 문제 둘 다 없앰)

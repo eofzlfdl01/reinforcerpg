@@ -36,7 +36,7 @@ import { BOSS_PATTERNS, MONSTERS, type BossPatternId, type Element, type Monster
 import { DEATH_PENALTY, INVENTORY, PLAYER_BASE } from '../data/player';
 import { AUTO_POTION, POTIONS, POTION_COOLDOWN, type PotionKind } from '../data/potions';
 import { BASIC_ATTACK, SKILLS, classSkills, SKILL_BALANCE, SKILL_MAX_LEVEL, isToggleSkill, type LearnableSkillId } from '../data/skills';
-import { BUFF_LOOK, SHOT_LOOK, SMALL_BURST } from '../data/skillFx';
+import { BUFF_LOOK, SHOT_LOOK, SMALL_BURST, WARD_LOOK } from '../data/skillFx';
 import { SKILL_TRAIT, type Trait, TRAITS } from '../data/elements';
 import { addBurn, addCold, addShock, tickTraits } from '../core/elements';
 import { josa } from '../core/josa';
@@ -1689,8 +1689,7 @@ export class WorldScene extends Phaser.Scene {
           this.toast(`${SKILLS[id].name} 꺼짐`, '#a09080');
         } else {
           this.setAura(id);
-          this.effects.shockwave(sx, sy, 2.5, BUFF_LOOK[id].color, 0.5);
-          this.skillFx.sigil(sx, sy, 'fx_sigil_holy', 2, BUFF_LOOK[id].color, 0.9, 0.8);
+          this.skillFx.sigil(sx, sy, 'fx_sigil_holy', 1.1, BUFF_LOOK[id].color, 0.7, 0.8, 0.5);
           this.toast(`${SKILLS[id].name} 켜짐 (초당 마나 ${this.auraManaPerSec(v.mana).toFixed(1)})`, '#ffe080');
         }
         break;
@@ -1709,8 +1708,7 @@ export class WorldScene extends Phaser.Scene {
         this.castStorm(id, v);
         break;
       case 'judgmentHammer':
-        this.effects.shockwave(sx, sy, 2, 0xffe080, 0.4);
-        this.skillFx.sigil(sx, sy, 'fx_sigil_holy', 1.8, 0xffd870, 0.9, 1.5);
+        this.skillFx.sigil(sx, sy, 'fx_sigil_holy', 1.1, 0xffd870, 0.6, 1.5, 0.5);
         this.attacks.spawnHammers(p.x, p.y, Math.round(v.p.count), v.p.duration, v.p.radius, { magMin: v.p.magMin, magMax: v.p.magMax, element: 'light', knock: 'basic', bossMul: v.p.bossMul, skill: 'judgmentHammer' });
         break;
       case 'holyShield':
@@ -2377,7 +2375,11 @@ export class WorldScene extends Phaser.Scene {
       if (this.auraTickT <= 0) {
         this.auraTickT = 1;
         // 큰 원 대신 맞은 몹에 불꽃 (유저: 바닥 원이 구림)
-        for (const i of targetsInRadius(p, this.monsters, v.p.radius)) this.applySkillHit(this.monsters[i], { magMin: v.p.magMin, magMax: v.p.magMax, skill: 'holyFireAura', defIgnorePct: v.p.defIgnorePct, bossMul: v.p.bossMul, element: 'fire', knock: 'whirl' }, p);
+        targetsInRadius(p, this.monsters, v.p.radius).forEach((i, k) => {
+          const m = this.monsters[i];
+          if (k < (Settings.quality === 'low' ? 4 : 8)) this.skillFx.holyFlame(isoX(m.x, m.y), isoY(m.x, m.y) + 2, isoY(m.x, m.y) + 0.5, m.isBossLike ? 1.3 : 0.95, 0.7);
+          this.applySkillHit(m, { magMin: v.p.magMin, magMax: v.p.magMax, skill: 'holyFireAura', defIgnorePct: v.p.defIgnorePct, bossMul: v.p.bossMul, element: 'fire', knock: 'whirl' }, p);
+        });
       }
     }
   }
@@ -2818,7 +2820,7 @@ export class WorldScene extends Phaser.Scene {
       const g = this.skill('whirlwind')?.p.guardPct ?? 0;
       if (g) dmg *= 1 - g / 100;
     }
-    // 가시 오라: 받는 모든 피해 감소
+    // 응징의 오라: 받는 모든 피해 감소
     if (this.aura === 'thornsAura') {
       const t = this.skill('thornsAura');
       if (t) dmg *= 1 - t.p.damageReducePct / 100;
@@ -2871,16 +2873,17 @@ export class WorldScene extends Phaser.Scene {
     this.time.delayedCall(PLAYER_BASE.respawnDelay * 1000, () => this.goTo(this.isTown ? this.areaId : (this.area as FieldAreaData).town, 'death'));
   }
 
-  /** 가시 오라 반사: 내 방어력 × % (준보스·보스는 bossMul, 원거리는 rangedMul) */
+  /** 응징의 오라 반사: 내 방어력 × % (준보스·보스는 bossMul, 원거리는 rangedMul) */
   private reflectThorns(m: Monster, ranged: boolean): void {
     if (this.aura !== 'thornsAura' || !m.alive || !this.player.alive) return;
     const v = this.skill('thornsAura');
     if (!v) return;
     const amt = Math.max(1, Math.round(((this.stats.defense * v.p.defReflectPct) / 100) * (m.isBossLike ? v.p.bossMul : 1) * (ranged ? v.p.rangedMul ?? 0.6 : 1)));
-    this.scheduled.push({ t: 0, run: () => { if (m.alive) this.dealDamage(m, amt, false, 'basic', normalize(m.x - this.player.x, m.y - this.player.y), 0, undefined, true); } });
-    // 반사 표시: 몹 쪽에 작은 가시 불꽃
+    // 빛이 날아가 닿을 때 피해
+    this.scheduled.push({ t: WARD_LOOK.fly, run: () => { if (m.alive) this.dealDamage(m, amt, false, 'basic', normalize(m.x - this.player.x, m.y - this.player.y), 0, undefined, true); } });
     const { sx, sy } = m.screenPos();
-    this.effects.sparkBurst(sx, sy - m.bodyHeight() * 0.5, ranged ? 3 : 5);
+    const me = this.player.screenPos();
+    this.skillFx.retaliate(me.sx, me.sy, isoY(this.player.x, this.player.y), sx, sy - m.bodyHeight() * 0.5);
   }
 
   private onMonsterAttack(m: Monster): void {
@@ -4066,7 +4069,7 @@ export class WorldScene extends Phaser.Scene {
     // 웅덩이는 매 프레임 조금씩 (피해가 1을 넘어도 한 대 맞은 걸로 치지 않음: 프레임마다 피·소리·진동이 나와 더 버벅였음)
     if (!pool) {
       this.damagePlayer(dmg, el, this.character.level);
-      // 가시 오라: 원거리 공격도 조금 약하게 되돌림 (유저: 원거리 몹이 많으면 사냥이 안 됨)
+      // 응징의 오라: 원거리 공격도 조금 약하게 되돌림 (유저: 원거리 몹이 많으면 사냥이 안 됨)
       if (src instanceof Monster) this.reflectThorns(src, true);
       return;
     }

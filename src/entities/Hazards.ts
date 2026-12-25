@@ -19,7 +19,7 @@ interface Projectile {
   life: number;
   radius: number;
   damage: number;
-  /** 쏜 몹 (가시 오라 원거리 반사) */
+  /** 쏜 몹 (응징의 오라 원거리 반사) */
   source?: unknown;
   element: Element;
   glow: number;

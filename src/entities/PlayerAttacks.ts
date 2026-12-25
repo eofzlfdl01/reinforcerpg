@@ -12,7 +12,8 @@ import { ISO_UNIT, isoX, isoY } from '../render/iso';
 import { LAYER } from '../render/layers';
 import type { Lighting } from '../render/lighting';
 import type { SkillFx, ZoneLook } from '../render/skillFx';
-import { DRIP_GAP, FX_SHEETS, type ShotLook } from '../data/skillFx';
+import { DRIP_GAP, FX_SHEETS, HAMMER_LOOK, type ShotLook } from '../data/skillFx';
+import { TEX } from '../render/textures';
 import type { Monster } from './Monster';
 
 /** 맞았을 때 피해 내용 (월드가 계산) */
@@ -99,7 +100,8 @@ interface Trap {
 interface Hammer {
   img: Phaser.GameObjects.Image;
   glow: Phaser.GameObjects.Image;
-  ghostT: number;
+  streak: Phaser.GameObjects.Image;
+  shadow: Phaser.GameObjects.Image;
   cx: number;
   cy: number;
   t: number;
@@ -191,9 +193,12 @@ export class PlayerAttacks {
 
   spawnHammers(cx: number, cy: number, count: number, dur: number, radius: number, spec: HitSpec): void {
     for (let i = 0; i < count; i++) {
-      const img = this.img('fx_hammer').setScale(0.56);
-      const glow = this.img('fx_glow').setBlendMode(Phaser.BlendModes.ADD).setTint(0xffc850).setDisplaySize(120, 120).setAlpha(0.55);
-      this.hammers.push({ img, glow, ghostT: 0, cx, cy, t: 0, dur, radius, phase: (i / count) * Math.PI * 2, x: cx, y: cy, spec, lastHit: new Map() });
+      const L = HAMMER_LOOK;
+      const img = this.img('fx_hammer').setScale(L.scale);
+      const glow = this.img('fx_glow').setBlendMode(Phaser.BlendModes.ADD).setTint(L.glow.color).setDisplaySize(L.glow.size, L.glow.size).setAlpha(L.glow.alpha);
+      const streak = this.img('fx_streak').setOrigin(1, 0.5).setBlendMode(Phaser.BlendModes.ADD).setTint(L.trail.color).setAlpha(L.trail.alpha).setVisible(false);
+      const shadow = this.img(TEX.shadow).setAlpha(0.5).setScale(0.7);
+      this.hammers.push({ img, glow, streak, shadow, cx, cy, t: 0, dur, radius, phase: (i / count) * Math.PI * 2, x: cx, y: cy, spec, lastHit: new Map() });
     }
   }
 
@@ -201,15 +206,16 @@ export class PlayerAttacks {
     for (const s of this.shots) this.freeShot(s);
     for (const z of this.zones) z.look.free();
     for (const t of this.traps) this.free(t.img);
-    for (const h of this.hammers) {
-      this.free(h.img);
-      this.free(h.glow);
-    }
+    for (const h of this.hammers) this.freeHammer(h);
     this.shots.length = 0;
     this.zones.length = 0;
     this.traps.length = 0;
     this.hammers.length = 0;
     this.gfx.clear();
+  }
+
+  private freeHammer(h: Hammer): void {
+    for (const o of [h.img, h.glow, h.streak, h.shadow]) this.free(o);
   }
 
   private freeShot(s: Shot): void {
@@ -369,17 +375,19 @@ export class PlayerAttacks {
       const r = 0.6 + k * h.radius;
       h.x = h.cx + Math.cos(ang) * r;
       h.y = h.cy + Math.sin(ang) * r;
+      const L = HAMMER_LOOK;
+      const foot = isoY(h.x, h.y);
       const sx = isoX(h.x, h.y);
-      const sy = isoY(h.x, h.y) - 26;
-      h.img.setPosition(sx, sy).setRotation(h.t * 13 + h.phase).setDepth(isoY(h.x, h.y) + 2);
-      h.glow.setPosition(sx, sy).setDepth(isoY(h.x, h.y) + 1.9);
-      // 돌아간 자취
-      h.ghostT -= dt;
-      if (h.ghostT <= 0) {
-        h.ghostT = 0.045;
-        this.skillFx.echo([{ key: 'fx_hammer', frame: 0, x: sx, y: sy, flip: false, ox: 0.5, oy: 0.5, scaleX: 0.54, scaleY: 0.54, rot: h.img.rotation, depth: isoY(h.x, h.y) + 1.8 }], 0xffc860, 0.2, 0.3, false);
-      }
-      lighting.addLight(sx, sy, 70, 0.6);
+      const sy = foot - L.height;
+      const grow = Math.min(1, h.t / 0.12) * Math.min(1, (h.dur - h.t) / 0.15);   // 나타나고 사라질 때 툭 끊기지 않게
+      h.img.setPosition(sx, sy).setRotation(h.t * L.spin + h.phase).setDepth(foot + 2).setScale(L.scale * (0.6 + 0.4 * grow)).setAlpha(Math.max(0, grow));
+      h.glow.setPosition(sx, sy).setDepth(foot + 1.9).setAlpha(L.glow.alpha * Math.max(0, grow));
+      h.shadow.setPosition(sx, foot).setDepth(LAYER.shadow + 2);
+      // 돌아온 길을 따라 끌리는 빛 (예전: 금빛 망치 잔상 여러 개)
+      const bx = isoX(h.cx + Math.cos(ang - 0.5) * r, h.cy + Math.sin(ang - 0.5) * r);
+      const by = isoY(h.cx + Math.cos(ang - 0.5) * r, h.cy + Math.sin(ang - 0.5) * r) - L.height;
+      h.streak.setVisible(true).setPosition(sx, sy).setRotation(Math.atan2(sy - by, sx - bx)).setDisplaySize(Math.min(L.trail.len, Math.hypot(sx - bx, sy - by) * 1.3), L.trail.width * 2).setDepth(foot + 1.8).setAlpha(L.trail.alpha * Math.max(0, grow));
+      lighting.addLight(sx, sy, 60, 0.4);
       for (const m of this.inRadius(monsters, h.x, h.y, 0.7)) {
         const last = h.lastHit.get(m) ?? -9;
         if (h.t - last < 0.45) continue;
@@ -387,8 +395,7 @@ export class PlayerAttacks {
         hit(m, h.spec, { x: h.x, y: h.y });
       }
       if (h.t >= h.dur) {
-        this.free(h.img);
-        this.free(h.glow);
+        this.freeHammer(h);
         this.hammers.splice(i, 1);
       }
     }

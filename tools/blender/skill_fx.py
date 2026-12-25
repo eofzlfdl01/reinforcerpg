@@ -97,22 +97,44 @@ def crystal(a, b, w, m, sides=6):
 
 @job
 def fx_hammer():
-    begin()
-    gold = mat('gold', (0.85, 0.52, 0.12), rough=0.32, noise_scale=14, noise_mix=0.35, dark=0.45, bump=0.25)
-    dark = mat('dark', (0.16, 0.09, 0.04), rough=0.7, noise_scale=18, noise_mix=0.5, dark=0.4, bump=0.5)
-    rune = glow('rune', (1.0, 0.86, 0.45), 3.0)
-    z = 0.42
-    box((0, 0, z), (1.0, 0.5, 0.5), gold, 0.06)
+    """심판의 망치: 어두운 강철 전투 망치에 금테와 빛나는 문양 (예전: 온통 금빛이라 장난감 같았음)"""
+    begin(outline=False, exposure=0.75)
+    steel = mat('steel', (0.105, 0.105, 0.115), rough=0.42, noise_scale=9, noise_mix=0.7, dark=0.35, bump=0.8)
+    gold = mat('gold', (0.44, 0.26, 0.07), rough=0.35, noise_scale=16, noise_mix=0.5, dark=0.35, bump=0.4)
+    hide = mat('hide', (0.13, 0.07, 0.035), rough=0.8, noise_scale=20, noise_mix=0.5, dark=0.4, bump=0.7)
+    rune = glow('rune', (1.0, 0.72, 0.26), 3.2)
+    z = 0.5
+
+    def ring(x, r, d, m, n=8):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=n, radius=r, depth=d, location=(x, 0, z), rotation=(math.radians(22.5), math.radians(90), 0))
+        o = bpy.context.object
+        o.data.materials.append(m)
+        b = o.modifiers.new('b', 'BEVEL')
+        b.width, b.segments = 0.02, 2
+        return o
+    # 팔각 머리: 가운데가 잘록하고 치는 면이 넓음
+    ring(0, 0.2, 0.36, steel)
     for s in (-1, 1):
-        box((s * 0.56, 0, z), (0.18, 0.62, 0.62), gold, 0.05)
-        box((s * 0.36, 0, z), (0.05, 0.54, 0.56), dark, 0.01)
-    # 앞면에 빛나는 십자
-    box((0, -0.26, z), (0.07, 0.04, 0.34), rune, 0.005)
-    box((0, -0.26, z + 0.04), (0.24, 0.04, 0.07), rune, 0.005)
-    C.limb((0, 0, z - 0.2), (0, 0, -0.95), 0.075, 0.07, dark, sub=0, verts=12)
-    for q in (-0.05, -0.3, -0.55):
-        C.limb((0, 0, q), (0, 0, q - 0.06), 0.1, 0.1, gold, sub=0, verts=12)
-    C.ball((0, 0, -1.0), 0.13, gold, sub=2)
+        C.limb((s * 0.15, 0, z), (s * 0.4, 0, z), 0.19, 0.29, steel, sub=0, verts=8)
+        ring(s * 0.4, 0.305, 0.07, gold)
+        ring(s * 0.52, 0.29, 0.2, steel)
+        ring(s * 0.635, 0.25, 0.05, steel)
+    # 위아래 뾰족한 장식
+    C.limb((0, 0, z + 0.16), (0, 0, z + 0.46), 0.09, 0.004, steel, sub=0, verts=6)
+    ring(0, 0.215, 0.09, gold)
+    # 앞면 문양
+    box((0, -0.225, z + 0.005), (0.035, 0.03, 0.27), rune, 0.004)
+    box((0, -0.225, z + 0.045), (0.15, 0.03, 0.035), rune, 0.004)
+    for s in (-1, 1):
+        box((s * 0.52, -0.285, z), (0.028, 0.02, 0.2), rune, 0.004)
+    # 자루: 가죽을 감음
+    C.limb((0, 0, z - 0.16), (0, 0, -1.0), 0.05, 0.045, steel, sub=0, verts=10)
+    for i in range(9):
+        q = -0.35 - i * 0.068
+        C.limb((0, 0, q), (0, 0, q - 0.055), 0.066, 0.06, hide, sub=0, verts=10)
+    for q in (0.27, -0.28, -0.98):
+        C.limb((0, 0, q), (0, 0, q - 0.05), 0.075, 0.075, gold, sub=0, verts=10)
+    C.limb((0, 0, -1.02), (0, 0, -1.14), 0.075, 0.02, steel, sub=0, verts=8)
     shot('fx_hammer', 128, 128, 58)
 
 
@@ -383,29 +405,26 @@ def fx_orbit():
     shot('fx_bone_skull', 52, 56, 46)
 
 
-@job
-def fx_thorns():
-    """가시 오라: 발밑을 두르는 가시덩굴 고리 (게임 쿼터뷰)"""
-    begin(side=False, exposure=0.7)
-    vine = mat('vine', (0.2, 0.13, 0.08), rough=0.8, noise_scale=14, noise_mix=0.6, dark=0.35, bump=0.7)
-    tip = mat('tip', (0.62, 0.5, 0.38), rough=0.45, noise_scale=14, noise_mix=0.4, dark=0.45, bump=0.3)
-    rnd = random.Random(5)
-    N = 64
-    for k in range(3):
-        ph = k * math.tau / 3
-        P = []
-        for i in range(N):
-            a = i / N * math.tau
-            r = 1.62 + math.cos(a * 7 + ph) * 0.1 + rnd.uniform(-0.02, 0.02)
-            P.append(V((math.cos(a) * r, math.sin(a) * r, 0.12 + math.sin(a * 7 + ph) * 0.09)))
-        for i in range(N):
-            C.limb(P[i], P[(i + 1) % N], 0.05, 0.05, vine, sub=0, verts=7)
-            if (i + k) % 3 == 0:
-                a = i / N * math.tau
-                out = V((math.cos(a), math.sin(a), 0)) * rnd.choice((1, 1, -0.7))
-                d = (out * 0.8 + V((rnd.uniform(-0.4, 0.4), rnd.uniform(-0.4, 0.4), rnd.uniform(0.5, 1.2)))).normalized()
-                C.limb(P[i], P[i] + d * rnd.uniform(0.26, 0.42), 0.045, 0.003, tip, sub=0, verts=5)
-    shot('fx_thorns', 360, 200, 82, foot=92, side=False)
+def plate(s, y, m, th):
+    """가운데가 불룩한 방패 판 (옆에서 볼 때 -Y 가 앞)"""
+    out = []
+    for i in range(9):
+        t = i / 8
+        out.append((0.62 * s * (1 - 2 * t), 0.72 * s + 0.09 * s * math.sin(t * math.pi)))
+    for i in range(1, 12):
+        t = i / 12
+        a = math.pi * t
+        out.append((-0.62 * s * math.cos(a) * (1 - 0.12 * math.sin(a)), 0.1 * s - 0.98 * s * math.sin(a) ** 0.85))
+    vs = [(x, y - 0.12 * (1 - (x / (0.62 * s)) ** 2), z) for x, z in out] + [(0, y - 0.2, 0)]
+    c = len(vs) - 1
+    me = bpy.data.meshes.new('p')
+    me.from_pydata(vs, [], [(i, (i + 1) % c, c) for i in range(c)])
+    o = bpy.data.objects.new('p', me)
+    bpy.context.scene.collection.objects.link(o)
+    me.materials.append(m)
+    sm = o.modifiers.new('s', 'SOLIDIFY')
+    sm.thickness = th
+    return o
 
 
 @job
@@ -415,31 +434,77 @@ def fx_shield():
     gold = mat('gold', (0.8, 0.5, 0.14), rough=0.3, noise_scale=12, noise_mix=0.35, dark=0.45, bump=0.2)
     steel = mat('steel', (0.5, 0.47, 0.42), rough=0.35, noise_scale=12, noise_mix=0.35, dark=0.5, bump=0.2)
     rune = glow('rune', (1.0, 0.85, 0.45), 2.4)
-
-    def plate(s, y, m, th):
-        out = []
-        for i in range(9):
-            t = i / 8
-            out.append((0.62 * s * (1 - 2 * t), 0.72 * s + 0.09 * s * math.sin(t * math.pi)))
-        for i in range(1, 12):
-            t = i / 12
-            a = math.pi * t
-            out.append((-0.62 * s * math.cos(a) * (1 - 0.12 * math.sin(a)), 0.1 * s - 0.98 * s * math.sin(a) ** 0.85))
-        vs = [(x, y - 0.12 * (1 - (x / (0.62 * s)) ** 2), z) for x, z in out] + [(0, y - 0.2, 0)]
-        c = len(vs) - 1
-        me = bpy.data.meshes.new('p')
-        me.from_pydata(vs, [], [(i, (i + 1) % c, c) for i in range(c)])
-        o = bpy.data.objects.new('p', me)
-        bpy.context.scene.collection.objects.link(o)
-        me.materials.append(m)
-        sm = o.modifiers.new('s', 'SOLIDIFY')
-        sm.thickness = th
-        return o
     plate(1.0, 0.0, gold, 0.1)
     plate(0.84, -0.09, steel, 0.05)
     box((0, -0.34, -0.02), (0.1, 0.06, 1.0), rune, 0.01)
     box((0, -0.34, 0.2), (0.62, 0.06, 0.1), rune, 0.01)
     shot('fx_shield', 76, 96, 54)
+
+
+@job
+def ic_retribution():
+    """응징의 오라 아이콘 (public/art/skills/thornsAura.png): 옆으로 선 방패에서 빛이 터져 나감"""
+    import numpy as np
+    begin(outline=False, exposure=0.55)
+    gold = mat('gold', (0.55, 0.32, 0.08), rough=0.32, noise_scale=14, noise_mix=0.5, dark=0.35, bump=0.4)
+    steel = mat('steel', (0.13, 0.12, 0.115), rough=0.4, noise_scale=10, noise_mix=0.65, dark=0.35, bump=0.7)
+    rune = glow('rune', (1.0, 0.72, 0.28), 2.6)
+    plate(1.0, 0.0, gold, 0.1)
+    plate(0.86, -0.09, steel, 0.05)
+    box((0, -0.34, -0.02), (0.075, 0.06, 1.0), rune, 0.01)
+    box((0, -0.34, 0.2), (0.6, 0.06, 0.075), rune, 0.01)
+    from mathutils import Matrix
+    R = Matrix.Translation((-0.3, 0, 0.02)) @ Matrix.Rotation(math.radians(8), 4, 'Y') @ Matrix.Rotation(math.radians(40), 4, 'Z')
+    for o in bpy.context.scene.objects:
+        if o.type == 'MESH':
+            o.matrix_world = R @ o.matrix_world
+    for loc, e in (((1.2, -1.2, 0.3), 60), ((0.5, -2.0, -0.6), 18)):   # 터지는 빛이 방패 앞면을 비춤
+        bpy.ops.object.light_add(type='POINT', location=loc)
+        bpy.context.object.data.color, bpy.context.object.data.energy = (1.0, 0.7, 0.3), e
+    N = 256
+    shot('ic_shield', N, N, 112)
+    im = bpy.data.images.load(os.path.join(OUT, 'ic_shield.png'))
+    im.colorspace_settings.name = 'Non-Color'
+    px = np.array(im.pixels[:], np.float32).reshape(N, N, 4)[::-1]
+    y, x = np.mgrid[0:N, 0:N].astype(np.float32)
+    u, v = (x + .5) / N * 2 - 1, (y + .5) / N * 2 - 1
+    dist = np.hypot(u, v)
+    # 터지는 자리에서 오른쪽으로 뻗는 빛살
+    cx, cy = 0.12, -0.02
+    r, th = np.hypot(u - cx, v - cy), np.arctan2(v - cy, u - cx)
+    rng = np.random.default_rng(7)
+    ray = np.zeros_like(r)
+    for a in np.linspace(-1.35, 1.35, 13) + rng.uniform(-.07, .07, 13):
+        w, L = rng.uniform(.018, .06), rng.uniform(.4, 1.0)
+        ray += np.exp(-((th - a) / (w * (1 + .05 / (r + .02)))) ** 2) * np.clip(1 - r / L, 0, 1) ** 1.3 * rng.uniform(.5, 1.1)
+    core = np.exp(-(r / .13) ** 2) * 1.5 + np.exp(-(r / .36) ** 2) * .55
+    side = 1 / (1 + np.exp(-(u - cx + .06) * 16))
+    lum = ray * side + core * (.25 + .75 * side)
+    bg = np.dstack([.085 - .05 * dist, .058 - .038 * dist, .035 - .025 * dist]).clip(.012)
+    gold = np.dstack([lum * 1.15, lum ** 1.25 * .72, lum ** 1.9 * .3])
+    a = px[..., 3:]
+    out = bg + gold * .55
+    # 다른 아이콘처럼 검정과 금빛만 남김
+    g = px[..., :3].max(2, keepdims=True)
+    metal = (px[..., :3] * .35 + g * .65) ** 1.7 * np.array([1.5, .98, .46]) * (.4 + 1.0 * np.clip((u[..., None] + .75) / 1.0, 0, 1))
+    # 긁히고 바랜 쇠결
+    grain = sum(np.kron(rng.random((N // q, N // q)), np.ones((q, q))) * w for q, w in ((2, .35), (4, .35), (16, .3)))
+    metal *= (.55 + .9 * grain)[..., None]
+    out = out * (1 - a) + metal * a
+    out += gold * (.35 + .5 * (1 - a))
+    for _ in range(26):   # 불티
+        q, d = rng.uniform(-1.3, 1.3), rng.uniform(.25, .85)
+        out += np.exp(-(((u - cx - math.cos(q) * d) ** 2 + (v - cy - math.sin(q) * d) ** 2) / rng.uniform(.008, .016) ** 2))[..., None] * np.array([1.0, .7, .3]) * rng.uniform(.4, 1)
+    rgb = 1 - np.exp(-out * 1.25)
+    al = np.clip((.985 - dist) * N / 4, 0, 1)
+    o4 = np.dstack([rgb, al]).reshape(N // 2, 2, N // 2, 2, 4).mean((1, 3))
+    res = bpy.data.images.new('ic', N // 2, N // 2, alpha=True)
+    res.colorspace_settings.name = 'Non-Color'
+    res.alpha_mode = 'STRAIGHT'
+    res.pixels = o4[::-1].astype(np.float32).ravel()
+    res.filepath_raw, res.file_format = os.path.join(OUT, 'thornsAura.png'), 'PNG'
+    res.save()
+    print('OUT thornsAura')
 
 
 for k, f in JOBS.items():

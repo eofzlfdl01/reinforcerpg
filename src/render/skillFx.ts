@@ -4,7 +4,7 @@
 
 import Phaser from 'phaser';
 import { BLENDER_PREFIX } from '../data/art';
-import { ARROW_RAIN, BLAST, BUFF_LOOK, BURN, FX_SHEETS, MARKS, type BuffLook } from '../data/skillFx';
+import { ARROW_RAIN, BLAST, BUFF_LOOK, BURN, FX_SHEETS, MARKS, type BuffLook, WARD_LOOK } from '../data/skillFx';
 import { Settings } from '../game/settings';
 import type { Effects } from './effects';
 import { ISO_UNIT, isoX, isoY } from './iso';
@@ -316,11 +316,11 @@ export class SkillFx {
   }
 
   /** 바닥 문양이 새겨졌다 사라짐 */
-  sigil(sx: number, sy: number, key: string, radiusWorld: number, tint: number, life = 0.7, spin = 1): void {
+  sigil(sx: number, sy: number, key: string, radiusWorld: number, tint: number, life = 0.7, spin = 1, alpha = 0.9): void {
     const f = this.takeFlat(key);
     const d = radiusWorld * ISO_UNIT * 2.15;
     // 넓은 문양은 옅게 (몹을 가리지 않게)
-    const top = radiusWorld > 2.4 ? 0.55 : 0.9;
+    const top = radiusWorld > 2.4 ? Math.min(alpha, 0.55) : alpha;
     f.holder.setPosition(sx, sy).setDepth(LAYER.decal + 12);
     f.img.setTint(tint);
     const step = (k: number, q: Flat, dt: number) => {
@@ -488,6 +488,55 @@ export class SkillFx {
       set: (fade, grow) => img.setFrame(row + (Math.floor(this.clock * S.fps * speed + off) % S.n)).setScale(scale * (0.6 + 0.4 * grow), scale * grow * (0.45 + 0.55 * fade)).setAlpha(Math.min(1, fade * 1.6)),
       free: () => this.give(img),
     };
+  }
+
+  private wardAt = -9;
+  private bolts = 0;
+
+  /** 응징의 오라: (sx, sy) 내 발밑, (tx, ty) 때린 적의 몸. 방패는 맞은 쪽을 보고 섬 */
+  retaliate(sx: number, sy: number, depth: number, tx: number, ty: number): void {
+    const W = WARD_LOOK;
+    const gx = tx - sx;
+    const gy = (ty - sy) * 2;
+    const g = Math.hypot(gx, gy) || 1;
+    const ux = gx / g;
+    const uy = gy / g;
+    const x = sx + ux * W.out;
+    const y = sy - W.height + uy * W.out * 0.5;
+    if (this.clock - this.wardAt >= W.gap) {
+      this.wardAt = this.clock;
+      // 옆에서 맞으면 방패도 옆모습 (폭이 좁음)
+      const wide = 0.45 + 0.55 * Math.abs(uy);
+      const img = this.take('fx_ward').setPosition(x, y).setTint(W.color).setBlendMode(ADD).setDepth(depth + (uy > 0 ? 0.4 : -0.4));
+      this.play(img, W.life, (k, i) => {
+        const pop = k < 0.14 ? 0.8 + 0.28 * (k / 0.14) : 1.08 - 0.08 * Math.min(1, (k - 0.14) / 0.2);
+        i.setDisplaySize(W.size * wide * pop, W.size * pop).setAlpha(k < 0.35 ? 1 : 1 - (k - 0.35) / 0.65);
+      });
+      this.light(x, y, 70, W.life);
+    }
+    if (this.bolts >= (low() ? 3 : W.bolts)) return;
+    this.bolts++;
+    const len = Math.hypot(tx - x, ty - y);
+    const bolt = this.take('fx_streak').setOrigin(1, 0.5).setTint(W.color).setBlendMode(ADD).setDepth(LAYER.glowOverDark).setRotation(Math.atan2(ty - y, tx - x));
+    this.play(bolt, W.fly, (k, i) => i.setPosition(x + (tx - x) * k, y + (ty - y) * k).setDisplaySize(Math.max(6, Math.min(W.len, len * k)), W.width).setAlpha(0.95), () => {
+      this.bolts--;
+      this.fx.sparkBurst(tx, ty, low() ? 2 : 4);
+      const f = this.take('fx_glow').setPosition(tx, ty).setTint(W.color).setBlendMode(ADD).setDepth(LAYER.glowOverDark);
+      this.play(f, 0.14, (k, i) => i.setDisplaySize(34 + 26 * k, 34 + 26 * k).setAlpha(0.6 * (1 - k)));
+    });
+  }
+
+  /** 땅에서 피었다 지는 금빛 불꽃 하나 */
+  holyFlame(sx: number, sy: number, depth: number, scale: number, life: number, alpha = 0.9): void {
+    const S = FX_SHEETS.fx_holyburn;
+    const row = Math.floor(Math.random() * BURN.kinds) * S.n;
+    const off = Math.random() * S.n;
+    const img = this.take('fx_holyburn', row).setBlendMode(ADD).setOrigin(0.5, BURN.foot).setPosition(sx, sy).setDepth(depth).setFlipX(Math.random() < 0.5);
+    this.play(img, life, (k, i) => {
+      const up = easeOut(Math.min(1, k / 0.22));
+      const out = k < 0.55 ? 1 : 1 - (k - 0.55) / 0.45;
+      i.setFrame(row + (Math.floor(k * life * S.fps + off) % S.n)).setScale(scale * (0.55 + 0.45 * up) * (0.7 + 0.3 * out), scale * up * (0.35 + 0.65 * out)).setAlpha(alpha * Math.min(1, k * 9) * Math.min(1, out * 1.7));
+    });
   }
 
   /** 바닥에서 계속 달아 있는 붉은 금 (그을음과 함께) */
@@ -716,19 +765,6 @@ export class SkillFx {
         free: () => this.giveFlat(f),
       });
     }
-    const gr = L.ground;
-    if (gr) {
-      const im = this.take(gr.tex);
-      let t = 0;
-      parts.push({
-        update: (dt, sx, sy) => {
-          t += dt;
-          const g = easeOut(Math.min(1, t * 3));
-          im.setOrigin(0.5, 1 - 92 / 200).setPosition(sx, sy).setDepth(LAYER.shadow + 4).setScale(gr.scale * (0.4 + 0.6 * g) * (1 + Math.sin(this.clock * 2.2) * 0.015)).setAlpha(gr.alpha * g);
-        },
-        free: () => this.give(im),
-      });
-    }
     const fm = L.flames;
     if (fm) {
       const n = low() ? Math.ceil(fm.n / 2) : fm.n;
@@ -746,6 +782,28 @@ export class SkillFx {
             .setAlpha(fm.alpha);
         }),
         free: () => imgs.forEach((im) => this.give(im)),
+      });
+    }
+    const fi = L.fire;
+    if (fi) {
+      const R = (radius ?? 3) * ISO_UNIT;
+      const glow = this.take('fx_glow').setBlendMode(ADD).setTint(L.color).setDisplaySize(R * 2, R);
+      let t = 0;
+      let wait = 0;
+      parts.push({
+        update: (dt, sx, sy, depth) => {
+          t += dt;
+          const open = easeOut(Math.min(1, t / 0.45));   // 켤 때 가운데서 바깥으로 번짐
+          glow.setPosition(sx, sy).setDepth(LAYER.shadow + 3).setAlpha(fi.glow * open * (0.85 + Math.sin(this.clock * 6) * 0.1 + Math.sin(this.clock * 13.7) * 0.05));
+          if (dt <= 0) return;
+          wait -= dt * (t < 0.45 ? 3 : 1);
+          if (wait > 0) return;
+          wait += fi.every * (low() ? 1.9 : 1) * rnd(0.6, 1.4) * Math.min(1, 3 / (radius ?? 3));   // 범위가 넓으면 불꽃도 많이
+          const a = rnd(0, Math.PI * 2);
+          const d = Math.sqrt(rnd(0.12, 0.92)) * R * open;   // 발밑은 비움 (캐릭터를 가리지 않게)
+          this.holyFlame(sx + Math.cos(a) * d, sy + Math.sin(a) * d * 0.5, depth + Math.sin(a) * d * 0.5, rnd(...fi.scale), rnd(...fi.life), fi.alpha);
+        },
+        free: () => this.give(glow),
       });
     }
     const ry = L.ray;

@@ -192,6 +192,52 @@ function makeSigils(scene: Phaser.Scene): void {
     }
     c.putImageData(im, 0, 0);
   });
+  // 빛으로 된 방패 (응징의 오라): 가장자리가 밝고 속은 비침, 가운데 십자
+  canvasTex(scene, 'fx_ward', 128, 128, (c) => {
+    const shape = (k: number) => {
+      c.beginPath();
+      c.moveTo(64 - 40 * k, 60 - 40 * k);
+      c.quadraticCurveTo(64 - 18 * k, 60 - 42 * k, 64, 60 - 50 * k);
+      c.quadraticCurveTo(64 + 18 * k, 60 - 42 * k, 64 + 40 * k, 60 - 40 * k);
+      c.bezierCurveTo(64 + 42 * k, 60 + 8 * k, 64 + 26 * k, 60 + 38 * k, 64, 60 + 58 * k);
+      c.bezierCurveTo(64 - 26 * k, 60 + 38 * k, 64 - 42 * k, 60 + 8 * k, 64 - 40 * k, 60 - 40 * k);
+      c.closePath();
+    };
+    const g = c.createRadialGradient(64, 58, 6, 64, 62, 58);
+    g.addColorStop(0, 'rgba(255,255,255,0.1)');
+    g.addColorStop(0.6, 'rgba(255,255,255,0.2)');
+    g.addColorStop(1, 'rgba(255,255,255,0.6)');
+    c.fillStyle = g;
+    shape(1);
+    c.fill();
+    c.shadowColor = 'white';
+    c.lineJoin = 'round';
+    c.shadowBlur = 9;
+    c.strokeStyle = 'rgba(255,255,255,0.95)';
+    c.lineWidth = 3;
+    shape(1);
+    c.stroke();
+    c.shadowBlur = 3;
+    c.strokeStyle = 'rgba(255,255,255,0.4)';
+    c.lineWidth = 1.5;
+    shape(0.8);
+    c.stroke();
+    // 끝이 뾰족한 십자
+    c.shadowBlur = 8;
+    c.fillStyle = 'rgba(255,255,255,0.9)';
+    for (const [y, rot, up, down] of [[60, 0, 28, 40], [48, Math.PI / 2, 20, 20]] as const) {
+      c.save();
+      c.translate(64, y);
+      c.rotate(rot);
+      c.beginPath();
+      c.moveTo(0, -up);
+      c.lineTo(4.5, 0);
+      c.lineTo(0, down);
+      c.lineTo(-4.5, 0);
+      c.fill();
+      c.restore();
+    }
+  });
   // 신성: 햇살이 뻗는 십자
   canvasTex(scene, 'fx_sigil_holy', S, S, (c) => {
     glow(c, 10, 3);

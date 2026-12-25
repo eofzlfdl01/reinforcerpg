@@ -1072,7 +1072,7 @@ function drawSkill(g: Ctx, id: LearnableSkillId) {
         g.stroke();
       }
       g.globalAlpha = 1;
-      if (id === 'thornsAura') for (let i = 0; i < 6; i++) poly(g, [16 + i * 6, 40, 19 + i * 6, 20, 22 + i * 6, 40], '#d8d8d8');
+      if (id === 'thornsAura') poly(g, [20, 12, 44, 12, 42, 30, 32, 44, 22, 30], '#e8c060');
       else if (id === 'holyFireAura') {
         poly(g, [22, 42, 32, 8, 42, 42], '#ff7020');
         poly(g, [27, 42, 32, 20, 37, 42], '#ffe060');
