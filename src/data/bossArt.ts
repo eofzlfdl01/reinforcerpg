@@ -64,7 +64,11 @@ export const BOSS_SHEETS: Partial<Record<string, BossSheet>> = {
     scale: 1 / 1.5, tall: 322, frame: { w: 720, h: 630, foot: 172 }, oneSide: true, settle: true, half: 70, skirt: 40, fall: 2.2, crash: [0.27, 0.84],
     anims: { idle: { n: 20, fps: 8 }, walk: { n: 16, fps: 11 }, a1: { n: 14, hit: 0.58 }, a2: { n: 18, hit: 0.6 }, s1: { n: 24, from: 8, fps: 14, hit: 0.33 }, s2: { n: 14, hit: 0.6 }, tired: { n: 10, fps: 7 }, death: { n: 20 } },
   },
-  frostQueen: { scale: 1, tall: 200, anims: { idle, walk: { n: 8, fps: 8 }, a1: { n: 6, hit: 0.34 }, a2: { n: 7, hit: 0.71 }, s1: { n: 6, hit: 0.5 }, s2: { n: 5, hit: 0.8 }, tired, death } },
+  // 서리 여왕: tools/blender/mobs_boss4.py. s1 은 창을 꽂고 땅을 얼리는 동안 8번째 장면부터 되풀이
+  frostQueen: {
+    scale: 1 / 1.5, tall: 314, frame: { w: 720, h: 645, foot: 188 }, oneSide: true, settle: true, half: 75, skirt: 60, fall: 2.2, crash: [0.64, 0.76],
+    anims: { idle: { n: 20, fps: 8 }, walk: { n: 16, fps: 11 }, a1: { n: 14, hit: 0.58 }, a2: { n: 18, hit: 0.6 }, s1: { n: 24, from: 8, fps: 14, hit: 0.33 }, s2: { n: 14, hit: 0.6 }, tired: { n: 10, fps: 7 }, death: { n: 20 } },
+  },
   fallenKing: { scale: 1.19, tall: 195, frame: { w: 840, h: 700, foot: 220 }, anims: { idle, walk: { n: 8, fps: 9 }, a1: { n: 6, hit: 0.66 }, a2: { n: 6, hit: 0.34 }, s1: { n: 4, hit: 0.5 }, land: { n: 4, hit: 0.25 }, s2: { n: 9, hit: 0.88 }, tired, death } },
   riftLord: { scale: 1.1, tall: 210, anims: { idle, walk: { n: 8, fps: 8 }, a1: { n: 6, hit: 0.34 }, a2: { n: 7, hit: 0.57 }, s1: { n: 5, hit: 0.8 }, s2: { n: 5, hit: 0.6 }, tired, death } },
 };
