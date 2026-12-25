@@ -116,12 +116,15 @@ def light(at, color, energy, size=0.3):
     l.data.shadow_soft_size = size
 
 
-def flame(at, s=1.0, col=((1.0, 0.25, 0.04), (1.0, 0.5, 0.1), (1.0, 0.85, 0.45))):
-    for i, (h, r, e) in enumerate([(0.42, 0.11, 6), (0.3, 0.07, 8), (0.18, 0.04, 10)]):
-        f = cyl((at[0], at[1], at[2] + h * s / 2), r * s, h * s, r2=0.0, verts=10)
-        displace(f, 0.04 * s, 0.12, seed=140 + i)
-        give(f, emission('tfl', col[i], e))
-        f.visible_shadow = False
+def flame(at, s=1.0, col=None):
+    """불자리의 달아오른 숯. 불길은 그리지 않는다 — 게임에서 움직이는 불을 올림 (src/data/townArt.ts 의 fire). 멈춘 고깔 불꽃은 가짜 같았음 (유저)"""
+    rnd = random.Random(int(at[0] * 97 + at[1] * 61 + at[2] * 13 + s * 7))
+    for k in range(4):
+        a = k / 4 * math.tau + rnd.uniform(-0.4, 0.4)
+        r = 0.075 * s * rnd.uniform(0.4, 1)
+        o = blob((at[0] + math.cos(a) * r, at[1] + math.sin(a) * r, at[2] + 0.02), rnd.uniform(0.035, 0.055) * min(1.3, s), scale=(1.2, 1, 0.75), sub=2, rough=0.03, seed=140 + k)
+        give(o, emission('tco', (1.0, rnd.uniform(0.1, 0.24), 0.02), rnd.uniform(0.3, 1.1)))
+        o.visible_shadow = False
 
 
 def sack(at, s=1.0, seed=0):
@@ -218,7 +221,7 @@ def brazier():
     for k in range(8):
         a = k / 8 * math.tau
         give(cyl((math.cos(a) * 0.3, math.sin(a) * 0.3, 1.08), 0.03, 0.16, r2=0.003, verts=6), m)
-    give(cyl((0, 0, 1.01), 0.25, 0.04, verts=14), emission('coal', (1.0, 0.18, 0.03), 2.5))
+    give(cyl((0, 0, 1.01), 0.25, 0.04, verts=14), emission('coal', (1.0, 0.13, 0.02), 0.6))
     flame((0, 0, 1.0), 1.25)
     light((0, 0, 1.35), (1.0, 0.45, 0.15), 14)
 
@@ -630,7 +633,7 @@ def forge():
         x, y = rnd.uniform(-0.42, 0.42), rnd.uniform(-0.25, 0.25)
         o = blob((x, y, 0.67 + rnd.uniform(0, 0.06)), rnd.uniform(0.04, 0.07), sub=1, rough=0.02, seed=k)
         hot = 1 - (abs(x) / 0.42) * 0.7
-        give(o, emission('coal2', (1.0, 0.16 + 0.2 * hot, 0.03), 0.6 + 3.2 * hot) if rnd.random() < 0.72 else M('ck', (0.03, 0.025, 0.025), noise_mix=0.3))
+        give(o, emission('coal2', (1.0, 0.16 + 0.2 * hot, 0.03), 0.3 + 1.2 * hot) if rnd.random() < 0.72 else M('ck', (0.03, 0.025, 0.025), noise_mix=0.3))
     flame((0.05, 0, 0.68), 0.8)
     flame((-0.12, 0.08, 0.68), 0.6)
     # 갓: 뒤쪽 돌벽 + 비스듬한 쇠 갓 + 굴뚝

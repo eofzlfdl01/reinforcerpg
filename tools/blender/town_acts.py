@@ -453,7 +453,7 @@ def desert_fire():
     prof = [(0.32, 0.0), (0.46, 0.1), (0.52, 0.24), (0.46, 0.27)]
     for (r0, z0), (r1, z1) in zip(prof, prof[1:]):
         give(cyl((0, 0, (z0 + z1) / 2), r0, max(0.01, z1 - z0), r2=r1, verts=28), clay(0.85))
-    give(cyl((0, 0, 0.25), 0.43, 0.03, verts=24), emission('coal', (1.0, 0.2, 0.03), 2.0))
+    give(cyl((0, 0, 0.25), 0.43, 0.03, verts=24), emission('coal', (1.0, 0.14, 0.02), 0.6))
     rnd = random.Random(2)
     for k in range(18):
         a, r = rnd.uniform(0, math.tau), rnd.uniform(0, 0.36)
@@ -872,7 +872,7 @@ def hell_brazier():
     give(cyl((0, 0, 0.06), 0.24, 0.12, verts=6), basalt(1.3))
     give(cyl((0, 0, 0.45), 0.11, 0.7, r2=0.08, verts=6), basalt(1.1))
     give(cyl((0, 0, 0.9), 0.11, 0.24, r2=0.3, verts=10), basalt(1.3))
-    give(cyl((0, 0, 1.015), 0.26, 0.02, verts=18), lava(4))
+    give(cyl((0, 0, 1.015), 0.26, 0.02, verts=18), lava(0.6))
     for k in range(5):
         a = k / 5 * math.tau + 0.3
         x, y = math.cos(a), math.sin(a)
@@ -885,29 +885,9 @@ def hell_brazier():
     light((0, -0.2, 1.25), (1.0, 0.28, 0.07), 12)
 
 
-def hell_crack():
-    """땅의 용암 틈 (바닥 그림)"""
-    rnd = random.Random(23)
-
-    def branch(p, ang, n, w):
-        for k in range(n):
-            q = (p[0] + math.cos(ang) * 0.24, p[1] + math.sin(ang) * 0.24)
-            ww = w * (1 - k / n * 0.85)
-            nx, ny = -math.sin(ang), math.cos(ang)
-            w2 = w * (1 - (k + 1) / n * 0.85)
-            for m, g, z in ((M('burn', (0.03, 0.015, 0.012), noise_mix=0.5), 2.3, 0.006), (emission('l1', (0.9, 0.1, 0.01), 2.5), 1.0, 0.012), (emission('l2', (1.0, 0.5, 0.1), 5), 0.4, 0.016)):
-                mesh('C', [(p[0] + nx * ww * g, p[1] + ny * ww * g, z), (p[0] - nx * ww * g, p[1] - ny * ww * g, z), (q[0] - nx * w2 * g, q[1] - ny * w2 * g, z), (q[0] + nx * w2 * g, q[1] + ny * w2 * g, z)], [(0, 1, 2, 3)], m)
-            if k in (2, 4) and w > 0.05:
-                branch(q, ang + rnd.choice((-1, 1)) * rnd.uniform(0.7, 1.1), 4, w * 0.6)
-            p = q
-            ang += rnd.uniform(-0.5, 0.5)
-    branch((0, 0), 0.25, 7, 0.075)
-    branch((0, 0), 3.3, 7, 0.075)
-
-
 def hell_fire():
     """용암 구덩이: 뾰족한 검은 돌이 둘러섬"""
-    give(cyl((0, 0, 0.05), 0.62, 0.04, verts=30), emission('lp', (1.0, 0.18, 0.02), 3))
+    give(cyl((0, 0, 0.05), 0.62, 0.04, verts=30), emission('lp', (1.0, 0.12, 0.012), 0.8))
     rnd = random.Random(24)
     for k in range(10):  # 식은 껍질
         a, r = rnd.uniform(0, math.tau), rnd.uniform(0.1, 0.5)
@@ -978,7 +958,6 @@ JOBS = {
     'hell_cage': (hell_cage, 110, 140, 0.84),
     'hell_chains': (hell_chains, 110, 150, 0.8),
     'hell_brazier': (hell_brazier, 60, 100, 0.86),
-    'hell_crack': (hell_crack, 230, 110, 0.5),
     'hell_fire': (hell_fire, 180, 130, 0.65),
 }
 for name, fn in (('swamp', swamp_fence), ('desert', desert_fence), ('snow', snow_fence), ('hell', hell_fence)):

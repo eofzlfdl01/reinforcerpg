@@ -8,7 +8,8 @@ import { LAYER } from './layers';
 import { TEX } from './textures';
 import { THEMES, type ThemeId } from '../data/themes';
 import { ART_SHEETS, BLENDER_PREFIX, THEME_ART } from '../data/art';
-import { TOWN_ART } from '../data/townArt';
+import { GROUND_GLOW, GROUND_GLOWING, GROUND_MARK, TOWN_ART, type FireSpot } from '../data/townArt';
+import { groundGlow, LivePool, townFire, type Live } from './live';
 
 interface Placed {
   key: string;
@@ -25,6 +26,10 @@ interface Placed {
   alpha: number;
   /** 캐릭터를 가리는 폭의 절반 (화면 픽셀) */
   half?: number;
+  /** 위에서 타는 불 */
+  fire?: FireSpot;
+  /** 일렁이는 빛: 그림 이름과 두 장 */
+  glow?: { key: string; frames: [number, number]; alpha: number };
 }
 
 const BUCKET = 256; // 화면 픽셀 단위 격자 크기
@@ -35,10 +40,15 @@ export class PropRenderer {
   private buckets = new Map<string, number[]>();
   private active = new Map<number, Phaser.GameObjects.Image>();
   private pool: Phaser.GameObjects.Image[] = [];
+  /** 화면 근처에서 움직이고 있는 불·빛 */
+  private lives = new Map<number, Live>();
+  private livePool: LivePool;
+  private clock = Math.random() * 100;
   private lastX = Infinity;
   private lastY = Infinity;
 
   constructor(private scene: Phaser.Scene, props: MapProp[], decor: MapDecor[], theme: ThemeId = 'forest') {
+    this.livePool = new LivePool(scene);
     const th = THEMES[theme];
     const art = THEME_ART[theme];
     // 자리마다 늘 같은 그림이 나오게 (좌표로 정하는 난수)
@@ -60,7 +70,7 @@ export class PropRenderer {
       const own = p.art ? TOWN_ART[p.art] : undefined;
       if (own && scene.textures.exists(BLENDER_PREFIX + p.art)) {
         const sy = isoY(p.x, p.y);
-        this.add({ key: BLENDER_PREFIX + p.art, sx: isoX(p.x, p.y), sy, scale: 0.5, originY: own.originY, depth: own.flat ? LAYER.decor : sy, flipX: false, alpha: 1, half: own.half });
+        this.add({ key: BLENDER_PREFIX + p.art, sx: isoX(p.x, p.y), sy, scale: 0.5, originY: own.originY, depth: own.flat ? LAYER.decor : sy, flipX: false, alpha: 1, half: own.half, fire: own.fire, glow: own.glow ? { key: BLENDER_PREFIX + p.art + '_glow', frames: [0, 1], alpha: GROUND_GLOW.town } : undefined });
         continue;
       }
       if (p.kind === 'build') continue;
@@ -117,6 +127,13 @@ export class PropRenderer {
     }
     for (const d of decor) {
       let key: string;
+      if (d.kind === 'pool') {
+        const f = d.variant % GROUND_MARK.n;
+        const n = GROUND_MARK.n;
+        const s = GROUND_MARK.scale * (0.8 + hash(d.x, d.y, 5) * 0.45);
+        this.add({ key: 'gm_' + theme, frame: f, sx: isoX(d.x, d.y), sy: isoY(d.x, d.y), scale: s, originY: 0.5, depth: LAYER.decor, flipX: hash(d.x, d.y, 6) < 0.5, alpha: 1, glow: GROUND_GLOWING.includes(theme) ? { key: `gm_${theme}_glow`, frames: [f, f + n], alpha: GROUND_GLOW.field } : undefined });
+        continue;
+      }
       switch (d.kind) {
         case 'grass':
           key = TEX.grass(d.variant);
@@ -124,15 +141,12 @@ export class PropRenderer {
         case 'bones':
           key = TEX.bones(d.variant);
           break;
-        case 'blood':
-          key = TEX.bloodDecal(d.variant);
-          break;
         default:
           key = TEX.pebbles;
       }
       const sx = isoX(d.x, d.y);
       const sy = isoY(d.x, d.y);
-      this.add({ key, sx, sy, scale: d.kind === 'blood' && th.poolGlow ? 1.6 : 1, originY: 0.5, depth: LAYER.decor, flipX: d.variant >= 2, alpha: d.kind === 'blood' ? 0.75 : 1, tint: d.kind === 'blood' ? th.poolTint : undefined });
+      this.add({ key, sx, sy, scale: 1, originY: 0.5, depth: LAYER.decor, flipX: d.variant >= 2, alpha: 1 });
     }
   }
 
@@ -155,6 +169,12 @@ export class PropRenderer {
       const target = occludes ? 0.35 : p.alpha;
       if (img.alpha !== target) img.setAlpha(Phaser.Math.Linear(img.alpha, target, 0.25));
     }
+  }
+
+  /** 불과 빛을 움직임 */
+  update(dt: number): void {
+    this.clock += dt;
+    for (const [i, l] of this.lives) l.update(this.clock, dt, this.active.get(i)?.alpha ?? 1);
   }
 
   cull(view: Phaser.Geom.Rectangle): void {
@@ -183,6 +203,8 @@ export class PropRenderer {
         img.setVisible(false);
         this.pool.push(img);
         this.active.delete(i);
+        this.lives.get(i)?.free();
+        this.lives.delete(i);
       }
     }
     for (const i of visible) {
@@ -201,6 +223,8 @@ export class PropRenderer {
       if (p.tint !== undefined) img.setTint(p.tint);
       else img.clearTint();
       this.active.set(i, img);
+      if (p.glow && this.scene.textures.exists(p.glow.key)) this.lives.set(i, groundGlow(this.livePool, p.glow.key, p.glow.frames, p.sx, p.sy, p.scale, p.flipX, p.glow.alpha));
+      else if (p.fire) this.lives.set(i, townFire(this.livePool, p.fire, p.sx, p.sy, p.depth));
     }
   }
 }

@@ -7,6 +7,8 @@ import { sfx } from '../audio/sfx';
 import { music } from '../audio/music';
 import { AREAS } from '../data/areas';
 import { HeroGlow } from '../render/heroGlow';
+import { LivePool, townFire, type Live } from '../render/live';
+import { CAMP_FIRE, CAMP_TORCH } from '../data/townArt';
 import { queuePortraitMasks } from '../render/heroLoad';
 import { HERO_SHEETS, weaponTierOf, heroBodyKey, heroHelmOf, heroLookOf, heroOffKey } from '../data/art';
 import { createCharacter, type Character } from '../core/character';
@@ -95,6 +97,7 @@ export class TitleScene extends Phaser.Scene {
   private sel = 0;
   private figs: Figure[] = [];
   private glow: Phaser.GameObjects.Image | null = null;
+  private fires: Live[] = [];
   private t = 0;
   /** 고르기 창 자리를 다시 맞출 때까지 남은 시간 (화면 크기가 바뀌어도 따라가게) */
   private placeT = 0;
@@ -174,6 +177,8 @@ export class TitleScene extends Phaser.Scene {
     // 땅: 불빛이 닿는 둥근 흙바닥
     const g = this.add.graphics().setDepth(0);
     for (let i = 10; i > 0; i--) g.fillStyle(0x1a120c, 0.09).fillEllipse(W * CAMP.fire.x, H * CAMP.fire.y, W * 0.1 * i, H * 0.06 * i);
+    const pool = new LivePool(this);
+    this.fires = [];
     // 뒤 배경: 천막·마른 나무·바위 (어둡게)
     const back: [string, number, number, number][] = [
       ['deadtree_0', 0.03, 0.42, 1.6], ['deadtree_3', 0.97, 0.4, 1.7], ['pine_1', 0.2, 0.3, 1.5], ['pine_2', 0.82, 0.28, 1.5], ['deadtree_1', 0.62, 0.26, 1.3],
@@ -185,12 +190,14 @@ export class TitleScene extends Phaser.Scene {
       // 불에서 멀수록 어둡게
       const far = Math.min(1, Math.hypot(x - CAMP.fire.x, (y - CAMP.fire.y) * 1.6) / 0.5);
       const v = Math.round(0x70 - far * 0x48);
+      if (k === 'torch') this.fires.push(townFire(pool, CAMP_TORCH, W * x, H * y, y * 10, s * (H / 720)));
       this.add.image(W * x, H * y, pk(k)).setOrigin(0.5, 0.95).setScale(s * (H / 720)).setTint((v << 16) | (Math.round(v * 0.78) << 8) | Math.round(v * 0.62)).setDepth(y * 10);
     }
     // 모닥불 + 빛 + 불똥
     const fx = W * CAMP.fire.x;
     const fy = H * CAMP.fire.y;
     if (this.textures.exists(pk('campfire'))) this.add.image(fx, fy, pk('campfire')).setOrigin(0.5, 0.8).setScale(2.2 * (H / 720)).setDepth(fy / H * 10 + 0.5);
+    this.fires.push(townFire(pool, CAMP_FIRE, fx, fy, fy / H * 10 + 0.5, 2.2 * (H / 720)));
     this.glow = this.add.image(fx, fy - 30, 'camp_glow').setBlendMode(Phaser.BlendModes.ADD).setScale((W * 0.95) / 512, (H * 0.9) / 512).setDepth(20);
     // 위쪽은 밤하늘처럼 어둡게 녹아들게
     const sky = this.add.graphics().setDepth(19);
@@ -340,6 +347,7 @@ export class TitleScene extends Phaser.Scene {
       this.placeT = 0.3;
       this.placePick();
     }
+    for (const f of this.fires) f.update(this.t, dt, 1);
     if (this.glow) this.glow.setAlpha(0.8 + Math.sin(this.t * 9) * 0.08 + Math.sin(this.t * 23) * 0.05);
     for (const f of this.figs) {
       if (!f.hero) continue;

@@ -50,10 +50,10 @@ export const FEEL = {
    * light = 투사체·장판, boss = 준보스·보스 (자주 떨리면 버벅여 보임, tipPx = 머리가 움직이는 최대 거리), windup = 공격 준비 중 (준비 동작이 보이게 작게)
    */
   flinch: { px: 5, lean: 0.17, squash: 0.09, time: 0.17, gap: 0.16, crit: 1.4, heavy: 1.4, light: { mul: 0.6, gap: 0.35 }, boss: { mul: 0.3, gap: 0.5, tipPx: 5 }, windup: 0.4 },
-  /** 맞을 때 튀는 피 방울 수. 회전베기는 1초에 여러 번 때려서 적게 (많으면 몹이 피에 덮여 안 보임) */
-  blood: { basic: 11, heavy: 24, crit: 30, whirl: 5, whirlCrit: 10 },
-  /** 한 번에 여러 마리를 때리면 더 묵직하게: 몇 마리부터, 바닥 핏자국 확률 (보통 / 여러 마리) + 낮은 소리 (sfx.crowdHit·whirlHit) */
-  crowd: { from: 4, decal: [0.35, 0.55] },
+  /** 맞을 때 튀는 것의 수 (무엇이 튀는지는 data/hitLook.ts). 처치 = kill, 내가 맞을 때 = player. 많으면 몹이 덮여 안 보이고 이용 등급도 올라감 */
+  blood: { basic: 4, heavy: 7, crit: 9, whirl: 2, whirlCrit: 4, kill: 10, player: 3 },
+  /** 한 번에 여러 마리를 때리면 더 묵직하게: 몇 마리부터, 바닥 얼룩 확률 (보통 / 여러 마리) + 낮은 소리 (sfx.crowdHit·whirlHit) */
+  crowd: { from: 4, decal: [0.18, 0.12] },
   /** 데미지 숫자 */
   damageText: {
     riseSpeed: 70, // 픽셀/초
@@ -77,6 +77,6 @@ export const FEEL = {
   },
   /** 시체가 남아있는 시간 (초) */
   corpseLife: 5,
-  /** 핏자국이 남아있는 시간 (초) */
-  bloodLife: 16,
+  /** 바닥 얼룩이 남아있는 시간 (초) */
+  bloodLife: 5,
 };

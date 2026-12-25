@@ -13,6 +13,7 @@ export const FX_SHEETS: Record<string, { w: number; h: number; n: number; fps: n
   fx_flame: { w: 72, h: 112, n: 12, fps: 16 }, // 두 줄 = 두 가지 불꽃 (0~11, 12~23)
   fx_burn: { w: 104, h: 112, n: 24, fps: 24, ext: 'webp' }, // 타는 불 세 가지 (0~23, 24~47, 48~71)
   fx_holyburn: { w: 104, h: 112, n: 24, fps: 24, ext: 'webp' }, // 같은 불을 금빛으로 (신성 화염 오라)
+  fx_hearth: { w: 84, h: 132, n: 24, fps: 20, ext: 'webp' }, // 마을 모닥불·횃불 세 가지 (위로 길게 타오름)
   fx_powder: { w: 320, h: 244, n: 16, fps: 0, ext: 'webp' }, // 화약 폭발 두 가지 (폭발 화살·덫)
   fx_blast: { w: 320, h: 244, n: 16, fps: 0, ext: 'webp' }, // 불길 폭발 두 가지 (0~15, 16~31). 장마다 보이는 때는 BLAST.at
   fx_firecomet: { w: 128, h: 64, n: 24, fps: 24, ext: 'webp' }, // 날아가는 불덩이 (바람에 뜯기는 불길을 계산)

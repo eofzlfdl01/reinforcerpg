@@ -24,7 +24,6 @@ export const TEX = {
   grass: (v: number) => `grass_${v}`,
   pebbles: 'pebbles',
   bones: (v: number) => `bones_${v}`,
-  bloodDecal: (v: number) => `blood_${v}`,
   coin: 'coin',
   itemWeapon: 'item_weapon',
   itemArmor: 'item_armor',
@@ -52,7 +51,6 @@ export const TEX = {
   slash: 'slash',
   ring: 'ring',
   spark: 'spark',
-  bloodDrop: 'blood_drop',
   dust: 'dust',
   fog: 'fog',
   crack: 'crack',
@@ -680,13 +678,6 @@ function makeProps(scene: Phaser.Scene) {
         g.fillCircle(30, 5, 1.3);
       }
     });
-    gen(scene, TEX.bloodDecal(v), 64, 32, (g) => {
-      g.fillStyle(0x3d0a0a, 0.9);
-      g.fillEllipse(32, 16, 30 + r() * 14, 14 + r() * 6);
-      for (let k = 0; k < 7; k++) {
-        g.fillEllipse(32 + (r() - 0.5) * 50, 16 + (r() - 0.5) * 24, 4 + r() * 6, 2 + r() * 3);
-      }
-    });
   }
   gen(scene, TEX.stump, 40, 34, (g) => {
     g.fillStyle(0x2e241c, 1);
@@ -817,10 +808,6 @@ function makeEffects(scene: Phaser.Scene) {
   });
   gen(scene, TEX.spark, 8, 8, (g) => {
     g.fillStyle(0xffffff, 1);
-    g.fillCircle(4, 4, 4);
-  });
-  gen(scene, TEX.bloodDrop, 8, 8, (g) => {
-    g.fillStyle(0x8a1010, 1);
     g.fillCircle(4, 4, 4);
   });
   gen(scene, TEX.dust, 24, 24, (g) => {

@@ -10,6 +10,14 @@ export const FX_TEX = {
   shard: 'fx_shard',
   bubble: 'fx_bubble',
   star: 'fx_star',
+  /** 날아가는 물방울·불똥 줄기 (오른쪽이 머리) */
+  drop: 'fx_drop',
+  /** 불씨 (가운데만 뜨거운 작은 재) */
+  cinder: 'fx_cinder',
+  /** 뼈·돌·얼음 조각 (세 가지) */
+  chip: 'fx_chip',
+  /** 바닥 얼룩 (뒤에 0~3) */
+  stain: 'fx_stain_',
 } as const;
 
 function softDot(c: Ctx, cx: number, cy: number, r: number, core = 0.35): void {
@@ -82,6 +90,105 @@ export function makeFxArt(scene: Phaser.Scene, keys: { slash: string; ring: stri
     c.quadraticCurveTo(1, 12, 8, 1);
     c.fill();
   });
+  // 물방울 줄기: 머리는 도톰, 꼬리는 가늘게 흐려짐
+  canvasTex(scene, FX_TEX.drop, 40, 12, (c) => {
+    const g = c.createLinearGradient(0, 0, 40, 0);
+    g.addColorStop(0, 'rgba(255,255,255,0)');
+    g.addColorStop(0.55, 'rgba(255,255,255,0.6)');
+    g.addColorStop(0.85, 'rgba(255,255,255,1)');
+    g.addColorStop(1, 'rgba(255,255,255,0.75)');
+    c.fillStyle = g;
+    c.beginPath();
+    c.moveTo(0, 6);
+    c.bezierCurveTo(14, 5.2, 24, 2.4, 33, 2);
+    c.bezierCurveTo(41, 2.4, 41, 9.6, 33, 10);
+    c.bezierCurveTo(24, 9.4, 14, 6.8, 0, 6);
+    c.fill();
+  });
+  // 불씨: 둘레는 어렴풋하고 가운데만 뜨거운, 찌그러진 재 조각
+  canvasTex(scene, FX_TEX.cinder, 24, 24, (c) => {
+    const g = c.createRadialGradient(12, 12, 0, 12, 12, 11);
+    g.addColorStop(0, 'rgba(255,255,255,0.5)');
+    g.addColorStop(0.35, 'rgba(255,255,255,0.14)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, 24, 24);
+    c.fillStyle = 'rgba(255,255,255,1)';
+    c.beginPath();
+    c.moveTo(6.5, 13);
+    c.lineTo(10, 9.6);
+    c.lineTo(15.2, 9.2);
+    c.lineTo(18, 11.4);
+    c.lineTo(13.8, 13.2);
+    c.lineTo(10.4, 14.8);
+    c.closePath();
+    c.fill();
+  });
+  // 조각 세 가지: 위쪽 면은 밝고 아래쪽 면은 어두움
+  canvasTex(scene, FX_TEX.chip, 72, 24, (c) => {
+    const path = (p: number[]) => {
+      c.beginPath();
+      for (let k = 0; k < p.length; k += 2) c.lineTo(p[k], p[k + 1]);
+      c.closePath();
+    };
+    [[[3, 13, 10, 4, 21, 8, 18, 17, 8, 20], [10, 4, 13, 12, 18, 17]], [[2, 11, 8, 7, 22, 10, 21, 13, 9, 16], [8, 7, 12, 12, 21, 13]], [[5, 5, 15, 3, 20, 12, 12, 21, 6, 15], [15, 3, 12, 11, 12, 21]]].forEach(([o, ridge], i) => {
+      c.save();
+      c.translate(i * 24, 0);
+      path(o);
+      c.fillStyle = '#8f8f8f';
+      c.fill();
+      c.save();
+      c.clip();
+      path([0, 0, ...ridge, 0, 24]);
+      c.fillStyle = '#ffffff';
+      c.fill();
+      c.restore();
+      path(o);
+      c.strokeStyle = 'rgba(30,30,30,0.8)';
+      c.lineWidth = 1.5;
+      c.stroke();
+      c.restore();
+    });
+  });
+  for (let i = 0; i < 3; i++) scene.textures.get(FX_TEX.chip).add(i, 0, i * 24, 0, 24, 24);
+  // 바닥 얼룩 네 가지: 찌그러진 웅덩이에서 방울이 한쪽으로 튀어 나감
+  for (let v = 0; v < 4; v++) {
+    let h = 9 + v * 31;
+    const r = () => {
+      h = (h * 16807) % 2147483647;
+      return h / 2147483647;
+    };
+    for (let k = 0; k < 5; k++) r();
+    canvasTex(scene, FX_TEX.stain + v, 128, 64, (c) => {
+      const blob = (x: number, y: number, rx: number, ry: number, rough: number) => {
+        c.beginPath();
+        const n = 14;
+        const p = Array.from({ length: n }, (_, k) => {
+          const a = (k / n) * Math.PI * 2;
+          const q = 1 + (r() - 0.5) * rough;
+          return [x + Math.cos(a) * rx * q, y + Math.sin(a) * ry * q];
+        });
+        c.moveTo((p[n - 1][0] + p[0][0]) / 2, (p[n - 1][1] + p[0][1]) / 2);
+        p.forEach((q, k) => c.quadraticCurveTo(q[0], q[1], (q[0] + p[(k + 1) % n][0]) / 2, (q[1] + p[(k + 1) % n][1]) / 2));
+        c.fill();
+      };
+      c.fillStyle = 'rgba(255,255,255,0.55)';
+      blob(56, 32, 26, 11, 0.7);
+      c.fillStyle = 'rgba(255,255,255,0.7)';
+      blob(54, 32, 18, 7, 0.9);
+      const dir = (r() - 0.5) * 0.9;
+      for (let k = 0; k < 11; k++) {
+        const a = dir + (r() - 0.5) * 1.5;
+        const d = 22 + r() * 40;
+        const s = (1 - d / 78) * 5 * (0.5 + r());
+        c.save();
+        c.translate(56 + Math.cos(a) * d, 32 + Math.sin(a) * d * 0.5);
+        c.rotate(Math.atan2(Math.sin(a) * 0.5, Math.cos(a)));
+        blob(0, 0, s * (1.2 + r() * 1.4), s * 0.45, 0.4);
+        c.restore();
+      }
+    });
+  }
   // 얼음 조각: 각진 결정
   canvasTex(scene, FX_TEX.shard, 12, 20, (c) => {
     c.save();

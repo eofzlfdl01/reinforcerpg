@@ -478,6 +478,17 @@ def anvil():
         give(o, iron)
 
 
+def coals(x, y, z, r, n):
+    """달아오른 숯. 불길은 게임에서 움직이는 불로 (src/render/live.ts) — 멈춘 고깔 불꽃은 가짜 같았음 (유저)"""
+    rnd = random.Random(int(x * 97 + z * 13 + n))
+    for k in range(n):
+        a = k * 2.4
+        d = r * math.sqrt((k + 0.5) / n)
+        o = blob((x + math.cos(a) * d, y + math.sin(a) * d, z), rnd.uniform(0.035, 0.05), scale=(1.2, 1, 0.75), sub=2, rough=0.03, seed=140 + k)
+        give(o, emission(f'coal{k}', (1.0, rnd.uniform(0.1, 0.24), 0.02), rnd.uniform(0.3, 1.1)))
+        o.visible_shadow = False
+
+
 def campfire():
     rnd = random.Random(31)
     stone = M('fstone', (0.22, 0.21, 0.2), noise_scale=6, noise_mix=0.5, dark=0.5, bump=0.5)
@@ -489,11 +500,7 @@ def campfire():
         a = i / 4 * math.pi + rnd.uniform(-0.2, 0.2)
         log = cyl((0, 0, 0.1), 0.05, 0.6, rot=(math.radians(70), 0, a), verts=8)
         give(log, M('char', (0.08, 0.05, 0.03), noise_mix=0.6, dark=0.3, bump=0.6))
-    for i, (h, r, col, s) in enumerate([(0.55, 0.14, (1.0, 0.25, 0.04), 6), (0.4, 0.09, (1.0, 0.5, 0.1), 8), (0.24, 0.05, (1.0, 0.85, 0.45), 10)]):
-        f = cyl((0, 0, 0.12 + h / 2), r, h, r2=0.0, verts=10)
-        displace(f, 0.03, 0.1, seed=140 + i)
-        give(f, emission('flame', col, s))
-        f.visible_shadow = False
+    coals(0, 0, 0.1, 0.2, 9)
 
 
 def gate_arch():
@@ -532,11 +539,7 @@ def gate_arch():
         # 기둥 위 화로
         bowl = cyl((sd * X, 0, z + 0.27), 0.15, 0.2, r2=0.25, verts=12)
         give(bowl, iron)
-        for k, (h, r, c, st) in enumerate([(0.52, 0.17, (1.0, 0.22, 0.03), 6), (0.36, 0.11, (1.0, 0.5, 0.1), 9), (0.22, 0.06, (1.0, 0.85, 0.45), 11)]):
-            f = cyl((sd * X, -0.02 * k, z + 0.36 + h / 2), r, h, r2=0.0, verts=10)
-            displace(f, 0.05, 0.13, seed=450 + k)
-            give(f, emission(f'ggf{k}', c, st))
-            f.visible_shadow = False
+        coals(sd * X, 0, z + 0.37, 0.16, 9)
         bpy.ops.object.light_add(type='POINT', location=(sd * X * 0.8, -0.7, z + 0.55))
         l = bpy.context.object
         l.data.color = (1.0, 0.45, 0.15)
@@ -815,10 +818,7 @@ def torch():
     give(pole, mat_wood())
     bowl = cyl((0, 0, 1.12), 0.09, 0.08, r2=0.05, verts=10)
     give(bowl, M('iron2', (0.15, 0.15, 0.17), noise_mix=0.3))
-    for i, (h, r, col, s) in enumerate([(0.3, 0.07, (1.0, 0.3, 0.05), 7), (0.18, 0.04, (1.0, 0.75, 0.3), 10)]):
-        f = cyl((0, 0, 1.16 + h / 2), r, h, r2=0.0, verts=8)
-        give(f, emission('tflame', col, s))
-        f.visible_shadow = False
+    coals(0, 0, 1.16, 0.06, 4)
 
 
 def altar():

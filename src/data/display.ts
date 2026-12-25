@@ -76,7 +76,7 @@ export const COMPARE = {
 /** 지옥문 (다음 장 문) 화면 크기 배율 (유저: 너무 큼 → 60%, 캐릭터 키의 2.5배쯤) */
 export const ACT_GATE_SCALE = 0.6;
 /** 마을 ↔ 들판 입구 (tools/blender/props_all.py gate_arch, 2배 크기). labelY = 들보 높이 (이름표가 간판처럼 붙음), fire = 기둥 위 화로 자리 (화면 px) */
-export const TOWN_GATE = { scale: 0.5, originY: 0.84, labelY: 104, fireX: 65, fireY: 112, light: 120, fadeAlpha: 0.55 };
+export const TOWN_GATE = { scale: 0.5, originY: 0.84, labelY: 104, fireX: 65, fireY: 112, bowlY: 105, light: 120, fadeAlpha: 0.55 };
 /** 지옥문: 보스가 문에서 이보다 멀리서 죽었을 때만 그 근처로 옮김 (칸) / 옮길 때 다른 시설과 떨어질 거리 */
 export const ACT_GATE_MOVE = { ifFarther: 22, apart: 8 };
 

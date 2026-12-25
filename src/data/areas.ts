@@ -338,7 +338,7 @@ const TOWNS: Record<number, { npcs: NpcData[]; decos: TownDeco[]; hearth: string
       { kind: 'build', art: 'hell_cage', x: 1.5, y: 13.2 }, { kind: 'build', art: 'hell_cage', x: 17.8, y: 3.4 },
       { kind: 'build', art: 'hell_chains', x: 1.4, y: 16.8 }, { kind: 'build', art: 'hell_chains', x: 17.5, y: 11.6 },
       { kind: 'build', art: 'supplies', x: 4.6, y: 17.5 },
-      { kind: 'build', art: 'hell_crack', x: 15, y: 5.6 }, { kind: 'build', art: 'hell_crack', x: 5, y: 15.6 }, { kind: 'build', art: 'hell_crack', x: 15.4, y: 15.8 },
+      { kind: 'build', art: 'hell_crack_0', x: 15, y: 5.6 }, { kind: 'build', art: 'hell_crack_1', x: 5, y: 15.6 }, { kind: 'build', art: 'hell_crack_2', x: 15.4, y: 15.8 },
       { kind: 'torch', art: 'hell_brazier', x: 12.5, y: 3.5 }, { kind: 'torch', art: 'hell_brazier', x: 16.5, y: 3.5 },
       { kind: 'torch', art: 'hell_brazier', x: 3.4, y: 14.4 }, { kind: 'torch', art: 'hell_brazier', x: 13.4, y: 17.5 }, { kind: 'torch', art: 'hell_brazier', x: 17.5, y: 14.5 },
     ],

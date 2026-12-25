@@ -3,6 +3,8 @@ import { Game } from '../game/state';
 import { Cloud } from '../game/cloud';
 import { LEARNABLE_SKILLS } from '../data/skills';
 import { FX_IMAGES, FX_SHEETS } from '../data/skillFx';
+import { GROUND_GLOWING, GROUND_MARK } from '../data/townArt';
+import { THEMES } from '../data/themes';
 import { generateAllTextures } from '../render/textures';
 import { setHeroPortrait, setHeroPortraitPart } from '../render/icons';
 import { ensureMaskChannels, queueHeroAtlases } from '../render/heroLoad';
@@ -27,6 +29,10 @@ export class BootScene extends Phaser.Scene {
     // 스킬 이펙트 (data/skillFx.ts)
     for (const k of FX_IMAGES) this.load.image(k, base + 'fx/' + k + '.png' + V);
     for (const [k, f] of Object.entries(FX_SHEETS)) this.load.spritesheet(k, base + 'fx/' + k + '.' + (f.ext ?? 'png') + V, { frameWidth: f.w, frameHeight: f.h });
+    // 들판 바닥 무늬 (용암 틈, 늪 웅덩이 …)
+    const mark = { frameWidth: GROUND_MARK.w, frameHeight: GROUND_MARK.h };
+    for (const k of Object.keys(THEMES)) this.load.spritesheet('gm_' + k, base + 'fx/gm_' + k + '.webp' + V, mark);
+    for (const k of GROUND_GLOWING) this.load.spritesheet(`gm_${k}_glow`, base + `fx/gm_${k}_glow.webp` + V, mark);
     // 스킬 아이콘: AI 그림 (유저 14~19번). 같은 이름이면 UIScene 이 코드 그림을 만들지 않음
     for (const id of LEARNABLE_SKILLS) this.load.image(`skillicon_${id}`, base + 'skills/' + id + '.png' + V);
     for (const k of BLENDER_NPCS) this.load.image(BLENDER_PREFIX + k, base + 'npcs/' + k + '.png' + V);

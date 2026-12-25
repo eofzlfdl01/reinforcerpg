@@ -62,7 +62,9 @@ import { Spawner, type PointSnapshot } from '../core/spawner';
 import { riftItemsToKeep, riftOnStart, type RiftRun } from '../core/riftRun';
 import { packGear, usedTest, type RankRow } from '../core/rank';
 import { townArtOf, townBlocks } from '../core/town';
-import { PODIUM_SCALE, RIFT_GATE, TOWN_ART } from '../data/townArt';
+import { GATE_FIRE, PODIUM_SCALE, RIFT_GATE, TOWN_ART } from '../data/townArt';
+import { LivePool, townFire, type Live } from '../render/live';
+import { hitStuff } from '../data/hitLook';
 import { STATUES } from '../data/rank';
 import { Rank } from '../game/rank';
 import { PodiumHero } from '../render/podiumHero';
@@ -275,6 +277,8 @@ export class WorldScene extends Phaser.Scene {
     this.spawner = null;
     this.fog = [];
     this.interactables.length = 0;
+    this.gateFires = [];
+    this.gateFirePool = null;
     this.thief = this.thiefSack = this.cursedFight = null;
     this.townNpcs = [];
     this.subbosses = [];
@@ -307,7 +311,12 @@ export class WorldScene extends Phaser.Scene {
     const A = this.area;
     // 마을 물건: 이 마을 것만
     if (A.kind === 'town') {
-      for (const k of townArtOf(A)) if (!this.textures.exists(BLENDER_PREFIX + k)) this.load.image(BLENDER_PREFIX + k, `${import.meta.env.BASE_URL}art/town/${k}.png?v=${__ASSET_V__}`);
+      for (const k of townArtOf(A)) {
+        const key = BLENDER_PREFIX + k;
+        const url = `${import.meta.env.BASE_URL}art/town/${k}`;
+        if (!this.textures.exists(key)) this.load.image(key, `${url}.png?v=${__ASSET_V__}`);
+        if (TOWN_ART[k]?.glow && !this.textures.exists(key + '_glow')) this.load.spritesheet(key + '_glow', `${url}_glow.webp?v=${__ASSET_V__}`, { frameWidth: 460, frameHeight: 220 });
+      }
     }
     // 사람꼴 보스: 이번에 싸울 보스 것만
     queueBossSheets(this, A.kind !== 'field' ? [] : A.rift ? [...this.riftBosses.map((b) => b.id), ...(this.intruder ? [RIFT_INTRUDER.id] : [])] : A.boss ? [A.boss.id] : []);
@@ -323,7 +332,7 @@ export class WorldScene extends Phaser.Scene {
     const theme = THEMES[this.area.theme];
     this.ground = new GroundRenderer(this, this.map, tilesKey(this.area.theme));
     this.props = new PropRenderer(this, this.map.props, this.map.decor, this.area.theme);
-    if (theme.poolGlow) for (const d of this.map.decor) if (d.kind === 'blood') this.glowPools.push({ sx: isoX(d.x, d.y), sy: isoY(d.x, d.y) });
+    if (theme.poolLit) for (const d of this.map.decor) if (d.kind === 'pool') this.glowPools.push({ sx: isoX(d.x, d.y), sy: isoY(d.x, d.y) });
     for (const p of this.map.props) {
       if (p.kind === 'campfire') this.lightProps.push({ sx: isoX(p.x, p.y), sy: isoY(p.x, p.y) - 20, r: 260 });
       if (p.kind === 'torch') this.lightProps.push({ sx: isoX(p.x, p.y), sy: isoY(p.x, p.y) - 60, r: 130 });
@@ -675,12 +684,21 @@ export class WorldScene extends Phaser.Scene {
     return it;
   }
 
+  /** 입구 문 화로에서 타는 불 */
+  private gateFires: { live: Live; gate: Interactable }[] = [];
+  private gateFirePool: LivePool | null = null;
+
   /** 마을 ↔ 들판 입구: 2배로 찍은 그림. 이름표는 들보에 간판처럼 (문 뒤에 선 캐릭터를 안 가림) */
   private addGate(id: string, name: string, x: number, y: number): void {
     const it = this.addInteractable('gate', id, name, x, y, BLENDER_PREFIX + 'gate_arch', { originY: TOWN_GATE.originY });
     it.sprite.setScale(TOWN_GATE.scale);
     it.label.setOrigin(0.5, 0.5).setY(it.sprite.y - TOWN_GATE.labelY);
-    for (const s of [-1, 1]) this.lightProps.push({ sx: it.sprite.x + s * TOWN_GATE.fireX, sy: it.sprite.y - TOWN_GATE.fireY, r: TOWN_GATE.light });
+    this.gateFirePool ??= new LivePool(this);
+    for (const s of [-1, 1]) {
+      const sx = it.sprite.x + s * TOWN_GATE.fireX;
+      this.lightProps.push({ sx, sy: it.sprite.y - TOWN_GATE.fireY, r: TOWN_GATE.light });
+      this.gateFires.push({ live: townFire(this.gateFirePool, GATE_FIRE, sx, it.sprite.y - TOWN_GATE.bowlY, it.sprite.y), gate: it });
+    }
   }
 
   /** 큰 문 뒤로 가면 문이 비쳐 보임 */
@@ -694,6 +712,7 @@ export class WorldScene extends Phaser.Scene {
       s.setAlpha(s.alpha + (want - s.alpha) * Math.min(1, dt * 10));
       if (it.kind === 'gate') it.label.setAlpha(s.alpha);
     }
+    for (const f of this.gateFires) f.live.update(this.elapsed, dt, f.gate.sprite.alpha);
   }
 
   // ───────────── 필드 깜짝 사건 (숨은 상자·보물 도둑, data/fieldEvents.ts) ─────────────
@@ -1515,9 +1534,12 @@ export class WorldScene extends Phaser.Scene {
     const B = FEEL.blood;
     this.effects.damageNumber(sx, top - 10, res.amount, res.crushing ? 'crushing' : kind === 'heavy' ? 'heavy' : 'normal');
     if (element && element !== 'physical') this.effects.elementBurst(sx, top + 10, element, light ? 4 : 8);
-    // 타격감: 강타는 피가 더 튐
-    else this.effects.bloodBurst(sx, top + 10, kind === 'whirl' ? (res.crushing ? B.whirlCrit : B.whirl) : res.crushing ? B.crit : B[kind]);
-    if (!element && Math.random() < FEEL.crowd.decal[this.crowd ? 1 : 0]) this.effects.decal(TEX.bloodDecal(Math.floor(Math.random() * 4)), sx + (Math.random() - 0.5) * 30, sy + (Math.random() - 0.5) * 12, FEEL.bloodLife, 0.45, 0.8);
+    // 타격감: 때린 쪽으로 튐, 강타는 조금 더
+    else {
+      const stuff = hitStuff(m.data.id);
+      this.effects.hitBurst(sx, top + 10, stuff, kind === 'whirl' ? (res.crushing ? B.whirlCrit : B.whirl) : res.crushing ? B.crit : B[kind], kbDir);
+      if (Math.random() < FEEL.crowd.decal[this.crowd ? 1 : 0]) this.effects.stain(sx, sy, stuff, 0.42, kbDir);
+    }
     this.effects.sparkBurst(sx, top + 10, kind === 'heavy' ? 10 : 4);
     if (res.crushing) vibrate(15);
     // 회전베기 소리는 한 바퀴에 한 번 (onChannelTick)
@@ -2261,8 +2283,8 @@ export class WorldScene extends Phaser.Scene {
               const ex = isoX(at.x, at.y);
               const ey = isoY(at.x, at.y);
               this.skillFx.boom(ex, ey, P.blastRadius);
-              this.effects.goreBurst(ex, ey - 10, 18);
-              this.effects.decal(TEX.bloodDecal(Math.floor(Math.random() * 4)), ex, ey, 6, 0.8, 0.85);
+              this.effects.hitBurst(ex, ey - 10, 'bone', 14);
+              this.effects.stain(ex, ey, 'ichor', 0.8);
               this.lighting.addLight(ex, ey - 20, 180, 1);
               this.punch(FEEL.shake.mySkill);
               sfx.heavyHit();
@@ -2554,9 +2576,11 @@ export class WorldScene extends Phaser.Scene {
     // 편의 옵션: 처치 시 골드 // [ONLINE] 골드 지급은 서버가 확정
     if (this.stats.goldOnKill) c.gold += Math.round(this.stats.goldOnKill);
     const { sx, sy } = m.screenPos();
-    this.effects.decal(TEX.bloodDecal(Math.floor(Math.random() * 4)), sx, sy, FEEL.bloodLife, 1.2 * m.data.scale);
-    this.effects.bloodBurst(sx, sy - 20, 30);
-    this.effects.goreBurst(sx, sy - 25, 8 + Math.round(m.data.scale * 4));
+    const stuff = hitStuff(m.data.id);
+    const big = m.isBossLike ? 2 : 1;
+    this.effects.stain(sx, sy, stuff, big > 1 ? 1.1 : 0.75);
+    this.effects.hitBurst(sx, sy - 26, stuff, FEEL.blood.kill * big);
+    this.effects.dustBurst(sx, sy, 2 * big);
     sfx.gore();
 
     // 뮤턴트: 잠시 후 폭발
@@ -2568,7 +2592,7 @@ export class WorldScene extends Phaser.Scene {
       const dmgMax = m.damageMax * burst.damageMul;
       this.hazards.telegraph([{ x, y, r: burst.radius }], burst.delay + randRange(this.rng, DEATH_BURST_JITTER.min, DEATH_BURST_JITTER.max), () => {
         this.effects.shockwave(isoX(x, y), isoY(x, y), burst.radius, 0x70e050, 0.4);
-        this.effects.bloodBurst(isoX(x, y), isoY(x, y) - 20, 20);
+        this.effects.hitBurst(isoX(x, y), isoY(x, y) - 20, stuff, 14);
         sfx.heavyHit();
         if (this.playerInside(x, y, burst.radius)) this.damagePlayer(randRange(this.rng, dmgMin, dmgMax), m.element, m.level);
       }, m.element === 'fire' ? 0xff6020 : m.element === 'cold' ? 0x80c0ff : 0x70e050);
@@ -2841,7 +2865,7 @@ export class WorldScene extends Phaser.Scene {
     if (showNumber) {
       const { sx, sy } = p.screenPos();
       this.effects.damageNumber(sx, sy - 80, Math.round(dmg), 'playerHurt');
-      this.effects.bloodBurst(sx, sy - 40, 5);
+      this.effects.hitBurst(sx, sy - 40, 'blood', FEEL.blood.player);
       sfx.playerHurt();
       vibrate(dmg > p.maxHp * 0.15 ? 60 : 25);
       const s = FEEL.shake.playerHurt;
@@ -3879,7 +3903,7 @@ export class WorldScene extends Phaser.Scene {
       const hy = m.y;
       const lvl = m.level;
       const { sx, sy } = m.screenPos();
-      this.effects.goreBurst(sx, sy - 10, 12);
+      this.effects.hitBurst(sx, sy - 10, 'goo', 10);
       m.release();
       for (let k = 0; k < n; k++) {
         const s = this.getMonster();
@@ -4231,6 +4255,7 @@ export class WorldScene extends Phaser.Scene {
     const view = new Phaser.Geom.Rectangle(cam.scrollX + (cam.width - vw) / 2, cam.scrollY + (cam.height - vh) / 2, vw, vh);
     this.ground.cull(view);
     this.props.cull(view);
+    this.props.update(dt);
     this.props.fadeOccluders(sx, sy - 30);
   }
 }

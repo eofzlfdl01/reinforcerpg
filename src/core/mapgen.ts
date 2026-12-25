@@ -11,7 +11,7 @@ export const TILE_FOREST = 0; // 막힘
 export const TILE_GROUND = 1; // 걸을 수 있음
 
 export type PropKind = 'tree' | 'deadTree' | 'rock' | 'stump' | 'fence' | 'tent' | 'crate' | 'campfire' | 'torch' | 'build';
-export type DecorKind = 'grass' | 'bones' | 'pebbles' | 'blood';
+export type DecorKind = 'grass' | 'bones' | 'pebbles' | 'pool';
 
 export interface MapProp {
   kind: PropKind;
@@ -270,7 +270,7 @@ function addDecor(tiles: Uint8Array, W: number, H: number, density: number, rng:
       if (tiles[y * W + x] !== TILE_GROUND || !chance(rng, density)) continue;
       const r = rng.next();
       decor.push({
-        kind: r < poolChance ? 'blood' : r < poolChance + (1 - poolChance) * 0.6 ? 'grass' : r < poolChance + (1 - poolChance) * 0.8 ? 'pebbles' : 'bones',
+        kind: r < poolChance ? 'pool' : r < poolChance + (1 - poolChance) * 0.6 ? 'grass' : r < poolChance + (1 - poolChance) * 0.8 ? 'pebbles' : 'bones',
         x: x + randRange(rng, 0.1, 0.9),
         y: y + randRange(rng, 0.1, 0.9),
         variant: randInt(rng, 0, 3),
@@ -336,7 +336,7 @@ export function generateTownMap(
     tiles,
     groundVariant,
     props,
-    decor: decor.filter((d) => d.kind !== 'blood' && d.kind !== 'bones'),
+    decor: decor.filter((d) => d.kind !== 'pool' && d.kind !== 'bones'),
     playerStart: { x: ox + spawn.x, y: oy + spawn.y },
     monsterSpawnPoints: [],
     landmarks: { origin: { x: ox, y: oy } },

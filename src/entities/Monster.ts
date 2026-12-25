@@ -474,7 +474,7 @@ export class Monster implements Targetable {
       return;
     }
     this.body
-      .setTint(0x5a3030)
+      .setTint(0x5c5854) // 그늘진 색 (붉게 물들이면 골렘·얼음 몹까지 핏덩이로 보임)
       .setRotation(this.facingLeft ? -1.35 : 1.35)
       .setDepth(LAYER.corpse)
       .setOrigin(0.5, 0.6);

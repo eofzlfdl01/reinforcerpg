@@ -8,6 +8,7 @@ import { LAYER } from './layers';
 import { TEX } from './textures';
 import { Settings } from '../game/settings';
 import { FX_TEX } from './fxArt';
+import { STUFF, type HitStuff } from '../data/hitLook';
 
 const DMG_FONT = 'dmgfont';
 const DMG_CHARS = '0123456789!';
@@ -69,13 +70,17 @@ export class Effects {
   private textPool: Phaser.GameObjects.BitmapText[] = [];
   private sprites: TimedSprite[] = [];
   private spritePool: TimedSprite[] = [];
-  private blood: Phaser.GameObjects.Particles.ParticleEmitter;
+  /** 맞은 몹에게서 튀는 것 (data/hitLook.ts) */
+  private drops: Phaser.GameObjects.Particles.ParticleEmitter;
+  private chips: Phaser.GameObjects.Particles.ParticleEmitter;
+  private hitPuff: Phaser.GameObjects.Particles.ParticleEmitter;
+  /** 이번에 튀는 쪽과 색 */
+  private burst = { angle: 270, spread: 70, tints: [0xffffff], puff: 0xffffff };
   private sparks: Phaser.GameObjects.Particles.ParticleEmitter;
   private dust: Phaser.GameObjects.Particles.ParticleEmitter;
-  private gore: Phaser.GameObjects.Particles.ParticleEmitter;
   /** 원소별 타격 파티클 (불씨·얼음 조각·독 거품·번개 별) */
   private elem: Record<'fire' | 'cold' | 'poison' | 'light', Phaser.GameObjects.Particles.ParticleEmitter>;
-  private decals: { img: Phaser.GameObjects.Image; life: number; maxLife: number }[] = [];
+  private decals: { img: Phaser.GameObjects.Image; life: number; maxLife: number; alpha: number }[] = [];
   private decalPool: Phaser.GameObjects.Image[] = [];
   private bolts: { pts: number[]; life: number; color: number }[] = [];
   /** 오라: 발밑에서 천천히 피어오르는 빛 알갱이 */
@@ -85,26 +90,40 @@ export class Effects {
   constructor(private scene: Phaser.Scene) {
     ensureDamageFont(scene);
     this.boltGfx = scene.add.graphics().setDepth(LAYER.glowOverDark).setBlendMode(Phaser.BlendModes.ADD);
-    this.blood = scene.add.particles(0, 0, TEX.bloodDrop, {
-      emitting: false,
-      lifespan: { min: 250, max: 500 },
-      speed: { min: 60, max: 220 },
-      angle: { min: 200, max: 340 },
-      gravityY: 700,
-      scale: { start: 0.9, end: 0.3 },
-      alpha: { start: 1, end: 0.4 },
+    const B = this.burst;
+    const toward = { onEmit: () => B.angle + (Math.random() + Math.random() - 1) * B.spread };
+    const tint = { onEmit: () => B.tints[Math.floor(Math.random() * B.tints.length)] };
+    // 물방울: 날아가는 쪽으로 길쭉한 줄기 (동그란 점이면 공처럼 보임)
+    this.drops = scene.add.particles(0, 0, FX_TEX.drop, {
+      emitting: false, lifespan: { min: 200, max: 420 }, speed: { min: 50, max: 230 }, angle: toward, gravityY: 760, tint,
+      scale: { onEmit: () => 0.28 + Math.random() ** 2 * 0.5 }, alpha: { start: 0.95, end: 0.15 },
+      rotate: { onEmit: () => B.angle, onUpdate: (p) => Phaser.Math.RadToDeg(Math.atan2(p.velocityY, p.velocityX)) },
     });
-    this.blood.setDepth(LAYER.fog - 10);
-    this.sparks = scene.add.particles(0, 0, TEX.spark, {
+    // 조각: 구르며 떨어짐
+    this.chips = scene.add.particles(0, 0, FX_TEX.chip, {
+      emitting: false, frame: [0, 1, 2], lifespan: { min: 280, max: 520 }, speed: { min: 60, max: 210 }, angle: toward, gravityY: 820, tint,
+      scale: { onEmit: () => 0.22 + Math.random() ** 2 * 0.4 }, alpha: { start: 1, end: 0.3 }, rotate: { start: 0, end: 420, random: true },
+    });
+    // 맞는 순간의 먼지: 때린 쪽으로 훅 퍼짐
+    this.hitPuff = scene.add.particles(0, 0, 'fx_puff', {
+      emitting: false, frame: [0, 1, 2, 3], lifespan: { min: 180, max: 300 }, speed: { min: 20, max: 60 }, angle: toward, tint: { onEmit: () => B.puff },
+      scale: { start: 0.22, end: 0.5 }, alpha: { start: 0.4, end: 0 }, rotate: { min: 0, max: 360 },
+    });
+    for (const e of [this.drops, this.chips, this.hitPuff]) e.setDepth(LAYER.fog - 10);
+    // 쇠가 부딪친 불똥: 튀는 쪽으로 가는 줄기
+    this.sparks = scene.add.particles(0, 0, FX_TEX.drop, {
       emitting: false,
-      lifespan: { min: 120, max: 260 },
+      lifespan: { min: 90, max: 210 },
       speed: { min: 150, max: 380 },
-      scale: { start: 0.45, end: 0 },
-      tint: [0xfff2c0, 0xffd080, 0xffffff],
+      scaleX: { start: 0.62, end: 0.15 },
+      scaleY: { start: 0.24, end: 0.08 },
+      rotate: { onEmit: () => 0, onUpdate: (p) => Phaser.Math.RadToDeg(Math.atan2(p.velocityY, p.velocityX)) },
+      gravityY: 260,
+      tint: [0xffe2a8, 0xffc070, 0xfff4dc],
       blendMode: Phaser.BlendModes.ADD,
     });
     this.sparks.setDepth(LAYER.glowOverDark);
-    this.motes = scene.add.particles(0, 0, FX_TEX.ember, {
+    this.motes = scene.add.particles(0, 0, FX_TEX.cinder, {
       emitting: false, lifespan: { min: 900, max: 1500 }, speedX: { min: -10, max: 10 }, speedY: { min: -46, max: -18 },
       scale: { start: 0.75, end: 0 }, alpha: { start: 1, end: 0 }, blendMode: Phaser.BlendModes.ADD,
     });
@@ -118,23 +137,13 @@ export class Effects {
       alpha: { start: 0.6, end: 0 },
     });
     this.dust.setDepth(LAYER.fog - 20);
-    this.gore = scene.add.particles(0, 0, TEX.bloodDrop, {
-      emitting: false,
-      lifespan: { min: 500, max: 900 },
-      speed: { min: 90, max: 260 },
-      angle: { min: 200, max: 340 },
-      gravityY: 900,
-      scale: { min: 1.2, max: 2.6 },
-      tint: [0x5a0808, 0x7a1010, 0x3a0404],
-      rotate: { min: 0, max: 360 },
-    });
-    this.gore.setDepth(LAYER.fog - 9);
     const add = Phaser.BlendModes.ADD;
     this.elem = {
-      // 불씨: 위로 피어오르며 사그라듦
-      fire: scene.add.particles(0, 0, FX_TEX.ember, {
-        emitting: false, lifespan: { min: 350, max: 700 }, speed: { min: 30, max: 120 }, angle: { min: 230, max: 310 },
-        gravityY: -160, scale: { start: 0.5, end: 0.08 }, alpha: { start: 1, end: 0 }, tint: [0xffa040, 0xff6a18, 0xd83c0c], blendMode: add,
+      // 불씨: 튀었다가 바람에 밀려 오르며 식어 감 (노랑 → 주황 → 검붉음)
+      fire: scene.add.particles(0, 0, FX_TEX.cinder, {
+        emitting: false, lifespan: { min: 260, max: 760 }, speed: { min: 30, max: 170 }, angle: { min: 200, max: 340 },
+        gravityY: -70, accelerationX: { min: -90, max: 90 }, scale: { onEmit: () => 0.22 + Math.random() ** 2 * 0.42 }, alpha: { start: 1, end: 0 },
+        color: [0xffc070, 0xff8a30, 0xd8480f, 0x7a1c08], rotate: { min: 0, max: 360 }, blendMode: add,
       }),
       // 얼음 조각: 튀어 흩어지며 떨어짐, 돌면서
       cold: scene.add.particles(0, 0, FX_TEX.shard, {
@@ -311,13 +320,32 @@ export class Effects {
     }
   }
 
-  /** 처치 시 살점이 튐 */
-  goreBurst(sx: number, sy: number, count: number): void {
-    this.gore.explode(Settings.quality === 'low' ? Math.ceil(count / 2) : count, sx, sy);
+  /** 맞은 몹에게서 튐. dir = 때린 쪽(월드), 없으면 사방으로 */
+  hitBurst(sx: number, sy: number, stuff: HitStuff, count: number, dir?: { x: number; y: number }): void {
+    const L = STUFF[stuff];
+    const n = Settings.quality === 'low' ? Math.ceil(count / 2) : count;
+    const B = this.burst;
+    const aimed = !!dir && (dir.x !== 0 || dir.y !== 0);
+    // 때린 쪽으로, 조금 위로
+    B.angle = aimed ? Phaser.Math.RadToDeg(Math.atan2((dir.x + dir.y) * 0.5 - 0.45, dir.x - dir.y)) : 270;
+    B.spread = aimed ? 48 : 105;
+    B.tints = L.tints;
+    B.puff = L.puff;
+    this.hitPuff.explode(aimed ? 1 : 2, sx, sy);
+    if (L.shape === 'ember') this.elem.fire.explode(n, sx, sy);
+    else if (L.shape === 'mote') {
+      this.hitPuff.explode(Math.ceil(n / 3), sx, sy);
+      this.drops.explode(Math.ceil(n / 2), sx, sy);
+    } else (L.shape === 'chip' ? this.chips : this.drops).explode(n, sx, sy);
   }
 
-  bloodBurst(sx: number, sy: number, count: number): void {
-    this.blood.explode(Settings.quality === 'low' ? Math.ceil(count / 2) : count, sx, sy);
+  /** 바닥 얼룩 (물기 있는 몸만) */
+  stain(sx: number, sy: number, stuff: HitStuff, scale: number, dir?: { x: number; y: number }): void {
+    const color = STUFF[stuff].stain;
+    if (color === undefined) return;
+    const x = sx + (dir ? (dir.x - dir.y) * 16 : 0) + (Math.random() - 0.5) * 16;
+    const y = sy + (dir ? (dir.x + dir.y) * 8 : 0) + (Math.random() - 0.5) * 8;
+    this.decal(FX_TEX.stain + Math.floor(Math.random() * 4), x, y, FEEL.bloodLife, scale, 0.6, color);
   }
 
   sparkBurst(sx: number, sy: number, count: number): void {
@@ -329,11 +357,13 @@ export class Effects {
   }
 
   /** 바닥에 남는 자국 (핏자국, 균열). 시간이 지나면 사라짐 */
-  decal(key: string, sx: number, sy: number, life: number, scale = 1, alpha = 0.85): void {
+  decal(key: string, sx: number, sy: number, life: number, scale = 1, alpha = 0.85, tint?: number): void {
     let img = this.decalPool.pop();
     if (!img) img = this.scene.add.image(0, 0, key);
     img.setTexture(key).setPosition(sx, sy).setScale(scale).setAlpha(alpha).setDepth(LAYER.decal).setVisible(true).setFlipX(Math.random() < 0.5);
-    this.decals.push({ img, life, maxLife: life });
+    if (tint === undefined) img.clearTint();
+    else img.setTint(tint);
+    this.decals.push({ img, life, maxLife: life, alpha });
     // 너무 많으면 오래된 것부터 정리
     if (this.decals.length > 140) {
       const old = this.decals.shift()!;
@@ -407,7 +437,7 @@ export class Effects {
     for (let i = this.decals.length - 1; i >= 0; i--) {
       const d = this.decals[i];
       d.life -= dt;
-      if (d.life < 2) d.img.setAlpha(Math.max(0, (d.life / 2) * 0.85));
+      if (d.life < 2) d.img.setAlpha(Math.max(0, (d.life / 2) * d.alpha));
       if (d.life <= 0) {
         d.img.setVisible(false);
         this.decalPool.push(d.img);

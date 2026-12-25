@@ -1,8 +1,9 @@
 # 불길 폭발을 진짜로 퍼지고 식는 기체로 계산해서 장면 묶음으로 굽는다 (노이즈로 그린 예전 폭발은 노란 덩어리로 보였음).
 # blender -t 1 --background --factory-startup --python tools/blender/fx_fire_sim.py -- <출력폴더> [이름=fx_blast] [가로칸=64] [씨앗=3]
 # 두 개를 색 다듬어 한 장으로: … fx_fire_sim.py -- join <나갈파일.webp> <a.png> <b.png>
-# (지금 게임 그림: 폭발 = 가로칸 104, 씨앗 21 과 8 / 화약 = 104, 4 와 12 / 타는 불 = 64, "5 .23" "9 .25" "14 .29" / 날아가는 불 fx_firecomet = 42 12 .13 / 흰 기운 fx_wisp = 36 9 .1 1.4 20)
+# (지금 게임 그림: 폭발 = 가로칸 104, 씨앗 21 과 8 / 화약 = 104, 4 와 12 / 타는 불 = 64, "5 .23" "9 .25" "14 .29" / 날아가는 불 fx_firecomet = 42 12 .13 / 모닥불 fx_hearth = 48, "8 .2 42 3" "21 .2 42 3" "5 .19 44 2.8" / 흰 기운 fx_wisp = 36 9 .1 1.4 20)
 # 이름이 fx_burn… 이면 제자리에서 타는 불 (24장 이어짐): … -- <출력폴더> fx_burn_1 64 <씨앗> <불자리 반지름=.2>
+# 이름이 fx_hearth… 이면 모닥불·횃불 (24장 이어짐, 위로 길게): … -- <출력폴더> fx_hearth_1 48 <씨앗> <불자리 반지름> [솟는 힘=44] [식는 빠르기=4.2]
 # 이름이 fx_fly… 이면 날아가는 불덩이 (24장 이어짐, 머리가 오른쪽): 앞에서 바람을 맞아 불길이 뒤로 뜯겨 나감. … -- <출력폴더> fx_fly_1 48 <씨앗> <머리 반지름=.13>
 #   나갈파일 이름에 wisp 가 있으면 색을 뺀 흰 기운 (게임에서 물들여 씀: 마력탄·적의 마법)
 # 나갈파일 이름에 holy 가 있으면 금빛 (신성 화염 오라)
@@ -24,7 +25,7 @@ def join(out, files):
     import bpy
     rows = []
     # 타는 불은 작아서 너무 누르면 붉은 풀처럼 보임
-    pg, pb = (1.12, 1.5) if 'burn' in os.path.basename(out) else (1.35, 1.9) if 'comet' in os.path.basename(out) else (1.6, 2.2)
+    pg, pb = (1.12, 1.5) if 'burn' in os.path.basename(out) else (.98, 1.4) if 'hearth' in os.path.basename(out) else (1.35, 1.9) if 'comet' in os.path.basename(out) else (1.6, 2.2)
     for f in files:
         i = bpy.data.images.load(os.path.abspath(f))
         w, h = i.size
@@ -42,6 +43,13 @@ def join(out, files):
             b2 = np.interp(q, (0, .35, .7, 1), (0, .015, .06, .32))
         a[..., 0], a[..., 1], a[..., 2] = R + (r2 - R) * fire, G + (g2 - G) * fire, B + (b2 - B) * fire
         a[..., 3] = al * (1 - .22 * np.clip(1 - fire * 2, 0, 1))   # 연기는 조금 옅게 (몹이 보이게)
+        if 'hearth' in os.path.basename(out):   # 식어 가는 위쪽이 붉은 안개로 보이지 않게: 어두운 곳은 옅게, 그을음 빛으로
+            q = np.clip((lum - .16) / .3, 0, 1)
+            a[..., 1] = np.minimum(a[..., 1], a[..., 0] * (.2 + .62 * lum))   # 이음새를 섞은 장의 풀빛 없앰
+            a[..., 2] = np.minimum(a[..., 2], a[..., 1] * .45)
+            q = q * q * (3 - 2 * q)
+            a[..., 3] = al * (.1 + .9 * q)
+            a[..., :3] = a[..., :3] * (.45 + .55 * q)[..., None] + np.array((.07, .05, .04)) * (1 - q)[..., None]
         if 'wisp' in os.path.basename(out):
             a[..., :3] = (.62 + .38 * lum)[..., None]
             a[..., 3] = al * np.clip(lum * 2.1, 0, 1)
@@ -72,7 +80,8 @@ M = int(N * 0.56)     # 높이 칸
 DX = SIZE / N
 DT = 1 / 120
 CURL = .85           # 소용돌이 되살리는 세기
-BURN = NAME.startswith('fx_burn')
+HEARTH = NAME.startswith('fx_hearth')   # 모닥불·횃불: 자리는 좁고 위로 길게 타오름
+BURN = NAME.startswith('fx_burn') or HEARTH
 POWDER = NAME.startswith('fx_powder')
 FLY = NAME.startswith('fx_fly')
 HOT, THICK = (float(A[5]), float(A[6])) if len(A) > 6 else (1.6, 20)   # 날아가는 불: 속 결의 세기, 짙기
@@ -88,6 +97,13 @@ if BURN:
     DX = SIZE / N
     SHOTS = [.75 + k / 24 for k in range(LOOP + MIX)]
     W, H, FOOT = 104, 112, 92
+if HEARTH:
+    SIZE = .85
+    M = int(N * 1.62)
+    DX = SIZE / N
+    SHOTS = [.9 + k / 22 for k in range(LOOP + MIX)]
+    W, H, FOOT = 84, 132, 116
+RISE, FADE = (HOT, THICK) if HEARTH and len(A) > 6 else (44, 4.2)   # 모닥불: 솟는 힘, 식는 빠르기
 if FLY:
     SIZE = .9
     M = N * 2
@@ -256,7 +272,7 @@ R2 = [noise3(9), noise3(9), noise3(18)]
 
 def burner(t):
     """바닥에서 계속 피는 불"""
-    global heat
+    global heat, fuel
     m = np.zeros_like(heat)
     for q in LICK:
         a = q['a'] + np.sin(t * q['f'] * 2 + q['p']) * .5
@@ -267,6 +283,8 @@ def burner(t):
         n = R2[0] * np.sin(t * 9 + q['p']) + R2[1] * np.cos(t * 7) + R2[2] * .6
         m = np.maximum(m, np.clip((rad * (1 + n * 1.3) - d) / (rad * .5), 0, 1) * (.62 + .4 * pw))
     heat = np.maximum(heat, m.astype(F))
+    if HEARTH:   # 타는 기운이 함께 올라가며 계속 탐 → 혀가 길어짐
+        fuel = np.maximum(fuel, (np.clip(m * 1.5 - .3, 0, 1)).astype(F))
 
 
 def flyer(t):
@@ -400,10 +418,10 @@ for shot in SHOTS:
             burner(t)
         if FLY:
             flyer(t)
-        burn = fuel * min(1, DT / (.2 if FLY else .035))
+        burn = fuel * min(1, DT / (.2 if FLY else .16 if HEARTH else .035))
         fuel -= burn
-        heat = heat + burn * (np.clip(.98 - heat, 0, 1) * 2.0 if FLY else .55)
-        src = burn / DT * (.35 if FLY else 2.6 + lump * 3.6)
+        heat = heat + burn * (np.clip(.98 - heat, 0, 1) * 2.0 if FLY or HEARTH else .55)
+        src = burn / DT * (.35 if FLY else .12 if HEARTH else 2.6 + lump * 3.6)
         u, v, w = project(u, v, w, src)
         k = DT / DX
         mid = gather([u, v, w], I - u * k * .5, J - v * k * .5, K - (w + WIND) * k * .5)
@@ -425,7 +443,7 @@ for shot in SHOTS:
         v = v + e * (gz * ox - gx * oz)
         w = w + e * (gx * oy - gy * ox)
         # 뜨거우면 뜨고, 공기에 막혀 느려짐
-        w = w + (heat * (62 if BURN else 0 if FLY else 3.6) - soot * .5) * DT
+        w = w + (heat * (RISE if HEARTH else 62 if BURN else 0 if FLY else 3.6) - soot * .5) * DT
         # 뜨거운 곳은 계속 들끓음
         if step % 6 == 0:
             boil = [noise3(13) * 26 * DT, noise3(13) * 26 * DT, noise3(13) * 20 * DT]
@@ -438,6 +456,8 @@ for shot in SHOTS:
         cool = DT * (1.6 + 8.5 * (1 - np.clip(heat, 0, 1)) ** 1.5) * (1 + 1.6 * np.clip(t / .3, 0, 1))
         if BURN:
             cool = DT * (1.7 + 7.5 * (1 - np.clip(heat, 0, 1)) ** 1.3)
+        if HEARTH:
+            cool = DT * (.9 + FADE * (1 - np.clip(heat, 0, 1)) ** 1.2)
         if FLY:
             cool = DT * (1.5 + 5.5 * (1 - np.clip(heat, 0, 1)) ** 1.4)
         if POWDER:
