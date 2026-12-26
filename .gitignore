@@ -3,3 +3,5 @@ dist/
 *.log
 .DS_Store
 __pycache__/
+# 보스 원본 장면 (다시 묶을 때 씀, 커서 저장소에는 안 올림)
+art_src/boss_frames/

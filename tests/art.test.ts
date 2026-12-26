@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { BLENDER_MOBS, BLENDER_PREFIX, BLENDER_PROPS, BLENDER_UI, GROUND_ART } from '../src/data/art';
 import { MONSTERS, PROJECTILES } from '../src/data/monsters';
 import { BOSS_SHEETS } from '../src/data/bossArt';
+import { bossFxKey, bossFxOf } from '../src/data/bossFx';
+import { RIFT_BOSS } from '../src/data/riftWeek';
 import { MINIONS } from '../src/data/minions';
 import { MOB_SHEETS, mobSheetKey } from '../src/data/mobArt';
 import { AREAS } from '../src/data/areas';
@@ -24,6 +26,15 @@ describe('그림', () => {
   });
   it('움직이는 몹 그림 파일이 모두 있다', () => {
     for (const t of [...Object.keys(MOB_SHEETS), ...Object.values(MINIONS).map((d) => d.art)].filter((k) => k !== 'art_thief')) for (const e of ['webp', 'json']) expect(file(`mobs/${mobSheetKey(t)}.${e}`), t).toBe(true);
+  });
+  it('보스 기술 그림 묶음이 모두 있다 (훔친 기술까지)', () => {
+    const ids = Object.keys(MONSTERS).filter((id) => MONSTERS[id].patterns);
+    const steals = Object.keys(RIFT_BOSS.steal) as Parameters<typeof bossFxOf>[1][];
+    const groups = new Set([...ids.flatMap((id) => bossFxOf(id)), ...steals.flatMap((s) => bossFxOf('fallenKing', s))]);
+    expect(groups.size).toBe(7);
+    for (const g of groups) for (const e of ['webp', 'json']) expect(file(`bossfx/${bossFxKey(g)}.${e}`), g).toBe(true);
+    expect(bossFxOf('tombLord')).toEqual(['coffin']);
+    expect(bossFxOf('fallenKing').sort()).toEqual(['fan', 'meteor']);
   });
   it('사냥터에 나오는 몹의 그림을 모두 미리 불러온다', () => {
     for (const [id, a] of Object.entries(AREAS)) {

@@ -3,7 +3,7 @@
 // [ONLINE] 여럿이 싸울 때는 기술 시작·자리는 서버가 정하고, 화면은 이 대본으로 그린다.
 
 import Phaser from 'phaser';
-import { BLENDER_PREFIX } from '../data/art';
+import { BOSS_FX as F, bossFxKey } from '../data/bossFx';
 import { BOSS_SKILLS as K, type BossNormal } from '../data/bossSkills';
 import { MONSTERS, type BossPatternId, type Element, type MonsterData } from '../data/monsters';
 import { isWalkable, moveWithCollision, type Grid } from '../core/collision';
@@ -13,6 +13,7 @@ import { sfx } from '../audio/sfx';
 import type { Hazards } from '../entities/Hazards';
 import type { Monster } from '../entities/Monster';
 import type { Player } from '../entities/Player';
+import { BossFx } from '../render/bossFx';
 import type { Effects } from '../render/effects';
 import { isoX, isoY } from '../render/iso';
 import { LAYER } from '../render/layers';
@@ -31,6 +32,8 @@ export interface BossHost {
   chill(pct: number, sec: number): void;
   toast(text: string, color: string): void;
   shake(big: boolean): void;
+  /** 어둠 속에서 잠깐 밝힘 (화면 좌표, 픽셀) */
+  light(sx: number, sy: number, r: number, life: number): void;
 }
 
 interface Run {
@@ -50,11 +53,23 @@ export class BossSkills {
   private trail: { t: number; x: number; y: number; key: string; frame: string | number; flip: boolean; scale: number }[] = [];
   private trailT = 0;
   private clock = 0;
+  /** 기술 그림 (솟는 뿌리·손·얼음, 석관, 불바위…) */
+  readonly fx: BossFx;
+  /** 서 있는 물건(석관·얼음 벽)의 장면 넘기기. 보스가 죽어도 이어진다 */
+  private stood: { m: Monster; draw(age: number): void }[] = [];
 
-  constructor(private h: BossHost) {}
+  constructor(private h: BossHost) {
+    this.fx = new BossFx(h.scene, (sx, sy, r, life) => h.light(sx, sy, r, life));
+  }
 
   update(dt: number, wantTrail: boolean): void {
     this.clock += dt;
+    this.fx.update(dt);
+    this.stood = this.stood.filter((s) => {
+      if (!s.m.alive || !s.m.data.prop) return false;
+      s.draw(s.m.age);
+      return true;
+    });
     if (wantTrail) {
       this.trailT -= dt;
       if (this.trailT <= 0) {
@@ -74,11 +89,12 @@ export class BossSkills {
     }
   }
 
-  /** 장면이 끝날 때 */
+  /** 장면이 끝날 때. 뒷정리(end)는 부르지 않는다: 그림은 장면이 지우고, 이미 닫힌 효과를 부르면 오류가 났다 (얼음 감옥 중에 마을로 가면) */
   clear(): void {
-    for (const r of this.runs) r.end?.();
     this.runs = [];
     this.trail = [];
+    this.stood = [];
+    this.fx.clear();
   }
 
   private run(m: Monster, step: (dt: number, t: number) => boolean, end?: () => void): void {
@@ -127,19 +143,33 @@ export class BossSkills {
     m.hold(sec);
   }
 
-  /** 바닥에서 솟았다가 사라지는 그림 (손·얼음). 아래쪽이 땅에 붙어 자라남 */
-  private pop(tex: string, x: number, y: number, scale: number, stay: number, originY = 0.8): Phaser.GameObjects.Image {
-    const img = this.h.scene.add.image(isoX(x, y), isoY(x, y), BLENDER_PREFIX + tex).setOrigin(0.5, originY).setDepth(isoY(x, y) + 1).setFlipX(this.h.rng.next() < 0.5).setScale(scale, 0);
-    this.h.scene.tweens.chain({
-      targets: img,
-      tweens: [
-        { scaleY: scale * 1.12, duration: 110, ease: 'Quad.out' },
-        { scaleY: scale, duration: 90 },
-        { scaleY: 0, alpha: 0.4, delay: stay * 1000, duration: 320, ease: 'Quad.in' },
-      ],
-      onComplete: () => img.destroy(),
-    });
-    return img;
+  /** 석관을 세운다: 땅을 뚫고 솟고, 깨어날 때가 되면 뚜껑이 밀려난다 */
+  private standCoffin(e: Monster): void {
+    const up = this.fx.seq('coffin', 'up');
+    const op = this.fx.seq('coffin', 'open');
+    if (!up || !op) return;
+    const C = F.coffin;
+    const wake = (e.data.hatch?.after ?? 99) - C.open;
+    const draw = (age: number): void => {
+      const f = age < C.up ? `up_${Math.floor((age / C.up) * up.n)}` : age < wake ? `up_${up.n - 1}` : `open_${Math.min(op.n - 1, Math.floor(((age - wake) / C.open) * op.n))}`;
+      e.dress(bossFxKey('coffin'), f, 1 - up.foot, up.s * C.size, C.tall * C.size);
+    };
+    draw(0);
+    this.stood.push({ m: e, draw });
+  }
+
+  /** 얼음 벽을 세운다: 가운데로 기운 그림을 방향에 맞춰 고르고, 밑에서 자라난다 */
+  private standWall(e: Monster, a: number): void {
+    const q = this.fx.seq('ice', 'wall');
+    if (!q) return;
+    const W = F.wall;
+    const f = `wall_${(((Math.round((a / DEG + 45) / 45) % q.n) + q.n) % q.n)}`;
+    const draw = (age: number): void => {
+      const k = Math.min(1, age / W.up);
+      e.dress(bossFxKey('ice'), f, 1 - q.foot, q.s * W.size, W.tall * W.size, Math.max(0.02, k * (2 - k)));
+    };
+    draw(0);
+    this.stood.push({ m: e, draw });
   }
 
   // ───────────── 일반 공격 ─────────────
@@ -173,7 +203,7 @@ export class BossSkills {
         const x = m.x + dir.x * k;
         const y = m.y + dir.y * k;
         if (!this.ok(x, y)) break;
-        if (hands) this.pop('fx_hand', x, y, 0.34, 0.25);
+        if (hands) this.fx.rise('hand', 'one', x, y, { ...F.hand, stay: 0.3, peak: 4, size: 0.72 + 0.04 * k, delay: k * 0.03 });
         this.burst(x, y, n.fx ?? 'blood', 4);
       }
       if (!hands) e.slash(isoX(m.x + dir.x * n.range * 0.6, m.y + dir.y * n.range * 0.6), isoY(m.x + dir.x * n.range * 0.6, m.y + dir.y * n.range * 0.6) - 26, a, n.range * 0.45, color, 0.16);
@@ -190,7 +220,10 @@ export class BossSkills {
       e.shockwave(sx, sy, n.range, color, 0.35);
       for (let i = 0; i < 9; i++) {
         const b = (i / 9) * Math.PI * 2;
-        this.pop(n.fx === 'cold' ? 'fx_icewall_0' : 'fx_hand', m.x + Math.cos(b) * n.range * 0.85, m.y + Math.sin(b) * n.range * 0.85, 0.24, 0.3);
+        const x = m.x + Math.cos(b) * n.range * 0.85;
+        const y = m.y + Math.sin(b) * n.range * 0.85;
+        if (n.fx === 'cold') this.fx.grow('ice', 'spike', x, y, { ...F.spike, stay: 0.35, size: 0.72 });
+        else if (n.fx === 'poison') this.fx.rise('hand', 'one', x, y, { ...F.hand, stay: 0.3, peak: 4, size: 0.7 });
       }
     }
     if (!hit || p.isAirborne) return;
@@ -268,8 +301,10 @@ export class BossSkills {
 
   /** 날아갔다 돌아오는 사슬과 갈고리 */
   private chain(m: Monster, dir: Vec2, len: number, hit: boolean): void {
-    const g = this.h.scene.add.graphics();
-    const tip = this.h.scene.add.image(0, 0, BLENDER_PREFIX + 'fx_hook').setOrigin(0.15, 0.5).setScale(0.6);
+    // 도살자는 피 묻은 쇠, 균열의 힘으로 훔쳐 쓰면 보랏빛 금이 간 쇠
+    const own = m.data.id === 'butcher';
+    const tip = this.fx.image('hook', own ? 'meat' : 'rift', 0, 0, 0, F.hook.size)?.setOrigin(0.4, 0.3);
+    const links: Phaser.GameObjects.Image[] = [];
     const out = 0.12;
     const back = K.hook.pullSec;
     const ang = Math.atan2(isoY(dir.x, dir.y), isoX(dir.x, dir.y));
@@ -279,25 +314,34 @@ export class BossSkills {
       const d = Math.max(hit ? K.hook.pullTo : 0.6, len * Math.min(1, k));
       const x0 = isoX(m.x, m.y) + Math.cos(ang) * 34;
       const y0 = isoY(m.x, m.y) - 74;
-      const x1 = isoX(m.x + dir.x * d, m.y + dir.y * d);
-      const y1 = isoY(m.x + dir.x * d, m.y + dir.y * d) - 42;
+      // 갈고리의 휜 안쪽이 그 자리에 오게, 사슬 끝은 그만큼 앞에
+      const ex = isoX(m.x + dir.x * d, m.y + dir.y * d) - x0;
+      const ey = isoY(m.x + dir.x * d, m.y + dir.y * d) - 48 - y0;
+      const cut = Math.max(0.15, 1 - F.hook.bend / Math.max(1, Math.hypot(ex, ey)));
+      const x1 = x0 + ex * cut;
+      const y1 = y0 + ey * cut;
       const depth = Math.max(isoY(m.x, m.y), isoY(m.x + dir.x * d, m.y + dir.y * d)) + 3;
-      g.clear().setDepth(depth);
-      const n = Math.max(2, Math.floor(Math.hypot(x1 - x0, y1 - y0) / 11));
+      const n = Math.max(2, Math.floor(Math.hypot(x1 - x0, y1 - y0) / F.hook.gap));
       const sag = t < out ? 0 : 6;
       for (let i = 0; i <= n; i++) {
         const q = i / n;
         const x = x0 + (x1 - x0) * q;
         const y = y0 + (y1 - y0) * q + Math.sin(q * Math.PI) * sag;
         // 고리: 옆모습·앞모습이 번갈아
-        g.lineStyle(5, 0x100c0a, 1).strokeEllipse(x, y, i % 2 ? 11 : 6, i % 2 ? 7 : 5);
-        g.lineStyle(2.5, 0x9a8a78, 1).strokeEllipse(x, y - 0.5, i % 2 ? 11 : 6, i % 2 ? 7 : 5);
+        const l = links[i] ?? this.fx.image('hook', own ? 'mlink' : 'rlink', i % 2, 0, 0, F.hook.size)?.setOrigin(0.5, 0.52);
+        if (!l) break;
+        links[i] = l;
+        l.setVisible(true).setPosition(x, y).setDepth(depth).setRotation(Math.atan2(y1 - y0, x1 - x0) + Math.cos(q * Math.PI) * sag * 0.02);
       }
-      tip.setPosition(x1, y1).setRotation(Math.atan2(y1 - y0, x1 - x0)).setDepth(depth + 1);
+      for (let i = n + 1; i < links.length; i++) links[i].setVisible(false);
+      // 왼쪽으로 날아갈 때는 뒤집어서 갈고리가 늘 아래로 휘게
+      const r = Math.atan2(y1 - y0, x1 - x0);
+      const left = Math.abs(r) > Math.PI / 2;
+      tip?.setPosition(x1, y1).setRotation(r).setFlipY(left).setOrigin(0.4, left ? 0.7 : 0.3).setDepth(depth + 1);
       return true;
     }, () => {
-      g.destroy();
-      tip.destroy();
+      for (const l of links) l.destroy();
+      tip?.destroy();
     });
   }
 
@@ -370,10 +414,10 @@ export class BossSkills {
         this.h.hazards.telegraph([{ x, y, r: c.radius }], c.lock, () => {
           if (!m.alive) return;
           this.boom(x, y, c.radius, 0x80d070, false);
-          this.pop('fx_hand', x, y, 0.95, 0.5);
+          this.fx.rise('hand', 'up', x, y, { ...F.hand, peak: 5, size: 1.05 });
           for (let i = 0; i < 6; i++) {
             const a = (i / 6) * Math.PI * 2 + 0.4;
-            this.pop('fx_hand', x + Math.cos(a) * c.radius * 0.7, y + Math.sin(a) * c.radius * 0.7, 0.5, 0.4 + i * 0.03);
+            this.fx.rise('hand', 'one', x + Math.cos(a) * c.radius * 0.75, y + Math.sin(a) * c.radius * 0.75, { ...F.hand, peak: 4, delay: 0.04 + i * 0.025, size: 0.95 });
           }
           this.burst(x, y, 'poison', 16);
           if (this.h.inside(x, y, c.radius)) this.h.hurt(m, c.damageMul, 'poison');
@@ -450,7 +494,7 @@ export class BossSkills {
     const c = K.sandstorm;
     const p = this.h.player;
     const safe: { x: number; y: number; r: number }[] = [];
-    const imgs: Phaser.GameObjects.Image[] = [];
+    const rows: Vec2[] = [];
     // 플레이어 양옆 어딘가: 보스에서 본 뒤쪽 자리도 걸을 수 있어야 함
     const base = Math.atan2(p.y - m.y, p.x - m.x);
     for (const da of [1.4, -1.4, 2.3, -2.3, 0.6, -0.6, 3.1, 0]) {
@@ -462,13 +506,14 @@ export class BossSkills {
         const s = { x: x + out.x * c.behind, y: y + out.y * c.behind, r: c.safe };
         if (!this.ok(x, y) || !this.ok(s.x, s.y) || Math.hypot(x - m.x, y - m.y) < 1.8) continue;
         safe.push(s);
-        const img = this.h.scene.add.image(isoX(x, y), isoY(x, y) + 90, BLENDER_PREFIX + 'fx_coffin').setOrigin(0.5, 0.83).setScale(0.72).setDepth(isoY(x, y) + 1).setAlpha(0);
-        this.h.scene.tweens.add({ targets: img, y: isoY(x, y), alpha: 1, duration: 420, ease: 'Back.out' });
         this.h.effects.dustBurst(isoX(x, y), isoY(x, y), 14);
-        imgs.push(img);
+        rows.push({ x, y });
         break;
       }
     }
+    // 폭풍이 지나갈 때까지 서 있다가 도로 가라앉는다
+    const stay = c.warn - F.coffin.up + 0.35;
+    const coffins = rows.map((s) => this.fx.rise('coffin', 'up', s.x, s.y, { up: F.coffin.up, stay, down: F.coffin.down, size: F.coffin.size, flip: false }));
     m.channel('s1', c.warn, 0.7);
     sfx.bossRoar();
     const radius = safe.length ? c.radius : c.narrow;
@@ -506,7 +551,7 @@ export class BossSkills {
       return false;
     }, () => {
       this.h.scene.tweens.add({ targets: veil, alpha: 0, duration: 400, onComplete: () => veil.destroy() });
-      for (const img of imgs) this.h.scene.tweens.add({ targets: img, y: img.y + 70, alpha: 0, delay: 250, duration: 500, onComplete: () => img.destroy() });
+      if (!m.alive) for (const c of coffins) if (c) this.fx.hurry(c);
     });
     return { duration: c.warn + 0.5 };
   }
@@ -529,6 +574,7 @@ export class BossSkills {
       for (const s of spots) {
         const e = this.h.spawn(MONSTERS.coffin, s.x, s.y, m);
         e.hatchInto = 'mummy';
+        this.standCoffin(e);
         this.h.effects.dustBurst(isoX(s.x, s.y), isoY(s.x, s.y), 16);
       }
       this.once('coffins', '석관이 열리기 전에 부숴라!', '#ffe0a0');
@@ -554,7 +600,7 @@ export class BossSkills {
         const x = p.x;
         const y = p.y;
         this.h.hazards.telegraph([{ x, y, r: c.radius }], c.warn, () => {
-          this.pop(`fx_icewall_${k % 2}`, x, y, 0.55, 0.5);
+          this.iceBloom(x, y, c.radius);
           this.h.effects.shockwave(isoX(x, y), isoY(x, y), c.radius, 0x90d0ff, 0.3);
           this.burst(x, y, 'cold', 6);
           sfx.cast('cold');
@@ -583,6 +629,7 @@ export class BossSkills {
       const walls = [...Array(c.walls).keys()].map((i) => {
         const w = this.h.spawn(MONSTERS.iceWall, cx + Math.cos(i * step) * c.radius, cy + Math.sin(i * step) * c.radius, m);
         w.hp = w.maxHp = Math.max(1, Math.round(m.maxHp * c.hpPct));
+        this.standWall(w, i * step);
         this.burst(w.x, w.y, 'cold', 6);
         return w;
       });
@@ -718,8 +765,8 @@ export class BossSkills {
       if (!m.alive) return;
       const sx = isoX(m.x, m.y);
       const sy = isoY(m.x, m.y);
-      this.h.effects.slash(sx, sy - 20, a, c.radius, 0xff7030, 0.3);
-      this.h.effects.slash(sx, sy - 40, a, c.radius * 0.7, 0xffb060, 0.24);
+      if (this.fx.seq('fan', 'd0')) this.fx.fan(m.x, m.y, a, c.radius);
+      else this.h.effects.slash(sx, sy - 20, a, c.radius, 0xff7030, 0.3);
       for (let i = 0; i < 12; i++) {
         const b = a + ((i / 11) * 2 - 1) * c.halfDeg * DEG;
         const r = c.radius * (0.5 + 0.45 * (i % 2));
@@ -815,10 +862,28 @@ export class BossSkills {
       sfx.gore();
     } else {
       this.burst(x, y, m.data.prop === 'wall' ? 'cold' : 'sand', 16);
+      if (m.data.prop === 'coffin') this.fx.sinkBack('coffin', 'up', isoX(x, y), isoY(x, y), F.coffin.size, 0.35);
       this.h.effects.dustBurst(isoX(x, y), isoY(x, y) - 20, 12);
       sfx.heavyHit();
     }
     m.release();
+  }
+
+  /** 땅을 뚫고 솟는 뿌리 (r = 맞는 반지름, 칸) */
+  rootUp(x: number, y: number, r: number): void {
+    this.fx.rise('root', 'up', x, y, { ...F.root, size: r * F.root.size });
+  }
+
+  /** 얼음판이 번지고 가운데 칼날이 솟는다 */
+  iceBloom(x: number, y: number, r: number): void {
+    this.fx.rise('ice', 'ground', x, y, { ...F.ground, size: r * 0.82, melt: true })?.setDepth(isoY(x, y) - 14);
+    this.fx.grow('ice', 'spike', x, y, { ...F.spike, size: 0.7 + r * 0.4 });
+  }
+
+  /** 석관이 열려 망자가 걸어 나온 뒤: 빈 석관이 잠깐 남았다가 스러진다 */
+  hatched(m: Monster): void {
+    const op = this.fx.seq('coffin', 'open');
+    if (m.data.prop === 'coffin' && op) this.fx.linger('coffin', 'open', op.n - 1, isoX(m.x, m.y), isoY(m.x, m.y), F.coffin.size, F.coffin.linger, 0.5);
   }
 
   // ───────────── 하늘을 찢고 나오는 난입 보스 ─────────────

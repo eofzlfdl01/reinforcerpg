@@ -145,6 +145,8 @@ export class Monster implements Targetable {
   age = 0;
   /** 알: 부화하면 나올 몹 */
   hatchInto: MonsterId | null = null;
+  /** 물건 몹의 그림 (dress) */
+  private art: { scale: number; tall: number; grow: number } | null = null;
   private patternT = 0;
   private motion: PatternMotion | null = null;
   private kbx = 0;
@@ -342,6 +344,7 @@ export class Monster implements Targetable {
     this.trailT = 0;
     this.age = 0;
     this.hatchInto = null;
+    this.art = null;
     this.fleeT = 0;
     this.fleeDirV = null;
     this.fleeTurnT = 0;
@@ -1064,7 +1067,7 @@ export class Monster implements Targetable {
       this.renderHpBar(sx, sy);
       return;
     }
-    const s = this.data.scale * this.scaleMul;
+    const s = (this.art?.scale ?? this.data.scale) * this.scaleMul;
     this.shadow.setPosition(sx, sy);
     if (this.aura.visible) this.aura.setPosition(sx, sy).setAlpha(0.5 + Math.sin(this.animT * 3) * 0.2);
     let bob = 0;
@@ -1074,7 +1077,8 @@ export class Monster implements Targetable {
       const f = this.mobFrame(moving, dt);
       this.body.setFrame(f);
       if (f === 'idle_0') scaleY = 1 + Math.sin(this.animT * MOB_ANIM.breath.speed) * MOB_ANIM.breath.amp;
-    } else if (this.state === 'windup' || this.state === 'pattern') {
+    } else if (this.art) scaleY = this.art.grow; // 돌과 얼음은 숨 쉬지 않는다
+    else if (this.state === 'windup' || this.state === 'pattern') {
       const t = this.state === 'windup' ? 1 - Math.max(0, this.stateT) / this.data.attackWindup : 0.6 + Math.sin(this.animT * 20) * 0.1;
       lean = (this.facingLeft ? 1 : -1) * 0.25 * t;
       scaleY = 1 + 0.08 * t;
@@ -1099,7 +1103,7 @@ export class Monster implements Targetable {
       lean = this.leanNow;
       scaleY = this.stretchNow;
     }
-    const flip = this.artFacesRight ? this.facingLeft : !this.facingLeft;
+    const flip = !this.art && (this.artFacesRight ? this.facingLeft : !this.facingLeft);
     const F = FEEL.flinch;
     const q = this.flinchNow();
     this.body
@@ -1189,6 +1193,12 @@ export class Monster implements Targetable {
     this.hpFill.setVisible(false);
   }
 
+  /** 물건 몹(석관·얼음 벽)의 그림: 묶음 그림 한 장, 땅에 닿는 높이, 크기, 키(픽셀), 자란 만큼 */
+  dress(key: string, frame: string, originY: number, scale: number, tall: number, grow = 1): void {
+    this.art = { scale, tall, grow };
+    this.body.setTexture(key, frame).setOrigin(0.5, originY);
+  }
+
   /** 살살 사라지는 물건용 (얼음 벽 자리 옮기기) */
   place(x: number, y: number): void {
     this.x = this.homeX = x;
@@ -1212,6 +1222,7 @@ export class Monster implements Targetable {
   bodyHeight(): number {
     if (this.sheet) return this.sheet.tall * this.sheet.scale * this.scaleMul;
     if (this.mob) return this.mob.tall * this.data.scale * this.scaleMul;
+    if (this.art) return this.art.tall * this.art.grow;
     return this.body.displayHeight;
   }
 }

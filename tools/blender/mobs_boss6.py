@@ -1,5 +1,5 @@
-# 균열의 군주: 속이 빈 검은 갑옷의 기사. 뿔 달린 닫힌 투구 틈으로 붉은 눈만 보이고, 찢어진 망토 끝은 균열에 먹혀 사라진다.
-# 산산조각 난 자기 키보다 큰 대검은 보랏빛 균열 힘으로 떠서 붙어 있다: 찌르면 조각이 앞으로 늘어나고, 기술을 쓰면 몸 둘레를 돈다
+# 균열의 군주: 자기 키보다 긴 통짜 대검을 짚은 검은 갑옷의 기사. 갈라진 갑옷과 칼, 투구 틈에서 보랏빛 균열이 새어 나오고,
+# 넓게 퍼진 망토 끝은 보랏빛으로 타들어 가며 조각조각 흩어진다
 import math
 import random
 
@@ -21,27 +21,27 @@ D = dict
 KNIGHT = [('idle', 20), ('walk', 16), ('a1', 14), ('a2', 18), ('s1', 14), ('s2', 28), ('tired', 10), ('death', 24)]
 Z = 1.28
 BL = 1.74                      # 쥔 곳에서 칼끝까지: 손잡이까지 더하면 키보다 길다
-CZ, CX = 1.45, -0.15           # 망토가 달린 곳
-CL = 1.36
+CZ, CX = 1.55, -0.15           # 망토가 달린 곳
+CL = 1.45
 VOID = [s + x for s in ('uarm', 'farm', 'hand', 'thigh', 'shin', 'foot') for x in 'LR']
 
 
 def cape_y(h):
-    return 0.42 + 0.6 * h ** 0.9
+    return 0.42 + 0.72 * h ** 0.95
 
 
 def cape_x(h):
-    return CX - 0.17 * h
+    return CX - 0.2 * h
 
 
 def knight_rest():
-    r = K.human_rest(z=Z, sh=0.305, hip=0.145, arm=1.1, torso=1.04, neck=0.075, spread=0.15)
+    r = K.human_rest(z=Z, sh=0.305, hip=0.145, arm=1.1, torso=1.04, leg=1.12, neck=0.1, spread=0.15)
     r['sword'] = r['handR']
     r['edge'] = ((0, 0, 0), (1, 0, 0))
     for s in 'LR':
         r['pd' + s], r['ts' + s], r['grip' + s] = r['uarm' + s], r['thigh' + s], r['hand' + s]
     bz = r['belly'][0][2]
-    r['ap0'], r['ap1'] = ((0.16, 0, bz), (0.195, 0, bz - 0.3)), ((0.195, 0, bz - 0.3), (0.23, 0, bz - 0.72))
+    r['ap0'], r['ap1'] = ((0.16, 0, bz), (0.195, 0, bz - 0.3)), ((0.195, 0, bz - 0.3), (0.23, 0, bz - 0.78))
     for c in range(5):
         k = (c - 2) / 2
         for j in range(4):
@@ -102,7 +102,7 @@ def half(x):
 
 
 def vein(x):
-    """날 한가운데 홈을 타고 내려가는 가는 붉은 금"""
+    """날 한가운데 홈을 타고 내려가는 보랏빛 금"""
     k = x / 0.075
     i = int(k)
     r = lambda n: ((math.sin(n * 127.1 + 3.7) * 43758.5453) % 1 - 0.5) * 0.24  # noqa: E731
@@ -113,7 +113,8 @@ def blade(P, mat):
     """제 키보다 긴 통짜 강철 날: 가운데는 깊은 홈, 양쪽은 갈아 세운 흰 날, 싸움에 이 빠진 자리 몇 군데"""
     n, m = 150, 32
     rnd = np.random.default_rng(3)
-    base, edge, red = (np.array(K.rgb(P[k])) for k in ('blade', 'edge', 'crack'))
+    base, edge = (np.array(K.rgb(P[k])) for k in ('blade', 'edge'))
+    red, core = np.array(P['crack']), np.array(P['core'])
     nick = [(rnd.uniform(0.3, BL - 0.3), rnd.choice([-1, 1]), rnd.uniform(0.07, 0.17), rnd.uniform(0.008, 0.02)) for _ in range(9)]
     vs, cs, gs, fs = [], [], [], []
     for sg in (1, -1):
@@ -133,7 +134,7 @@ def blade(P, mat):
                 cs.append(c * (1 - k) + edge * k * (0.85 + 0.15 * math.sin(x * 90 + u * 2)))
                 d = (u - vein(x)) * half(x)
                 on = min(1.0, (x - 0.2) / 0.1) * min(1.0, max(0.0, (BL - 0.2 - x) / 0.25))
-                gs.append(red * max(0.0, on) * (math.exp(-(d / 0.0042) ** 2) + 0.07 * math.exp(-(d / 0.018) ** 2)))
+                gs.append(max(0.0, on) * (red * (math.exp(-(d / 0.0075) ** 2) + 0.1 * math.exp(-(d / 0.024) ** 2)) + core * math.exp(-(d / 0.0028) ** 2)))
     N = (n + 1) * (m + 1)
     for i in range(n):
         for o in range(m):
@@ -174,31 +175,35 @@ def hilt(P):
 
 # ───────────── 망토 ─────────────
 def cape(B, P):
-    n, m = 60, 72
+    n, m = 72, 150
     rnd = np.random.default_rng(6)
-    kn = 23
-    jag = np.interp(np.linspace(0, 1, m + 1), np.linspace(0, 1, kn), rnd.uniform(0.02, 0.44, kn) * np.where(np.arange(kn) % 2, 0.2, 1.0))
-    holes = [(rnd.uniform(0.06, 0.94), rnd.uniform(0.42, 0.85), rnd.uniform(0.008, 0.026)) for _ in range(16)]
-    base, low, vio = (np.array(K.rgb(P[k])) for k in ('cape', 'dust', 'violet'))
+    kn = 27
+    # 길게 찢어진 끝: 큰 갈래 + 잔 올
+    kx = np.linspace(0, 1, kn) + np.append(np.append(0, rnd.uniform(-0.012, 0.012, kn - 2)), 0)
+    jag = np.interp(np.linspace(0, 1, m + 1), kx, rnd.uniform(0.12, 0.5, kn) * np.where(np.arange(kn) % 2, 0.1, 1.0))
+    jag = np.clip(jag + rnd.uniform(-0.018, 0.018, m + 1), 0, 0.6)
+    holes = [(rnd.uniform(0.06, 0.94), rnd.uniform(0.5, 0.9), rnd.uniform(0.006, 0.018)) for _ in range(12)]
+    base, low, vio = np.array(K.rgb(P['cape'])), np.array(K.rgb(P['dust'])), np.array(P['violet'])
     vs, cs, gs, fs, keep = [], [], [], [], []
     W = np.zeros(((n + 1) * (m + 1), len(B.names)), np.float32)
     ids = [[B.names.index(f'cp{c}_{j}') for j in range(4)] for c in range(5)]
     for j in range(n + 1):
-        h = j / n
         for i in range(m + 1):
+            h = j / n * (1 - jag[i] * min(1.0, j / n / 0.3))
             a = i / m
             u = a * 2 - 1
             fold = math.sin(u * 15 + 1.4 * math.sin(h * 3 + u * 2)) * (0.012 + 0.045 * h) + math.sin(u * 31 + h * 2) * 0.009 * h
             x = cape_x(h) + fold + 0.12 * u * u * (1 - h) - 0.05 * h * (1 - u * u)
             vs.append((x, u * cape_y(h), CZ - CL * h + 0.05 * (1 - u * u) * (1 - h)))
-            near = 1 - jag[i] - h
+            near = 1 - jag[i] - h if j / n > 0.3 else 1.0
             for ha, hh, hr in holes:
                 near = min(near, max(0, math.hypot((a - ha) * 1.3, (h - hh) * 0.5) - hr))
-            keep.append(near >= -0.004)
-            q = max(0.0, 1 - max(0, 1 - jag[i] - h) / 0.05)
+            hole = near < 1 - jag[i] - h - 1e-6 and near <= 0
+            keep.append(not hole)
+            q = max(0.0, 1 - max(0, near) / 0.075)
             k = min(1.0, max(0.0, (h - 0.25) / 0.75))
             cs.append((base * (1 - k) + low * k) * (0.55 + 8.5 * fold) * (0.85 + 0.25 * math.sin(a * 190 + h * 9)))
-            gs.append(vio * (q ** 2) * 0.035 * h)
+            gs.append(vio * ((q ** 2.5) * 0.5 * h ** 1.5 * (0.6 + 0.4 * math.sin(a * 70 + h * 5)) + 0.004 * k * k))
             r = j * (m + 1) + i
             cc, rr = a * 4, h * 4 - 0.5
             c0 = min(3, int(cc))
@@ -218,6 +223,89 @@ def cape(B, P):
     va = np.array(vs, np.float32)
     lit(o, va, np.clip(np.array(cs), 0, 1), np.array(gs))
     B.skins.append([o, va, W])
+    # 끝에서 떨어져 나가 흩어지는 조각
+    rnd = random.Random(8)
+    v2, c2, g2, f2, rows = [], [], [], [], []
+    for _ in range(64):
+        i = rnd.randrange(2, m - 2)
+        d = 0.01 + rnd.random() ** 1.6 * 0.2
+        h = min(1.0, 1 - jag[i] + d)
+        j = n
+        c = V(vs[j * (m + 1) + i]) + V((-0.12 * d, 0, -d * CL * 0.8)) + V((rnd.uniform(-0.09, 0.03), rnd.uniform(-0.03, 0.03), rnd.uniform(-0.02, 0.02)))
+        c.z = max(0.03, c.z)
+        r = rnd.uniform(0.008, 0.024) * (1 - 2.6 * d)
+        a0, sq = rnd.uniform(0, W2), rnd.uniform(0.4, 0.8)
+        b = len(v2)
+        for z in range(3):
+            a = a0 + z * W2 / 3 + rnd.uniform(-0.5, 0.5)
+            v2.append(c + V((rnd.uniform(-0.3, 0.3) * r, r * math.cos(a), r * math.sin(a) / sq)))
+            c2.append(low * 0.8)
+            g2.append(vio * (0.12 + 1.6 * d) * rnd.uniform(0.5, 1.2))
+            rows.append(W[j * (m + 1) + i])
+        f2.append((b, b + 1, b + 2))
+    o = NM.mesh('capebits', v2, f2, glow(P_.cloth_mat('capebits')))
+    va = np.array(v2, np.float32)
+    lit(o, va, np.array(c2), np.array(g2))
+    B.skins.append([o, va, np.array(rows, np.float32)])
+
+
+def rift(B, bone, f, pts, w, P, off=0.02, seed=0):
+    """갑옷이 갈라진 틈: 판 위(f)의 점들을 잇는 들쭉날쭉한 금. 가장자리는 캄캄하고 속은 보랏빛, 한가운데는 밝다"""
+    rnd = random.Random(seed)
+    L = [V((*p, 0)) for p in pts]
+    q = []
+    for a, b in zip(L, L[1:]):
+        k = max(2, int((b - a).length / 0.09))
+        q += [a.lerp(b, i / k) + (V((rnd.uniform(-1, 1), rnd.uniform(-1, 1), 0)) * 0.022 if i else V()) for i in range(k)]
+    q.append(L[-1])
+    P3, N3 = [], []
+    for p in q:
+        o, e = V(f(p.x, p.y)), 0.01
+        nr = (V(f(p.x + e, p.y)) - o).cross(V(f(p.x, p.y + e)) - o).normalized()
+        mid = (V(B.rest[bone][0]) + V(B.rest[bone][1])) / 2
+        P3.append(o)
+        N3.append(nr if nr.dot(o - mid) > 0 else -nr)
+    mats = (solid('riftbed', P['void'], rough=0.9), C.emission('riftglow', P['crack'], 1.0), C.emission('riftcore', P['core'], 1.0))
+    with B.rigid(bone):
+        for lay, (k, up) in enumerate(((2.3, 0), (1.0, 0.004), (0.36, 0.007))):
+            vs = []
+            for i, (p, nr) in enumerate(zip(P3, N3)):
+                t = (P3[min(i + 1, len(P3) - 1)] - P3[max(0, i - 1)]).normalized()
+                s = t.cross(nr).normalized()
+                g = i / (len(P3) - 1)
+                r = w * k * (0.12 + 0.88 * math.sin(math.pi * min(1, 0.18 + 0.82 * g)) ** 0.7) * rnd.uniform(0.75, 1.25)
+                vs += [p + nr * (off + up) + s * r, p + nr * (off + up + 0.002), p + nr * (off + up) - s * r]
+            fs = [f4 for i in range(len(P3) - 1) for f4 in ((i * 3, i * 3 + 1, i * 3 + 4, i * 3 + 3), (i * 3 + 1, i * 3 + 2, i * 3 + 5, i * 3 + 4))]
+            NM.mesh('rift', vs, fs, mats[lay], smooth=False)
+
+
+def rim(P):
+    """몸 가장자리에 도는 보랏빛: 균열의 기운이 감싼 느낌 (따로 놀지 않게 재질에 넣음)"""
+    import bpy
+    for m in bpy.data.materials:
+        if not m.node_tree:
+            continue
+        nt = m.node_tree
+        bs = nt.nodes.get('Principled BSDF')
+        out = nt.nodes.get('Material Output')
+        if not bs or not out or not out.inputs['Surface'].is_linked:
+            continue
+        lw, pw, em, ad = nt.nodes.new('ShaderNodeLayerWeight'), nt.nodes.new('ShaderNodeMath'), nt.nodes.new('ShaderNodeEmission'), nt.nodes.new('ShaderNodeAddShader')
+        lw.inputs['Blend'].default_value = 0.5
+        pw.operation = 'POWER'
+        pw.inputs[1].default_value = 4.0
+        mu = nt.nodes.new('ShaderNodeMath')
+        mu.operation = 'MULTIPLY'
+        mu.inputs[1].default_value = P['rim'] * (0.12 if m.name.startswith(('cape', 'loin', 'mantle')) else 1)
+        em.name = 'Rim'
+        em.inputs['Color'].default_value = (*P['violet'], 1)
+        nt.links.new(lw.outputs['Facing'], pw.inputs[0])
+        nt.links.new(pw.outputs[0], mu.inputs[0])
+        nt.links.new(mu.outputs[0], em.inputs['Strength'])
+        src = out.inputs['Surface'].links[0].from_socket
+        nt.links.new(src, ad.inputs[0])
+        nt.links.new(em.outputs[0], ad.inputs[1])
+        nt.links.new(ad.outputs[0], out.inputs['Surface'])
 
 
 def mantle(B, P, nz):
@@ -279,10 +367,11 @@ def knight(P):
         r = 0.9 + 0.16 * math.sin(math.pi * (0.12 + 0.62 * v)) - 0.12 * v
         return V((0.012 + (0.222 * r + keel) * math.cos(g), 0.292 * r * math.sin(g), nz - 0.035 - 0.05 * (1 - abs(u)) - (H * 0.98 - 0.03 * abs(u)) * v))
     lame(B, 'chest', breast, 18, 8, mul(iron, 2.5), mul(steel, 1.15), pl, edge=0.06, seed=200)
-    with B.rigid('chest'):    # 가슴 한가운데의 칼 문장
-        fin((0.272, 0, nz - 0.1), (0.05, 0, -1), (0, 1, 0), H * 0.72, 0.028, 0.016, solid('steelc', mul(steel, 1.2), rough=0.34, noise_scale=16))
-        for y in (1, -1):
-            fin((0.262, 0.0, nz - 0.15), (-0.14, y, 0.22), (0, 0, 1), 0.13, 0.022, 0.014, solid('steelc', mul(steel, 1.2), rough=0.34, noise_scale=16))
+    # 가슴판을 가로지른 균열
+    rift(B, 'chest', breast, [(0.52, 0.06), (0.36, 0.2), (0.3, 0.36), (0.1, 0.46), (0.04, 0.62), (-0.14, 0.74), (-0.2, 0.96)], 0.0095, P, seed=1)
+    rift(B, 'chest', breast, [(0.3, 0.36), (0.46, 0.44), (0.52, 0.58)], 0.005, P, seed=2)
+    rift(B, 'chest', breast, [(0.1, 0.46), (-0.08, 0.42), (-0.16, 0.32), (-0.3, 0.3)], 0.005, P, seed=3)
+    rift(B, 'chest', breast, [(-0.14, 0.74), (-0.32, 0.78)], 0.004, P, seed=4)
     for i in range(4):
         z0 = cz + 0.045 - i * 0.056
         f = lambda u, v, z0=z0, i=i: V((0.01 + (0.198 - 0.007 * i + 0.022 * v) * math.cos(u * math.pi), (0.245 - 0.01 * i + 0.02 * v) * math.sin(u * math.pi), z0 - 0.075 * v - 0.04 * v * math.exp(-(u * math.pi / 0.45) ** 2)))  # noqa: E731
@@ -299,12 +388,12 @@ def knight(P):
         C.ball((0.246, 0, bz + 0.03), 0.02, C.emission('glowbelt', P['crack'], 1.0), scale=(0.5, 1, 1.4), sub=1)
         for y in (1, -1):
             fin((0.2, 0.05 * y, bz + 0.03), (-0.1, y, 0.12), (0, 0, 1), 0.17, 0.042, 0.022, st)
-    for j in (4, 3, 2, 1, 0):
+    for j in (3, 2, 1, 0):
         for y in (1, -1):
             for i, g0 in enumerate((0.84, 1.55, 2.35)):
                 def f(u, v, g0=g0, j=j, y=y):
                     g = (g0 + u * (0.42 - 0.08 * v)) * y
-                    k = 0.055 * (j + v)
+                    k = 0.045 * (j + v)
                     return V((0.012 + (0.214 + k * 0.8 + 0.035 * v * v) * math.cos(g), (0.258 + k * 0.9 + 0.035 * v * v) * math.sin(g), bz - 0.01 - 0.11 * j - (0.11 + 0.065 * (1 - abs(u))) * v))
                 lame(B, ('ts' + ('L' if y > 0 else 'R')) if i < 2 else 'pelvis', f, 4, 2, mul(iron, 1.45 - 0.12 * j), steel, pl, edge=0.13, seed=40 + j * 7 + i)
     # ── 어깨: 크고 각진 겹판, 위로 솟은 칼날
@@ -313,6 +402,12 @@ def knight(P):
         big = 1.3
         B.cone('uarm' + s, a.lerp(b, 0.1), b, 0.108, 0.09, k=0.02)
         B.build('rerebrace' + s, cell=0.013, mat=plate, ao=(0.022, 1.0), ridge=(0.018, 2.0))
+        dn, ow = (b - a).normalized(), V((0.35, 0.9 * y, 0.1))
+        ow = (ow - dn * ow.dot(dn)).normalized()
+        sw = dn.cross(ow)
+        for i in range(2):   # 위팔을 두른 겹판
+            f = lambda u, v, i=i, a=a, b=b, dn=dn, ow=ow, sw=sw: a.lerp(b, 0.42 + 0.24 * i + 0.3 * v) + (ow * math.cos(u * 1.9) + sw * math.sin(u * 1.9)) * (0.112 - 0.008 * i + 0.012 * v) + dn * 0.03 * (1 - abs(u)) * v  # noqa: E731
+            lame(B, 'uarm' + s, f, 8, 2, mul(iron, 1.4), steel, pl, edge=0.16, seed=160 + i)
         for i in range(4):
             p0, p1 = ((-58, 24), (-4, 56), (30, 84), (58, 112))[i]
             q = (1.2, 1.08, 0.97, 0.87)[i] * big
@@ -323,6 +418,8 @@ def knight(P):
                 r = q * (1 + 0.16 * v ** 2)
                 return a + V((0.152 * r * math.sin(g), (0.015 + 0.16 * r * math.cos(g) * math.sin(h)) * y, 0.0 + 0.13 * r * math.cos(g * 0.75) * math.cos(h) + (0.03 * v * v if i == 0 else 0)))
             lame(B, 'pd' + s, f, 14, 5, mul(iron, 1.5 - 0.12 * i), steel, pl, edge=0.1, seed=20 + i)
+            if i == 0:
+                rift(B, 'pd' + s, f, [(0.5 * y, 0.95), (0.36 * y, 0.62), (0.44 * y, 0.4), (0.24 * y, 0.12)] if y > 0 else [(0.62, 0.9), (0.4, 0.66), (0.44, 0.44), (0.2, 0.2)], 0.0075, P, seed=11 + (y > 0))
         a, b = J['farm' + s]
         B.ell('farm' + s, a, (0.098, 0.098, 0.092), k=0.01, col=mul(iron, 1.3))
         B.cone('farm' + s, a, b, 0.09, 0.07, k=0.012)
@@ -335,8 +432,8 @@ def knight(P):
             def arm(u, v, i=i, a=a, b=b, d=d, od=od, sd=sd):
                 q = (0.16 + 0.78 * v) if i else (-0.16 + 0.34 * v)
                 r_ = (0.106 + 0.018 * v) if i else 0.118
-                return a.lerp(b, q) + (od * math.cos(u * 1.4) + sd * math.sin(u * 1.4)) * r_ + d * (0.03 * (1 - abs(u)) * (v * 2 - 1))
-            lame(B, 'farm' + s, arm, 5, 2, mul(iron, (1.5, 1.35)[i]), steel, pl, edge=0.15, seed=140 + i)
+                return a.lerp(b, q) + (od * math.cos(u * 2.2) + sd * math.sin(u * 2.2)) * r_ + d * (0.03 * (1 - abs(u)) * (v * 2 - 1))
+            lame(B, 'farm' + s, arm, 8, 2, mul(iron, (1.5, 1.35)[i]), steel, pl, edge=0.15, seed=140 + i)
         with B.rigid('farm' + s):
             fin(a + V((-0.06, 0.03 * y, 0.0)), (-1, 0.15 * y, 0.35), (0, 0, 1), 0.1, 0.075, 0.03, dark)
         # ── 다리
@@ -391,6 +488,7 @@ def knight(P):
         B.blade = blade(P, glow(K.flesh_mat('bladesteel', noise=14, mix=0.3, bump=0.22, rough=0.3, spec=0.8), 1.0))
     cape(B, P)
     helm(B, P, hz, plate, pl, dark)
+    rim(P)
     return B
 
 
@@ -408,7 +506,7 @@ def loin(B, P, bz):
         for i in range(m + 1):
             u = i / m * 2 - 1
             fold = 0.015 * math.sin(u * 9 + h * 2) * (0.3 + h)
-            vs.append((0.208 + 0.06 * h - 0.03 * u * u + fold, u * (0.1 + 0.03 * h), bz - 0.72 * h))
+            vs.append((0.208 + 0.06 * h - 0.03 * u * u + fold, u * (0.1 + 0.03 * h), bz - 0.7 * h))
             keep.append(1 - jag[i] - h >= -0.01)
             cs.append((base * (1 - 0.5 * h) + low * 0.5 * h) * (1.0 + 20 * fold) * (0.85 + 0.25 * math.sin(u * 60 + h * 7)))
             r = j * (m + 1) + i
@@ -430,9 +528,9 @@ def loin(B, P, bz):
 
 
 def helm(B, P, hz, plate, pl, dark):
-    """앞이 뾰족한 닫힌 투구: 찌푸린 눈 틈으로 붉은 빛만 새어 나온다"""
+    """앞이 뾰족한 닫힌 투구: 찌푸린 눈 틈으로 보랏빛만 새어 나온다"""
     iron, steel = P['iron'], P['steel']
-    c = lambda x, y, z: V((0.04 + x * 1.14, y * 1.14, hz + 0.115 + z * 1.14))  # noqa: E731
+    c = lambda x, y, z: V((0.04 + x * 1.05, y * 1.05, hz + 0.105 + z * 1.05))  # noqa: E731
     B.col = mul(iron, 1.3)
     B.ell('head', c(-0.012, 0, 0.03), (0.135, 0.114, 0.142), k=0.02)
     for y in (1, -1):        # 볼판이 앞으로 모여 칼날처럼 만난다
@@ -454,7 +552,7 @@ def helm(B, P, hz, plate, pl, dark):
             return c(0.132 - 0.12 * a + 0.036 * v, (0.004 + 0.106 * a ** 0.85) * y, (0.105 - 0.01 * a) * (1 - v) + (0.018 + 0.026 * a) * v)
         lame(B, 'head', cheek, 4, 3, mul(iron, 1.5), steel, pl, edge=0.1, seed=130)
         lame(B, 'head', brow, 4, 2, mul(iron, 1.6), steel, pl, edge=0.16, seed=131)
-    eye = C.emission('eyeknight', P['eye'], 2.4)
+    eye = C.emission('eyeknight', P['eye'], 1.5)
     with B.rigid('head'):
         for y in (1, -1):    # 가로 눈 틈, 가운데서 아래로 갈라진 틈
             C.limb(c(0.13, 0.01 * y, 0.001), c(0.082, 0.072 * y, 0.024), 0.0085, 0.0055, eye, sub=0, verts=6)
@@ -471,8 +569,8 @@ FT = {'L': (0.14, 0.21, 0.09), 'R': (-0.1, -0.23, 0.09)}
 F1 = {'L': (0.3, 0.2, 0.09), 'R': (-0.24, -0.24, 0.09)}
 F2 = {'L': (0.48, 0.19, 0.09), 'R': (-0.36, -0.23, 0.09)}
 KN = {'L': (0.26, 0.22, 0.09), 'R': (-0.32, -0.19, 0.105)}
-Q0 = dict(root=(-0.02, 0, -0.03), pelvis=(0, 5, 0), belly=(-1, 0, 0), chest=(-4, 6, 0), neck=(0, 0, 0), head=(2, -10, 0), jaw=0, L=(0.14, 0.56, 0.84), R=(0.42, -0.56, 1.6), eL=(-0.7, 0.8, 0.0), eR=(-0.3, -1, -0.6),
-          wL=(-10, 0, 0), aim=(0.24, -0.37, -1), edge=(-0.2, 1, 0), two=0.0, slide=-0.17, feet=FT, toes=(0, 0), cape=(3, 9, 0), sway=3.5)
+Q0 = dict(root=(-0.02, 0, -0.03), pelvis=(0, 5, 0), belly=(-3, 0, 0), chest=(-9, 6, 0), neck=(0, 0, 0), head=(5, -10, 0), jaw=0, L=(0.14, 0.56, 0.84), R=(0.46, -0.52, 1.64), eL=(-0.7, 0.8, 0.0), eR=(-0.3, -1, -0.6),
+          wL=(-10, 0, 0), aim=(0.13, -0.16, -1), edge=(0.35, 1, 0), two=0.0, slide=-0.17, feet=FT, toes=(0, 0), cape=(13, 26, 0), sway=4.5)
 # cape = (뒤로 들림, 옆으로 퍼짐, 바닥에 끌림)
 A1_ = [(0, Q0),
        (0.34, {**Q0, 'root': (-0.1, 0, -0.1), 'pelvis': (0, -24, 0), 'belly': (0, -12, 0), 'chest': (0, -26, 0), 'head': (-4, 52, 0), 'L': (0.56, 0.12, 1.3), 'eL': (0, 1, -0.4), 'wL': (-30, 0, 0), 'R': (-0.12, -0.46, 1.1), 'eR': (-1, -0.7, 0.2), 'aim': (1, 0.12, -0.05), 'edge': (0, 0, -1), 'feet': F1, 'cape': (14, 6, 0)}),
@@ -484,8 +582,8 @@ A1_ = [(0, Q0),
 UP = {**Q0, 'two': 1.0, 'eL': (0.1, 1, 0.0), 'eR': (0.1, -1, 0.0), 'feet': F1}
 A2_ = [(0, Q0),
        (0.16, {**UP, 'root': (-0.04, 0, -0.08), 'chest': (4, -8, 0), 'head': (-6, 6, 0), 'R': (0.34, -0.34, 1.3), 'aim': (0.5, -0.75, 0.4), 'edge': (0.7, 0.3, -0.4), 'two': 0.6}),
-       (0.32, {**UP, 'root': (-0.08, 0, -0.03), 'pelvis': (-4, -6, 0), 'belly': (-7, -4, 0), 'chest': (-11, -8, 0), 'neck': (0, 0, 0), 'head': (-4, 12, 0), 'R': (0.08, -0.16, 1.88), 'aim': (-0.3, -0.1, 1), 'edge': (1, 0, 0.3), 'cape': (4, 8, 0)}),
-       (0.47, {**UP, 'root': (-0.1, 0, 0.0), 'pelvis': (-6, -6, 0), 'belly': (-9, -4, 0), 'chest': (-15, -8, 0), 'neck': (0, 0, 0), 'head': (-4, 12, 0), 'R': (0.0, -0.16, 1.94), 'aim': (-0.92, -0.12, 0.5), 'edge': (0.5, 0, 1), 'cape': (0, 10, 0)}),
+       (0.32, {**UP, 'root': (-0.08, 0, -0.03), 'pelvis': (-4, -6, 0), 'belly': (-7, -4, 0), 'chest': (-11, -8, 0), 'neck': (0, 0, 0), 'head': (-4, 12, 0), 'R': (0.0, -0.15, 2.08), 'aim': (-0.3, -0.1, 1), 'edge': (1, 0, 0.3), 'cape': (4, 8, 0)}),
+       (0.47, {**UP, 'root': (-0.1, 0, 0.0), 'pelvis': (-6, -6, 0), 'belly': (-9, -4, 0), 'chest': (-15, -8, 0), 'neck': (0, 0, 0), 'head': (-4, 12, 0), 'R': (-0.08, -0.15, 2.14), 'aim': (-0.92, -0.12, 0.5), 'edge': (0.5, 0, 1), 'cape': (0, 10, 0)}),
        (0.54, {**UP, 'root': (0.02, 0, -0.1), 'pelvis': (4, -4, 0), 'belly': (4, -3, 0), 'chest': (2, -5, 0), 'neck': (0, 0, 0), 'head': (-18, 8, 0), 'R': (0.36, -0.14, 1.62), 'aim': (0.25, -0.03, 1), 'edge': (1, 0, -0.2), 'cape': (24, 14, 0)}),
        (0.6, {**UP, 'root': (0.16, 0, -0.32), 'pelvis': (14, -4, 0), 'belly': (15, -4, 0), 'chest': (17, -5, 0), 'neck': (0, 0, 0), 'head': (-38, 8, 0), 'R': (0.66, -0.12, 0.66), 'eR': (0, -1, 0.5), 'aim': (0.95, 0.02, -0.33), 'edge': (-0.33, 0, -0.95), 'feet': F2, 'cape': (46, 18, 10)}),
        (0.78, {**UP, 'root': (0.16, 0, -0.32), 'pelvis': (13, -4, 0), 'belly': (14, -4, 0), 'chest': (16, -5, 0), 'neck': (0, 0, 0), 'head': (-36, 8, 0), 'R': (0.66, -0.12, 0.65), 'eR': (0, -1, 0.5), 'aim': (0.95, 0.02, -0.33), 'edge': (-0.33, 0, -0.95), 'feet': F2, 'cape': (22, 10, 22)}),
@@ -499,15 +597,15 @@ S1_ = [(0, Q0),
        (1, {**Q0, 'root': (0.03, 0, -0.08), 'chest': (7, -5, 0), 'head': (-12, 8, 0), 'L': (0.46, 0.38, 1.06), 'wL': (-34, 0, 0), 'cape': (11, 7, 0)})]
 WEAK = {**Q0, 'root': (-0.02, 0, -0.33), 'pelvis': (6, 0, 0), 'belly': (7, 0, 0), 'chest': (9, 0, 0), 'neck': (6, 0, 0), 'head': (10, 4, 4), 'R': (0.5, -0.06, 0.92), 'eR': (-0.2, -1, -0.9), 'eL': (-0.2, 1, -0.9), 'aim': (0.14, 0.02, -1), 'edge': (0, 1, 0), 'two': 1.0, 'slide': -0.17,
         'feet': KN, 'toes': (0, 34), 'cape': (4, 8, 26), 'sway': 2.0}
-HIGH = {**UP, 'root': (-0.02, 0, 0.0), 'pelvis': (-3, 0, 0), 'belly': (-5, 0, 0), 'chest': (-10, 0, 0), 'head': (-12, 0, 0), 'R': (0.2, -0.13, 1.96), 'aim': (0.05, -0.02, 1), 'edge': (0, 1, 0), 'cape': (24, 24, 0), 'sway': 8.0, 'feet': FT}
+HIGH = {**Q0, 'root': (-0.02, 0, 0.0), 'pelvis': (-2, 0, 0), 'belly': (-4, 0, 0), 'chest': (-9, -6, -4), 'head': (-2, 4, 2), 'R': (0.02, -0.5, 2.2), 'eR': (-0.2, -1, 0.1), 'L': (0.2, 0.74, 1.12), 'eL': (-0.6, 0.8, -0.2), 'wL': (-34, 0, 0), 'aim': (0.03, -0.08, 1), 'edge': (0.6, 1, 0), 'two': 0.0, 'cape': (26, 30, 0), 'sway': 8.0, 'feet': FT}
 # 붕괴: 대검을 하늘로 치켜들어 힘을 모으고, 거꾸로 쥐어 땅에 꽂는다
 S2_ = [(0, Q0),
        (0.06, {**Q0, 'R': (0.46, -0.42, 1.36), 'aim': (0.75, -0.6, -0.05), 'edge': (0, 0.6, -1)}),
-       (0.13, {**HIGH, 'R': (0.36, -0.14, 1.6), 'aim': (0.35, -0.2, 0.9)}),
+       (0.13, {**HIGH, 'R': (0.34, -0.5, 1.7), 'aim': (0.35, -0.3, 0.9)}),
        (0.24, HIGH),
-       (0.8, {**HIGH, 'root': (-0.02, 0, 0.05), 'chest': (-14, 0, 0), 'head': (-16, 0, 0), 'R': (0.18, -0.13, 2.02), 'cape': (40, 32, 0), 'toes': (14, 16)}),
-       (0.88, {**HIGH, 'root': (0.0, 0, 0.02), 'R': (0.42, -0.12, 1.9), 'aim': (0.9, 0, 0.5), 'cape': (30, 22, 0)}),
-       (0.92, {**HIGH, 'root': (0.02, 0, 0.0), 'chest': (-6, 0, 0), 'head': (-10, 0, 0), 'R': (0.5, -0.1, 1.86), 'aim': (0.6, 0, -0.8), 'cape': (26, 20, 0)}),
+       (0.8, {**HIGH, 'root': (-0.02, 0, 0.05), 'chest': (-13, -6, -5), 'head': (-4, 4, 2), 'R': (0.0, -0.49, 2.27), 'L': (0.16, 0.8, 1.2), 'cape': (40, 32, 0), 'toes': (14, 16)}),
+       (0.88, {**HIGH, 'root': (0.0, 0, 0.02), 'R': (0.38, -0.3, 1.95), 'aim': (0.9, 0, 0.5), 'two': 0.3, 'cape': (30, 22, 0)}),
+       (0.92, {**HIGH, 'root': (0.02, 0, 0.0), 'chest': (-6, 0, 0), 'head': (-10, 0, 0), 'R': (0.5, -0.12, 1.84), 'aim': (0.6, 0, -0.8), 'two': 1.0, 'cape': (26, 20, 0)}),
        (0.98, {**WEAK, 'head': (-10, 0, 0), 'cape': (24, 18, 16)}),
        (1, {**WEAK, 'head': (-6, 0, 0), 'cape': (18, 14, 22)})]
 
@@ -561,7 +659,7 @@ def drape(B, M, p, w):
         for j in range(4):
             qb = (0.4, 0.34, 0.2, 0.06)[j]
             pitch = back * qb * (1 + 0.12 * sn(c * 2.2)) + drag * (0.15, 0.35, 0.8, 0.7)[j] + p['sway'] * (0.25 + 0.4 * j) * sn(w - j * 0.95 - c * 0.8)
-            roll = spread * k * (0.6, 0.3, 0.1, 0.0)[j] + p['sway'] * 0.35 * sn(w - j * 0.9 - c * 1.3 + 1)
+            roll = spread * k * (0.45 if k > 0 else 1) * (0.6, 0.3, 0.1, 0.0)[j] + p['sway'] * 0.35 * sn(w - j * 0.9 - c * 1.3 + 1)
             M[f'cp{c}_{j}'] = par = par @ K.around(V(r[f'cp{c}_{j}'][0]), K.euler(pitch, 0, roll))
 
 
@@ -569,8 +667,8 @@ def knight_pose(B, act, t):
     w = W2 * t
     sn, cs = math.sin, math.cos
     if act == 'idle':
-        p = {**Q0, 'root': (-0.02, 0.005 * sn(w), -0.03 + 0.006 * sn(w)), 'belly': (-1 + 0.8 * sn(w - 0.4), 0, 0), 'chest': (-4 + 1.8 * sn(w - 0.6), 6 + 1.5 * cs(w - 0.3), 0), 'head': (2 + 1.5 * sn(w - 1.2), -10 + 7 * cs(w - 0.8), 0), 'L': (0.14 + 0.012 * sn(w - 0.8), 0.56, 0.84 + 0.015 * sn(w - 0.6)), 'wL': (-10 + 10 * sn(w - 1.4), 0, 0),
-             'R': (0.42, -0.56 + 0.004 * sn(w), 1.6 + 0.005 * sn(w))}
+        p = {**Q0, 'root': (-0.02, 0.005 * sn(w), -0.03 + 0.006 * sn(w)), 'belly': (-3 + 0.8 * sn(w - 0.4), 0, 0), 'chest': (-9 + 1.8 * sn(w - 0.6), 6 + 1.5 * cs(w - 0.3), 0), 'head': (5 + 1.5 * sn(w - 1.2), -10 + 7 * cs(w - 0.8), 0), 'L': (0.14 + 0.012 * sn(w - 0.8), 0.56, 0.84 + 0.015 * sn(w - 0.6)), 'wL': (-10 + 10 * sn(w - 1.4), 0, 0),
+             'R': (0.46, -0.52 + 0.004 * sn(w), 1.64 + 0.005 * sn(w))}
     elif act == 'tired':
         b = sn(w)
         p = {**WEAK, 'root': (-0.02, 0, -0.33 + 0.012 * b), 'belly': (10 + 2 * b, 0, 0), 'chest': (13 + 4 * sn(w - 0.4), 0, 0), 'head': (8 + 6 * sn(w - 0.9), 4, 4)}
@@ -615,6 +713,10 @@ def knight_dead(P):
         cap = [n for n in nt.nodes if n.type == 'MATH' and n.operation == 'MINIMUM']
         em = [n for n in nt.nodes if n.type == 'EMISSION']
         late = m.name.startswith('eye')
+        for q in nt.nodes:       # 몸을 감싼 보랏빛도 같이 사그라든다
+            if q.name.startswith('Rim'):
+                k = q.inputs['Strength'].links[0].from_node.inputs[1]
+                B.fade.append((k, k.default_value, False))
         if cap:
             B.fade.append((cap[0].inputs[1], cap[0].inputs[1].default_value, late))
         elif bs and bs.inputs['Emission Color'].is_linked:
@@ -688,7 +790,7 @@ def knight_fall(B, act, t):
 
 
 MOBS = {
-    'rift_boss': D(make=knight, pose=knight_pose, fall=(knight_dead, knight_fall), off=2.0, boss='riftLord', tall=305, frame=(1040, 800, 290), anims=KNIGHT, out=1.5,
-                   pal=D(iron=(0.04, 0.038, 0.046), steel=(0.27, 0.255, 0.28), crack=(1.0, 0.085, 0.025), deep=(0.12, 0.02, 0.3), void=(0.012, 0.007, 0.02), leather=(0.04, 0.025, 0.03), cape=(0.17, 0.02, 0.036), dust=(0.06, 0.012, 0.026), blade=(0.15, 0.14, 0.15), edge=(0.42, 0.4, 0.42),
-                         violet=(0.36, 0.09, 0.95), eye=(1.0, 0.045, 0.02))),
+    'rift_boss': D(make=knight, pose=knight_pose, fall=(knight_dead, knight_fall), off=2.0, boss='riftLord', tall=305, frame=(1040, 920, 290), anims=KNIGHT, out=1.5,
+                   pal=D(iron=(0.032, 0.031, 0.04), steel=(0.33, 0.32, 0.36), crack=(0.24, 0.025, 0.72), core=(0.52, 0.2, 1.0), void=(0.01, 0.006, 0.02), leather=(0.035, 0.025, 0.045), cape=(0.085, 0.022, 0.15), dust=(0.03, 0.01, 0.065), blade=(0.17, 0.165, 0.195), edge=(0.6, 0.59, 0.66),
+                         violet=(0.36, 0.09, 0.95), eye=(0.34, 0.09, 1.0), rim=0.3)),
 }

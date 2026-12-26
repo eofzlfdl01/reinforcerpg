@@ -18,6 +18,8 @@ import { MINIONS, type MinionKind } from '../data/minions';
 import { armorLookOf } from '../data/armorLooks';
 import { heroHelmOf, heroLookOf } from '../data/art';
 import { queueHeroAtlases, queuePortraitMasks } from '../render/heroLoad';
+import { bossFxOf } from '../data/bossFx';
+import { queueBossFx } from '../render/bossFx';
 import { queueBossSheets } from '../render/bossLoad';
 import { fieldMobs, queueMobSheets } from '../render/mobLoad';
 import { BossSkills } from './bossSkills';
@@ -342,6 +344,8 @@ export class WorldScene extends Phaser.Scene {
     queueMobSheets(this, A.kind === 'field' ? fieldMobs(A.spawn, bosses, !A.rift) : [], this.character.className === 'necromancer');
     // 보스·준보스: 이번에 싸울 것만
     queueBossSheets(this, bosses);
+    // 그 보스들이 쓰는 기술 그림만 (균열에서 훔친 기술까지)
+    queueBossFx(this, bosses.flatMap((id) => bossFxOf(id, A.kind === 'field' && A.rift ? this.riftBosses.find((b) => b.id === id)?.steal : undefined)));
   }
 
   create(): void {
@@ -3181,6 +3185,7 @@ export class WorldScene extends Phaser.Scene {
         this.effects.dustBurst(isoX(m.x, m.y), isoY(m.x, m.y), 16);
         this.hazards.telegraph([{ x: tx, y: ty, r: c.radius }], c.warn, () => {
           boom(tx, ty, c.radius, 0xc09060);
+          if (m.data.id === 'forestHorror') for (let k = 0; k < 5; k++) this.bossSkills.rootUp(tx + Math.cos(k * 1.257 + 0.5) * c.radius * 0.8, ty + Math.sin(k * 1.257 + 0.5) * c.radius * 0.8, 0.85);
           if (this.playerInside(tx, ty, c.radius)) this.damagePlayer(this.patternDamage(m, c.damageMul), el === 'physical' ? 'physical' : el, m.level);
         }, m.data.id === 'forestHorror' ? 'root' : el === 'fire' ? 'sand' : warnOf(el));
         return { duration: c.warn + 0.4, motion: { fx: m.x, fy: m.y, tx, ty, delay: c.warn - 0.15, dur: 0.15, t: 0, arc: false } };
@@ -3231,7 +3236,8 @@ export class WorldScene extends Phaser.Scene {
         // 보이는 모양은 부채꼴 하나 (맞는 자리는 위의 원들)
         this.hazards.telegraphCone(m.x, m.y, c.length + 1.1, base, spread / 2 + 0.2, c.warn, () => {
           sfx.cast(el === 'cold' ? 'cold' : 'fire');
-          for (const ci of circles) this.effects.elementBurst(isoX(ci.x, ci.y), isoY(ci.x, ci.y) - 10, el === 'cold' || el === 'fire' ? el : 'poison', 5);
+          for (const ci of circles) this.effects.elementBurst(isoX(ci.x, ci.y), isoY(ci.x, ci.y) - 10, el === 'cold' || el === 'fire' ? el : 'poison', el === 'cold' ? 2 : 5);
+          if (el === 'cold') this.bossSkills.fx.breath(m.x, m.y, base, spread / 2 + 0.2, c.length + 1, circles);
           if (circles.some((ci) => this.playerInside(ci.x, ci.y, ci.r))) {
             this.damagePlayer(this.patternDamage(m, c.damageMul), el === 'physical' ? 'cold' : el, m.level);
             if (el === 'cold') this.chillPlayer(c.slowPct, c.slowDur);
@@ -3247,8 +3253,10 @@ export class WorldScene extends Phaser.Scene {
           const d = k === 0 ? 0 : randRange(this.rng, 0.8, c.spread);
           const x = p.x + Math.cos(a) * d;
           const y = p.y + Math.sin(a) * d;
+          if (el === 'fire') this.bossSkills.fx.meteor(x, y, c.warn + k * c.step, c.radius);
           this.hazards.telegraph([{ x, y, r: c.radius }], c.warn + k * c.step, () => {
             boom(x, y, c.radius, color);
+            if (el === 'cold') this.bossSkills.iceBloom(x, y, c.radius);
             if (this.playerInside(x, y, c.radius)) this.damagePlayer(this.patternDamage(m, c.damageMul), el === 'physical' ? 'physical' : el, m.level);
           }, warnOf(el));
         }
@@ -3285,7 +3293,9 @@ export class WorldScene extends Phaser.Scene {
           const y = m.y + dir.y * (1.5 + k * c.spacing);
           if (!isWalkable(this.map, x, y)) break;
           this.hazards.telegraph([{ x, y, r: c.radius }], c.warn + k * c.step, () => {
-            boom(x, y, c.radius, 0x90ff40);
+            boom(x, y, c.radius, el === 'cold' ? 0x90c8ff : 0x90ff40);
+            if (el === 'cold') this.bossSkills.iceBloom(x, y, c.radius);
+            else this.bossSkills.rootUp(x, y, c.radius);
             if (this.playerInside(x, y, c.radius)) this.damagePlayer(this.patternDamage(m, c.damageMul), 'physical', m.level);
           }, 'root');
         }
@@ -3955,7 +3965,9 @@ export class WorldScene extends Phaser.Scene {
       const hy = m.y;
       const lvl = m.level;
       const { sx, sy } = m.screenPos();
-      this.effects.hitBurst(sx, sy - 10, 'goo', 10);
+      if (m.data.prop) this.effects.dustBurst(sx, sy - 20, 10);
+      else this.effects.hitBurst(sx, sy - 10, 'goo', 10);
+      this.bossSkills.hatched(m);
       m.release();
       for (let k = 0; k < n; k++) {
         const s = this.getMonster();
@@ -4134,6 +4146,7 @@ export class WorldScene extends Phaser.Scene {
       hurt: (m, mul, el) => this.damagePlayer(this.patternDamage(m, mul) * (1 - m.curse.weakPct / 100), el, m.level),
       chill: (pct, sec) => this.chillPlayer(pct, sec),
       toast: (text, color) => this.toast(text, color),
+      light: (sx, sy, r, life) => this.skillFx.light(sx, sy, r, life),
       shake: (big) => {
         const s = big ? FEEL.shake.heavy : FEEL.shake.mySkill;
         this.cameras.main.shake(s.duration, s.intensity);

@@ -29,8 +29,8 @@ export const ART_SHEETS: Record<string, ArtSheet> = {};
 export const BLENDER_PROPS: string[] = [
   ...[0, 1, 2, 3].flatMap((v) => [`tree_${v}`, `deadtree_${v}`, `rock_${v}`, `cactus_${v}`, `pine_${v}`]),
   'stump', 'tomb', 'spike', 'tent_0', 'tent_1', 'fence_0', 'fence_1', 'crate', 'chest', 'treasure_closed', 'treasure_open', 'anvil', 'campfire', 'gate_arch', 'act_gate_open', 'act_gate_closed', 'torch', 'altar', 'waypoint',
-  // 보스 기술 (tools/blender/boss_props.py)
-  'fx_coffin', 'fx_icewall_0', 'fx_icewall_1', 'fx_hand', 'fx_hook',
+  // 석관·얼음 벽 (tools/blender/boss_props.py). 보스 기술 그림은 data/bossFx.ts
+  'fx_coffin', 'fx_icewall_0', 'fx_icewall_1',
 ];
 /**
  * Blender로 찍은 몹·보스 그림 (유저 결정). public/art/mobs/<키>.png

@@ -197,7 +197,7 @@ def hook():
     shot('fx_hook', 150, 110, 55, 74)
 
 
-only = sys.argv[-1].split(',') if sys.argv[-1].startswith('fx_') else ['fx_coffin', 'fx_icewall', 'fx_hand', 'fx_hook']
+only = sys.argv[-1].split(',') if sys.argv[-1].startswith('fx_') else ['fx_coffin', 'fx_icewall']  # 손·갈고리는 boss_fx.py 가 새로 만든다
 for k, f in (('fx_coffin', coffin), ('fx_icewall', ice), ('fx_hand', hand), ('fx_hook', hook)):
     if k in only:
         f()
