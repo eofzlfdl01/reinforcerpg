@@ -80,8 +80,8 @@ export const UI_ART = {
  * 장면 이름 = <동작>_<방향>_<번호>, 방향 f = 오른쪽 아래 앞모습, b = 오른쪽 위 뒷모습 (왼쪽은 좌우 뒤집기). 회전베기는 spin_f_<번호> (한 바퀴).
  * 2배 해상도 그림을 절반 크기로 표시. 빈 곳은 아틀라스에서 잘라냈지만 원래 칸 크기(frameW×frameH)·발 위치는 그대로
  */
-/** 장면 묶음. idle·walk·attack·hit·death 는 모든 직업, 나머지는 있는 직업만 (없으면 attack 으로) — cast = 주문·함성 (없으면 attack) */
-export type HeroAnim = 'idle' | 'walk' | 'attack' | 'smash' | 'leap' | 'hit' | 'death' | 'spin' | 'cast';
+/** 장면 묶음. idle·walk·attack·hit·death 는 모든 직업, 나머지는 있는 직업만 (없으면 attack 으로) — cast = 주문·함성 (없으면 attack), bash = 방패로 밀치기 */
+export type HeroAnim = 'idle' | 'walk' | 'attack' | 'smash' | 'leap' | 'hit' | 'death' | 'spin' | 'cast' | 'bash';
 export interface HeroSheet {
   atlas: string;
   frameW: number;
@@ -95,8 +95,12 @@ export interface HeroSheet {
   /** 장면 순서를 다시 짠 동작: '<동작>_<번호>' 를 처음부터 끝까지 같은 간격으로 */
   order?: Partial<Record<HeroAnim, readonly string[]>>;
   anims: Record<'idle' | 'walk' | 'attack' | 'hit' | 'death', { n: number; fps?: number }> & Partial<Record<HeroAnim, { n: number; fps?: number }>>;
+  /** 공격·밀치기 그림에서 무기가 닿는 때 (0~1). 있으면 실제로 맞는 순간에 이 장면이 나오게 맞춘다 */
+  hitAt?: number;
   /** 보조(방패·구슬·해골·화살통) 그림 층 <atlas>_off (직업마다 한 가지 모습, 끼고 있을 때만 보임) */
   offhand?: boolean;
+  /** 뒷모습에서 보조를 몸 아래에 깐다 (방패가 통째로 그려져 있음 → 강화 빛이 등 위로 번지지 않게) */
+  offBehind?: boolean;
   /** 정면 초상화용 부위 지도 (p_mask1..3) 가 있음 → 선택창·가방 캐릭터에도 강화 빛 */
   pmask?: boolean;
   /** 보조 그림 단계 수 (유저: 보조도 무기처럼 5단계 → off1..off5). 없으면 한 가지 모습 (off) */
@@ -126,10 +130,12 @@ export const HERO_SHEETS: Partial<Record<string, HeroSheet>> = {
     anims: { idle: { n: 6, fps: 6 }, walk: { n: 8, fps: 14 }, attack: { n: 8 }, smash: { n: 8 }, leap: { n: 8 }, hit: { n: 3 }, death: { n: 6 }, spin: { n: 8 } },
     portrait: { frameW: 400, frameH: 480, foot: 48, attack: 12 },
   },
-  // 성기사 (철퇴 + 방패): 휘두르기·주문(오라·망치)·서기는 칼 서기 자세
+  // 수호기사 (철퇴 + 방패, 12-28 새로): 방패는 늘 앞을 막고, 밀치기(bash)와 철퇴를 하늘로 드는 동작(cast)이 따로. 원본 = tools/blender/paladin*.py
   paladin: {
     atlas: 'heroes/hero_paladin', frameW: 320, frameH: 340, foot: 92, tiers: 5, offhand: true, offTiers: 5, looks: 3, helms: true, mask: true, pmask: true,
-    anims: { idle: { n: 6, fps: 6 }, walk: { n: 8, fps: 14 }, attack: { n: 8 }, cast: { n: 6 }, hit: { n: 3 }, death: { n: 6 } },
+    anims: { idle: { n: 1 }, walk: { n: 10, fps: 16 }, attack: { n: 10 }, bash: { n: 8 }, cast: { n: 8 }, hit: { n: 3 }, death: { n: 8 } },
+    hitAt: 0.3,
+    offBehind: true,
     portrait: { frameW: 400, frameH: 480, foot: 48, attack: 12 },
   },
   // 강령술사 (뼈 단검 + 해골): 찌르기·주문(소환·저주)

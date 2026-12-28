@@ -30,8 +30,8 @@ export const BLADE_SWINGS: Record<'berserker' | 'paladin', Partial<Record<SwingA
   },
   paladin: {
     attack: {
-      f: { pts: [[-26, -64], [-8, -88], [26, -82], [52, -56], [54, -28]], front: true },
-      b: { pts: [[24, -62], [14, -86], [-14, -86], [-36, -62], [-37, -32]], front: false },
+      f: { pts: [[-32, -63], [-19, -78], [4, -74], [24, -44], [32, -18]], front: true },
+      b: { pts: [[-1, -47], [8, -73], [19, -84], [30, -71], [30, -49]], front: true },
     },
   },
 };

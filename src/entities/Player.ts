@@ -895,16 +895,16 @@ export class Player {
         if (a.t < a.spec.windup) k = (HIT * a.t) / a.spec.windup;
         else if (a.t < last) k = (HIT + (a.t - a.spec.windup) / a.spec.hitInterval) % 1;
         else k = Math.min(0.999, HIT + ((1 - HIT) * (a.t - last)) / Math.max(0.05, a.spec.duration - last));
-      } else k = Math.min(0.999, a.t / a.spec.duration);
-      if (a.spec.id === 'shieldBash' && S.anims.cast && this.heroOffOn) {
-        // 방패치기: 방패 든 팔을 뻗은 장면으로 몸째 들이받음 (유저: 방패가 뒤에 떠 있고 무기를 내밀던 것)
-        anim = 'cast';
+      } else if (S.hitAt) k = Math.min(0.999, a.t < a.spec.windup ? (S.hitAt * a.t) / a.spec.windup : S.hitAt + ((1 - S.hitAt) * (a.t - a.spec.windup)) / Math.max(0.05, a.spec.duration - a.spec.windup));
+      else k = Math.min(0.999, a.t / a.spec.duration);
+      if (a.spec.id === 'shieldBash' && S.anims.bash) {
+        // 방패치기: 방패를 뻗으며 몸째 들이받음
+        anim = 'bash';
         const w = a.spec.windup;
         const q = a.t < w ? -0.35 * (a.t / w) : Math.max(0, 1 - (a.t - w) / Math.max(0.05, a.spec.duration - w));
         const n = Math.hypot(fs.x, fs.y) || 1;
         ox = (fs.x / n) * 20 * q;
         oy = (fs.y / n) * 20 * q;
-        rot = (fs.x < 0 ? -1 : 1) * 0.16 * q;
       }
     } else if (this.state === 'channel') {
       // 회전베기: 한 바퀴 돌아가는 장면을 회전 속도에 맞춰
@@ -936,11 +936,10 @@ export class Player {
       const total = this.dash.left + this.rollGone;
       rot = (fs.x < 0 ? -1 : 1) * Math.PI * 2 * (total > 0 ? this.rollGone / total : 0);
       lift = 4;
-    } else if (this.state === 'dash' && S.anims.cast && this.heroOffOn) {
-      // 방패 돌진: 방패를 앞세우고 몸을 숙임
-      anim = 'cast';
+    } else if (this.state === 'dash' && S.anims.bash) {
+      // 방패 돌진: 방패를 앞세우고 몸을 실은 장면으로
+      anim = 'bash';
       fixed = 3;
-      rot = (fs.x < 0 ? -1 : 1) * 0.2;
     } else if (this.moving || this.state === 'dash') {
       anim = 'walk';
       k = ((this.animT * (S.anims.walk.fps ?? 12)) / S.anims.walk.n) % 1;
@@ -982,7 +981,7 @@ export class Player {
     this.sweep?.update(this.state === 'dead' || roll ? null : armorSweepAt(this.animT), sx, sy - lift, 100, depth, (s) => s.setFrame(name).setPosition(px, py).setScale(0.5, breathe).setOrigin(0.5, originY).setRotation(rot).setFlipX(flip));
     if (this.heroOff) {
       this.heroOff.setVisible(this.heroOffOn);
-      if (this.heroOffOn) this.heroOff.setFrame(name).setPosition(px, py).setDepth(depth + 0.005).setFlipX(flip);
+      if (this.heroOffOn) this.heroOff.setFrame(name).setPosition(px, py).setDepth(S.offBehind && dir === 'b' ? depth - 0.002 : depth + 0.005).setFlipX(flip);
     }
   }
 
