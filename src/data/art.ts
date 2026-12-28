@@ -1,6 +1,8 @@
 // 그림 파일 (public/art). 코드로 그린 임시 그림 대신 쓰는 진짜 그림.
 // 시험해 봤지만 코드 그림과 그림체가 안 맞아 지금은 안 씀 (ART_SOURCES.md)
 
+import type { HeroLooks } from '../core/heroMix';
+
 export interface ArtSheet {
   /** Phaser 텍스처 키 */
   key: string;
@@ -92,16 +94,12 @@ export interface HeroSheet {
   offhand?: boolean;
   /** 뒷모습에서 보조를 몸 아래에 깐다 (방패가 통째로 그려져 있음 → 강화 빛이 등 위로 번지지 않게) */
   offBehind?: boolean;
-  /** 정면 초상화용 부위 지도 (p_mask1..3) 가 있음 → 선택창·가방 캐릭터에도 강화 빛 */
-  pmask?: boolean;
   /** 보조 그림 단계 수 (유저: 보조도 무기처럼 5단계 → off1..off5). 없으면 한 가지 모습 (off) */
   offTiers?: number;
-  /** 방어구 모습 수: 몸 그림 body1..N (유저 결정: 방어구 단계 1·2 → 1, 3·4 → 2, 5 → 3). 없으면 예전 한 벌 (body) */
+  /** 방어구 모습 수: 몸 그림 body0..N (유저 결정: 방어구 단계 1·2 → 1, 3·4 → 2, 5 → 3) + 부위 이름표 part0..N (갑옷·바지·장갑·신발이 따로 바뀜). 없으면 예전 한 벌 (body) */
   looks?: number;
   /** 투구 그림 층 helm1..N (looks 와 같은 수, 투구 단계로 고름) */
   helms?: boolean;
-  /** 부위 지도 층 mask1..N (강화 빛: 빨강 = 갑옷·허리띠, 초록 = 장갑, 파랑 = 신발) */
-  mask?: boolean;
   /** 정면 초상화 (선택창·상태창): <atlas>_p_body / _p_w<t>, 장면 idle_p_0 (서기)·attack_p_<n> (attack = 장 수) */
   portrait?: { frameW: number; frameH: number; foot: number; attack: number };
 }
@@ -109,7 +107,7 @@ export interface HeroSheet {
 export const HERO_BREATH = { sec: 2.6, stretch: 0.006, sway: 0.0035 };
 export const HERO_SHEETS: Partial<Record<string, HeroSheet>> = {
   berserker: {
-    atlas: 'heroes/hero_berserker', frameW: 320, frameH: 340, foot: 92, tiers: 5, looks: 3, helms: true, mask: true, pmask: true,
+    atlas: 'heroes/hero_berserker', frameW: 320, frameH: 340, foot: 92, tiers: 5, looks: 3, helms: true,
     // 유저: 서 있을 때 왼팔이 등 뒤로 돌아감. idle·smash·hit·leap 끝 장면은 모두 왼손이 등 뒤에 붙어 있어서 쓰면 안 됨
     // → 유저: 편안해 보이는 자세로. 쓰러지기 직전 장면(death 0번) = 왼팔은 옆에 내리고 오른손에만 도끼를 든 편한 서기
     idleFrom: 'death_0',
@@ -123,7 +121,7 @@ export const HERO_SHEETS: Partial<Record<string, HeroSheet>> = {
   },
   // 수호기사 (철퇴 + 방패, 12-28 새로): 방패는 늘 앞을 막고, 밀치기(bash)와 철퇴를 하늘로 드는 동작(cast)이 따로. 원본 = tools/blender/paladin*.py
   paladin: {
-    atlas: 'heroes/hero_paladin', frameW: 320, frameH: 340, foot: 92, tiers: 5, offhand: true, offTiers: 5, looks: 3, helms: true, mask: true, pmask: true,
+    atlas: 'heroes/hero_paladin', frameW: 320, frameH: 340, foot: 92, tiers: 5, offhand: true, offTiers: 5, looks: 3, helms: true,
     anims: { idle: { n: 1 }, walk: { n: 10, fps: 16 }, attack: { n: 10 }, bash: { n: 8 }, cast: { n: 8 }, hit: { n: 3 }, death: { n: 8 } },
     hitAt: 0.3,
     offBehind: true,
@@ -131,19 +129,19 @@ export const HERO_SHEETS: Partial<Record<string, HeroSheet>> = {
   },
   // 강령술사 (뼈 단검 + 해골): 찌르기·주문(소환·저주)
   necromancer: {
-    atlas: 'heroes/hero_necromancer', frameW: 320, frameH: 340, foot: 92, tiers: 5, offhand: true, offTiers: 5, looks: 3, helms: true, mask: true, pmask: true,
+    atlas: 'heroes/hero_necromancer', frameW: 320, frameH: 340, foot: 92, tiers: 5, offhand: true, offTiers: 5, looks: 3, helms: true,
     anims: { idle: { n: 6, fps: 6 }, walk: { n: 8, fps: 11 }, attack: { n: 6 }, cast: { n: 6 }, hit: { n: 3 }, death: { n: 6 } },
     portrait: { frameW: 400, frameH: 480, foot: 48, attack: 12 },
   },
   // 마법사 (지팡이 + 구슬): 공격 = 주문 쏘기 (원거리라 주문 동작 하나로)
   mage: {
-    atlas: 'heroes/hero_mage', frameW: 320, frameH: 340, foot: 92, tiers: 5, offhand: true, offTiers: 5, looks: 3, helms: true, mask: true, pmask: true,
+    atlas: 'heroes/hero_mage', frameW: 320, frameH: 340, foot: 92, tiers: 5, offhand: true, offTiers: 5, looks: 3, helms: true,
     anims: { idle: { n: 6, fps: 6 }, walk: { n: 8, fps: 11 }, attack: { n: 6 }, hit: { n: 3 }, death: { n: 6 } },
     portrait: { frameW: 400, frameH: 480, foot: 48, attack: 12 },
   },
   // 궁수 (활 + 화살통): 공격 = 시위 당겼다 놓기
   archer: {
-    atlas: 'heroes/hero_archer', frameW: 320, frameH: 340, foot: 92, tiers: 5, offhand: true, offTiers: 5, looks: 3, helms: true, mask: true, pmask: true,
+    atlas: 'heroes/hero_archer', frameW: 320, frameH: 340, foot: 92, tiers: 5, offhand: true, offTiers: 5, looks: 3, helms: true,
     // 화살은 누르자마자 나가므로: 다 당긴 자세 → 놓음 → 다음 화살 당기기 (attack_0 은 손이 활 앞으로 튀어나와 안 씀)
     order: { attack: ['attack_3', 'attack_4', 'attack_5', 'attack_5', 'attack_1', 'attack_2'] },
     anims: { idle: { n: 6, fps: 6 }, walk: { n: 8, fps: 14 }, attack: { n: 6 }, hit: { n: 3 }, death: { n: 6 } },
@@ -161,10 +159,12 @@ export function heroLookOf(baseId: string | null | undefined): number {
 export function heroHelmOf(baseId: string | null | undefined): number {
   return baseId ? heroLookOf(baseId) : 0;
 }
-/** 부위 지도에서 발(신발) 높이: 발끝~머리 꼭대기의 이 비율 아래쪽 = 신발, 위 = 바지 */
-export const MASK_FEET_FRAC = 0.13;
-/** 정면 초상화 부위 지도는 절반 크기로 저장 (평평한 색이라 티 안 남, 폰 메모리 아낌) → 그릴 때 2배 */
-export const PMASK_SCALE = 0.5;
+/** 입은 방어구 → 부위마다 모습 번호 (유저 결정 12-28: 갑옷·바지·장갑·신발이 따로 바뀌고 따로 빛남) */
+export function heroLooksOf(eq: Partial<Record<string, { baseId: string } | null>>): HeroLooks {
+  return { armor: heroLookOf(eq.armor?.baseId), gloves: heroLookOf(eq.gloves?.baseId), pants: heroLookOf(eq.pants?.baseId), boots: heroLookOf(eq.boots?.baseId) };
+}
+/** 정면 초상화의 강화 빛 그림은 절반 크기 (폰 메모리 아낌) → 그릴 때 2배 */
+export const PART_SCALE = 0.5;
 /** 보조 그림 텍스처 키 (단계 1~5, 0 = 없음 → null) */
 export function heroOffKey(cls: string, tier: number, portrait = false): string | null {
   const h = HERO_SHEETS[cls];

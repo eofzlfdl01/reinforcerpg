@@ -16,8 +16,8 @@ import { QUESTS, QUEST_LOOT } from '../data/quests';
 import { MinionManager, type Minion } from '../entities/Minions';
 import { MINIONS, type MinionKind } from '../data/minions';
 import { armorLookOf } from '../data/armorLooks';
-import { GROUND_ART, heroHelmOf, heroLookOf } from '../data/art';
-import { queueHeroAtlases, queuePortraitMasks } from '../render/heroLoad';
+import { GROUND_ART, heroHelmOf, heroLooksOf } from '../data/art';
+import { dropSkins, queueHeroAtlases, queuePortraitParts, readLabels } from '../render/heroLoad';
 import { bossFxOf } from '../data/bossFx';
 import { queueBossFx } from '../render/bossFx';
 import { queueBossSheets } from '../render/bossLoad';
@@ -327,8 +327,8 @@ export class WorldScene extends Phaser.Scene {
   /** 지금 캐릭터 직업의 사람 모델 필드 그림 (이미 있으면 건너뜀) */
   preload(): void {
     queueHeroAtlases(this, this.character.className, false);
-    // 가방 초상화 강화 빛 (갑옷을 바꿀 수 있으니 3모습 다)
-    queuePortraitMasks(this, this.character.className, [1, 2, 3]);
+    // 가방 초상화: 부위마다 갈아입을 수 있으니 네 벌 다
+    queuePortraitParts(this, this.character.className);
     const A = this.area;
     // 마을 물건: 이 마을 것만
     if (A.kind === 'town') {
@@ -404,6 +404,7 @@ export class WorldScene extends Phaser.Scene {
 
     const start = this.entryPosition();
     this.stats = deriveStats(c);
+    readLabels(this, c.className);
     this.player = new Player(this, start, start, c.className);
     this.minions = new MinionManager(this);
     this.time.delayedCall(400, () => this.restoreMinions());
@@ -513,6 +514,7 @@ export class WorldScene extends Phaser.Scene {
     this.events.once('shutdown', () => {
       this.scale.off('resize', this.onResize, this);
       this.registry.set('vitals', { hp: this.player.hp, mana: this.player.mana });
+      dropSkins(this, 'podium');
     });
 
     // 진입 처리: 마을이면 웨이포인트 활성화 + 자동 저장
@@ -603,8 +605,8 @@ export class WorldScene extends Phaser.Scene {
       Rank.statues()
         .then((s) => {
           if (!alive()) return;
-          // 강화 빛에 쓰는 부위 지도를 먼저 받고 세움
-          for (const r of s.rows) queuePortraitMasks(this, r.cls, [heroLookOf(r.gear.armor?.baseId)]);
+          // 부위별 모습에 쓰는 이름표를 먼저 받고 세움
+          for (const r of s.rows) queuePortraitParts(this, r.cls, heroLooksOf(r.gear));
           if (!this.load.list.size) return show(s.rows, s.last);
           this.load.once('complete', () => alive() && show(s.rows, s.last));
           this.load.start();
@@ -1072,7 +1074,7 @@ export class WorldScene extends Phaser.Scene {
     // 장비가 바뀌면 강화 빛 효과 갱신
     const eq = this.character.equipment;
     const armorEnh = (['armor', 'helm', 'pants', 'gloves', 'boots', 'offhand'] as const).map((k) => eq[k]?.enhance ?? 0).join(',');
-    const armorIds = (['helm', 'armor', 'gloves', 'boots'] as const).map((k) => `${eq[k]?.uid ?? '-'}:${eq[k]?.look ?? 0}`).join(',');
+    const armorIds = (['helm', 'armor', 'gloves', 'pants', 'boots'] as const).map((k) => `${eq[k]?.uid ?? '-'}:${eq[k]?.look ?? 0}`).join(',');
     const key = `${eq.weapon?.uid ?? ''}:${eq.weapon?.enhance ?? 0}:${armorEnh}:${eq.offhand?.uid ?? ''}:${eq.offhand?.enhance ?? 0}:${armorIds}`;
     if (key !== this.equipKey) {
       this.equipKey = key;
@@ -1094,8 +1096,8 @@ export class WorldScene extends Phaser.Scene {
       // 사람 모델 그림: 무기 단계 (아이템 기본 단계 1~5)
       this.player.setHeroWeapon(eq.weapon ? weaponTierOf(eq.weapon.baseId) : 0);
       this.player.setHeroOffhand(eq.offhand ? weaponTierOf(eq.offhand.baseId) : 0);
-      // 방어구 모습 (갑옷 단계 1·2 / 3·4 / 5) + 투구 모습 (안 쓰면 없음)
-      this.player.setHeroArmor(heroLookOf(eq.armor?.baseId), heroHelmOf(eq.helm?.baseId));
+      // 방어구 모습: 갑옷·바지·장갑·신발이 저마다 (단계 1·2 / 3·4 / 5, 안 입으면 맨몸) + 투구 모습
+      this.player.setHeroArmor(heroLooksOf(eq), heroHelmOf(eq.helm?.baseId));
       // 입은 방어구 단계 → 몸 그림
       // 입은 방어구 디자인 → 몸 그림 (무작위 디자인, 세트는 세트 디자인)
       this.player.setArmorLook({ helm: armorLookOf(eq.helm, 'helm'), armor: armorLookOf(eq.armor, 'armor'), gloves: armorLookOf(eq.gloves, 'gloves'), boots: armorLookOf(eq.boots, 'boots') });
@@ -2504,7 +2506,7 @@ export class WorldScene extends Phaser.Scene {
     const p = this.player;
     p.setHeroWeapon(5);
     if (this.character.equipment.offhand) p.setHeroOffhand(5);
-    p.setHeroArmor(3, 3);
+    p.setHeroArmor({ armor: 3, gloves: 3, pants: 3, boots: 3 }, 3);
     p.setEnhanceVisuals(10, { helm: 10, armor: 10, gloves: 10, boots: 10, pants: 10 }, 10, 10);
     this.time.delayedCall(NINE_PREVIEW_SEC * 1000, () => {
       this.equipKey = '';

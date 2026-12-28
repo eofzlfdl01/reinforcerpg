@@ -1,7 +1,8 @@
 // 아이템·스킬 아이콘: 코드로 그린 그림 (64×64). 메뉴(HTML)와 게임 화면 버튼에서 같이 쓴다.
 // 나중에 아이콘 이미지 에셋으로 바꿀 때는 이 파일의 함수가 이미지 주소를 돌려주게 하면 된다.
 
-import { heroHelmOf, heroLookOf, weaponTierOf } from '../data/art';
+import { heroHelmOf, heroLooksOf, weaponTierOf } from '../data/art';
+import type { HeroLooks } from '../core/heroMix';
 import { drawWeaponArt } from './weaponArt';
 import { SKILLS, type LearnableSkillId } from '../data/skills';
 import { armorLookOf, isLookPart, type LookPart } from '../data/armorLooks';
@@ -852,7 +853,7 @@ function glowLayers(layer: GlowLayer | null, kind: 'arm' | 'wpn'): string {
 /** 초상화 + 강화 반짝임 (HTML). 방어구 빛은 은은하게, 무기 빛은 진하게 */
 export function portraitHtml(eq: Record<string, Item | null>, cls: ClassId, extraClass = ''): string {
   // 사람 모델 초상화: 숨쉬는 장면들을 CSS 로 넘김 (예전 코드 그림 모양의 강화 빛 층은 안 씀)
-  const hero = heroPortrait?.(cls, heroTier(eq), eq.offhand ? weaponTierOf(eq.offhand.baseId) : 0, heroLookOf(eq.armor?.baseId), heroHelmOf(eq.helm?.baseId));
+  const hero = heroPortrait?.(cls, heroTier(eq), eq.offhand ? weaponTierOf(eq.offhand.baseId) : 0, heroLooksOf(eq), heroHelmOf(eq.helm?.baseId));
   if (hero) return `<div class="pwrap hero ${extraClass}"><div class="hlive"><div class="hstrip" style="background-image:url(${hero.still});aspect-ratio:${hero.aspect.toFixed(3)}"></div>${heroGlowHtml(eq, cls, hero)}</div></div>`;
   return `<div class="pwrap ${extraClass}"><img class="pbase" src="${portraitUrl(eq, cls)}" alt="">${glowLayers(armorGlow(eq, cls), 'arm') + glowLayers(weaponGlow(eq, cls), 'wpn')}</div>`;
 }
@@ -863,20 +864,18 @@ export function portraitHtml(eq: Record<string, Item | null>, cls: ClassId, extr
  */
 type HeroPortrait = { still: string; aspect: number };
 /** 초상화와 같은 자리로 자른 부위 하나 (강화 빛 층용, BootScene) */
-let heroPortraitPart: ((cls: ClassId, tier: number, off: number, look: number, helm: number, part: string) => string | null) | null = null;
-export function setHeroPortraitPart(fn: (cls: ClassId, tier: number, off: number, look: number, helm: number, part: string) => string | null): void {
+let heroPortraitPart: ((cls: ClassId, tier: number, off: number, look: HeroLooks, helm: number, part: string) => string | null) | null = null;
+export function setHeroPortraitPart(fn: (cls: ClassId, tier: number, off: number, look: HeroLooks, helm: number, part: string) => string | null): void {
   heroPortraitPart = fn;
 }
 const cssColor = (n: number, a = 1) => `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
-/** 부위 → 부위 지도 색 (heroLoad: 다리 = b, 발 = f) */
-const PART_CH: Record<string, string> = { helm: 'helm', armor: 'r', pants: 'b', gloves: 'g', boots: 'f' };
 /**
  * 가방·캐릭터 만들기 초상화 강화 빛 (유저: 필드처럼 강화한 만큼 빛나게): 무기·보조 = 외곽선 빛이 은은히 맥동, 방어구 = 빛 한 줄기가 가끔 머리에서 발끝까지 훑음.
  * 몸 그림과 한 통(.hlive)에 들어 있어서 같이 숨쉰다
  */
 function heroGlowHtml(eq: Record<string, Item | null>, cls: ClassId, hero: HeroPortrait): string {
   if (!heroPortraitPart) return '';
-  const a = [heroTier(eq), eq.offhand ? weaponTierOf(eq.offhand.baseId) : 0, heroLookOf(eq.armor?.baseId), heroHelmOf(eq.helm?.baseId)] as const;
+  const a = [heroTier(eq), eq.offhand ? weaponTierOf(eq.offhand.baseId) : 0, heroLooksOf(eq), heroHelmOf(eq.helm?.baseId)] as const;
   const base = `aspect-ratio:${hero.aspect.toFixed(3)};`;
   let out = '';
   for (const [part, it] of [['off', eq.offhand], ['w', eq.weapon]] as const) {
@@ -889,14 +888,14 @@ function heroGlowHtml(eq: Record<string, Item | null>, cls: ClassId, hero: HeroP
   }
   for (const p of ['helm', 'armor', 'pants', 'gloves', 'boots']) {
     const st = armorShineOf(eq[p]?.enhance ?? 0);
-    const url = st && heroPortraitPart(cls, ...a, PART_CH[p]);
+    const url = st && heroPortraitPart(cls, ...a, p);
     if (!st || !url) continue;
     out += `<div class="hstrip hsweep" style="${base}--c:${cssColor(st.color, p === 'helm' ? st.alpha * 0.5 : st.alpha)};-webkit-mask-image:url(${url});mask-image:url(${url});animation:hsweep ${ARMOR_SHINE.every}s linear infinite"></div>`;
   }
   return out;
 }
-let heroPortrait: ((cls: ClassId, tier: number, off: number, look: number, helm: number) => HeroPortrait | null) | null = null;
-export function setHeroPortrait(fn: (cls: ClassId, tier: number, off: number, look: number, helm: number) => HeroPortrait | null): void {
+let heroPortrait: ((cls: ClassId, tier: number, off: number, look: HeroLooks, helm: number) => HeroPortrait | null) | null = null;
+export function setHeroPortrait(fn: (cls: ClassId, tier: number, off: number, look: HeroLooks, helm: number) => HeroPortrait | null): void {
   heroPortrait = fn;
   portraitCache.clear();
 }
@@ -907,7 +906,7 @@ function heroTier(eq: Record<string, Item | null>): number {
 }
 
 export function portraitUrl(eq: Record<string, Item | null>, cls: ClassId = 'berserker'): string {
-  const hero = heroPortrait?.(cls, heroTier(eq), eq.offhand ? weaponTierOf(eq.offhand.baseId) : 0, heroLookOf(eq.armor?.baseId), heroHelmOf(eq.helm?.baseId));
+  const hero = heroPortrait?.(cls, heroTier(eq), eq.offhand ? weaponTierOf(eq.offhand.baseId) : 0, heroLooksOf(eq), heroHelmOf(eq.helm?.baseId));
   if (hero) return hero.still;
   const key = cls + '#' + ['weapon', 'offhand', 'helm', 'armor', 'pants', 'gloves', 'belt', 'boots']
     .map((k) => `${eq[k]?.baseId ?? '-'}:${eq[k]?.look ?? 0}:${eq[k]?.enhance ?? 0}:${eq[k]?.grade ?? ''}:${eq[k]?.setId ?? ''}`)

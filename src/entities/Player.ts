@@ -2,7 +2,8 @@
 // 피해·마나 계산은 FieldScene(→ src/core)이 맡고, 여기서는 "언제 무엇을 하는지"만 정한다.
 // [ONLINE] 다른 플레이어는 이 클래스를 재사용하되 입력 대신 서버에서 받은 위치·행동으로 움직이게 한다.
 
-import { ensureMaskChannels } from '../render/heroLoad';
+import { HERO_PARTS, type HeroLooks } from '../core/heroMix';
+import { dropSkins, heroSkin } from '../render/heroLoad';
 import type { BladeBase } from '../render/bladeTrail';
 import type { BodyLayer } from '../render/skillFx';
 import Phaser from 'phaser';
@@ -262,38 +263,37 @@ export class Player {
   /** 사람 모델: 투구 그림 */
   private heroHelm: Phaser.GameObjects.Sprite | null = null;
   private heroHelmLook = 0;
-  private heroLook = 0;
+  private heroLooks: HeroLooks = { armor: 0, gloves: 0, pants: 0, boots: 0 };
   /** 사람 모델: 온몸을 훑는 강화 빛, 부위별 그림과 강화 단계 */
   private sweep: BodySweep | null = null;
   private sweepKey: Partial<Record<SweepPart, string | null>> = {};
   private sweepEnh: Partial<Record<SweepPart, number>> = {};
-  private setSweep(): void {
+  /** 입은 방어구대로 몸 그림과 부위별 빛 (빛 그림은 강화한 부위 것만 만듦) */
+  private wearHero(): void {
+    let old: string[] | null = null;
+    if (this.hero && this.heroSheet?.looks) {
+      const scene = this.hero.scene;
+      const skin = heroSkin(scene, this.cls, this.heroLooks, 'field', { shine: HERO_PARTS.filter((p) => armorShineOf(this.sweepEnh[p] ?? 0)) });
+      // 앞의 몸 그림은 한 번 더 남겨 둔다 (균열의 군주가 조금 전 내 모습을 불러낼 때 씀)
+      old = [skin.body, this.hero.texture.key, ...Object.values(skin.parts)];
+      if (scene.textures.exists(skin.body) && this.hero.texture.key !== skin.body) this.hero.setTexture(skin.body, this.hero.frame.name);
+      for (const p of HERO_PARTS) this.sweepKey[p] = skin.parts[p] ?? null;
+    }
     for (const p of ['helm', 'armor', 'gloves', 'boots', 'pants'] as const) this.sweep?.set(p, this.sweepKey[p] ?? null, armorShineOf(this.sweepEnh[p] ?? 0));
+    if (old) dropSkins(this.hero!.scene, 'field', old);
   }
 
-  /** 사람 모델: 갑옷 모습 (0 = 갑옷 없음, 1~3) + 투구 모습 (0 = 없음) */
-  setHeroArmor(look: number, helm: number): void {
+  /** 사람 모델: 갑옷·바지·장갑·신발 모습 (0 = 안 입음, 1~3) + 투구 모습 (0 = 없음). 그림은 바로 뒤에 부르는 setEnhanceVisuals 가 바꾼다 (한 번만 만들게) */
+  setHeroArmor(looks: HeroLooks, helm: number): void {
     const S = this.heroSheet;
     if (!S || !this.hero) return;
-    const scene = this.hero.scene;
-    if (S.looks) {
-      this.heroLook = Math.min(S.looks, Math.max(0, look));
-      const k = heroBodyKey(this.cls, this.heroLook);
-      if (scene.textures.exists(k) && this.hero.texture.key !== k) this.hero.setTexture(k, this.hero.frame.name);
-      // 부위 지도 → 갑옷·장갑·신발 빛 그림 (이 모습 것으로)
-      if (S.mask && ensureMaskChannels(scene, this.cls, this.heroLook)) {
-        // 부위 지도: 빨강 = 갑옷, 초록 = 장갑, 파랑 = 다리 → 다리(바지)·발(신발)로 나눔 (heroLoad)
-        const ch = { armor: 'r', gloves: 'g', pants: 'b', boots: 'f' } as const;
-        for (const p of ['armor', 'gloves', 'pants', 'boots'] as const) this.sweepKey[p] = `hero_${this.cls}_mask${this.heroLook}_${ch[p]}`;
-      }
-    }
+    this.heroLooks = looks;
     this.heroHelmLook = this.heroHelm ? Math.min(S.looks ?? 1, Math.max(0, helm)) : 0;
     if (this.heroHelmLook) {
       const k = `hero_${this.cls}_helm${this.heroHelmLook}`;
       this.heroHelm!.setTexture(k, this.hero.frame.name);
     }
     this.sweepKey.helm = this.heroHelmLook ? `hero_${this.cls}_helm${this.heroHelmLook}` : null;
-    this.setSweep();
   }
 
   /** 사람 모델 그림: 보조(방패 등)를 끼고 있는지 */
@@ -321,7 +321,7 @@ export class Player {
     this.body.setEnhance(parts);
     // 사람 모델: 빛 한 줄기가 온몸을 훑을 때 부위마다 제 강화 색으로
     this.sweepEnh = { helm: parts.helm, armor: parts.armor, gloves: parts.gloves, boots: parts.boots, pants: parts.pants };
-    this.setSweep();
+    this.wearHero();
     // 방패: 같은 색으로 주기적으로 번쩍
     const sfx = (this.heroOff ?? this.shield).preFX;
     if (sfx && this.shieldGlow) {

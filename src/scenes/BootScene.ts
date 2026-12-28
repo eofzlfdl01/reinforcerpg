@@ -8,10 +8,20 @@ import { DENT, WARN_CELL, WARN_SHEETS } from '../data/warnFx';
 import { THEMES } from '../data/themes';
 import { generateAllTextures } from '../render/textures';
 import { setHeroPortrait, setHeroPortraitPart } from '../render/icons';
-import { ensureMaskChannels, queueHeroAtlases } from '../render/heroLoad';
-import { ART_SHEETS, BLENDER_NPCS, BLENDER_PREFIX, BLENDER_PROPS, BLENDER_UI, HERO_SHEETS, heroBodyKey, heroOffKey, PMASK_SCALE } from '../data/art';
+import { heroStill, queueHeroAtlases, shineOf, spotOf } from '../render/heroLoad';
+import { HERO_PARTS, type HeroLooks, type HeroPart, sameLook } from '../core/heroMix';
+import { ART_SHEETS, BLENDER_NPCS, BLENDER_PREFIX, BLENDER_PROPS, BLENDER_UI, HERO_SHEETS, heroBodyKey, heroOffKey } from '../data/art';
 
 /** 텍스처를 만들고 저장을 불러온 뒤 캐릭터 선택 화면으로 */
+/** 점들 → 그릴 수 있는 그림 */
+function canvasOf(q: { w: number; h: number; px: Uint8ClampedArray }): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = q.w;
+  c.height = q.h;
+  c.getContext('2d')!.putImageData(new ImageData(q.px as Uint8ClampedArray<ArrayBuffer>, q.w, q.h), 0, 0);
+  return c;
+}
+
 export class BootScene extends Phaser.Scene {
   constructor() {
     super('Boot');
@@ -52,24 +62,26 @@ export class BootScene extends Phaser.Scene {
     /** 초상화마다 잘라낸 자리 (부위 빛 띠를 똑같이 자르려고) */
     const crops = new Map<string, { x0: number; sy: number; sw: number; sh: number; OW: number; OH: number; fw: number; fh: number }>();
     const partCache = new Map<string, string | null>();
-    setHeroPortrait((cls, tier, off, look, helm) => {
-      const key = `${cls}${tier}${off ? 'o' : ''}${look}h${helm}`;
+    const keyOf = (cls: string, tier: number, off: number, k: HeroLooks, helm: number) => `${cls}${tier}o${off}k${HERO_PARTS.map((p) => k[p]).join('')}h${helm}`;
+    setHeroPortrait((cls, tier, off, looks, helm) => {
+      const key = keyOf(cls, tier, off, looks, helm);
       const hit = cache.get(key);
       if (hit) return hit;
       const H = HERO_SHEETS[cls];
       if (!H) return null;
-      const front = !!H.portrait && this.textures.exists(heroBodyKey(cls, look, true));
+      const front = !!H.portrait && this.textures.exists(heroBodyKey(cls, looks.armor, true));
       const pre = front ? `hero_${cls}_p_` : `hero_${cls}_`;
-      const bodyKey = heroBodyKey(cls, look, front);
+      const bodyKey = heroBodyKey(cls, looks.armor, front);
       if (!this.textures.exists(bodyKey)) return null;
+      // 부위마다 다른 모습이면 합친 몸 (이름표가 아직 없으면 갑옷 모습 한 벌로, 다음에 다시)
+      const plain = sameLook(looks) !== null;
+      const mix = front && !plain ? heroStill(this, cls, looks, 'idle_p_0') : null;
       const fw = front ? H.portrait!.frameW : H.frameW;
       const fh = front ? H.portrait!.frameH : H.frameH;
       const foot = front ? H.portrait!.foot : H.foot;
       const offKey = heroOffKey(cls, off, front);
       const layers = [bodyKey, ...(offKey ? [offKey] : []), ...(helm ? [pre + `helm${helm}`] : []), pre + `w${tier}`].filter((tk) => this.textures.exists(tk));
       const frameName = front ? 'idle_p_0' : 'idle_f_0';
-      type Sss = { x: number; y: number; w: number; h: number };
-      const sssOf = (fr: Phaser.Textures.Frame): Sss => (fr.customData as { spriteSourceSize?: Sss }).spriteSourceSize ?? { x: 0, y: 0, w: fr.cutWidth, h: fr.cutHeight };
       // 잘라낼 곳: 캐릭터를 크게 (정면 초상화는 칸 높이의 약 62% 가 사람 키 → 잘라낸 그림의 약 84%)
       const sh = front ? fh * 0.73 : fw * 0.44 * (4 / 3);
       const sy = Math.max(0, fh - foot - sh + (front ? 18 : 24));
@@ -79,7 +91,7 @@ export class BootScene extends Phaser.Scene {
       for (const tk of layers) {
         const fr = this.textures.getFrame(tk, frameName);
         if (!fr) continue;
-        const s = sssOf(fr);
+        const s = tk === bodyKey && mix ? { x: mix.ox, w: mix.w } : spotOf(fr);
         x0 = Math.min(x0, s.x - 8);
         x1 = Math.max(x1, s.x + s.w + 8);
       }
@@ -93,7 +105,11 @@ export class BootScene extends Phaser.Scene {
       for (const tk of layers) {
         const fr = this.textures.getFrame(tk, frameName);
         if (!fr) continue;
-        const sss = sssOf(fr);
+        if (tk === bodyKey && mix) {
+          g.drawImage(canvasOf(mix), mix.ox, mix.oy);
+          continue;
+        }
+        const sss = spotOf(fr);
         g.drawImage(fr.source.image as CanvasImageSource, fr.cutX, fr.cutY, fr.cutWidth, fr.cutHeight, sss.x, sss.y, fr.cutWidth, fr.cutHeight);
       }
       const still = document.createElement('canvas');
@@ -101,14 +117,14 @@ export class BootScene extends Phaser.Scene {
       still.height = OH;
       still.getContext('2d')!.drawImage(c, x0, sy, sw, sh, 0, 0, OW, OH);
       const out = { still: still.toDataURL(), aspect: OW / OH };
-      cache.set(key, out);
+      if (plain || mix) cache.set(key, out);
       if (front) crops.set(key, { x0, sy, sw, sh, OW, OH, fw, fh });
       return out;
     });
     // 강화 빛 층 (가방·캐릭터 만들기 초상화): 부위 하나만 초상화와 같은 자리로 자른 그림.
-    // part = w(무기) / off(보조) / helm(투구) / r·b·g·f(부위 지도: 갑옷·바지·장갑·신발). 앞에 있는 무기·보조·투구에 가려지는 곳은 뺌
-    setHeroPortraitPart((cls, tier, off, look, helm, part) => {
-      const key = `${cls}${tier}${off ? 'o' : ''}${look}h${helm}`;
+    // part = w(무기) / off(보조) / helm(투구) / armor·pants·gloves·boots. 앞에 있는 무기·보조·투구에 가려지는 곳은 뺌
+    setHeroPortraitPart((cls, tier, off, looks, helm, part) => {
+      const key = keyOf(cls, tier, off, looks, helm);
       const pk = `${key}:${part}`;
       if (partCache.has(pk)) return partCache.get(pk)!;
       const cr = crops.get(key);
@@ -117,7 +133,8 @@ export class BootScene extends Phaser.Scene {
       const offKey = heroOffKey(cls, off, true);
       const wKey = tier ? `${pre}w${tier}` : null;
       const helmKey = helm ? `${pre}helm${helm}` : null;
-      let src: string | null;
+      let src: string | null = null;
+      let lit: ReturnType<typeof shineOf> | null = null;
       let cut: (string | null)[] = [];
       if (part === 'w') src = wKey;
       else if (part === 'off') src = offKey;
@@ -125,10 +142,12 @@ export class BootScene extends Phaser.Scene {
         src = helmKey;
         cut = [wKey, offKey];
       } else {
-        src = ensureMaskChannels(this, cls, look, true) ? `${pre}mask${look}_${part}` : null;
+        const f = heroStill(this, cls, looks, 'idle_p_0');
+        if (!f) return null; // 이름표가 아직 없음 → 다음에 다시
+        lit = shineOf(f, part as HeroPart, false);
         cut = [wKey, offKey, helmKey];
       }
-      if (!src || !this.textures.exists(src)) {
+      if (!lit && (!src || !this.textures.exists(src))) {
         partCache.set(pk, null);
         return null;
       }
@@ -138,10 +157,11 @@ export class BootScene extends Phaser.Scene {
       const g = c.getContext('2d')!;
       const draw = (tk: string) => {
         const fr = this.textures.getFrame(tk, 'idle_p_0');
-        const k = tk.includes('_p_mask') ? 1 / PMASK_SCALE : 1; // 부위 지도는 절반 크기 그림
-        if (fr) g.drawImage(fr.source.image as CanvasImageSource, fr.cutX, fr.cutY, fr.cutWidth, fr.cutHeight, fr.x * k, fr.y * k, fr.cutWidth * k, fr.cutHeight * k);
+        const s = fr && spotOf(fr);
+        if (fr && s) g.drawImage(fr.source.image as CanvasImageSource, fr.cutX, fr.cutY, fr.cutWidth, fr.cutHeight, s.x, s.y, fr.cutWidth, fr.cutHeight);
       };
-      draw(src);
+      if (lit) g.drawImage(canvasOf(lit), lit.ox, lit.oy);
+      else draw(src!);
       g.globalCompositeOperation = 'destination-out';
       for (const tk of cut) if (tk && this.textures.exists(tk)) draw(tk);
       const cut1 = document.createElement('canvas');

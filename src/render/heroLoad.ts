@@ -1,9 +1,21 @@
 // 사람 모델 그림 묶음 불러오기·다듬기.
 // 폰 메모리를 아끼려고 정면 초상화(선택창·상태창)는 모든 직업을 처음에 불러오고,
-// 필드 그림(몸 3벌·투구·무기·보조·부위 지도)은 지금 캐릭터 직업 것만 필드에 들어갈 때 불러온다.
+// 필드 그림(몸 4벌·투구·무기·보조·부위 이름표)은 지금 캐릭터 직업 것만 필드에 들어갈 때 불러온다.
+// 입은 갑옷·바지·장갑·신발의 모습이 서로 다르면 부위마다 골라 한 장으로 합친 몸 그림을 만든다 (계산 = core/heroMix.ts).
 
 import Phaser from 'phaser';
-import { HERO_SHEETS, heroBodyKey, MASK_FEET_FRAC, PMASK_SCALE } from '../data/art';
+import { HERO_PARTS, type HeroLooks, type HeroPart, mixFrame, type MixFrame, type MixSource, PART_NO, partOfColor, sameLook } from '../core/heroMix';
+import { HERO_SHEETS, heroBodyKey, PART_SCALE } from '../data/art';
+
+const partKey = (cls: string, look: number, portrait: boolean) => `hero_${cls}_${portrait ? 'p_' : ''}part${look}`;
+/** 부위 이름표: 그림을 한 번 읽어 점마다 번호 하나로 줄여 둠 (그림은 바로 버림 — 폰 메모리) */
+const labels = new Map<string, Uint8Array>();
+
+function queueLabels(scene: Phaser.Scene, cls: string, look: number, portrait: boolean): void {
+  const key = partKey(cls, look, portrait);
+  if (labels.has(key) || scene.textures.exists(key)) return;
+  scene.load.image(key, `${import.meta.env.BASE_URL}art/heroes/${key}.png?v=${__ASSET_V__}`);
+}
 
 /** 그 직업의 그림 묶음을 불러오기 목록에 넣는다 (이미 있으면 건너뜀). portrait = 정면 초상화 */
 export function queueHeroAtlases(scene: Phaser.Scene, cls: string, portrait: boolean): void {
@@ -18,11 +30,11 @@ export function queueHeroAtlases(scene: Phaser.Scene, cls: string, portrait: boo
     scene.load.atlas(key, `${base}${h.atlas}_${pre}${tag}.png${V}`, `${base}${h.atlas}_${pre}${tag}.json${V}`);
   };
   if (h.looks) {
-    // 0 = 갑옷 없는 모습 (몸·부위 지도만, 투구 그림은 없음)
+    // 0 = 방어구 없는 모습 (투구 그림은 없음)
     for (let L = 0; L <= h.looks; L++) {
       add(`body${L}`);
       if (h.helms && L > 0) add(`helm${L}`);
-      if (h.mask && !portrait) add(`mask${L}`);
+      if (!portrait) queueLabels(scene, cls, L, false);
     }
   } else add('body');
   for (let t = 1; t <= h.tiers; t++) add(`w${t}`);
@@ -32,97 +44,199 @@ export function queueHeroAtlases(scene: Phaser.Scene, cls: string, portrait: boo
   }
 }
 
-/** 정면 초상화 부위 지도 (선택창·가방 강화 빛): 필요한 직업·모습만 불러옴 (폰 메모리) */
-export function queuePortraitMasks(scene: Phaser.Scene, cls: string, looks: number[]): void {
-  const h = HERO_SHEETS[cls];
-  if (!h?.pmask) return;
-  const base = import.meta.env.BASE_URL + 'art/';
-  const V = '?v=' + __ASSET_V__;
-  for (const L of new Set(looks)) {
-    const key = `hero_${cls}_p_mask${L}`;
-    if (!scene.textures.exists(key)) scene.load.atlas(key, `${base}${h.atlas}_p_mask${L}.png${V}`, `${base}${h.atlas}_p_mask${L}.json${V}`);
+/** 정면 초상화의 부위 이름표 (부위별 모습·강화 빛): 그 캐릭터가 입은 모습 것만. looks 없으면 네 벌 다 (가방: 갈아입을 수 있어서) */
+export function queuePortraitParts(scene: Phaser.Scene, cls: string, looks?: HeroLooks): void {
+  if (!HERO_SHEETS[cls]?.looks) return;
+  for (const L of new Set(looks ? HERO_PARTS.map((p) => looks[p]) : [0, 1, 2, 3])) queueLabels(scene, cls, L, true);
+}
+
+/** 그림 → 점마다 색 (한 번 쓰고 버림) */
+function pixels(scene: Phaser.Scene, key: string): { px: Uint8ClampedArray; w: number } {
+  const img = scene.textures.get(key).getSourceImage() as HTMLImageElement | HTMLCanvasElement;
+  const c = document.createElement('canvas');
+  c.width = img.width;
+  c.height = img.height;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  g.drawImage(img, 0, 0);
+  const px = g.getImageData(0, 0, img.width, img.height).data;
+  c.width = c.height = 0;
+  return { px, w: img.width };
+}
+
+function labelsOf(scene: Phaser.Scene, cls: string, look: number, portrait: boolean): Uint8Array | null {
+  const key = partKey(cls, look, portrait);
+  const hit = labels.get(key);
+  if (hit) return hit;
+  if (!scene.textures.exists(key)) return null;
+  const { px } = pixels(scene, key);
+  const lab = new Uint8Array(px.length / 4);
+  for (let i = 0; i < lab.length; i++) lab[i] = partOfColor(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]);
+  labels.set(key, lab);
+  scene.textures.remove(key);
+  return lab;
+}
+
+/** 필드에 들어올 때 그 직업의 이름표를 미리 읽어 둔다 (첫 장비 교체가 멈칫하지 않게, 이름표 그림이 메모리에 안 남게). 다른 직업의 필드 이름표는 버림 */
+export function readLabels(scene: Phaser.Scene, cls: string): void {
+  for (let L = 0; L <= (HERO_SHEETS[cls]?.looks ?? -1); L++) for (const portrait of [false, true]) labelsOf(scene, cls, L, portrait);
+  for (const k of labels.keys()) if (!k.includes('_p_') && !k.startsWith(`hero_${cls}_`)) labels.delete(k);
+}
+
+type Sss = { x: number; y: number; w: number; h: number };
+/** 원래 칸 안의 자리 (칸 밖으로 나간 자리는 음수도 됨) */
+export function spotOf(fr: Phaser.Textures.Frame): Sss {
+  return (fr.customData as { spriteSourceSize?: Sss }).spriteSourceSize ?? { x: 0, y: 0, w: fr.cutWidth, h: fr.cutHeight };
+}
+
+/** 부위마다 고른 모습으로 장면들을 합친다. 이름표가 아직 없으면 null */
+function mixAll(scene: Phaser.Scene, cls: string, looks: HeroLooks, portrait: boolean, only?: string): Map<string, MixFrame> | null {
+  const src: MixSource[] = [];
+  const used = [...new Set(HERO_PARTS.map((p) => looks[p]))];
+  for (const L of used) {
+    const key = heroBodyKey(cls, L, portrait);
+    const lab = scene.textures.exists(key) ? labelsOf(scene, cls, L, portrait) : null;
+    if (!lab) return null;
+    const { px, w } = pixels(scene, key);
+    if (lab.length * 4 !== px.length) return null;
+    const tex = scene.textures.get(key);
+    src[L] = {
+      px, lab, stride: w,
+      rect: (n) => {
+        if (!tex.has(n)) return null;
+        const f = tex.get(n);
+        const s = spotOf(f);
+        return { x: f.cutX, y: f.cutY, w: f.cutWidth, h: f.cutHeight, ox: s.x, oy: s.y };
+      },
+    };
+  }
+  const out = new Map<string, MixFrame>();
+  for (const n of only ? [only] : scene.textures.get(heroBodyKey(cls, used[0], portrait)).getFrameNames()) {
+    const f = mixFrame(src, looks, n, portrait ? 2 : 1);
+    if (f) out.set(n, f);
+  }
+  return out;
+}
+
+/** 장면들을 한 장에 줄지어 놓고 묶음 그림으로 등록. cell = 원래 칸 크기 */
+function sheet(scene: Phaser.Scene, key: string, items: { name: string; w: number; h: number; ox: number; oy: number; px: Uint8ClampedArray }[], cell: { w: number; h: number }): void {
+  const wide = items.length > 1 ? 2048 : items[0].w;
+  const list = [...items].sort((a, b) => b.h - a.h);
+  let x = 0;
+  let y = 0;
+  let row = 0;
+  const at = list.map((q) => {
+    if (x + q.w > wide) {
+      y += row;
+      x = row = 0;
+    }
+    const p = { q, x, y };
+    x += q.w;
+    row = Math.max(row, q.h);
+    return p;
+  });
+  const ct = scene.textures.createCanvas(key, wide, y + row);
+  if (!ct) return;
+  const g = ct.getContext();
+  for (const p of at) g.putImageData(new ImageData(p.q.px as Uint8ClampedArray<ArrayBuffer>, p.q.w, p.q.h), p.x, p.y);
+  ct.refresh();
+  for (const p of at) {
+    const f = ct.add(p.q.name, 0, p.x, p.y, p.q.w, p.q.h);
+    if (!f) continue;
+    f.setTrim(cell.w, cell.h, p.q.ox, p.q.oy, p.q.w, p.q.h);
+    f.customData = { spriteSourceSize: { x: p.q.ox, y: p.q.oy, w: p.q.w, h: p.q.h } };
   }
 }
 
-/**
- * 부위 지도(빨강 = 갑옷, 초록 = 장갑, 파랑 = 다리)를 부위마다 흰 그림으로 나눈다 (<지도>_r/_g/_b/_f).
- * 밝기는 그 자리 갑옷의 명암대로 (강화 빛이 색 덩어리가 아니라 쇠에 비친 빛처럼 보이게).
- * 파랑은 높이로 한 번 더 나눔: 발 쪽 = _f (신발), 그 위 = _b (바지). 발 높이 = data/art MASK_FEET_FRAC
- * 장면 이름·잘라낸 자리는 지도와 똑같아서 몸 그림 위에 그대로 겹쳐 빛을 입힐 수 있음. 필요할 때 한 번만 만든다
- */
-export function ensureMaskChannels(scene: Phaser.Scene, cls: string, look: number, portrait = false): boolean {
-  const src = `hero_${cls}_${portrait ? 'p_' : ''}mask${look}`;
-  if (!scene.textures.exists(src)) return false;
-  if (scene.textures.exists(`${src}_f`)) return true;
-  const tex = scene.textures.get(src);
-  const img = tex.getSourceImage() as HTMLImageElement | HTMLCanvasElement;
-  const w = img.width;
-  const h = img.height;
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const g = c.getContext('2d', { willReadFrequently: true })!;
-  g.drawImage(img, 0, 0);
-  const data = g.getImageData(0, 0, w, h).data;
-  // 몸 그림의 명암: 부위 지도와 같은 자리에 겹쳐 그려 읽는다
-  const S0 = HERO_SHEETS[cls];
-  const bodyTex = scene.textures.exists(heroBodyKey(cls, look, portrait)) ? scene.textures.get(heroBodyKey(cls, look, portrait)) : null;
-  let lum: Uint8ClampedArray | null = null;
-  if (S0 && bodyTex) {
-    const k0 = portrait ? PMASK_SCALE : 1;
-    const bi = bodyTex.getSourceImage() as HTMLImageElement;
-    g.clearRect(0, 0, w, h);
-    for (const name of tex.getFrameNames()) {
-      if (!bodyTex.has(name)) continue;
-      const m = tex.get(name);
-      const b = bodyTex.get(name);
-      g.save();
-      g.beginPath();
-      g.rect(m.cutX, m.cutY, m.cutWidth, m.cutHeight);
-      g.clip();
-      g.drawImage(bi, b.cutX, b.cutY, b.cutWidth, b.cutHeight, m.cutX - m.x + b.x * k0, m.cutY - m.y + b.y * k0, b.cutWidth * k0, b.cutHeight * k0);
-      g.restore();
-    }
-    lum = g.getImageData(0, 0, w, h).data;
-  }
-  // 발 높이 (원래 칸 좌표): 발끝 - 키 × 비율. 키 = 서 있는 장면의 맨 위 ~ 발끝
-  const S = HERO_SHEETS[cls];
-  if (!S) return false;
-  const F = portrait && S.portrait ? S.portrait : S;
-  const k = portrait ? PMASK_SCALE : 1; // 초상화 지도는 절반 크기
-  const footY = (F.frameH - F.foot) * k;
-  const idleName = portrait ? 'idle_p_0' : 'idle_f_0';
-  const idle = tex.has(idleName) ? tex.get(idleName) : null;
-  const feetLine = footY - (idle ? footY - idle.y : F.frameH * k * 0.7) * MASK_FEET_FRAC;
-  (['r', 'g', 'b', 'f'] as const).forEach((ch) => {
-    const ci = ch === 'f' ? 2 : 'rgb'.indexOf(ch);
-    if (scene.textures.exists(`${src}_${ch}`)) scene.textures.remove(`${src}_${ch}`);
-    const ct = scene.textures.createCanvas(`${src}_${ch}`, w, h);
-    if (!ct) return;
-    const cg = ct.getContext();
-    const out = cg.createImageData(w, h);
-    const o = out.data;
-    for (let i = 0; i < data.length; i += 4) {
-      o[i] = o[i + 1] = o[i + 2] = 255;
-      const lit = lum ? Math.min(1, 0.1 + ((lum[i] * 0.3 + lum[i + 1] * 0.59 + lum[i + 2] * 0.11) / 255) * 2) : 1;
-      o[i + 3] = ((data[i + ci] * data[i + 3]) / 255) * lit;
-    }
-    cg.putImageData(out, 0, 0);
-    // 다리(_b)는 발 높이 아래를, 발(_f)은 그 위를 지운다 (장면마다 잘라낸 자리 기준)
-    if (ch === 'b' || ch === 'f') {
-      for (const name of tex.getFrameNames()) {
-        const fr = tex.get(name);
-        const cut = Math.max(0, Math.min(fr.cutHeight, Math.round(feetLine - fr.y)));
-        if (ch === 'b') cg.clearRect(fr.cutX, fr.cutY + cut, fr.cutWidth, fr.cutHeight - cut);
-        else cg.clearRect(fr.cutX, fr.cutY, fr.cutWidth, cut);
+/** 강화 빛용 부위 그림: 흰색, 투명도 = 그 자리 갑옷의 밝기 (색 덩어리가 아니라 쇠에 비친 빛처럼). half = 절반 크기 (초상화) */
+export function shineOf(f: MixFrame, part: HeroPart, half: boolean): { w: number; h: number; ox: number; oy: number; px: Uint8ClampedArray } {
+  const no = PART_NO[part];
+  const k = half ? 2 : 1;
+  // 그 부위가 있는 네모만 (그림이 작아야 만들기도 빠르고 폰 메모리도 덜 씀)
+  let x0 = f.w, x1 = -1, y0 = f.h, y1 = -1;
+  for (let y = 0, i = 0; y < f.h; y++)
+    for (let x = 0; x < f.w; x++, i++)
+      if (f.lab[i] === no) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        y1 = y;
       }
+  if (x1 < 0) x0 = x1 = y0 = y1 = 0; // 안 보이는 장면 = 빈 점 하나
+  const ox = Math.floor((f.ox + x0) / k);
+  const oy = Math.floor((f.oy + y0) / k);
+  const w = Math.floor((f.ox + x1) / k) + 1 - ox;
+  const h = Math.floor((f.oy + y1) / k) + 1 - oy;
+  const px = new Uint8ClampedArray(w * h * 4);
+  const sum = new Float32Array(w * h);
+  for (let y = y0; y <= y1; y++)
+    for (let x = x0; x <= x1; x++) {
+      const i = y * f.w + x;
+      if (f.lab[i] !== no) continue;
+      const lum = (f.px[i * 4] * 0.3 + f.px[i * 4 + 1] * 0.59 + f.px[i * 4 + 2] * 0.11) / 255;
+      sum[(Math.floor((y + f.oy) / k) - oy) * w + Math.floor((x + f.ox) / k) - ox] += f.px[i * 4 + 3] * Math.min(1, 0.1 + lum * 2);
     }
-    ct.refresh();
-    for (const name of tex.getFrameNames()) {
-      const f = tex.get(name);
-      const nf = ct.add(name, 0, f.cutX, f.cutY, f.cutWidth, f.cutHeight);
-      if (nf && f.trimmed) nf.setTrim(f.realWidth, f.realHeight, f.x, f.y, f.cutWidth, f.cutHeight);
-    }
-  });
-  return true;
+  for (let i = 0; i < sum.length; i++) {
+    px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = 255;
+    px[i * 4 + 3] = sum[i] / (k * k);
+  }
+  return { w, h, ox, oy, px };
+}
+
+/** 지금 쓰는 합친 그림들 (자리 이름 → 텍스처 키들). 갈아입으면 앞의 것은 치운다 */
+const inUse = new Map<string, Set<string>>();
+
+export interface HeroSkin {
+  /** 몸 그림 텍스처 */
+  body: string;
+  /** 부위별 강화 빛 그림 (만들어 달라고 한 것만) */
+  parts: Partial<Record<HeroPart, string>>;
+  looks: HeroLooks;
+}
+
+/**
+ * 입은 방어구대로의 몸 그림. 네 부위가 같은 모습이면 원래 그림을 그대로 쓴다.
+ * shine = 강화 빛이 필요한 부위, only = 이 장면만 (단상처럼 서 있기만 할 때), use = 쓰는 곳 이름 (dropSkins 로 치움)
+ */
+export function heroSkin(scene: Phaser.Scene, cls: string, looks: HeroLooks, use: string, opt: { portrait?: boolean; shine?: HeroPart[]; only?: string } = {}): HeroSkin {
+  const portrait = !!opt.portrait;
+  const same = sameLook(looks);
+  const id = `hero_${cls}_${portrait ? 'p_' : ''}mix${HERO_PARTS.map((p) => looks[p]).join('')}${opt.only ? '_1' : ''}`;
+  const T = scene.textures;
+  const body = same === null ? id : heroBodyKey(cls, same, portrait);
+  const shine = (opt.shine ?? []).filter((p) => !T.exists(`${id}_${p}`));
+  const keys = inUse.get(use) ?? new Set<string>();
+  inUse.set(use, keys);
+  if (!T.exists(body) || shine.length) {
+    const S = HERO_SHEETS[cls];
+    const frames = S?.looks ? mixAll(scene, cls, looks, portrait, opt.only) : null;
+    // 이름표를 못 읽었으면 예전처럼 갑옷 모습 한 벌로 (빛 없음)
+    if (!frames?.size || !S) return { body: heroBodyKey(cls, looks.armor, portrait), parts: {}, looks };
+    const cell = portrait && S.portrait ? { w: S.portrait.frameW, h: S.portrait.frameH } : { w: S.frameW, h: S.frameH };
+    if (!T.exists(body)) sheet(scene, body, [...frames].map(([name, f]) => ({ name, ...f })), cell);
+    const k = portrait ? PART_SCALE : 1;
+    for (const p of shine) sheet(scene, `${id}_${p}`, [...frames].map(([name, f]) => ({ name, ...shineOf(f, p, portrait) })), { w: cell.w * k, h: cell.h * k });
+  }
+  if (same === null) keys.add(body);
+  const parts: HeroSkin['parts'] = {};
+  for (const p of opt.shine ?? []) {
+    parts[p] = `${id}_${p}`;
+    keys.add(`${id}_${p}`);
+  }
+  return { body, parts, looks };
+}
+
+/** 이 자리에서 더는 안 쓰는 합친 그림을 치운다. keep = 아직 쓰는 것 */
+export function dropSkins(scene: Phaser.Scene, use: string, keep: string[] = []): void {
+  const keys = inUse.get(use);
+  if (!keys) return;
+  for (const k of [...keys]) {
+    if (keep.includes(k)) continue;
+    keys.delete(k);
+    if (![...inUse.values()].some((s) => s.has(k)) && scene.textures.exists(k)) scene.textures.remove(k);
+  }
+}
+
+/** 초상화 한 장면만 (가방·상태창 그림을 만들 때). 이름표가 없으면 null */
+export function heroStill(scene: Phaser.Scene, cls: string, looks: HeroLooks, frame: string): MixFrame | null {
+  return mixAll(scene, cls, looks, true, frame)?.get(frame) ?? null;
 }

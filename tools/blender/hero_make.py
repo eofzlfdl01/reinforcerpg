@@ -95,6 +95,7 @@ def dress(cls, f, port, src, looks, count):
     g = (78 if cls == 'archer' else 44) * s
     y0, x0 = (max(0, v[0] - g) // 2 * 2 for v in (ys, xs))
     y1, x1 = (min(n, v[-1] + g) // 2 * 2 for v, n in ((ys, a.shape[0]), (xs, a.shape[1])))
+    dress.cut = (y0, x0)  # hero_parts 가 자리를 맞출 때 씀
     cut = lambda z: z[y0:y1, x0:x1].copy()
     def full(z):
         o = np.zeros(a.shape + (4,), np.float32)

@@ -9,8 +9,8 @@ import { AREAS } from '../data/areas';
 import { HeroGlow } from '../render/heroGlow';
 import { LivePool, townFire, type Live } from '../render/live';
 import { CAMP_FIRE, CAMP_TORCH } from '../data/townArt';
-import { queuePortraitMasks } from '../render/heroLoad';
-import { HERO_SHEETS, weaponTierOf, heroBodyKey, heroHelmOf, heroLookOf, heroOffKey } from '../data/art';
+import { dropSkins, heroSkin, queuePortraitParts } from '../render/heroLoad';
+import { HERO_SHEETS, weaponTierOf, heroBodyKey, heroHelmOf, heroLooksOf, heroOffKey } from '../data/art';
 import { createCharacter, type Character } from '../core/character';
 import { CLASSES, type ClassId } from '../data/classes';
 import { heroBreath } from '../render/heroBreath';
@@ -38,7 +38,7 @@ const CLASS_LIST: { id: ClassId; desc: string; show: string[] }[] = [
 /** 고르기 그림의 장비 (그림만 쓰니 번호와 강화만 있으면 됨) */
 function showGear(show: string[]): Record<string, Item | null> {
   const it = (baseId?: string) => (baseId ? ({ baseId, enhance: 0 } as Item) : null);
-  return { weapon: it(show[0]), offhand: it(show[1]), armor: it('armor3') };
+  return { weapon: it(show[0]), offhand: it(show[1]), armor: it('armor3'), pants: it('pants3'), gloves: it('gloves3'), boots: it('boots3') };
 }
 
 /** 야영지 장면 숫자 (화면 크기 비율) */
@@ -109,11 +109,12 @@ export class TitleScene extends Phaser.Scene {
   }
 
   preload(): void {
-    // 선택창 캐릭터 강화 빛: 저장된 캐릭터의 직업·갑옷 모습 부위 지도만 불러옴
-    for (const c of Game.save.characters) if (c) queuePortraitMasks(this, c.className ?? 'berserker', [heroLookOf(c.equipment.armor?.baseId)]);
+    // 선택창 캐릭터: 저장된 캐릭터가 입은 모습의 부위 이름표만 불러옴
+    for (const c of Game.save.characters) if (c) queuePortraitParts(this, c.className ?? 'berserker', heroLooksOf(c.equipment));
   }
 
   create(): void {
+    dropSkins(this, 'field'); // 필드에서 돌아왔으면 합친 필드 그림을 치움
     ensureMenuStyle();
     this.root = (document.getElementById('title') as HTMLDivElement) ?? makeOverlay('title');
     this.root.style.display = 'flex';
@@ -130,6 +131,10 @@ export class TitleScene extends Phaser.Scene {
       this.root.style.display = 'none';
       this.root.classList.remove('camp');
       this.scale.off('resize', this.layout, this);
+      for (const f of this.figs) f.glow?.destroy();
+      this.figs = [];
+      this.children.removeAll(true);
+      dropSkins(this, 'title'); // 큰 그림이라 필드로 가져가지 않음 (폰 메모리)
     });
   }
 
@@ -243,8 +248,9 @@ export class TitleScene extends Phaser.Scene {
     } else {
       const cls = c.className ?? 'berserker';
       const hs = HERO_SHEETS[cls];
-      // 입은 갑옷 단계에 맞는 몸 모습 (1·2 / 3·4 / 5)
-      const pkey = heroBodyKey(cls, heroLookOf(c.equipment.armor?.baseId), true);
+      // 입은 방어구대로의 몸 모습 (부위마다 따로)
+      const looks = heroLooksOf(c.equipment);
+      const pkey = heroSkin(this, cls, looks, 'title', { portrait: true }).body;
       if (hs?.portrait && this.textures.exists(pkey)) {
         hero = true;
         const P = hs.portrait;
@@ -260,7 +266,7 @@ export class TitleScene extends Phaser.Scene {
         const eq = c.equipment;
         glow = new HeroGlow(
           this,
-          { cls, look: heroLookOf(eq.armor?.baseId), helm: helm ? hl : 0, weaponEnh: wpn ? eq.weapon?.enhance ?? 0 : 0, offEnh: off ? eq.offhand?.enhance ?? 0 : 0,
+          { cls, looks, use: 'title', helm: helm ? hl : 0, weaponEnh: wpn ? eq.weapon?.enhance ?? 0 : 0, offEnh: off ? eq.offhand?.enhance ?? 0 : 0,
             parts: { helm: eq.helm?.enhance ?? 0, armor: eq.armor?.enhance ?? 0, pants: eq.pants?.enhance ?? 0, gloves: eq.gloves?.enhance ?? 0, boots: eq.boots?.enhance ?? 0 } },
           x, y, height,
           (k) => this.add.sprite(x, y, k, 'idle_p_0').setOrigin(0.5, 1 - P.foot / P.frameH).setScale(scale),

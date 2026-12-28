@@ -4,7 +4,8 @@
 #   pack: 게임용 묶음으로
 # blender -t 2 --background --factory-startup --python tools/blender/paladin_bake.py -- draw <장면폴더> look=0,1,2,3 view=fbp [only=walk,attack] [n=12]
 #                                                                                     -- arms <장면폴더> view=fbp tiers=1,2,3,4,5
-#                                                                                     -- pack <장면폴더> <public/art/heroes>
+#                                                                                     -- pack <장면폴더> <public/art/heroes> [body = 무기·방패 빼고]
+#                                                                                     -- parts <출력 폴더> view=fb|p look=0,1,2,3   (갑옷·바지·장갑·신발 이름표, hero_parts.py)
 import os
 import sys
 import time
@@ -177,7 +178,101 @@ def arms(out, views, only, tiers):
             print('ARMS', nm, flush=True)
 
 
-def pack(src, out):
+WAIST, SHIN = 1.055, 0.43      # 서 있는 자세에서 허리띠 아래, 정강이 위
+
+
+def tag_gear(B):
+    """면마다 어느 장비인지 (hero_parts 번호: 1 갑옷, 2 장갑, 3 바지, 4 신발, 5 머리). 움직이기 전, 서 있는 자세의 높이로 나눔"""
+    def put(o, bone):
+        me = o.data
+        n = len(me.polygons)
+        c = np.empty(n * 3, np.float32)
+        me.polygons.foreach_get('center', c)
+        M = np.array(o.matrix_world, np.float64)
+        z = c.reshape(-1, 3) @ M[2, :3] + M[2, 3]
+        v = np.where(np.isin(bone, ('farm', 'hand')), 2, np.where(z > WAIST, 1, np.where(z > SHIN, 3, 4))).astype(np.float32)
+        nm = o.name
+        if nm.startswith(('fauld', 'tasset', 'tabard', 'hauberk', 'cuisse', 'knee', 'cop', 'skirt')):
+            v[:] = 3
+        elif nm.startswith(('greave', 'sabaton')):
+            v[:] = 4
+        elif nm.startswith('belt') or bone[0] == 'pelvis' and nm.startswith('plate'):
+            v[:] = 1
+        if not nm.startswith('gorget'):
+            v[np.isin(bone, ('head', 'neck', 'jaw'))] = 5
+        at = me.attributes.get('Part') or me.attributes.new('Part', 'FLOAT', 'FACE')
+        at.data.foreach_set('value', v)
+    base = np.array([n.rstrip('LR') if n.endswith(('L', 'R')) else n for n in B.names])
+    for o, vs, W in B.skins:
+        me = o.data
+        first = np.empty(len(me.polygons), np.int32)
+        me.polygons.foreach_get('loop_start', first)
+        vi = np.empty(len(me.loops), np.int32)
+        me.loops.foreach_get('vertex_index', vi)
+        put(o, base[W.argmax(1)][vi[first]])
+    for o, bone, _ in B.rigids:
+        put(o, np.repeat(np.array([bone.rstrip('LR') if bone.endswith(('L', 'R')) else bone]), len(o.data.polygons)))
+
+
+def parts(out, looks, views, only):
+    """부위 이름표만 (빛 계산 없이 빠르게) → hero_paladin_[p_]part<모습>.png"""
+    import hero_parts as HP
+    now = os.path.join(HERE, '..', '..', 'public', 'art', 'heroes')
+    port = 'p' in views
+    pre = 'hero_paladin_' + ('p_' if port else '')
+    for L in looks:
+        PA.setup(2, 1)
+        B = PA.knight(L, 0)
+        if L:
+            PA.person(B, lambda v, w: (w['head'] + w['neck'] > 0.4) & (v[:, 2] > 1.5))
+        tag_gear(B)
+        data_mat()
+        obs = [s[0] for s in B.skins] + [r[0] for r in B.rigids]
+        got = {}
+        for view in views:
+            PA.camera(view, 2)
+            for name, i, p in MV.frames(view):
+                nm = f'{name}_{view}_{i}'
+                if only and name not in only:
+                    continue
+                K.apply(B, PA.mats(B, p), PA.D2(PA.FACES[view]))
+                bpy.context.view_layer.update()
+                window(obs)
+                d, lab = data_pass(os.path.join(out, f'tmp{L}{views}.exr'))
+                al = HP.H.layer(now, f'{pre}body{L}', nm, 0)[..., 3] > 0.02
+                lab = np.where(al, np.maximum(lab, 0), 0).astype(np.int8)
+                got[nm] = HP.fill(lab, al), 0
+            print('VIEW', L, view, flush=True)
+        HP.write(f'{pre}part{L}', got, now, out)
+
+
+# 쇠 색 가라앉히기 (유저 12-28: 너무 밝아서 혼자만 튄다). 단계마다 (어두운 곳, 밝은 곳 배수, 색 기운)
+TONE = {1: (0.66, 0.2, (1.05, 0.985, 0.92)), 2: (0.5, 0.2, (1.02, 0.99, 0.955)), 3: (0.5, 0.24, (1.0, 0.985, 0.985))}
+
+
+def tone(im, L, keep=None, more=1.0):
+    """쇠와 사슬은 어둡고 묵직하게, 살·금테·빛나는 문장처럼 색이 진한 곳은 조금만. keep = 손대지 않을 곳 (얼굴)"""
+    import armor_paint as AP
+    rgb, a = im[..., :3], im[..., 3]
+    v = rgb @ np.array([0.3, 0.59, 0.11], np.float32)
+    mx = rgb.max(-1)
+    sat = (mx - rgb.min(-1)) / np.maximum(mx, 0.02)
+    t = np.clip((sat - 0.34) / 0.26, 0, 1)
+    t = t * t * (3 - 2 * t) * np.clip((mx - 0.1) / 0.12, 0, 1)
+    dark, lit, tint = TONE[L]
+    k = dark + lit * v
+    # 판의 굴곡을 조금 더 또렷하게 (밋밋한 플라스틱 느낌 줄이기)
+    w = (a > 0.5).astype(np.float32)
+    soft = AP.blur(v * w, 3) / np.maximum(AP.blur(w, 3), 0.05)
+    k = k * np.clip(1 + (v - soft) * 1.5, 0.7, 1.3)
+    out = rgb * (more * k[..., None] * np.array(tint, np.float32)) * (1 - t[..., None]) + rgb * (0.86 if L > 1 else 0.92) * t[..., None]
+    if keep is not None:
+        out = np.where(keep[..., None], rgb, out)
+    im[..., :3] = np.clip(out, 0, 1)
+    return im
+
+
+def pack(src, out, with_arms=True):
     import hero_make as HM
     import weapon_skin as WS
     for port in (False, True):
@@ -185,20 +280,12 @@ def pack(src, out):
         pre = 'hero_paladin_' + ('p_' if port else '')
         layer = lambda g, nm: PA.load_png(os.path.join(src, f'{g}@{nm}.png'))  # noqa: E731
         for L in range(4):
-            body, mask = [], []
+            body = []
             for nm in names:
                 im = layer(f'body{L}', nm)
                 part = np.load(os.path.join(src, f'body{L}@{nm}.npz'))['part']
-                m = np.zeros_like(im)
-                for k in (1, 2, 3):
-                    m[..., k - 1] = (part == k) & (im[..., :3].max(-1) > 0.0)
-                m[..., 3] = im[..., 3] > 0.5
-                body.append(WS.crop(nm, im))
-                if port:
-                    m = m[::2, ::2]
-                mask.append(WS.crop(nm, m))
+                body.append(WS.crop(nm, tone(im, L, part == 0) if L else im))
             HM.pack(f'{pre}body{L}', body, out)
-            HM.pack(f'{pre}mask{L}', mask, out, 1024 if port else 2048)
         for h in (1, 2, 3):
             its = []
             for nm in names:
@@ -207,9 +294,9 @@ def pack(src, out):
                 hide = (b['d'] > a['d'] + 0.004) & (b['part'] > 0)                     # 어깨·팔이 투구 앞에 있는 곳
                 rim = (a['part'] < 0) & (b['part'] > 0) & near(b['d'], a['d'])
                 im[..., 3] *= ~(hide & (a['part'] >= 0)) & ~rim
-                its.append(WS.crop(nm, im))
+                its.append(WS.crop(nm, tone(im, h, more=0.88)))
             HM.pack(f'{pre}helm{h}', its, out)
-        for g in ('w', 'off'):
+        for g in ('w', 'off') if with_arms else ():
             for t in range(1, 6):
                 HM.pack(f'{pre}{g}{t}', [WS.crop(nm, layer(f'{g}{t}', nm)) for nm in names], out)
 
@@ -229,8 +316,10 @@ if __name__ == '__main__':
     os.makedirs(A[1], exist_ok=True)
     if A[0] == 'draw':
         draw(A[1], [int(v) for v in opt.get('look', '0,1,2,3').split(',')], opt.get('view', 'fbp'), only, int(opt.get('n', 12)))
+    elif A[0] == 'parts':
+        parts(A[1], [int(v) for v in opt.get('look', '0,1,2,3').split(',')], opt.get('view', 'fb'), only)
     elif A[0] == 'arms':
         arms(A[1], opt.get('view', 'fbp'), only, [int(v) for v in opt.get('tiers', '1,2,3,4,5').split(',')])
     else:
-        pack(A[1], A[2])
+        pack(A[1], A[2], 'body' not in A)
     print('DONE')

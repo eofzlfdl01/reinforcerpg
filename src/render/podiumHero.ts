@@ -2,9 +2,10 @@
 
 import Phaser from 'phaser';
 import type { RankRow } from '../core/rank';
-import { HERO_SHEETS, heroBodyKey, heroHelmOf, heroLookOf, heroOffKey, weaponTierOf } from '../data/art';
+import { HERO_SHEETS, heroHelmOf, heroLooksOf, heroOffKey, weaponTierOf } from '../data/art';
 import { heroBreath } from './heroBreath';
 import { HeroGlow } from './heroGlow';
+import { heroSkin } from './heroLoad';
 
 export class PodiumHero {
   private sprites: Phaser.GameObjects.Sprite[] = [];
@@ -17,7 +18,8 @@ export class PodiumHero {
     const g = row.gear;
     const S = HERO_SHEETS[cls];
     const P = S?.portrait;
-    const look = heroLookOf(g.armor?.baseId);
+    const looks = heroLooksOf(g);
+    const only = 'idle_p_0';
     if (!P) return;
     this.scale = height / (P.frameH * 0.62);
     const make = (key: string | null, d: number): Phaser.GameObjects.Sprite | undefined => {
@@ -26,7 +28,7 @@ export class PodiumHero {
       this.sprites.push(s);
       return s;
     };
-    if (!make(heroBodyKey(cls, look, true), 0)) return;
+    if (!make(heroSkin(scene, cls, looks, 'podium', { portrait: true, only }).body, 0)) return;
     const hl = heroHelmOf(g.helm?.baseId);
     const helm = make(hl ? `hero_${cls}_p_helm${hl}` : null, 0.003);
     const off = make(heroOffKey(cls, g.offhand ? weaponTierOf(g.offhand.baseId) : 0, true), 0.005);
@@ -34,7 +36,7 @@ export class PodiumHero {
     const enh = (k: 'helm' | 'armor' | 'pants' | 'gloves' | 'boots' | 'weapon' | 'offhand') => g[k]?.enhance ?? 0;
     this.glow = new HeroGlow(
       scene,
-      { cls, look, helm: helm ? hl : 0, weaponEnh: enh('weapon'), offEnh: enh('offhand'), parts: { helm: enh('helm'), armor: enh('armor'), pants: enh('pants'), gloves: enh('gloves'), boots: enh('boots') } },
+      { cls, looks, use: 'podium', only, helm: helm ? hl : 0, weaponEnh: enh('weapon'), offEnh: enh('offhand'), parts: { helm: enh('helm'), armor: enh('armor'), pants: enh('pants'), gloves: enh('gloves'), boots: enh('boots') } },
       x, y, height,
       (k) => scene.add.sprite(x, y, k, 'idle_p_0').setOrigin(0.5, 1 - P.foot / P.frameH).setScale(this.scale),
       wpn, off,
