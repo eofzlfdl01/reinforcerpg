@@ -1,4 +1,5 @@
-# 4장 필드 보스: 서리 여왕. 바닥에 끌리는 얼어붙은 드레스, 고드름 왕관, 등 뒤의 얼음 부채, 얼음 창. 걷지 않고 미끄러지며 지나온 땅이 언다. 죽으면 온몸이 얼어붙어 산산이 깨진다
+# 4장 필드 보스: 서리 여왕. 창백한 미인이지만 심장이 얼어붙어, 가슴과 뺨의 금 사이로 푸른빛이 샌다. 갈기갈기 찢긴 검은 드레스, 속에서 빛나는 검은 얼음 왕관과 후광,
+# 자락 끝의 얼음에는 얼어 죽은 기사들이 매달려 끌려다닌다. 걷지 않고 미끄러지며 지나온 땅이 언다. 죽으면 온몸이 얼어붙어 산산이 깨진다
 import math
 import random
 
@@ -57,7 +58,11 @@ def gown(B, name, mat, col, edge, arc=None, out=0.0, end=1.0, folds=15, depth=1.
     """드레스 한 겹. arc = (위, 아래) 앞이 트인 각도, out = 바깥으로 띄움, end = 어디까지 내려오나"""
     rnd = np.random.default_rng(seed)
     P0 = np.array([[tuple(v) for v in hem(k)] for k in range(DIRS)], np.float32).transpose(1, 0, 2)      # (5, 방향, 3)
-    tear = np.interp(np.linspace(0, 46, m + 1), np.arange(47), rnd.uniform(0, 1, 47))
+    kn = 65
+    tt_ = rnd.uniform(0.3, 1, kn) * np.where(np.arange(kn) % 2, 0.05, 1.0)
+    tt_[-1] = tt_[0]
+    tear = np.clip(np.interp(np.linspace(0, kn - 1, m + 1), np.arange(kn), tt_) + rnd.uniform(-0.03, 0.03, m + 1), 0, 1)     # 길게 찢긴 갈래
+    core, gs = np.array(GLOW), []
     spots = rnd.uniform(0, 1, 47)
     base, col, edge = np.arange(m + 1) / m, np.array(K.rgb(col)), np.array(K.rgb(edge))
     N = len(B.names)
@@ -66,7 +71,7 @@ def gown(B, name, mat, col, edge, arc=None, out=0.0, end=1.0, folds=15, depth=1.
         t = j / n
         g = 0.0 if arc is None else arc[0] + (arc[1] - arc[0]) * t ** 0.7
         a = g + base * (W2 - 2 * g)
-        tt = np.minimum(1.0, t * end * (1 - jag * tear * max(0, (t - 0.6) / 0.4)))
+        tt = np.minimum(1.0, t * end * (1 - jag * tear * max(0, (t - 0.42) / 0.58)))
         # 방향 섞기
         f = a / W2 * DIRS
         k0 = np.floor(f).astype(int) % DIRS
@@ -92,14 +97,14 @@ def gown(B, name, mat, col, edge, arc=None, out=0.0, end=1.0, folds=15, depth=1.
         d = out * (0.35 + 0.65 * t) + am * (w - 0.45) + am * 0.22 * (w2 - 0.5) * t
         x = np.stack([np.cos(a) * (r + nr * d), np.sin(a) * (r + nr * d), np.maximum(0.004 + out * 0.4, z + nz * d)], 1)
         vs.append(x)
-        fr = np.clip((t - 0.66 + 0.2 * np.interp(a * 7.3 % 46, np.arange(47), spots)) / 0.4, 0, 1) ** 1.6 * 0.85       # 자락부터 얼어 올라온 서리
+        fr = np.clip((t - 0.66 + 0.2 * np.interp(a * 7.3 % 46, np.arange(47), spots)) / 0.4, 0, 1) ** 1.8 * 0.8       # 자락부터 얼어 올라온 서리
         c = col[None] * (1 - fr[:, None]) + edge[None] * fr[:, None]
-        c = c * (0.34 + 0.86 * w + 0.12 * w2)[:, None]
+        c = c * (0.2 + 0.95 * w + 0.12 * w2)[:, None]
+        gq = max(0.0, 1 - (1 - t) / 0.15) ** 2.4
+        gs.append(core[None] * (gq * (0.25 + 0.35 * np.sin(a * 23 + seed) ** 2) + 0.05 * fr * (1 - w) ** 2)[:, None])
         if arc is not None:
             e = np.minimum(ix, m - ix)
-            c = np.where((e < 3)[:, None], edge[None] * 1.15, c)
-        if 0.93 < t < 0.965 or t > 0.985:
-            c = edge[None] * (0.7 + 0.7 * w)[:, None]
+            c = np.where((e < 3)[:, None], edge[None] * 0.8, c)
         cs.append(np.clip(c, 0, 1))
         W = np.zeros((m + 1, N), np.float32)
         h = np.clip(tt * 4 - 0.5, 0, 3)
@@ -117,9 +122,29 @@ def gown(B, name, mat, col, edge, arc=None, out=0.0, end=1.0, folds=15, depth=1.
     keep = np.ones(len(q), bool) if arc is None else ~((j.ravel() > n * 0.6) & (rnd.random(len(q)) < 0.004))
     q = q[keep]
     ob = NM.mesh(name, va.tolist(), np.stack([q, q + 1, q + m + 2, q + m + 1], 1).tolist(), mat)
-    paint(ob, va, ca)
+    lit(ob, va, ca, np.concatenate(gs))
     B.skins.append([ob, va, Wa])
     return ob
+
+
+GLOW = (0.015, 0.16, 0.72)      # 얼음 속의 푸른빛
+
+
+def glow(m, k=1.0):
+    """점마다 매긴 Glow 색을 스스로 내는 빛으로"""
+    nt = m.node_tree
+    a = nt.nodes.new('ShaderNodeAttribute')
+    a.attribute_name = 'Glow'
+    bs = nt.nodes['Principled BSDF']
+    nt.links.new(a.outputs['Color'], bs.inputs['Emission Color'])
+    bs.inputs['Emission Strength'].default_value = k
+    return m
+
+
+def lit(o, vs, col, gl):
+    paint(o, vs, col.astype(np.float32))
+    at = o.data.color_attributes.new('Glow', 'FLOAT_COLOR', 'POINT')
+    at.data.foreach_set('color', np.concatenate([gl, np.ones((len(gl), 1))], 1).astype(np.float32).ravel())
 
 
 def paint(ob, va, ca):
@@ -263,7 +288,8 @@ def beauty(B, P, skin, cloth, ice):
     wt = lady_weights(m)
     names = list(wt)
     rgb = lambda c: np.array(K.rgb(c), np.float32)  # noqa: E731
-    arm = sum(wt[n] for n in ('uarmL', 'uarmR', 'farmL', 'farmR', 'handL', 'handR'))
+    ARMS = ('uarmL', 'uarmR', 'farmL', 'farmR', 'handL', 'handR')
+    arm = sum(wt[n] for n in ARMS)
     ap = m.v[m.mask('breast/nipple-size-incr') > 0.4]
     zb = float(ap[:, 2].mean())
     top = lambda v: zb + 0.062 - 0.014 * np.exp(-(v[:, 1] / 0.034) ** 2) - 0.02 * H.step(-v[:, 0], 0.0, 0.08)  # noqa: E731     드레스 윗단 높이
@@ -274,13 +300,15 @@ def beauty(B, P, skin, cloth, ice):
     y, z = np.abs(vs[:, 1]) - e[1], vs[:, 2] - e[2]
     face = H.step(vs[:, 0], e[0] - 0.05, e[0] - 0.025) * (z > -0.12) * (z < 0.09)
     c = np.tile(rgb(P['flesh']), (len(vs), 1))
+    arm_ = sum(A[n] for n in ARMS)
 
     def put(q, col):
         nonlocal c
         q = np.clip(q, 0, 1)[:, None]
         c = c * (1 - q) + rgb(col) * q
     put(0.5 * face * np.exp(-((y - 0.018) / 0.02) ** 2 - ((z + 0.036) / 0.016) ** 2), P['blush'])
-    put(0.75 * face * np.exp(-((y - 0.004) / 0.02) ** 2 - ((z - 0.0135) / 0.0085) ** 2), P['shadow'])       # 눈두덩
+    put(0.85 * face * np.exp(-((y - 0.005) / 0.021) ** 2 - ((z - 0.0125) / 0.0095) ** 2), P['shadow'])       # 눈두덩
+    put(0.5 * face * np.exp(-((y - 0.004) / 0.017) ** 2 - ((z + 0.0125) / 0.0075) ** 2), P['shadow'])
     q2 = np.stack([y, z], 1)
     front = np.where((np.abs(vs[:, 1]) < 0.075) & (np.abs(z) < 0.07) & (vs[:, 0] > e[0] - 0.045) & (nr[:, 0] > 0.15))[0]
     brow = ([(-0.0205, 0.0205), (-0.009, 0.0228), (0.005, 0.0246), (0.0165, 0.0238), (0.0265, 0.0188)])
@@ -354,18 +382,41 @@ def beauty(B, P, skin, cloth, ice):
     stroke([(yo - 0.003, zo + 0.0002), (yo + 0.001, zo + 0.0012), (yo + 0.0055, zo + 0.0042)], lambda t: 0.0013 * (1 - 0.85 * t))
     lv, lf = np.concatenate(sv), sf
     put(0.92 * q, P['brow'])       # 눈매
-    # 손끝으로 갈수록 얼음처럼 짙푸르게 (결이 갈라지듯 번진다)
+    # 금: 얼어붙은 심장에서 목으로, 그리고 한쪽 뺨으로 번진다
+    veins = np.zeros(len(vs))
+
+    def vein(P2, on, w):
+        L2, rj = [], np.random.default_rng(len(on[1]) * 7 + int(on[1][-1][1] * 1e4) % 97)
+        for (x0, y0), (x1, y1) in zip(on[1][:-1], on[1][1:]):      # 마디마다 꺾인다
+            g_ = math.hypot(x1 - x0, y1 - y0)
+            L2 += [(x0 + (x1 - x0) * q + rj.uniform(-0.2, 0.2) * g_ * (q > 0), y0 + (y1 - y0) * q + rj.uniform(-0.06, 0.06) * g_ * (q > 0)) for q in (0, 0.45)]
+        d, t = H.near(P2, L2 + [on[1][-1]])
+        k = on[0] * (1 - H.step(d, w * (0.35 - 0.2 * t), w * (1.0 - 0.55 * t)))
+        np.maximum(veins, k, out=veins)
+        put(0.75 * on[0] * (1 - H.step(d, w * 0.9, w * 2.6)), P['frostbite'])
+    side = face * (vs[:, 1] < 0.004)
+    for L in ([(0.003, -0.017), (0.009, -0.03), (0.003, -0.044), (0.011, -0.06), (0.004, -0.078), (0.008, -0.1)], [(0.009, -0.03), (0.022, -0.036), (0.03, -0.05)], [(0.003, -0.044), (-0.01, -0.052)]):
+        vein(q2, (side, L), 0.0026)
+    qc, fc = np.stack([vs[:, 1], vs[:, 2] - zb], 1), (nr[:, 0] > 0.05) * (arm_ < 0.4) * (vs[:, 2] < e[2] - 0.075)
+    for L in ([(0, 0.045), (-0.02, 0.075), (-0.006, 0.105), (-0.028, 0.15), (-0.012, 0.185), (-0.034, 0.225), (-0.026, 0.28)], [(-0.02, 0.075), (-0.045, 0.082), (-0.056, 0.108)], [(-0.006, 0.105), (0.02, 0.118), (0.026, 0.146)], [(-0.028, 0.15), (-0.056, 0.158), (-0.064, 0.18)], [(0, 0.045), (0.022, 0.062), (0.048, 0.058)]):
+        vein(qc, (fc, L), 0.0044)
+    # 팔은 어깨 아래부터 검푸르게 얼어 있다 (긴 장갑처럼)
+    tips = np.zeros(len(vs))
     rough = 0.07 * np.sin(vs @ np.array((61.0, 43.0, 97.0))) + 0.06 * np.sin(vs @ np.array((-83.0, 121.0, 37.0)) + 1.3)
     for s in 'LR':
+        a, b = (np.array(m.joint(f'{s.lower()}-{n}')) for n in ('shoulder', 'elbow'))
+        at = (vs - a) @ (b - a) / ((b - a) @ (b - a)) + rough * 1.3
+        put(0.92 * np.clip(A['farm' + s] + A['hand' + s] + 1.3 * A['uarm' + s], 0, 1) * H.step(at, 0.25, 0.95), P['frostbite'])
         a, b = (np.array(m.joint(f'{s.lower()}-{n}')) for n in ('elbow', 'hand'))
         at = (vs - a) @ (b - a) / ((b - a) @ (b - a)) + rough
         on = np.clip(A['farm' + s] + A['hand' + s] + 0.6 * A['uarm' + s], 0, 1)
-        put(0.88 * on * H.step(at, -0.1, 0.95), P['frostbite'])
-        put(0.75 * on * H.step(at, 0.95, 1.7), P['deep'])
+        put(0.8 * on * H.step(at, 0.1, 1.2), P['deep'])
+        tips += on * H.step(at, 1.35, 1.95)
     shade = 1 + 0.08 * (nr[:, 2] > 0.3)
     ob = wear(B, 'lady', vs, fs, c * shade[:, None], {n: A[n] for n in names}, skin)
     soft = H.step(vs[:, 2], e[2] - 0.15, e[2] - 0.09)
     gl = c * np.array((0.84, 0.93, 1.0)) * (~dark_)[:, None] * (0.13 + 0.3 * soft * H.step(0.45 - nr[:, 2], 0, 0.8))[:, None]
+    gl = gl * (1 - veins[:, None]) + np.array((0.1, 0.42, 1.0))[None] * 0.95 * veins[:, None] + np.array(GLOW)[None] * 0.22 * tips[:, None]
     at_ = ob.data.color_attributes.new('Glow', 'FLOAT_COLOR', 'POINT')
     at_.data.foreach_set('color', np.concatenate([gl, np.ones((len(gl), 1))], 1).astype(np.float32).ravel())
     nt = skin.node_tree
@@ -390,7 +441,7 @@ def beauty(B, P, skin, cloth, ice):
         whites = [f for f, x in zip(ef, a) if x >= 29]
         gold = [f for f, x in zip(ef, a) if x < 29]
         one = {'head': np.ones(len(ev))}
-        wear(B, 'white' + s, ev, whites, np.tile(np.array((0.78, 0.8, 0.88)), (len(ev), 1)), one, white)
+        wear(B, 'white' + s, ev, whites, np.tile(np.array((0.42, 0.52, 0.7)), (len(ev), 1)), one, white)
         hi = np.exp(-((np.abs(ev[:, 1]) - abs(o[1]) + 0.0035) ** 2 + (ev[:, 2] - o[2] - 0.0045) ** 2) / 0.0021 ** 2)      # 눈에 맺힌 빛
         k = (np.where(ca < 12, 0.02, np.where(ca > 24, 0.22, 0.55 + 0.5 * H.step(-d[:, 2], -0.006, 0.008))) + 3.2 * hi)[:, None]
         wear(B, 'iris' + s, ev, gold, rgb(P['eye'])[None] * k, one, iris)
@@ -469,7 +520,7 @@ def ice_mat(name='ice'):
     nt.links.new(rp.outputs['Color'], sc.inputs[0])
     vo = nt.nodes.new('ShaderNodeTexVoronoi')     # 얼음 속의 금
     vo.feature = 'DISTANCE_TO_EDGE'
-    vo.inputs['Scale'].default_value = 5.5
+    vo.inputs['Scale'].default_value = 3.6
     wp = nt.nodes.new('ShaderNodeVectorMath')
     wp.operation = 'MULTIPLY_ADD'
     wp.inputs[1].default_value = (0.22, 0.22, 0.22)
@@ -477,7 +528,7 @@ def ice_mat(name='ice'):
     nt.links.new(at.outputs['Vector'], wp.inputs[2])
     nt.links.new(wp.outputs[0], vo.inputs['Vector'])
     vr = nt.nodes.new('ShaderNodeValToRGB')
-    vr.color_ramp.elements[0].position, vr.color_ramp.elements[1].position = 0.006, 0.035
+    vr.color_ramp.elements[0].position, vr.color_ramp.elements[1].position = 0.004, 0.02
     vr.color_ramp.elements[0].color, vr.color_ramp.elements[1].color = (0.42, 0.42, 0.42, 1), (0, 0, 0, 1)
     nt.links.new(vo.outputs['Distance'], vr.inputs['Fac'])
     s2 = nt.nodes.new('ShaderNodeMath')
@@ -488,19 +539,25 @@ def ice_mat(name='ice'):
     mx = nt.nodes.new('ShaderNodeMix')
     mx.data_type = 'RGBA'
     mx.clamp_factor = True
-    mx.inputs[7].default_value = (0.6, 0.68, 0.8, 1)
+    mx.inputs[7].default_value = (0.045, 0.085, 0.2, 1)
     nt.links.new(ad.outputs[0], mx.inputs['Factor'])
     nt.links.new(src, mx.inputs[6])
     nt.links.new(mx.outputs[2], bs.inputs['Base Color'])
-    bs.inputs['Emission Color'].default_value = (0.05, 0.14, 0.5, 1)     # 속에서 배어나는 푸른빛
-    bs.inputs['Emission Strength'].default_value = 0.05
+    ga, ge = nt.nodes.new('ShaderNodeAttribute'), nt.nodes.new('ShaderNodeMix')      # 속에서 배어나는 푸른빛 + 금
+    ga.attribute_name = 'Glow'
+    ge.data_type = 'RGBA'
+    ge.inputs[7].default_value = (0.02, 0.2, 0.75, 1)
+    nt.links.new(vr.outputs['Color'], ge.inputs['Factor'])
+    nt.links.new(ga.outputs['Color'], ge.inputs[6])
+    nt.links.new(ge.outputs[2], bs.inputs['Emission Color'])
+    bs.inputs['Emission Strength'].default_value = 1.0
     return m
 
 
 SEED = random.Random(77)
 
 
-def shard(a, b, w, ice, n=5, mid=0.35):
+def shard(a, b, w, ice, n=5, mid=0.35, hot=0.55):
     """양 끝이 뾰족한 얼음 조각: 뿌리는 짙고 끝은 희다. 모서리가 고르지 않게 깎여 있다"""
     mat, deep, body, tip = ice
     a, b = V(a), V(b)
@@ -510,13 +567,15 @@ def shard(a, b, w, ice, n=5, mid=0.35):
     ring = [(0.0, 0.3), (mid * 0.5, 0.72), (mid, 1.0), (mid + (1 - mid) * 0.35, 0.74), (mid + (1 - mid) * 0.7, 0.4), (1.0, 0.0)]
     ang = [i / n * W2 + SEED.uniform(-0.3, 0.3) for i in range(n)]
     fat = [SEED.uniform(0.75, 1.12) for _ in range(n)]
-    vs, col = [], []
+    vs, col, gl = [], [], []
     for j, (t, k) in enumerate(ring[:-1]):
         for i in range(n):
             q = w * k * fat[i] * SEED.uniform(0.88, 1.12)
             vs.append(a + (b - a) * (t + SEED.uniform(-0.03, 0.03) * (j > 0)) + s1 * math.cos(ang[i]) * q + s2 * math.sin(ang[i]) * q)
             c = lerp(deep, body, min(1, t / max(mid, 0.01))) if t < mid else lerp(body, tip, ((t - mid) / (1 - mid)) ** 1.1)
             col.append(mul(c, SEED.uniform(0.55, 1.5)))
+            gl.append(mul(GLOW, hot * math.exp(-(t / 0.3) ** 2) * SEED.uniform(0.35, 1.25)))
+    gl.append((0, 0, 0))
     vs.append(b)
     col.append(mul(tip, 1.15))
     e = len(vs) - 1
@@ -533,6 +592,8 @@ def shard(a, b, w, ice, n=5, mid=0.35):
     at.data.foreach_set('color', c4)
     at = o.data.attributes.new('rest', 'FLOAT_VECTOR', 'POINT')
     at.data.foreach_set('vector', [x for v in vs for x in v])
+    at = o.data.attributes.new('Glow', 'FLOAT_COLOR', 'POINT')
+    at.data.foreach_set('color', [x for c in gl for x in (*c, 1.0)])
     return o
 
 
@@ -593,9 +654,11 @@ def cape(B, P):
     pts = [B.rest['c0'][0] + V((0.02, 0, 0.06))] + [B.rest[f'c{i}'][1] for i in range(4)]
     pts = [pts[0], B.rest['c0'][1], B.rest['c1'][1], B.rest['c2'][1], B.rest['c3'][1]]
     ext = [pts[0] * 2 - pts[1], *pts, pts[4] * 2 - pts[3]]
-    n, m = 36, 30
+    n, m = 52, 110
+    gs = []
     rnd = np.random.default_rng(4)
-    tear = np.interp(np.linspace(0, 12, m + 1), np.arange(13), rnd.uniform(0, 1, 13))
+    kx = np.sort(np.append(rnd.uniform(0, 1, 39), (0, 1)))
+    tear = np.interp(np.linspace(0, 1, m + 1), kx, rnd.uniform(0.15, 1, 41) ** 1.3 * np.where(np.arange(41) % 2, 1.0, 0.1))
     f, frost, lin = np.array(K.rgb(mul(P['gown'], 0.62))), np.array(K.rgb(P['rime'])), np.array(K.rgb(P['lining']))
     vs, fs, col, W = [], [], [], np.zeros(((n + 1) * (m + 1), len(B.names)), np.float32)
     for j in range(n + 1):
@@ -605,17 +668,18 @@ def cape(B, P):
         q = (b * 2 + (c - a) * u + (a * 2 - b * 5 + c * 4 - e) * u * u + (b * 3 - a - c * 3 + e) * u ** 3) * 0.5
         d = (c - b).normalized()
         out = d.cross(V((0, 1, 0))).normalized()     # 등 바깥쪽
-        half = 0.2 + 0.34 * t ** 0.8
+        half = 0.235 + 0.8 * t ** 0.9
         for o in range(m + 1):
             x = o / m * 2 - 1
-            fold = math.sin(x * 11 + 0.6 * math.sin(t * 5)) * (0.012 + 0.034 * t)
-            z = q + V((0, x * half, 0)) - out * fold + V((0.1 * (abs(x) ** 2) * (1 - t * 0.5), 0, 0))
-            if t > 0.78:
-                z = z + d * (tear[o] - 0.6) * 0.3 * (t - 0.78) / 0.22
+            fold = math.sin(x * 15 + 0.6 * math.sin(t * 5)) * (0.012 + 0.05 * t) + math.sin(x * 31 + t * 3) * 0.012 * t
+            z = q + V((0, x * half, 0)) - out * fold + V((0.15 * (abs(x) ** 2) * (1 + t * 1.2), 0, 0.05 * (1 - x * x) * (1 - t) ** 3))
+            if t > 0.5:
+                z = z - d * tear[o] * 0.5 * (t - 0.5) / 0.5
+            gs.append([x * 0.55 * max(0.0, 1 - (1 - t) / 0.12) ** 2.2 for x in GLOW])
             vs.append(z)
-            k = min(1, max(0, (t - 0.5) / 0.5)) * (0.4 + 0.6 * tear[o])
+            k = min(1, max(0, (t - 0.6) / 0.4)) ** 1.6 * 0.4 * (0.4 + 0.6 * tear[o])
             c0 = f * (1 - k) + frost * k
-            col.append(c0 * (0.55 + 0.55 * (0.5 + 0.5 * math.sin(x * 11 + 0.6 * math.sin(t * 5) + 1.2))) * (2.4 if o in (0, 1, m - 1, m) else 1))
+            col.append(c0 * (0.55 + 0.55 * (0.5 + 0.5 * math.sin(x * 15 + 0.6 * math.sin(t * 5) + 1.2))) * (1.5 if o in (0, 1, m - 1, m) else 1))
             r = j * (m + 1) + o
             h = t * 4 + 0.35
             i0 = max(0, min(4, int(math.floor(h))))
@@ -630,8 +694,9 @@ def cape(B, P):
                 continue
             a = j * (m + 1) + o
             fs.append((a, a + 1, a + m + 2, a + m + 1))
-    ob = NM.mesh('cape', vs, fs, P_.cloth_mat('capecloth'))
+    ob = NM.mesh('cape', vs, fs, glow(P_.cloth_mat('capecloth')))
     va = np.array([tuple(v) for v in vs], np.float32)
+    ob.data.color_attributes.new('Glow', 'FLOAT_COLOR', 'POINT').data.foreach_set('color', np.concatenate([np.array(gs), np.ones((len(gs), 1))], 1).astype(np.float32).ravel())
     c4 = np.concatenate([np.clip(np.array(col, np.float32), 0, 1), np.ones((len(vs), 1), np.float32)], 1)
     for nm, typ, data in (('Col', 'FLOAT_COLOR', c4), ('rest', 'FLOAT_VECTOR', va)):
         at = ob.data.attributes.new(nm, typ, 'POINT')
@@ -652,22 +717,25 @@ def frost(P):
     cloth = K.flesh_mat('bodice', noise=12, mix=0.5, bump=0.8, rough=0.8, spec=0.15)
     sk, cl = P['flesh'], P['cloth']
     # ── 겹드레스: 짙은 속치마, 앞이 트인 은빛 겉치마, 자락에 맺힌 얼음
-    silk = K.flesh_mat('silk', noise=14, mix=0.35, bump=0.35, rough=0.55, spec=0.35)
-    gown(B, 'under', silk, P['cloth'], P['frost'], folds=19, depth=0.8, jag=0.0, seed=3)
-    gown(B, 'over', silk, P['gown'], P['rime'], arc=(0.3, 0.95), out=0.05, end=0.93, folds=15, jag=0.14, seed=8)
-    for i in range(34):      # 겉치마 끝에 맺힌 고드름
-        a = 1.02 + i / 33 * (W2 - 2.04)
+    silk = glow(K.flesh_mat('silk', noise=14, mix=0.4, bump=0.4, rough=0.6, spec=0.3))
+    gown(B, 'under', silk, P['cloth'], P['frost'], folds=19, depth=0.8, jag=0.2, seed=3)
+    gown(B, 'over', silk, P['gown'], P['rime'], arc=(0.3, 0.95), out=0.05, end=0.96, folds=15, jag=0.5, seed=8)
+    frozen(B, P, ice)
+    fog(B, P)
+    for i in range(30):      # 자락이 땅에 얼어붙은 얼음
+        a = i / 30 * W2 + rnd.uniform(-0.08, 0.08)
         k = int(round(a / W2 * DIRS)) % DIRS
         b = max(0, -math.cos(a)) ** 1.4
-        q = polar(a, 0.47 + 0.36 * b + rnd.uniform(-0.03, 0.02), 0.13 - 0.03 * b)
+        q = polar(a, 0.5 + 0.5 * b + rnd.uniform(-0.05, 0.03), 0.0)
         with B.rigid(f's{k}_3'):
-            shard(q, q + polar(a, rnd.uniform(0.07, 0.15), -rnd.uniform(0.02, 0.09)), rnd.uniform(0.016, 0.028), ice, mid=0.35)
+            g = a + rnd.uniform(-0.5, 0.5)
+            shard(q, q + polar(g, rnd.uniform(0.08, 0.2), rnd.uniform(0.09, 0.26) * (1.3 if i % 3 == 0 else 0.8)), rnd.uniform(0.026, 0.05), ice, mid=0.28)
     with B.rigid('g1'):      # 허리에 두른 얼음 비늘
         for i in range(22):
             a = i / 22 * W2 + rnd.uniform(-0.05, 0.05)
             lay = i % 2
             L = (0.2 + 0.1 * lay) * rnd.uniform(0.85, 1.15) + (0.16 if i == 0 else 0)
-            shard(polar(a, 0.093, 0.915 + u - 0.02 * lay), polar(a, 0.093 + L * 0.5, 0.915 + u - L), 0.034 if i else 0.045, ice, mid=0.42)
+            shard(polar(a, 0.093, 0.915 + u - 0.02 * lay), polar(a, 0.093 + L * 0.5, 0.915 + u - L), 0.034 if i else 0.045, ice, mid=0.42, hot=0.12)
     for i in range(CRY):
         with B.rigid(f'ice{i}'):
             for j in range(4):
@@ -677,14 +745,7 @@ def frost(P):
     # ── 몸: 사람 몸에 화장과 드레스
     zb, xb = beauty(B, P, skin, cloth, ice)
     with B.rigid('chest'):     # 가슴의 얼음 심장, 어깨와 가슴의 얼음 갑옷
-        C.ball((xb + 0.004, 0, zb + 0.034), 0.0115, C.emission('glowheart', P['core'], 0.6), scale=(0.6, 0.9, 1.5), sub=1)
-    for i in range(13):       # 등 뒤의 얼음 부채
-        q = (i - 6) / 6
-        with B.rigid(f'fan{min(4, i * 5 // 13)}'):
-            a = q * 1.32
-            L = (0.84 - 0.26 * abs(q)) * (1 if i % 2 == 0 else 0.68)
-            p = V((-0.09, 0.09 * math.sin(a), 1.24 + u + 0.05 * math.cos(a)))
-            shard(p, p + V((-0.34 + 0.06 * (i % 2), math.sin(a), math.cos(a) * 0.95)).normalized() * L, 0.05 if i % 2 == 0 else 0.036, ice, mid=0.3)
+        C.ball((xb + 0.004, 0, zb + 0.034), 0.0115, C.emission('glowheart', (0.12, 0.5, 1.0), 1.1), scale=(0.7, 1.2, 1.9), sub=1)
     for s, y in (('L', 1), ('R', -1)):
         a, b = J['uarm' + s]
         with B.rigid('chest'):
@@ -708,7 +769,159 @@ def frost(P):
     face(B, P, skin, ice, nail)
     hair(B, P)
     cape(B, P)
+    rim(P)
     return B
+
+
+def frozen(B, P, ice):
+    """자락 끝의 얼음에 갇혀 끌려다니는 기사들: 살려 달라고 뻗은 손과 투구"""
+    dead = K.flesh_mat('deadice', noise=11, mix=0.55, bump=0.7, rough=0.5, spec=0.45)
+    rnd = random.Random(4)
+    col = P['dead']
+    B.col = col
+    for g, L, lean, tw in ((-122, 0.36, 0.1, 0.3), (-86, 0.5, -0.12, -0.25), (-62, 0.34, 0.2, 0.25), (-20, 0.46, -0.15, 0.25), (2, 0.3, 0.3, -0.35), (38, 0.44, -0.05, 0.2), (70, 0.34, 0.1, -0.2)):
+        a = math.radians(g)
+        b = max(0, -math.cos(a)) ** 1.4
+        k = 's%d_3' % (int(round(a / W2 * DIRS)) % DIRS)
+        n, sd, up = polar(a, 1, 0), polar(a + math.pi / 2, 1, 0), V((0, 0, 1))
+        p0 = n * (0.58 + 0.5 * b)
+        d = (up + n * (lean + 0.2) + sd * tw).normalized()
+        el = p0 + d * L * 0.52 + n * 0.02
+        d2 = (up * 1.0 + n * (lean - 0.35) - sd * tw * 0.8).normalized()
+        wr = el + d2 * L * 0.5
+        B.cone(k, p0 - up * 0.03, el, 0.052, 0.04, k=0.02)
+        B.cone(k, el, wr, 0.042, 0.027, k=0.015)
+        B.cone(k, wr - d2 * 0.02, wr + d2 * 0.012, 0.036, 0.034, k=0.008, col=mul(col, 1.6))      # 손목 쇠
+        pal = (d2 + n * 0.12).normalized()
+        side = pal.cross(n).normalized()
+        fw = side.cross(pal).normalized() * (1 if side.cross(pal).dot(n) > 0 else -1)
+        B.ell(k, wr + pal * 0.055, (0.036, 0.036, 0.045), k=0.012)
+        for i in range(4):       # 갈퀴처럼 벌어진 손가락
+            f = i / 1.5 - 1
+            q0 = wr + pal * 0.085 + side * f * 0.034
+            q1 = q0 + (pal + side * f * 0.45 - fw * 0.1).normalized() * 0.055
+            q2 = q1 + (pal * 0.75 + side * f * 0.3 + fw * 0.75).normalized() * 0.05
+            B.path(k, [q0, q1, q2], [0.0145, 0.012, 0.005], k=0.005)
+        q1 = wr + pal * 0.04 + side * 0.055 + fw * 0.02
+        B.path(k, [wr + pal * 0.02 + side * 0.02, q1, q1 + (pal + fw * 0.6 + side * 0.2).normalized() * 0.045], [0.018, 0.013, 0.005], k=0.006)
+    for g, z, tilt in ((-104, 0.17, 0.3), (-41, 0.2, 0.25), (20, 0.17, 0.35)):       # 얼음에 반쯤 잠긴 투구: 눈구멍만 푸르게 빈다
+        a = math.radians(g)
+        k = 's%d_3' % (int(round(a / W2 * DIRS)) % DIRS)
+        n, sd, up = polar(a, 1, 0), polar(a + math.pi / 2, 1, 0), V((0, 0, 1))
+        c = n * 0.64 + up * z
+        f = (n + up * tilt).normalized()
+        u2 = (up - n * tilt).normalized()
+        B.ell(k, c, (0.094, 0.094, 0.108), k=0.02)
+        for y in (-1, 1):       # 앞으로 모이는 얼굴판
+            B.cone(k, c + f * 0.052 + sd * 0.036 * y + u2 * 0.03, c + f * 0.078 + sd * 0.016 * y - u2 * 0.125, 0.052, 0.034, k=0.012)
+        B.path(k, [c - f * 0.1 + u2 * 0.03, c - f * 0.05 + u2 * 0.11, c + f * 0.03 + u2 * 0.122, c + f * 0.09 + u2 * 0.085, c + f * 0.125 + u2 * 0.02], [0.011, 0.015, 0.015, 0.012, 0.007], k=0.006, col=mul(col, 2.2))      # 볏
+        for y in (-1, 1):       # 눈 위를 두른 쇠테
+            B.cone(k, c + f * 0.118 + sd * 0.006 * y + u2 * 0.04, c + f * 0.055 + sd * 0.09 * y + u2 * 0.05, 0.012, 0.011, k=0.004, col=mul(col, 2.0))
+        for y in (-1, 1):       # 눈구멍과 숨구멍
+            B.cone(k, c + f * 0.115 + sd * 0.01 * y + u2 * 0.014, c + f * 0.09 + sd * 0.066 * y + u2 * 0.026, 0.0125, 0.009, k=0.004, op='-')
+            B.cone(k, c + f * 0.115 + sd * 0.01 * y + u2 * 0.014, c + f * 0.09 + sd * 0.066 * y + u2 * 0.026, 0.017, 0.013, k=0.004, op='paint', col=(0.002, 0.004, 0.01))
+        B.cone(k, c + f * 0.125 - u2 * 0.005, c + f * 0.115 - u2 * 0.11, 0.009, 0.007, k=0.004, op='-')
+        B.cone(k, c + f * 0.125 - u2 * 0.005, c + f * 0.115 - u2 * 0.11, 0.013, 0.01, k=0.004, op='paint', col=(0.002, 0.004, 0.01))
+        with B.rigid(k):
+            for y in (-1, 1):
+                C.limb(c + f * 0.094 + sd * 0.018 * y + u2 * 0.014, c + f * 0.08 + sd * 0.05 * y + u2 * 0.022, 0.009, 0.006, C.emission('eyedead', (0.04, 0.34, 1.0), 1.3), sub=0, verts=6)
+    B.ell('s0_3', (0, 0, -1.0), (4, 4, 1.012), k=0.004, op='-')       # 땅 밑은 자른다
+    B.build('dead', cell=0.0095, mat=dead, ao=(0.022, 1.15), ridge=(0.012, 3.0))
+    for g in (-122, -104, -86, -62, -41, -20, 2, 20, 38, 70):      # 그들을 붙든 얼음
+        a = math.radians(g)
+        head = g in (-104, -41, 20)
+        k = 's%d_3' % (int(round(a / W2 * DIRS)) % DIRS)
+        with B.rigid(k):
+            for j in range(3):
+                h = a + rnd.uniform(-0.17, 0.17)
+                q = polar(h, 0.6 + 0.5 * max(0, -math.cos(a)) ** 1.4 + rnd.uniform(-0.05, 0.07), 0.0)
+                shard(q, q + polar(h + rnd.uniform(-0.6, 0.6), rnd.uniform(0.02, 0.12), rnd.uniform(0.09, 0.22) * (0.5 if head else 1)), rnd.uniform(0.045, 0.075), ice, mid=0.26, hot=0.7)
+
+
+FOG = 9
+
+
+def fog(B, P):
+    """자락 둘레에서 피어오르는 푸른 냉기"""
+    rnd = random.Random(12)
+    B.fog, cs, fd, fs = [], [], [], []
+    c0, c1 = np.array((0.02, 0.12, 0.5)), np.array((0.04, 0.24, 0.9))
+    for i in range(52):
+        big = i % 9 != 0
+        B.fog.append(D(a=rnd.uniform(0, W2), r=rnd.uniform(-0.12, 0.16), ln=rnd.uniform(0.2, 0.42) if big else rnd.uniform(0.12, 0.26), wd=rnd.uniform(0.1, 0.19) if big else rnd.uniform(0.018, 0.034), ph=rnd.random(), n=1 if big else rnd.choice((1, 2)), sw=rnd.uniform(0.03, 0.08), b=rnd.uniform(0, W2)))
+        b0 = len(cs)
+        for j in range(FOG + 1):
+            q = j / FOG
+            for k in range(5):
+                x = abs(k - 2) / 2
+                cs.append(c0 * (1 - 0.4 * q) if big else c1 * (1 - 0.55 * q))
+                fd.append((0.22 if big else 0.36) * (1 - x) ** 1.3 * min(1.0, q / 0.2) * (1 - q) ** 0.9)
+        fs += [(b0 + j * 5 + k, b0 + j * 5 + k + 1, b0 + j * 5 + k + 6, b0 + j * 5 + k + 5) for j in range(FOG) for k in range(4)]
+    m = P_.flames('glowfog', 1.0)
+    nt = m.node_tree
+    e, o = [n for n in nt.nodes if n.type == 'EMISSION'][0], [n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL'][0]
+    at, tr, mx = nt.nodes.new('ShaderNodeAttribute'), nt.nodes.new('ShaderNodeBsdfTransparent'), nt.nodes.new('ShaderNodeMixShader')
+    at.attribute_name = 'Fade'
+    for a, b in ((at.outputs['Fac'], mx.inputs[0]), (tr.outputs[0], mx.inputs[1]), (e.outputs[0], mx.inputs[2]), (mx.outputs[0], o.inputs[0])):
+        nt.links.new(a, b)
+    ob = NM.mesh('fog', [(0, 0, 0.1)] * len(cs), fs, m)
+    paint(ob, np.zeros((len(cs), 3), np.float32), np.array(cs, np.float32))
+    ob.data.attributes.new('Fade', 'FLOAT', 'POINT').data.foreach_set('value', np.array(fd, np.float32))
+    ob.visible_shadow = False
+    B.fogo = ob
+    bpy.context.scene['flame'] = True
+    B.rest['world'] = ((0, 0, 0), (0, 0, 0.1))
+    B.rigids.append([ob, 'world', Matrix.Identity(4)])
+
+
+CAM = Matrix.Rotation(-C.FACE, 3, 'Z') @ (Matrix.Rotation(math.radians(45), 3, 'Z') @ Matrix.Rotation(math.radians(60), 3, 'X') @ V((0, 0, 1)))
+
+
+def fog_pose(B, p, w, k=1.0):
+    out, up = [], V((0, 0, 1))
+    root = V((p['root'][0] * 0.5 - p['drag'] * 0.8, p['root'][1] * 0.5, 0))
+    for q in B.fog:
+        life = (w / W2 * q['n'] + q['ph']) % 1
+        a = q['a'] + 0.25 * life
+        b = max(0, -math.cos(a)) ** 1.4
+        n = polar(a, 1, 0)
+        at = root + n * ((0.56 + 0.55 * b) * (1 + p['wide'] * 0.6) + q['r'] + 0.16 * life) + up * (0.02 + 0.05 * life)
+        grow = math.sin(math.pi * life) ** 0.8 * k
+        ln, wd = q['ln'] * grow, q['wd'] * (0.4 + 0.6 * grow) * (grow > 0.02)
+        P3 = []
+        for j in range(FOG + 1):
+            h = j / FOG
+            P3.append(at + up * ln * h + n * ln * 0.35 * h * h + V((math.cos(q['b']), math.sin(q['b']), 0)) * q['sw'] * math.sin(h * 4.5 - q['n'] * w + q['b']) * h)
+        for j in range(FOG + 1):
+            t = P3[min(j + 1, FOG)] - P3[max(0, j - 1)]
+            sd = t.cross(CAM)
+            sd = sd.normalized() if sd.length > 1e-7 else V((0, 1, 0))
+            h = j / FOG
+            r = wd * (0.35 + 0.65 * math.sin(math.pi * min(1.0, h * 0.85 + 0.12))) * (1 - h) ** 0.4
+            out += [P3[j] + sd * r * (i - 2) / 2 for i in range(5)]
+    B.fogo.data.vertices.foreach_set('co', np.array([tuple(v) for v in out], np.float32).ravel())
+    B.fogo.data.update()
+
+
+def rim(P):
+    """몸 가장자리에 도는 차가운 빛"""
+    for m in bpy.data.materials:
+        if not m.node_tree or m.name.startswith(('frosthair', 'skin', 'eye', 'lash')):
+            continue
+        nt = m.node_tree
+        bs, out = nt.nodes.get('Principled BSDF'), nt.nodes.get('Material Output')
+        if not bs or not out or not out.inputs['Surface'].is_linked:
+            continue
+        lw, pw, mu, em, ad = nt.nodes.new('ShaderNodeLayerWeight'), nt.nodes.new('ShaderNodeMath'), nt.nodes.new('ShaderNodeMath'), nt.nodes.new('ShaderNodeEmission'), nt.nodes.new('ShaderNodeAddShader')
+        lw.inputs['Blend'].default_value = 0.5
+        pw.operation, mu.operation = 'POWER', 'MULTIPLY'
+        pw.inputs[1].default_value = 4.0
+        mu.inputs[1].default_value = P['rim'] * (0.25 if m.name.startswith(('cape', 'silk')) else 1)
+        em.name = 'Rim'
+        em.inputs['Color'].default_value = (0.08, 0.36, 1.0, 1)
+        src = out.inputs['Surface'].links[0].from_socket
+        for a, b in ((lw.outputs['Facing'], pw.inputs[0]), (pw.outputs[0], mu.inputs[0]), (mu.outputs[0], em.inputs['Strength']), (src, ad.inputs[0]), (em.outputs[0], ad.inputs[1]), (ad.outputs[0], out.inputs['Surface'])):
+            nt.links.new(a, b)
 
 
 def hair(B, P):
@@ -768,14 +981,14 @@ def face(B, P, skin, ice, nail):
     S = HS
     # 관: 이마 위로 솟은 고드름
     with B.rigid('crown'):
-        for i in range(13):
-            a = (i - 6) / 6 * 2.2
+        for i in range(11):
+            a = (i - 5) / 5 * 2.0
             c = math.cos(a)
-            L = (0.13 if i % 2 else 0.22) * (0.7 + 0.35 * max(0, c)) + (0.1 if i == 6 else 0)
+            L = (0.34, 0.13, 0.25, 0.11, 0.2, 0.1)[abs(i - 5)]
             q = h(-0.008 + 0.1 * c, 0.084 * math.sin(a), 0.064)
-            shard(q - V((0, 0, 0.02)), q + V((0.24 * c - 0.08, 0.4 * math.sin(a), 1.0)).normalized() * L * S, 0.0085 if i % 2 else 0.0125, ice, mid=0.25)
+            shard(q - V((0, 0, 0.02)), q + V((0.24 * c - 0.08, 0.4 * math.sin(a), 1.0)).normalized() * L * S, 0.021 if L > 0.15 else 0.012, ice, mid=0.22, hot=0.9)
         rim = lambda a, k=1.0: h(-0.008 + 0.1025 * k * math.cos(a), 0.0862 * k * math.sin(a), 0.056 - 0.012 * max(0, math.cos(a)) ** 6)  # noqa: E731
-        band, gem = solid('iceband', mul(P['ice'], 1.6), rough=0.25), solid('icegem', P['rime'], rough=0.15)
+        band, gem = solid('iceband', mul(P['ice'], 1.6), rough=0.25), C.emission('icegem', (0.1, 0.45, 1.0), 0.9)
         for i in range(34):      # 이마를 두른 가는 띠
             C.limb(rim((i - 17) / 17 * 2.4), rim((i - 16) / 17 * 2.4), 0.0032, 0.0032, band)
         for i in range(-3, 4):
@@ -826,7 +1039,7 @@ S2_ = [(0, Q0),
        (0.36, {**Q0, 'root': (-0.1, 0, 0.06), 'base': (-4, 0, 0), 'g1': (-5, 0, 0), 'waist': (-8, 0, 0), 'chest': (-12, 0, 0), 'head': (-2, 0, 0), 'jaw': 6, 'L': (0.0, 0.62, 1.7), 'eL': (-0.4, 1, 0), 'wL': (-60, 0, 0), 'R': (-0.06, -0.62, 1.5), 'eR': (-0.4, -1, 0), 'aim': (0.1, -0.35, 1), 'cape': -12, 'drag': -0.08}),
        (0.6, {**Q0, 'root': (0.14, 0, -0.04), 'base': (5, 0, 0), 'g1': (4, 0, 0), 'waist': (4, 0, 0), 'chest': (6, 0, 0), 'neck': (3, 0, 0), 'head': (-28, 0, 0), 'jaw': 26, 'L': (0.76, 0.24, 1.5), 'eL': (-0.2, 1, 0.2), 'wL': (-80, 0, 0), 'R': (0.5, -0.5, 1.26), 'eR': (-0.2, -1, 0.2), 'aim': (0.1, -0.45, 1), 'wide': 0.12, 'cape': 26, 'hair': 32, 'drag': 0.12, 'grow': 0.9}),
        (0.8, {**Q0, 'root': (0.14, 0, -0.04), 'base': (5, 0, 0), 'g1': (4, 0, 0), 'waist': (4, 0, 0), 'chest': (6, 0, 0), 'neck': (3, 0, 0), 'head': (-27, 0, 0), 'jaw': 20, 'L': (0.74, 0.22, 1.46), 'eL': (-0.2, 1, 0.2), 'wL': (-74, 0, 0), 'R': (0.48, -0.5, 1.25), 'eR': (-0.2, -1, 0.2), 'aim': (0.1, -0.45, 1), 'wide': 0.1, 'cape': 14, 'hair': 16, 'drag': 0.06, 'grow': 0.8}), (1, Q0)]
-WEAK = {**Q0, 'root': (0.02, 0, -0.27), 'base': (7, 0, 0), 'g1': (8, 0, 0), 'waist': (12, 0, 0), 'chest': (16, -6, -3), 'head': (-6, 8, 8), 'jaw': 12, 'L': (0.34, 0.3, 0.78), 'wL': (6, 0, 0), 'R': (0.44, -0.34, 1.12), 'eR': (-0.4, -1, -0.3), 'aim': (-0.06, 0.02, 1), 'wide': 0.22, 'cape': 6, 'sway': 4}
+WEAK = {**Q0, 'root': (0.02, 0, -0.27), 'base': (7, 0, 0), 'g1': (8, 0, 0), 'waist': (12, 0, 0), 'chest': (12, -6, -3), 'head': (-24, 8, 6), 'jaw': 12, 'L': (0.34, 0.3, 0.78), 'wL': (6, 0, 0), 'R': (0.44, -0.34, 1.12), 'eR': (-0.4, -1, -0.3), 'aim': (-0.06, 0.02, 1), 'wide': 0.22, 'cape': 6, 'sway': 4}
 
 
 def span(a, b, a2, b2):
@@ -854,13 +1067,13 @@ def frost_mats(B, p, w, ice=None):
     for i in range(5):
         M[f'fan{i}'] = M['chest'].copy()
     lean = -(p['base'][0] + p['g1'][0] + p['waist'][0] + p['chest'][0])
-    M['h0'] = M['neck'] @ K.around(r['h0'][0], K.euler(p['head'][0] * 0.4 + p['hair'] * 0.6 + lean * 0.15 + 2.5 * sn(w - 0.6), p['head'][1] * 0.5, 2 * math.cos(w - 0.6)))
-    M['h1'] = M['h0'] @ K.around(r['h1'][0], K.euler(p['hair'] * 0.6 + lean * 0.25 + p['sway'] * 0.7 * sn(w - 1.4), 0, p['sway'] * 0.5 * math.cos(w - 1.4)))
-    M['h2'] = M['h1'] @ K.around(r['h2'][0], K.euler(p['hair'] * 0.6 + lean * 0.2 + p['sway'] * 1.1 * sn(w - 2.3), 0, p['sway'] * 0.8 * math.cos(w - 2.3)))
+    M['h0'] = M['neck'] @ K.around(r['h0'][0], K.euler(p['head'][0] * 0.4 + p['hair'] * 0.1 + lean * 0.15 + 2.5 * sn(w - 0.6), p['head'][1] * 0.5, 2 * math.cos(w - 0.6)))
+    M['h1'] = M['h0'] @ K.around(r['h1'][0], K.euler(p['hair'] * 0.12 + lean * 0.25 + p['sway'] * 0.7 * sn(w - 1.4), 0, p['sway'] * 0.5 * math.cos(w - 1.4)))
+    M['h2'] = M['h1'] @ K.around(r['h2'][0], K.euler(p['hair'] * 0.12 + lean * 0.2 + p['sway'] * 0.7 * sn(w - 2.3), 0, p['sway'] * 0.8 * math.cos(w - 2.3)))
     par = M['chest']
     for i in range(4):
         q = (0.3, 0.7, 1.0, 1.2)[i]
-        M[f'c{i}'] = par = par @ K.around(r[f'c{i}'][0], K.euler((lean * 0.28 if i < 3 else 0) + p['cape'] * q * 0.7 + p['sway'] * q * 0.8 * sn(w - 0.8 * i - 0.5), 0, p['sway'] * q * 0.55 * math.cos(w - 0.8 * i)))
+        M[f'c{i}'] = par = par @ K.around(r[f'c{i}'][0], K.euler((lean * 0.28 if i < 3 else 0) + p['cape'] * q * 0.34 + p['sway'] * q * 0.55 * sn(w - 0.8 * i - 0.5), 0, p['sway'] * q * 0.55 * math.cos(w - 0.8 * i)))
 
     def arm(s, at):
         a, b = r['uarm' + s]
@@ -919,7 +1132,7 @@ def frost_pose(B, act, t):
              'L': (0.05 + 0.015 * sn(w - 1), 0.27 + 0.01 * cs(w), 1.085 + 0.012 * sn(w - 0.5)), 'wL': (16 * sn(w - 1.6), 0, 0), 'R': (0.23, -0.23, 1.21 + 0.012 * sn(w - 0.5)), 'cape': 4 + 4 * sn(w), 'hair': 5 + 5 * sn(w - 0.5), 'sway': 8}
     elif act == 'tired':
         b = sn(w)
-        p = {**WEAK, 'root': (0.02, 0, -0.27 + 0.014 * b), 'waist': (12 + 2 * b, 0, 0), 'chest': (16 + 4 * sn(w - 0.4), -6, -3), 'head': (-6 + 6 * sn(w - 0.9), 8, 8), 'jaw': 12 + 6 * sn(w - 0.5), 'L': (0.34, 0.3, 0.78 + 0.02 * b), 'wL': (6 + 6 * cs(w), 0, 0)}
+        p = {**WEAK, 'root': (0.02, 0, -0.27 + 0.014 * b), 'waist': (12 + 2 * b, 0, 0), 'chest': (12 + 4 * sn(w - 0.4), -6, -3), 'head': (-24 + 5 * sn(w - 0.9), 8, 6), 'jaw': 12 + 6 * sn(w - 0.5), 'L': (0.34, 0.3, 0.78 + 0.02 * b), 'wL': (6 + 6 * cs(w), 0, 0)}
     elif act == 'walk':
         p = {**Q0, 'root': (0.04, 0.025 * sn(w), 0.03 + 0.02 * cs(w)), 'base': (6, 0, 2.5 * sn(w)), 'g1': (2, 0, 1.5 * sn(w - 0.4)), 'waist': (-2, 2 * cs(w), 0), 'chest': (0 + 1.5 * sn(w - 0.6), 4 * cs(w), 0), 'head': (-15, -5 * cs(w - 0.4), 3 * sn(w)),
              'L': (0.0 + 0.02 * sn(w), 0.32, 1.11 + 0.01 * cs(w)), 'wL': (14 * sn(w - 0.6), 0, 0), 'R': (0.25, -0.24, 1.23 + 0.01 * sn(w)), 'aim': (0.2, -0.2, 1), 'cape': 14 + 5 * sn(w), 'hair': 18 + 6 * sn(w - 0.5), 'sway': 13, 'drag': 0.2}
@@ -944,6 +1157,7 @@ def frost_pose(B, act, t):
         p = {**p, **{n: K.mix(p[n], b[n], q) for n in ('cape', 'hair', 'wL', 'drag')}}
         if act == 'a2' and 0.47 < t < 0.6:
             p['grow'] = 0.0
+    fog_pose(B, p, w)
     return frost_mats(B, p, w, ice)
 
 
@@ -1062,6 +1276,7 @@ def crackable(P, count=84):
         skins.append([q, nv, w1, w2])
         bpy.data.objects.remove(o)
     B.mats, B.fade = [], []
+    B.cold = [(q, q.default_value) for q in {m.name: m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'] for m in bpy.data.materials if m.name.split('.')[0] == 'ice' and m.node_tree}.values()]
     for m in mats:
         nt = m.node_tree
         bs = nt.nodes.get('Principled BSDF')
@@ -1086,6 +1301,9 @@ def frost_fall(B, act, t):
         j = random.Random(int(t * 1000))
         s = 1.3 * min(1, t / 0.1) * (1 - k * 0.6)
         p = {**p, 'chest': tuple(x + j.uniform(-s, s) for x in p['chest']), 'head': tuple(x + j.uniform(-s, s) for x in p['head'])}
+    fog_pose(B, p, W2 * t * 1.5, max(0.0, 1 - t / 0.36))      # 냉기도 잦아든다
+    for q, v0 in B.cold:       # 부서지면 얼음 속의 빛도 스러진다
+        q.default_value = v0 * (1 - 0.9 * max(0.0, min(1.0, (t - BREAK) / 0.34)))
     M = frost_mats(B, p, 0.4 + 2.0 * min(t, 0.34) / 0.34)
     B.skins = [[a, b, c if t <= BREAK else e] for a, b, c, e in B.two]
     if t <= BREAK:
@@ -1128,6 +1346,6 @@ def frost_fall(B, act, t):
 
 
 MOBS = {
-    'frost_boss': D(make=frost, pose=frost_pose, fall=(crackable, frost_fall), off=0.75, boss='frostQueen', tall=262, frame=(480, 430, 125), anims=FROST, out=1.5,
-                    pal=D(flesh=(0.69, 0.79, 0.94), cloth=(0.035, 0.05, 0.11), gown=(0.1, 0.165, 0.34), rime=(0.4, 0.54, 0.88), lip=(0.26, 0.03, 0.085), brow=(0.03, 0.035, 0.07), shadow=(0.26, 0.32, 0.56), blush=(0.62, 0.62, 0.84), trim=(0.2, 0.27, 0.44), lining=(0.1, 0.13, 0.22), frost=(0.26, 0.38, 0.66), hair=(0.72, 0.84, 1.0), deep=(0.012, 0.025, 0.07), ice=(0.07, 0.125, 0.25), tip=(0.74, 0.84, 0.98), core=(0.12, 0.3, 1.0), frostbite=(0.1, 0.19, 0.42), eye=(1.0, 0.66, 0.2))),
+    'frost_boss': D(make=frost, pose=frost_pose, fall=(crackable, frost_fall), off=0.75, boss='frostQueen', tall=262, frame=(560, 460, 134), anims=FROST, out=1.5,
+                    pal=D(flesh=(0.6, 0.69, 0.84), cloth=(0.006, 0.013, 0.036), gown=(0.01, 0.024, 0.07), rime=(0.09, 0.19, 0.42), lip=(0.12, 0.012, 0.05), brow=(0.02, 0.022, 0.045), shadow=(0.05, 0.07, 0.19), blush=(0.5, 0.54, 0.75), trim=(0.06, 0.1, 0.2), lining=(0.02, 0.03, 0.06), frost=(0.06, 0.14, 0.34), hair=(0.66, 0.74, 0.86), deep=(0.006, 0.011, 0.028), ice=(0.012, 0.024, 0.06), tip=(0.09, 0.18, 0.42), core=(0.12, 0.3, 1.0), frostbite=(0.022, 0.045, 0.12), eye=(0.2, 0.62, 1.0), dead=(0.15, 0.205, 0.31), rim=0.15)),
 }

@@ -72,7 +72,7 @@ export const BOSS_SHEETS: Partial<Record<string, BossSheet>> = {
   },
   // 서리 여왕: tools/blender/mobs_boss4.py. s1 은 창을 꽂고 땅을 얼리는 동안 8번째 장면부터 되풀이
   frostQueen: {
-    scale: 1 / 1.5, tall: 314, frame: { w: 720, h: 645, foot: 188 }, oneSide: true, settle: true, half: 75, skirt: 60, fall: 2.2, crash: [0.64, 0.76],
+    scale: 1 / 1.5, tall: 314, frame: { w: 840, h: 690, foot: 201 }, oneSide: true, settle: true, half: 80, skirt: 60, fall: 2.2, crash: [0.64, 0.76], light: { up: 0.58, r: 195 },
     anims: { idle: { n: 20, fps: 8 }, walk: { n: 16, fps: 11 }, a1: { n: 14, hit: 0.58 }, a2: { n: 18, hit: 0.6 }, s1: { n: 24, from: 8, fps: 14, hit: 0.33 }, s2: { n: 14, hit: 0.6 }, tired: { n: 10, fps: 7 }, death: { n: 20 } },
   },
   // 타락의 왕: tools/blender/mobs_boss5.py. 날개를 펴면 칸이 커서 배율을 낮춰 구움 (1 / 1.2). land = 하늘에서 내려꽂히는 순간
