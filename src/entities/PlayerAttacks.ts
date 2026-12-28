@@ -12,7 +12,8 @@ import { ISO_UNIT, isoX, isoY } from '../render/iso';
 import { LAYER } from '../render/layers';
 import type { Lighting } from '../render/lighting';
 import type { SkillFx, ZoneLook } from '../render/skillFx';
-import { DRIP_GAP, FX_SHEETS, HAMMER_LOOK, type ShotLook } from '../data/skillFx';
+import { BONE_WHIRL, DRIP_GAP, FX_SHEETS, HAMMER_LOOK, type ShotLook } from '../data/skillFx';
+import { sfx } from '../audio/sfx';
 import { TEX } from '../render/textures';
 import type { Monster } from './Monster';
 
@@ -116,6 +117,21 @@ interface Hammer {
   lastHit: Map<Monster, number>;
 }
 
+/** 뼈 폭풍: 주인을 따라다니며 둘레의 적을 번갈아 때린다 */
+interface Whirl {
+  at: () => Vec2;
+  r: number;
+  /** 적 하나가 맞는 횟수와 간격 (초) */
+  count: number;
+  gap: number;
+  t: number;
+  spec: HitSpec;
+  next: Map<Monster, { t: number; n: number }>;
+  look: ReturnType<SkillFx['boneWhirl']>;
+  /** 다음 바람 소리까지 */
+  soundT: number;
+}
+
 export interface FxCallbacks {
   /** 폭발 연출 (element: 불·얼음에 맞는 모습) */
   burst(x: number, y: number, radius: number, element?: Element, powder?: boolean): void;
@@ -130,6 +146,7 @@ export class PlayerAttacks {
   private zones: Zone[] = [];
   private traps: Trap[] = [];
   private hammers: Hammer[] = [];
+  private whirls: Whirl[] = [];
   private pool: Phaser.GameObjects.Image[] = [];
   /** 빛줄기·번개 (어둠 위에 빛나게) */
   private gfx: Phaser.GameObjects.Graphics;
@@ -204,7 +221,15 @@ export class PlayerAttacks {
     }
   }
 
+  /** 한 번에 하나만: 다시 쓰면 앞의 것은 사라진다 */
+  spawnWhirl(at: () => Vec2, r: number, count: number, gap: number, spec: HitSpec): void {
+    for (const w of this.whirls) w.look.free();
+    this.whirls = [{ at, r, count, gap, t: 0, spec, next: new Map(), look: this.skillFx.boneWhirl(r), soundT: 0 }];
+  }
+
   clear(): void {
+    for (const w of this.whirls) w.look.free();
+    this.whirls.length = 0;
     for (const s of this.shots) this.freeShot(s);
     for (const z of this.zones) z.look.free();
     for (const t of this.traps) this.free(t.img);
@@ -365,6 +390,34 @@ export class PlayerAttacks {
         }
         this.free(t.img);
         this.traps.splice(i, 1);
+      }
+    }
+
+    // ── 뼈 폭풍: 범위 안의 적마다 엇갈리게 같은 횟수로 맞는다
+    for (let i = this.whirls.length - 1; i >= 0; i--) {
+      const w = this.whirls[i];
+      w.t += dt;
+      const dur = w.count * w.gap;
+      const c = w.at();
+      w.soundT -= dt;
+      if (w.soundT <= 0 && w.t < dur) {
+        w.soundT = 0.45;
+        sfx.whirlTick();
+      }
+      w.look.update(dt, Math.min(1, w.t / BONE_WHIRL.fadeIn, (dur + BONE_WHIRL.fadeOut - w.t) / BONE_WHIRL.fadeOut), c.x, c.y);
+      if (w.t <= dur) {
+        for (const m of this.inRadius(monsters, c.x, c.y, w.r)) {
+          let q = w.next.get(m);
+          if (!q) w.next.set(m, (q = { t: w.t + Math.random() * w.gap * 0.9, n: 0 }));
+          if (w.t < q.t || q.n >= w.count) continue;
+          q.t += w.gap;
+          q.n++;
+          hit(m, w.spec, c);
+          this.skillFx.impact('bone', isoX(m.x, m.y), isoY(m.x, m.y));
+        }
+      } else if (w.t >= dur + BONE_WHIRL.fadeOut) {
+        w.look.free();
+        this.whirls.splice(i, 1);
       }
     }
 

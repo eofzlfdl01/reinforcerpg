@@ -2,6 +2,7 @@
 // 다크 판타지 톤은 유지하되, 오래 봐도 눈이 덜 피곤하게: 글씨 크게, 대비 높게, 테두리·장식 줄이고, 여백 넉넉히.
 
 import { HERO_BREATH } from '../data/art';
+import { ARMOR_SHINE } from '../data/enhance';
 import { heroBreath } from '../render/heroBreath';
 
 /** 가방·캐릭터 만들기 사람 그림의 숨쉬기 (필드·선택창과 같은 움직임, 두 번 쉬면 한 바퀴) */
@@ -191,9 +192,9 @@ export const MENU_CSS = `
 @keyframes hlive { ${BREATH_FRAMES} }
 .hlive > .hstrip { position: absolute; bottom: 0; left: 50%; height: 100%; aspect-ratio: 3 / 4; transform: translateX(-50%); background-repeat: no-repeat; background-size: 100% 100%; }
 /* 강화 빛 층 (무기·보조 외곽선 / 방어구 부위 빛 띠) */
-.hlive > .hstrip.hsweep { background-image: linear-gradient(115deg, transparent 48.6%, var(--c) 50%, transparent 51.4%); background-size: 300% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; mix-blend-mode: screen; pointer-events: none; }
+.hlive > .hstrip.hsweep { background-image: linear-gradient(172deg, transparent 47.4%, var(--c) 50%, transparent 52.6%); background-size: 100% 300%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; mix-blend-mode: screen; pointer-events: none; }
 .hlive > .hstrip.hwglow { pointer-events: none; }
-@keyframes hsweep { 0% { background-position: 90% 0; } 40%, 100% { background-position: 10% 0; } }
+@keyframes hsweep { 0% { background-position: 0 82%; } ${((ARMOR_SHINE.sweep / ARMOR_SHINE.every) * 100).toFixed(1)}%, 100% { background-position: 0 18%; } }
 @keyframes hpulse { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
 .pwrap > .pglow { mix-blend-mode: screen; opacity: 0.25; animation: pglow 2s ease-in-out infinite; }
 .pwrap > .pglow.arm { animation-name: pglowArm; }

@@ -73,6 +73,8 @@ export const BOSS_SKILLS = {
   /** 서리 여왕 — 얼음 감옥: 좁혀 오는 얼음 벽, 한쪽을 부수고 나가야 함 */
   icePrison: { cast: 0.6, walls: 8, radius: 3.3, end: 1.3, close: 3.8, hpPct: 0.015, gap: 0.6, damageMul: 2.2, chill: 50, chillSec: 2, tired: 1.6 },
   /** 타락의 왕 — 하늘에서 내리꽂기: 그림자가 쫓아오고, 떨어지면 땅이 갈라짐 */
+  /** 균열의 군주 등장: 틈이 뒤로 몇 칸, 걸어 나오는 시간, 한 걸음 묶음, 내리찍기까지, 노려보는 시간, 틈이 닫히기 시작하는 때 (초), 카메라를 위로 올리는 높이 (px) */
+  arrive: { back: 1.25, walk: 1.05, stride: 0.9, slam: 0.6, stare: 1.1, stay: 3.6, lift: 150 },
   skyDrop: { rise: 0.55, chase: 1.6, speed: 4.2, lock: 0.6, radius: 2.4, damageMul: 2.1, cracks: 6, crackLen: 3, crackStep: 1.4, crackRadius: 0.75, crackWarn: 0.6, crackMul: 1.0, tired: 1.4 },
   /** 타락의 왕 — 왕의 심판: 앞쪽 절반을 벤다. 등 뒤로 돌아가야 함 */
   judgment: { warn: 1.45, radius: 6.5, halfDeg: 95, damageMul: 2.5, tired: 1.5 },

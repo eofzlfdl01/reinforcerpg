@@ -191,6 +191,9 @@ export class Monster implements Targetable {
   private lastPattern: BossPatternId | null = null;
   /** 사라져 있음 (땅속·하늘): 안 맞고 안 부딪힘 */
   gone = false;
+  /** 어둠에 잠긴 정도: 1 = 안 보임, 0 = 다 드러남 (틈에서 걸어 나올 때) */
+  veil = 0;
+  private veiled = false;
   /** 땅속으로 가라앉은 정도 0~1 / 하늘로 떠오른 높이 px (기술이 정함) */
   sink = 0;
   rise = 0;
@@ -336,6 +339,7 @@ export class Monster implements Targetable {
     this.normal = this.lastNormal = null;
     this.lastPattern = null;
     this.gone = this.noShadow = this.facingBack = false;
+    this.veil = 0;
     this.sink = this.rise = 0;
     this.hiddenT = 0;
     this.digging = false;
@@ -1098,6 +1102,16 @@ export class Monster implements Targetable {
       else if (tint !== null) this.body.setTint(tint);
       else if (this.enraged) this.body.setTint(this.sheet.hue?.rage ?? 0xffb8a8);
       else this.body.clearTint();
+      if (this.veil > 0) {
+        const k = 1 - this.veil;
+        this.veiled = true;
+        this.body.setTint(Phaser.Display.Color.GetColor(30 + 225 * k, 12 + 243 * k, 50 + 205 * k)).setAlpha(Math.min(1, k * 1.8));
+        this.shadow.setAlpha(k);
+      } else if (this.veiled) {
+        this.veiled = false;
+        this.body.setAlpha(1);
+        this.shadow.setAlpha(1);
+      }
       this.renderHpBar(sx, sy);
       return;
     }

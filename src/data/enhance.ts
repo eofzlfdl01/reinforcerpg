@@ -56,6 +56,9 @@ export const ARMOR_ENHANCE_MULTIPLIER = [1, 1.1, 1.2, 1.32, 1.46, 1.62, 1.8, 2.0
 /** 강화 골드 비용 = goldBase × (단계)^goldExp × (1 + 아이템레벨 × goldPerItemLevel) */
 export const ENHANCE_COST = { goldBase: 60, goldExp: 1.6, goldPerItemLevel: 0.05 };
 
+/** 무기 강화 빛 두께 배수: 몸 앞에 세워 드는 긴 지팡이는 얇게 (유저: 법사 무기 빛에 갑옷이 안 보임) */
+export const WEAPON_GLOW_MUL: Record<string, number> = { mage: 0.5 };
+
 /** 강화 빛 효과 (설계서 10장 강화 빛 효과) */
 export const ENHANCE_GLOW = [
   // 무기: 외곽선 발광 색, 세기, 맥동 (유저 결정: 무기 위로 튀는 빛 알갱이는 없음, 반짝임만)
@@ -66,17 +69,24 @@ export const ENHANCE_GLOW = [
   { from: 9, to: 9, weapon: { color: 0xff3050, strength: 6, pulse: true }, armorShineEvery: 1.0 },
   { from: 10, to: 10, weapon: { color: 0xffc030, strength: 7, pulse: true }, armorShineEvery: 0.9 },
 ];
-/** 사람 모델 방어구 강화 빛 띠 (유저: 두껍고 자주·너무 밝음 → 은은한 빛이 가끔 스쳐 지나가게. 특히 +4·+5 흰빛이 너무 밝음) */
+/**
+ * 사람 모델 방어구 강화 빛 (유저: 부위마다 따로 번쩍여 정신없음 → 빛 한 줄기가 이따금 머리에서 발끝까지 온몸을 한 번 훑는다).
+ * 지나가는 부위마다 그 부위 강화 색으로 빛나고, 강화 안 한 부위는 그냥 지나간다
+ */
 export const ARMOR_SHINE = {
-  /** 띠가 부위를 한 번 지나가는 시간 (초) */
-  sweep: 1.6, // 유저: 아주 조금만 천천히 → 아직 빠름
-  /** 다시 지나가기까지 간격 = 무기 빛 간격 × 이 배수 */
-  everyMul: 2.2,
-  /** 띠 반 너비 (픽셀) */
-  halfWidth: 7,
+  /** 머리에서 발끝까지 내려가는 시간 (초) */
+  sweep: 1.5,
+  /** 몇 초마다 한 번 */
+  every: 5.5,
+  /** 띠 기울기, 겹치는 띠들의 반 두께와 세기 (픽셀, 키 100px 기준. 여러 겹이라 가장자리가 부드러움) */
+  slant: 12,
+  soft: [{ w: 3, a: 0.34 }, { w: 7, a: 0.3 }, { w: 12, a: 0.22 }, { w: 18, a: 0.14 }],
+  softLow: [{ w: 5, a: 0.55 }, { w: 13, a: 0.4 }],
+  /** 투구는 그림을 그대로 물들여 어두우니 이만큼 세게 */
+  helmMul: 1.6,
   /** 띠 가장 밝을 때 투명도 / 흰빛(+4·+5)일 때 */
-  alpha: 0.5,
-  whiteAlpha: 0.28,
+  alpha: 0.95,
+  whiteAlpha: 0.6,
   /** 흰빛은 살짝 푸르스름한 회색으로 (순백은 너무 튐) */
   whiteColor: 0xb8c4d8,
 };

@@ -886,81 +886,68 @@ export class BossSkills {
     if (m.data.prop === 'coffin' && op) this.fx.linger('coffin', 'open', op.n - 1, isoX(m.x, m.y), isoY(m.x, m.y), F.coffin.size, F.coffin.linger, 0.5);
   }
 
-  // ───────────── 하늘을 찢고 나오는 난입 보스 ─────────────
+  // ───────────── 공간을 가르고 나오는 난입 보스 ─────────────
 
-  /** 하늘이 갈라졌다가(tear초) 보스가 내려온다. land = 내려온 순간 (보스를 만든다) */
-  tearSky(x: number, y: number, tear: number, land: () => Monster): void {
-    const scene = this.h.scene;
-    const sx = isoX(x, y);
-    const sy = isoY(x, y);
-    const top = sy - 118;
-    const g = scene.add.graphics().setDepth(LAYER.darkness + 5);
-    // 들쭉날쭉한 틈 (왼쪽·오른쪽 가장자리)
-    const edge = [...Array(11).keys()].map((i) => ({ q: i / 10, l: 0.6 + Math.random() * 0.8, r: 0.6 + Math.random() * 0.8, j: (Math.random() - 0.5) * 34 }));
-    const st = { open: 0, t: 0 };
-    const draw = () => {
-      g.clear();
-      const H = 215;
-      for (const [k, col, al] of [[1.5, 0x5a10a0, 0.35], [1.15, 0xb060ff, 0.8], [0.85, 0x12001e, 1]] as const) {
-        g.fillStyle(col, al);
-        g.beginPath();
-        const w = (q: number) => Math.sin(q * Math.PI) * 74 * (0.06 + 0.94 * st.open) * k;
-        edge.forEach((e, i) => {
-          const px = sx + e.j - w(e.q) * e.l;
-          const py = top - H / 2 + e.q * H;
-          if (i === 0) g.moveTo(px, py);
-          else g.lineTo(px, py);
-        });
-        [...edge].reverse().forEach((e) => g.lineTo(sx + e.j + w(e.q) * e.r, top - H / 2 + e.q * H));
-        g.closePath();
-        g.fillPath();
-      }
-      // 틈에서 뻗는 번개
-      g.lineStyle(2, 0xe0b0ff, 0.7 * st.open);
-      for (let i = 0; i < 4; i++) {
-        let px = sx;
-        let py = top + (Math.random() - 0.5) * 160;
-        g.beginPath();
-        g.moveTo(px, py);
-        for (let k = 0; k < 5; k++) {
-          px += (i % 2 ? 1 : -1) * (12 + Math.random() * 22);
-          py += (Math.random() - 0.5) * 40;
-          g.lineTo(px, py);
-        }
-        g.strokePath();
-      }
-    };
-    const cam = scene.cameras.main;
-    sfx.bossRoar();
-    cam.shake(tear * 1000, 0.004);
-    cam.flash(350, 90, 30, 140);
-    const tick = scene.time.addEvent({ delay: 45, loop: true, callback: draw });
-    scene.tweens.add({ targets: st, open: 1, duration: tear * 1000, ease: 'Cubic.in' });
-    this.h.hazards.telegraph([{ x, y, r: 2.6 }], tear + 0.45, () => {}, 'rift');
-    scene.time.delayedCall(tear * 1000, () => {
-      cam.flash(260, 90, 40, 140);
+  /**
+   * 균열의 군주 등장 (유저: 하늘을 찢는 장면이 우스움): 허공에 칼로 그은 금이 생기고, 벌어진 어둠 속에서 걸어 나와 대검을 내리찍는다.
+   * land = 걸어 나오기 시작할 때 (보스를 만든다)
+   */
+  tearSky(x: number, y: number, land: () => Monster): void {
+    const T = K.arrive;
+    const e = this.h.effects;
+    // 틈은 보스가 설 자리보다 화면 위쪽(뒤)
+    const from = { x: x - T.back, y: y - T.back };
+    const sx = isoX(from.x, from.y);
+    const sy = isoY(from.x, from.y);
+    const out = () => {
       const m = land();
       m.gone = true;
-      const from = 190;
-      m.rise = from;
-      m.daze(1);
-      m.play('s2', 2.2);
+      m.veil = 1;
+      m.x = from.x;
+      m.y = from.y;
+      m.look(1, 1);
+      m.daze(T.walk + T.slam + T.stare);
+      m.play('walk', T.stride, true);
+      let up = false;
       this.run(m, (_dt, t) => {
-        m.rise = from * Math.max(0, 1 - (t / 0.7) ** 2);
-        if (t < 0.7) return true;
-        m.daze(1.3); // 내려온 뒤 잠깐 노려봄
+        const k = Math.min(1, t / T.walk);
+        m.x = from.x + (x - from.x) * k;
+        m.y = from.y + (y - from.y) * k;
+        m.veil = Math.max(0, 1 - t / (T.walk * 0.75));
+        if (t < T.walk) return true;
+        if (!up) {
+          up = true;
+          m.look(this.h.player.x - m.x, this.h.player.y - m.y);
+          m.strike('a2', T.slam);
+        }
+        if (t < T.walk + T.slam) return true;
         this.boom(x, y, 3.2, 0xb070ff);
         this.burst(x, y, 'rift', 26);
+        this.h.light(isoX(x, y), isoY(x, y) - 60, 320, 0.8);
         sfx.bossRoar();
         return false;
       }, () => {
-        m.rise = 0;
+        m.veil = 0;
         m.gone = false;
-        scene.tweens.add({ targets: st, open: 0, duration: 700, ease: 'Quad.in', onComplete: () => {
-          tick.remove();
-          g.destroy();
-        } });
       });
+    };
+    sfx.swing();
+    // 키가 커서 머리가 잘리지 않게, 등장하는 동안만 카메라를 위로
+    const cam = this.h.scene.cameras.main;
+    const ease = (k: number) => Math.sin(Math.min(1, Math.max(0, k)) * Math.PI / 2) ** 2;
+    const shown = this.fx.tear(sx, sy, T.stay, {
+      tick: (t) => cam.setFollowOffset(0, T.lift * ease(t / 0.7) * (1 - ease((t - T.stay + 0.3) / (F.tear.close + 0.2)))),
+      tip: (px, py) => e.sparkBurst(px, py, 2),
+      slit: () => {
+        this.h.shake(true);
+        sfx.heavyHit();
+        this.h.scene.cameras.main.flash(220, 70, 25, 110);
+      },
+      wide: () => {
+        sfx.portal();
+        out();
+      },
     });
+    if (!shown) out();
   }
 }

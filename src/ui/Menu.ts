@@ -110,7 +110,7 @@ function countLabel(id: LearnableSkillId, v: number): string {
   const k = SKILLS[id].kind;
   if (k === 'hammers') return `망치 ${n}개`;
   if (id === 'divineWrath') return `폭발 ${n}회`;
-  if (id === 'boneStorm') return `뼈 가시 ${n}번`;
+  if (id === 'boneStorm') return `적마다 ${n}번 벰`;
   if (k === 'storm') return `낙뢰 ${n}번`;
   if (id === 'meteor') return `운석 ${n}개`;
   if (id === 'earthquake') return `바위 ${n}번`;

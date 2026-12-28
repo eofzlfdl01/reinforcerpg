@@ -3,7 +3,7 @@
 // 필드 그림(몸 3벌·투구·무기·보조·부위 지도)은 지금 캐릭터 직업 것만 필드에 들어갈 때 불러온다.
 
 import Phaser from 'phaser';
-import { HERO_SHEETS, MASK_FEET_FRAC, PMASK_SCALE } from '../data/art';
+import { HERO_SHEETS, heroBodyKey, MASK_FEET_FRAC, PMASK_SCALE } from '../data/art';
 
 /** 그 직업의 그림 묶음을 불러오기 목록에 넣는다 (이미 있으면 건너뜀). portrait = 정면 초상화 */
 export function queueHeroAtlases(scene: Phaser.Scene, cls: string, portrait: boolean): void {
@@ -45,7 +45,8 @@ export function queuePortraitMasks(scene: Phaser.Scene, cls: string, looks: numb
 }
 
 /**
- * 부위 지도(빨강 = 갑옷, 초록 = 장갑, 파랑 = 다리)를 부위마다 흰 실루엣 그림으로 나눈다 (<지도>_r/_g/_b/_f).
+ * 부위 지도(빨강 = 갑옷, 초록 = 장갑, 파랑 = 다리)를 부위마다 흰 그림으로 나눈다 (<지도>_r/_g/_b/_f).
+ * 밝기는 그 자리 갑옷의 명암대로 (강화 빛이 색 덩어리가 아니라 쇠에 비친 빛처럼 보이게).
  * 파랑은 높이로 한 번 더 나눔: 발 쪽 = _f (신발), 그 위 = _b (바지). 발 높이 = data/art MASK_FEET_FRAC
  * 장면 이름·잘라낸 자리는 지도와 똑같아서 몸 그림 위에 그대로 겹쳐 빛을 입힐 수 있음. 필요할 때 한 번만 만든다
  */
@@ -63,6 +64,27 @@ export function ensureMaskChannels(scene: Phaser.Scene, cls: string, look: numbe
   const g = c.getContext('2d', { willReadFrequently: true })!;
   g.drawImage(img, 0, 0);
   const data = g.getImageData(0, 0, w, h).data;
+  // 몸 그림의 명암: 부위 지도와 같은 자리에 겹쳐 그려 읽는다
+  const S0 = HERO_SHEETS[cls];
+  const bodyTex = scene.textures.exists(heroBodyKey(cls, look, portrait)) ? scene.textures.get(heroBodyKey(cls, look, portrait)) : null;
+  let lum: Uint8ClampedArray | null = null;
+  if (S0 && bodyTex) {
+    const k0 = portrait ? PMASK_SCALE : 1;
+    const bi = bodyTex.getSourceImage() as HTMLImageElement;
+    g.clearRect(0, 0, w, h);
+    for (const name of tex.getFrameNames()) {
+      if (!bodyTex.has(name)) continue;
+      const m = tex.get(name);
+      const b = bodyTex.get(name);
+      g.save();
+      g.beginPath();
+      g.rect(m.cutX, m.cutY, m.cutWidth, m.cutHeight);
+      g.clip();
+      g.drawImage(bi, b.cutX, b.cutY, b.cutWidth, b.cutHeight, m.cutX - m.x + b.x * k0, m.cutY - m.y + b.y * k0, b.cutWidth * k0, b.cutHeight * k0);
+      g.restore();
+    }
+    lum = g.getImageData(0, 0, w, h).data;
+  }
   // 발 높이 (원래 칸 좌표): 발끝 - 키 × 비율. 키 = 서 있는 장면의 맨 위 ~ 발끝
   const S = HERO_SHEETS[cls];
   if (!S) return false;
@@ -82,7 +104,8 @@ export function ensureMaskChannels(scene: Phaser.Scene, cls: string, look: numbe
     const o = out.data;
     for (let i = 0; i < data.length; i += 4) {
       o[i] = o[i + 1] = o[i + 2] = 255;
-      o[i + 3] = (data[i + ci] * data[i + 3]) / 255;
+      const lit = lum ? Math.min(1, 0.1 + ((lum[i] * 0.3 + lum[i + 1] * 0.59 + lum[i + 2] * 0.11) / 255) * 2) : 1;
+      o[i + 3] = ((data[i + ci] * data[i + 3]) / 255) * lit;
     }
     cg.putImageData(out, 0, 0);
     // 다리(_b)는 발 높이 아래를, 발(_f)은 그 위를 지운다 (장면마다 잘라낸 자리 기준)

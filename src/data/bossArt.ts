@@ -80,7 +80,11 @@ export const BOSS_SHEETS: Partial<Record<string, BossSheet>> = {
     scale: 1 / 1.2, tall: 290, frame: { w: 984, h: 804, foot: 204 }, oneSide: true, settle: true, half: 80, skirt: 40, fall: 2.4, crash: [0.3], loot: 0.92,
     anims: { idle: { n: 20, fps: 8 }, walk: { n: 16, fps: 11 }, a1: { n: 16, hit: 0.58 }, a2: { n: 16, hit: 0.6 }, s1: { n: 14, hit: 0.5 }, land: { n: 10, hit: 0.16 }, s2: { n: 20, hit: 0.72 }, tired: { n: 10, fps: 7 }, death: { n: 22 } },
   },
-  riftLord: { scale: 1.1, tall: 210, anims: { idle, walk: { n: 8, fps: 8 }, a1: { n: 6, hit: 0.34 }, a2: { n: 7, hit: 0.57 }, s1: { n: 5, hit: 0.8 }, s2: { n: 5, hit: 0.6 }, tired, death } },
+  // 균열의 군주: tools/blender/mobs_boss6.py. s2 = 대검을 치켜들어 조각을 벌리며 힘을 모으다 땅에 꽂는다 (공간 붕괴)
+  riftLord: {
+    scale: 1 / 1.2, tall: 348, frame: { w: 1092, h: 972, foot: 288 }, oneSide: true, settle: true, half: 80, skirt: 50, fall: 2.4, crash: [0.26, 0.6], loot: 0.86, chop: 'a2', light: { up: 0.62, r: 230 }, hue: { aura: 0x7a30e0, rage: 0xe6c4ff },
+    anims: { idle: { n: 20, fps: 8 }, walk: { n: 16, fps: 11 }, a1: { n: 14, hit: 0.58 }, a2: { n: 18, hit: 0.6 }, s1: { n: 14, hit: 0.6 }, s2: { n: 28, hit: 0.97 }, tired: { n: 10, fps: 7 }, death: { n: 24 } },
+  },
 };
 
 /** 그 동작이 없는 보스는 이걸로 (훔친 기술을 쓸 때) */

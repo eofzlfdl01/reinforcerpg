@@ -1,24 +1,30 @@
 // 강화 판정 (설계서 10장). 순수 로직. (재련은 유저 결정으로 없앰)
 // [ONLINE] 강화 확률 판정과 결과 저장은 반드시 서버에서 한다 (결과 되돌리기·조작 방지).
 
-import { ARMOR_ENHANCE_MULTIPLIER, ARMOR_SHINE, ENHANCE_BONUS, ENHANCE_COST, ENHANCE_GLOW, ENHANCE_MAX, ENHANCE_MULTIPLIER, ENHANCE_TABLE, FULL_SET, FULL_SET_SLOTS, ENHANCE_GRADE_GOLD, FIRST_ENHANCE_TO, GOLD_ENHANCE } from '../data/enhance';
+import { ARMOR_ENHANCE_MULTIPLIER, ARMOR_SHINE, ENHANCE_BONUS, ENHANCE_COST, ENHANCE_GLOW, ENHANCE_MAX, ENHANCE_MULTIPLIER, ENHANCE_TABLE, FULL_SET, FULL_SET_SLOTS, ENHANCE_GRADE_GOLD, FIRST_ENHANCE_TO, GOLD_ENHANCE, WEAPON_GLOW_MUL } from '../data/enhance';
 import type { StatKey } from '../data/affixes';
 import type { Item } from './items';
 import type { Character } from './character';
 import { chance, type Rng } from './rng';
 
 /** 무기·보조 강화 빛 (외곽선 색·세기). +4 미만이면 null. 필드 캐릭터와 같은 표 */
-export function weaponGlowOf(enh: number): { color: number; strength: number } | null {
+export function weaponGlowOf(enh: number, cls = ''): { color: number; strength: number } | null {
   const t = ENHANCE_GLOW.find((g) => enh >= g.from && enh <= g.to);
-  return t ? { color: t.weapon.color, strength: 1 + t.weapon.strength * 0.35 } : null;
+  return t ? { color: t.weapon.color, strength: (1 + t.weapon.strength * 0.35) * (WEAPON_GLOW_MUL[cls] ?? 1) } : null;
 }
 
-/** 방어구 부위 빛 띠 (색·밝기·다시 지나가는 간격 초). +4 미만이면 null. 필드 캐릭터와 같은 표 */
-export function armorShineOf(enh: number): { color: number; alpha: number; every: number } | null {
+/** 방어구 부위 빛 (색·밝기). +4 미만이면 null. 필드·선택창·가방이 같이 쓴다 */
+export function armorShineOf(enh: number): { color: number; alpha: number } | null {
   const t = ENHANCE_GLOW.find((g) => enh >= g.from && enh <= g.to);
   if (!t) return null;
   const white = t.weapon.color === 0xdde8ff;
-  return { color: white ? ARMOR_SHINE.whiteColor : t.weapon.color, alpha: white ? ARMOR_SHINE.whiteAlpha : ARMOR_SHINE.alpha, every: t.armorShineEvery * ARMOR_SHINE.everyMul };
+  return { color: white ? ARMOR_SHINE.whiteColor : t.weapon.color, alpha: white ? ARMOR_SHINE.whiteAlpha : ARMOR_SHINE.alpha };
+}
+
+/** 온몸을 훑는 빛이 지금 어디쯤인지: 0 = 머리 위, 1 = 발아래. 쉬는 동안은 null */
+export function armorSweepAt(t: number): number | null {
+  const k = (t % ARMOR_SHINE.every) / ARMOR_SHINE.sweep;
+  return k < 1 ? k : null;
 }
 
 export function armorEnhanceMul(level: number): number {

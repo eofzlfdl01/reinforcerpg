@@ -549,16 +549,18 @@ export const NECRO_SKILLS: Record<string, SkillDef> = {
   boneStorm: {
     id: 'boneStorm', cls: 'necromancer', name: '뼈 폭풍', tree: 'nBone', tier: 2, prereq: 'boneArmor', reqLevel: 18,
     kind: 'storm', aim: false,
-    desc: '주변 적들 발밑에서 뼈 가시가 연달아 솟구친다.',
+    desc: '뼈 조각이 내 둘레를 돌며 가까운 적들을 계속 벤다. 도는 동안 움직일 수 있다.',
     mana: { base: 18, perLevel: 0.8 },
     params: {
       magMin: { base: 8, perLevel: 4.5 },
       magMax: { base: 40, perLevel: 6 },
-      count: { base: 16, perLevel: 0.6, at: { 10: 6, 20: 10 } }, // 유저: 가시 수 2배
-      radius: { base: 7 },
-      interval: { base: 0.12 },
+      // 적 하나가 맞는 횟수. 보스가 맞는 합계는 예전(가시 40%)과 같게 맞춤
+      count: { base: 6, perLevel: 0.25, at: { 10: 2, 20: 3 } },
+      radius: { base: 4.2, perLevel: 0.03 },
+      interval: { base: 0.24 },
+      bossMul: { base: 1.45 },
     },
-    milestones: { 10: '가시 +6', 20: '가시 +10' },
+    milestones: { 10: '베는 횟수 +2', 20: '베는 횟수 +3' },
   },
   // ───────── 저주·시체 ─────────
   weaken: {

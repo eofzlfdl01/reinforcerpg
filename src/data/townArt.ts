@@ -62,8 +62,8 @@ export const TOWN_ART: Record<string, TownArt> = {
   rift_gate: { originY: 0.82, block: [2, 2] },
   rift_swirl: { originY: 0.5 },
   forge: { originY: 0.79, block: [1.5, 1.1], half: 45, light: { up: 35, r: 120 }, fire: { flames: [[-6, 31, 0.34], [7, 30, 0.42]], glow: 80, glowUp: 40, cinders: 2 } },
-  weapon_rack: { originY: 0.76, block: [1.2, 0.8], half: 40 },
-  armor_stand: { originY: 0.84, block: [0.9, 0.9], half: 25 },
+  weapon_rack: { originY: 0.78, block: [1.2, 0.8], half: 42 },
+  armor_stand: { originY: 0.86, block: [0.9, 0.9], half: 30 },
   supplies: { originY: 0.68, block: [1.1, 1.1], half: 40 },
   forest_hut: { originY: 0.69, block: [2.5, 2.1], half: 105, light: { up: 25, r: 150 } },
   forest_tent: { originY: 0.66, block: [2.2, 1.9], half: 90 },
@@ -116,4 +116,6 @@ export const COMMON_TOWN_ART = ['podium_1', 'podium_2', 'podium_3'];
 export const PODIUM_SCALE = 0.85;
 
 /** 균열 문 크기, 안에서 도는 소용돌이: 가운데 높이, 가로·세로 배율 (구멍 모양), 1초에 도는 각도 */
+/** 균열 입장 연출 (밀리초): 열쇠가 날아가 꽂힘 → 깨짐 → 캐릭터가 끌려감 → 끝. zoom = 문 쪽으로 다가가는 정도, spin = 문이 도는 각도 */
+export const RIFT_ENTRY = { fly: 520, shatter: 900, pull: 1150, total: 2050, zoom: 1.18, spin: 1500, keySize: 46 };
 export const RIFT_GATE = { scale: 0.85, up: 79, scaleX: 0.4, scaleY: 0.475, spin: -28 };

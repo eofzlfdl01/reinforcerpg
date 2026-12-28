@@ -4,7 +4,7 @@
 
 import Phaser from 'phaser';
 import { BLENDER_PREFIX } from '../data/art';
-import { ARROW_RAIN, BLAST, BUFF_LOOK, BURN, FX_SHEETS, MARKS, type BuffLook, WARD_LOOK } from '../data/skillFx';
+import { ARROW_RAIN, BLAST, BONE_WHIRL, BUFF_LOOK, BURN, FX_SHEETS, MARKS, type BuffLook, WARD_LOOK } from '../data/skillFx';
 import { Settings } from '../game/settings';
 import type { Effects } from './effects';
 import { ISO_UNIT, isoX, isoY } from './iso';
@@ -182,7 +182,11 @@ export class SkillFx {
   }
 
   /** 화살이 날아가며 흘리는 것. ux, uy = 날아가는 쪽 */
-  drip(kind: 'ember' | 'frost' | 'fuse', sx: number, sy: number, ux: number, uy: number, depth: number): void {
+  drip(kind: 'ember' | 'frost' | 'fuse' | 'bone', sx: number, sy: number, ux: number, uy: number, depth: number): void {
+    if (kind === 'bone') {
+      this.shardOff(`fx_boneshard_${Math.floor(Math.random() * 3)}`, sx, sy, 0.4);
+      return;
+    }
     if (kind === 'ember') {
       // 촉에서 떨어져 나와 뒤로 밀리다 가라앉는 불티 (제자리에 서면 촛불이 줄지어 선 것 같음)
       const img = this.take('fx_ember').setBlendMode(ADD).setDepth(depth);
@@ -270,12 +274,6 @@ export class SkillFx {
       const h = k < 0.14 ? easeOut(k / 0.14) : k > 0.72 ? Math.max(0, 1 - (k - 0.72) / 0.28) : 1;
       i.setScale(scale, scale * h * up).setAlpha(k > 0.8 ? 1 - (k - 0.8) * 3 : 1);
     });
-  }
-
-  /** 뼈 가시 한 무더기 */
-  boneSpikes(sx: number, sy: number, scale = 0.6): void {
-    this.rise(`fx_bonespike_${Math.floor(Math.random() * 3)}`, sx, sy + 8, scale * rnd(0.88, 1.12), 0.55, 1 - 34 / 168);
-    this.fx.dustBurst(sx, sy, 3);
   }
 
   /** 하늘에서 내려오는 빛기둥 */
@@ -382,6 +380,21 @@ export class SkillFx {
     }
   }
 
+  /** 심장 박동: 몸 그림이 붉게 달아오르며 살짝 부풀었다 식는다 (쿵-쿵 두 번). 몸이 움직이면 같이 움직임 */
+  private heartbeat(color: number, alpha: number, swell: number, sx: number, sy: number): void {
+    const n = this.bodyOf().length;
+    for (let q = 0; q < n; q++) {
+      const img = this.take('__WHITE').setBlendMode(ADD).setTintFill(color).setAlpha(0);
+      this.play(img, 0.7, (k, i) => {
+        const L = this.bodyOf()[q];
+        if (!L) return void i.setAlpha(0);
+        const b = Math.max(Math.exp(-(((k - 0.14) / 0.1) ** 2)), 0.6 * Math.exp(-(((k - 0.5) / 0.16) ** 2)));
+        i.setTexture(L.key, L.frame).setOrigin(L.ox, L.oy).setPosition(L.x, L.y).setScale(L.scaleX * (1 + swell * b), L.scaleY * (1 + swell * b)).setRotation(L.rot).setFlipX(L.flip).setDepth(L.depth - 0.5).setAlpha(alpha * b);
+      });
+    }
+    this.light(sx, sy - 34, 90, 0.35);
+  }
+
   /** 날아가는 방패 모양 빛 (방패치기·방패 돌진) */
   shieldRam(sx: number, sy: number, dx: number, dy: number, life: number, scale = 0.62, tint = 0xbfd8ff): void {
     const img = this.take('fx_shield').setPosition(sx, sy).setTint(tint).setBlendMode(ADD).setDepth(LAYER.glowOverDark);
@@ -456,15 +469,15 @@ export class SkillFx {
       this.fx.sparkBurst(sx, sy - 30, 3);
     } else if (kind === 'bone') {
       this.fx.dustBurst(sx, sy - 24, 3);
-      for (let i = 0; i < 2; i++) this.shardOff('fx_bone_long', sx, sy - 28);
+      for (let i = 0; i < 3; i++) this.shardOff(`fx_boneshard_${i}`, sx, sy - 28);
     }
   }
 
   /** 조각이 튀어 떨어짐 */
-  private shardOff(key: string, sx: number, sy: number): void {
+  private shardOff(key: string, sx: number, sy: number, force = 1): void {
     const img = this.take(key).setPosition(sx, sy).setScale(rnd(0.16, 0.26)).setDepth(sy + 60);
-    const vx = rnd(-90, 90);
-    let vy = rnd(-150, -60);
+    const vx = rnd(-90, 90) * force;
+    let vy = rnd(-150, -60) * force;
     const sp = rnd(-12, 12);
     this.play(img, 0.45, (k, i, dt) => {
       vy += 620 * dt;
@@ -681,6 +694,61 @@ export class SkillFx {
     };
   }
 
+  /** 뼈 폭풍: 뼈 조각이 나를 따라다니며 둘레를 돈다. 옅은 바람 두 겹 + 가끔 이는 뼛가루 */
+  boneWhirl(r: number): { update(dt: number, fade: number, x: number, y: number): void; free(): void } {
+    const B = BONE_WHIRL;
+    const n = low() ? B.nLow : B.n;
+    const bones = Array.from({ length: n }, (_, i) => {
+      const q = (i + 0.5) / n;
+      const rib = i % 5 === 4;
+      return {
+        im: this.take(rib ? 'fx_bone_rib' : `fx_boneshard_${i % 3}`).setTint(B.tint),
+        k: B.ring[0] + (B.ring[1] - B.ring[0]) * Math.sqrt(q), a: i * 2.4, h: rnd(B.height[0], B.height[1]), s: rnd(B.scale[0], B.scale[1]), rib, bob: rnd(0, 6),
+      };
+    });
+    const winds = ([[0, 1, 2.6], [44, 0.74, 3.6]] as const).slice(0, low() ? 1 : 2).map(([h, k, sp]) => {
+      const f = this.takeFlat('fx_swirl');
+      const d = r * ISO_UNIT * 2.1 * k;
+      f.img.setTint(B.wind.color).setDisplaySize(d, d);
+      return { f, h, sp };
+    });
+    let t = 0;
+    let dust = 0;
+    return {
+      update: (dt, fade, x, y) => {
+        t += dt;
+        const cx = isoX(x, y);
+        const cy = isoY(x, y);
+        for (const w of winds) {
+          w.f.holder.setPosition(cx, cy - w.h).setDepth(w.h ? cy + 40 : LAYER.decal + 8);
+          w.f.img.rotation += w.sp * dt;
+          w.f.img.setAlpha(B.wind.alpha * fade);
+        }
+        for (const b of bones) {
+          b.a += (B.spin * dt) / (0.45 + b.k * 0.75);
+          const R = r * b.k * (0.55 + 0.45 * fade);
+          const px = x + Math.cos(b.a) * R;
+          const py = y + Math.sin(b.a) * R;
+          const foot = isoY(px, py);
+          // 나아가는 쪽을 보고 날아간다 (갈비뼈만 구름)
+          const rot = b.rib ? t * 7 + b.bob : Math.atan2((Math.cos(b.a) - Math.sin(b.a)) / 2, -Math.sin(b.a) - Math.cos(b.a)) + Math.sin(t * 5 + b.bob) * 0.35;
+          b.im.setPosition(isoX(px, py), foot - b.h - Math.sin(t * 3 + b.bob) * 6).setDepth(foot + 2).setRotation(rot).setScale(b.s * (b.rib ? 0.8 : 1)).setAlpha(B.alpha * fade * (foot < cy ? 0.75 : 1));
+        }
+        dust -= dt;
+        if (dust <= 0 && fade > 0.5) {
+          dust = low() ? 0.22 : 0.11;
+          const a = rnd(0, 6.283);
+          const q = rnd(0.5, 1) * r * ISO_UNIT;
+          this.puff(cx + Math.cos(a) * q, cy + Math.sin(a) * q * 0.5 - rnd(0, 14), 0x8a7c62, rnd(0.35, 0.6), 0.5, -Math.sin(a) * 120, Math.cos(a) * 60 - 10, 0.2);
+        }
+      },
+      free: () => {
+        for (const b of bones) this.give(b.im);
+        for (const w of winds) this.giveFlat(w.f);
+      },
+    };
+  }
+
   /** 화살비: 화살이 비스듬히 쏟아져 땅에 박힌다 */
   arrowRain(x: number, y: number, r: number): ZoneLook {
     const w = r * ISO_UNIT * 2.3;
@@ -713,7 +781,8 @@ export class SkillFx {
   // ───────────── 켜둔 스킬 ─────────────
 
   /** 켜둔 스킬 모습을 캐릭터에 붙인다 (매 프레임). ids = 지금 켜져 있는 것 */
-  syncBuffs(ids: readonly string[], dt: number, sx: number, sy: number, depth: number, radii: Record<string, number> = {}): void {
+  syncBuffs(ids: readonly string[], dt: number, sx: number, sy: number, depth: number, radii: Record<string, number> = {}, body?: () => BodyLayer[]): void {
+    if (body) this.bodyOf = body;
     for (const [id, rig] of this.buffs) {
       if (ids.includes(id)) continue;
       rig.free();
@@ -727,6 +796,9 @@ export class SkillFx {
       rig.update(dt, sx, sy, depth);
     }
   }
+
+  /** 지금 몸 그림들 (광폭화처럼 몸을 겹쳐 그리는 효과) */
+  private bodyOf: () => BodyLayer[] = () => [];
 
   private makeRig(L: BuffLook, radius?: number): BuffRig {
     const parts: BuffRig[] = [];
@@ -744,9 +816,9 @@ export class SkillFx {
           const s = Math.sin(a);
           im.setPosition(sx + Math.cos(a) * o.rx, sy - o.h + s * o.ry + Math.sin(this.clock * 2.6 + i) * 3)
             .setDepth(depth + (s > 0 ? 0.3 : -0.3))
-            .setScale(o.scale * (0.92 + 0.14 * s) * (o.roll ? 1 : 0.35 + 0.65 * Math.abs(Math.sin(a) * 0.85 + 0.15)), o.scale * (0.92 + 0.14 * s))
+            .setScale(o.scale * (0.92 + 0.14 * s) * (o.roll ? 1 : o.glide ? 0.55 + 0.45 * Math.abs(s) : 0.35 + 0.65 * Math.abs(Math.sin(a) * 0.85 + 0.15)), o.scale * (0.92 + 0.14 * s))
             .setRotation(o.roll ? this.clock * o.roll + i : 0)
-            .setAlpha((o.alpha ?? 1) * (s > 0 ? 1 : 0.7));
+            .setAlpha((o.alpha ?? 1) * (o.glide ? 0.65 + 0.35 * s : s > 0 ? 1 : 0.7));
         }),
         free: () => imgs.forEach((im) => this.give(im)),
       });
@@ -763,25 +835,6 @@ export class SkillFx {
           f.img.setAlpha(fl.alpha * (0.82 + Math.sin(this.clock * 2.4) * 0.18));
         },
         free: () => this.giveFlat(f),
-      });
-    }
-    const fm = L.flames;
-    if (fm) {
-      const n = low() ? Math.ceil(fm.n / 2) : fm.n;
-      const S = FX_SHEETS.fx_flame;
-      const rx = radius ? Math.min(radius * ISO_UNIT * 0.62, 130) : fm.rx;
-      const imgs = Array.from({ length: n }, () => this.take('fx_flame', 0).setOrigin(0.5, 0.955).setBlendMode(ADD).setTint(fm.tint));
-      parts.push({
-        update: (_dt, sx, sy, depth) => imgs.forEach((im, i) => {
-          const a = this.clock * fm.spin + (i / n) * Math.PI * 2;
-          const s = Math.sin(a);
-          im.setFrame((i % 2 ? S.n : 0) + (Math.floor(this.clock * S.fps + i * 3.7) % S.n))
-            .setPosition(sx + Math.cos(a) * rx, sy + s * rx * 0.5 + 3)
-            .setDepth(depth + s * rx * 0.5)
-            .setScale(fm.scale * (0.9 + 0.2 * Math.sin(this.clock * 5 + i * 2)))
-            .setAlpha(fm.alpha);
-        }),
-        free: () => imgs.forEach((im) => this.give(im)),
       });
     }
     const fi = L.fire;
@@ -823,6 +876,36 @@ export class SkillFx {
           if (t > 0 || dt <= 0) return;
           t = mo.every * (low() ? 2.2 : 1);
           this.fx.auraMote(sx, sy - 8 - Math.random() * 26, mo.rx, mo.colors[Math.floor(Math.random() * mo.colors.length)]);
+        },
+        free: () => {},
+      });
+    }
+    const be = L.beat;
+    if (be) {
+      let t = 0;
+      parts.push({
+        update: (dt, sx, sy) => {
+          t -= dt;
+          if (t > 0 || dt <= 0) return;
+          t = be.every;
+          this.heartbeat(be.color, be.alpha, be.swell, sx, sy);
+        },
+        free: () => {},
+      });
+    }
+    const tr = L.trail;
+    if (tr) {
+      let t = 0;
+      let px = NaN;
+      let py = NaN;
+      parts.push({
+        update: (dt, sx, sy) => {
+          t -= dt;
+          if (t > 0 || dt <= 0) return;
+          t = tr.every * (low() ? 1.6 : 1);
+          if (Math.hypot(sx - px, sy - py) > 6) this.echo(this.bodyOf(), tr.color, tr.life, tr.alpha, false);
+          px = sx;
+          py = sy;
         },
         free: () => {},
       });

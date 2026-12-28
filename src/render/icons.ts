@@ -870,9 +870,8 @@ export function setHeroPortraitPart(fn: (cls: ClassId, tier: number, off: number
 const cssColor = (n: number, a = 1) => `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 /** 부위 → 부위 지도 색 (heroLoad: 다리 = b, 발 = f) */
 const PART_CH: Record<string, string> = { helm: 'helm', armor: 'r', pants: 'b', gloves: 'g', boots: 'f' };
-const PART_PHASE: Record<string, number> = { helm: 0, armor: 0.37, gloves: 0.71, boots: 0.19, pants: 0.55 };
 /**
- * 가방·캐릭터 만들기 초상화 강화 빛 (유저: 필드처럼 강화한 만큼 빛나게): 무기·보조 = 외곽선 빛이 은은히 맥동, 방어구 = 부위마다 빛 띠가 가끔 스쳐 지나감.
+ * 가방·캐릭터 만들기 초상화 강화 빛 (유저: 필드처럼 강화한 만큼 빛나게): 무기·보조 = 외곽선 빛이 은은히 맥동, 방어구 = 빛 한 줄기가 가끔 머리에서 발끝까지 훑음.
  * 몸 그림과 한 통(.hlive)에 들어 있어서 같이 숨쉰다
  */
 function heroGlowHtml(eq: Record<string, Item | null>, cls: ClassId, hero: HeroPortrait): string {
@@ -881,20 +880,18 @@ function heroGlowHtml(eq: Record<string, Item | null>, cls: ClassId, hero: HeroP
   const base = `aspect-ratio:${hero.aspect.toFixed(3)};`;
   let out = '';
   for (const [part, it] of [['off', eq.offhand], ['w', eq.weapon]] as const) {
-    const g = weaponGlowOf(it?.enhance ?? 0);
+    const g = weaponGlowOf(it?.enhance ?? 0, cls);
     const url = g && heroPortraitPart(cls, ...a, part);
     if (!g || !url) continue;
     const c = cssColor(g.color);
     const r = 1.5 + g.strength;
     out += `<div class="hstrip hwglow" style="background-image:url(${url});${base}animation:hpulse 1.25s ease-in-out infinite;filter:drop-shadow(0 0 ${(r * 0.5).toFixed(1)}px ${c}) drop-shadow(0 0 ${r.toFixed(1)}px ${c})"></div>`;
   }
-  const cycle = ARMOR_SHINE.sweep / 0.4; // 빛 띠: 한 바퀴의 40% 동안 지나감 (CSS hsweep)
   for (const p of ['helm', 'armor', 'pants', 'gloves', 'boots']) {
     const st = armorShineOf(eq[p]?.enhance ?? 0);
     const url = st && heroPortraitPart(cls, ...a, PART_CH[p]);
     if (!st || !url) continue;
-    const every = Math.max(cycle, st.every);
-    out += `<div class="hstrip hsweep" style="${base}--c:${cssColor(st.color, st.alpha)};-webkit-mask-image:url(${url});mask-image:url(${url});animation:hsweep ${every.toFixed(2)}s linear ${(-PART_PHASE[p] * every).toFixed(2)}s infinite"></div>`;
+    out += `<div class="hstrip hsweep" style="${base}--c:${cssColor(st.color, p === 'helm' ? st.alpha * 0.5 : st.alpha)};-webkit-mask-image:url(${url});mask-image:url(${url});animation:hsweep ${ARMOR_SHINE.every}s linear infinite"></div>`;
   }
   return out;
 }

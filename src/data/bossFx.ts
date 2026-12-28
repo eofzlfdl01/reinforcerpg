@@ -2,8 +2,8 @@
 
 import { MONSTERS, type BossPatternId, type Element, type MonsterId } from './monsters';
 
-export type BossFxGroup = 'coffin' | 'meteor' | 'fan' | 'ice' | 'root' | 'hand' | 'hook';
-export const BOSS_FX_GROUPS: BossFxGroup[] = ['coffin', 'meteor', 'fan', 'ice', 'root', 'hand', 'hook'];
+export type BossFxGroup = 'coffin' | 'meteor' | 'fan' | 'ice' | 'root' | 'hand' | 'hook' | 'tear';
+export const BOSS_FX_GROUPS: BossFxGroup[] = ['coffin', 'meteor', 'fan', 'ice', 'root', 'hand', 'hook', 'tear'];
 export const bossFxKey = (g: BossFxGroup): string => `bfx_${g}`;
 
 /** 기술 → 쓰는 그림. 같은 기술도 속성에 따라 다르다 (뿌리 줄기 = 얼음 보스는 얼음 기둥) */
@@ -29,6 +29,7 @@ export function bossFxOf(id: MonsterId, steal?: BossPatternId): BossFxGroup[] {
   if (!d) return [];
   const ids = [...(d.patterns ?? []), ...(d.stages ?? []).flatMap((s) => [...(s.patterns ?? []), ...(s.add ?? [])])].map((p) => p.id);
   const out = new Set<BossFxGroup>();
+  if (id === 'riftLord') out.add('tear'); // 난입할 때 공간을 가르고 나옴
   for (const p of steal ? [...ids, steal] : ids) {
     const g = fxOfPattern(p, d.element);
     if (g) out.add(g);
@@ -53,5 +54,7 @@ export const BOSS_FX = {
   ground: { up: 0.2, stay: 0.7, down: 0.45 },
   spike: { up: 0.14, stay: 0.55, down: 0.3 },
   breath: { go: 0.42, life: 0.75, puffs: 16 },
+  /** 공간이 갈라진 틈 (균열의 군주 등장): 긋는 시간, 벌어지기 전 멈칫, 벌어지는 시간, 닫히는 시간, 가로·세로 배율 */
+  tear: { cut: 0.4, hold: 0.35, open: 0.9, close: 0.7, w: 1.55, h: 1.12 },
   hook: { size: 0.84, gap: 9.6, /** 고리에서 휜 안쪽까지 (픽셀) */ bend: 56 },
 };

@@ -5,7 +5,7 @@ import Phaser from 'phaser';
 import { BLENDER_PREFIX, weaponTierOf } from '../data/art';
 import { RIFT } from '../data/spawn';
 import { onQuestKill, questState, questTarget } from '../core/quests';
-import { collectRiftKey, firstClearRiftKey, lordRiftKey, riftCondText, riftKey, riftKeyCount, riftKeyOnKill, useRiftKey } from '../core/riftKey';
+import { collectRiftKey, firstClearRiftKey, lordRiftKey, riftCondText, riftKey, riftKeyCount, riftKeyOnKill, riftKeyReady, useRiftKey } from '../core/riftKey';
 import { RIFT_KEY } from '../data/riftKey';
 import { GUIDE_CHECK_SEC } from '../data/guide';
 import { claimGuide, nextGuide } from '../core/guide';
@@ -16,13 +16,14 @@ import { QUESTS, QUEST_LOOT } from '../data/quests';
 import { MinionManager, type Minion } from '../entities/Minions';
 import { MINIONS, type MinionKind } from '../data/minions';
 import { armorLookOf } from '../data/armorLooks';
-import { heroHelmOf, heroLookOf } from '../data/art';
+import { GROUND_ART, heroHelmOf, heroLookOf } from '../data/art';
 import { queueHeroAtlases, queuePortraitMasks } from '../render/heroLoad';
 import { bossFxOf } from '../data/bossFx';
 import { queueBossFx } from '../render/bossFx';
 import { queueBossSheets } from '../render/bossLoad';
 import { fieldMobs, queueMobSheets } from '../render/mobLoad';
 import { BossSkills } from './bossSkills';
+import { playRiftEntry } from './riftEntry';
 import { FOOTSTEP_BY_THEME, FOOTSTEP_INTERVAL } from '../data/audio';
 import { music } from '../audio/music';
 import { sfx } from '../audio/sfx';
@@ -31,7 +32,7 @@ import { ACT_LEVELS, ACT_MUL, DIFFICULTY, FIELD_DENSITY } from '../data/difficul
 import { ELITE, ELITE_AFFIXES } from '../data/elites';
 import { RIFT_THEMES } from '../data/riftThemes';
 import { THEMES, type ThemeData } from '../data/themes';
-import { ACT_GATE_MOVE, ACT_GATE_SCALE, TOWN_GATE, CAMERA, FOG, LIGHTING, PODIUM_VIEW, TOWN } from '../data/display';
+import { ACT_GATE_MOVE, ACT_GATE_SCALE, PROP_FOOT, TOWN_GATE, CAMERA, FOG, LIGHTING, PODIUM_VIEW, TOWN } from '../data/display';
 import { COMBAT, CHEAT_DEATH } from '../data/combat';
 import { DROPS } from '../data/drops';
 import { FEEL } from '../data/feel';
@@ -693,10 +694,10 @@ export class WorldScene extends Phaser.Scene {
     return { x: lm.gate.x, y: lm.gate.y };
   }
 
-  private addInteractable(kind: Interactable['kind'], id: string, name: string, x: number, y: number, texture: string, opts: { tint?: number; flat?: boolean; originY?: number } = {}): Interactable {
+  private addInteractable(kind: Interactable['kind'], id: string, name: string, x: number, y: number, texture: string, opts: { tint?: number; flat?: boolean; originY?: number; scale?: number } = {}): Interactable {
     const sx = isoX(x, y);
     const sy = isoY(x, y);
-    const sprite = this.add.image(sx, sy, texture).setOrigin(0.5, opts.originY ?? 0.92).setDepth(opts.flat ? LAYER.decal + 5 : sy);
+    const sprite = this.add.image(sx, sy, texture).setOrigin(0.5, opts.originY ?? 0.92).setScale(opts.scale ?? 1).setDepth(opts.flat ? LAYER.decal + 5 : sy);
     if (opts.tint) sprite.setTint(opts.tint);
     const label = this.add
       .text(sx, sy - (opts.flat ? 30 : sprite.displayHeight * (opts.originY ?? 0.92)) - 8, name, {
@@ -765,9 +766,8 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private addChest(pos: Vec2, cursed: boolean): void {
-    const it = this.addInteractable('chest', cursed ? 'chestCursed' : 'chest', cursed ? '저주받은 상자' : '낡은 상자', pos.x, pos.y, BLENDER_PREFIX + 'treasure_closed', { originY: 0.76, tint: cursed ? CHEST.cursedTint : undefined });
-    it.sprite.setScale(0.5); // 2배 크기로 찍은 그림
-    it.label.setVisible(false).setY(it.sprite.y - it.sprite.displayHeight * 0.76 - 8);
+    const it = this.addInteractable('chest', cursed ? 'chestCursed' : 'chest', cursed ? '저주받은 상자' : '낡은 상자', pos.x, pos.y, BLENDER_PREFIX + 'treasure_closed', { originY: PROP_FOOT.chest, scale: 0.5, tint: cursed ? CHEST.cursedTint : undefined });
+    it.label.setVisible(false);
     if (cursed) it.label.setColor('#d8a8ff');
   }
 
@@ -801,7 +801,7 @@ export class WorldScene extends Phaser.Scene {
     if (cursed && this.cursedFight) return this.toast('먼저 저주에서 풀려난 몹을 모두 잡아야 한다', '#d8a8ff');
     this.interactables.splice(this.interactables.indexOf(it), 1);
     it.label.destroy();
-    it.sprite.setTexture(BLENDER_PREFIX + 'treasure_open').setOrigin(0.5, 0.79).setTint(cursed ? CHEST.cursedTint : CHEST.openedTint);
+    it.sprite.setTexture(BLENDER_PREFIX + 'treasure_open').setOrigin(0.5, PROP_FOOT.chest).setTint(cursed ? CHEST.cursedTint : CHEST.openedTint);
     const sx = isoX(it.x, it.y);
     const sy = isoY(it.x, it.y);
     const pos = { x: it.x, y: it.y };
@@ -917,7 +917,7 @@ export class WorldScene extends Phaser.Scene {
       for (const n of this.area.npcs) {
         const x = o.x + n.x;
         const y = o.y + n.y;
-        if (n.id === 'stash') this.addInteractable('stash', n.id, n.name, x, y, TEX.chest, { originY: 0.8 });
+        if (n.id === 'stash') this.addInteractable('stash', n.id, n.name, x, y, BLENDER_PREFIX + 'chest', { originY: PROP_FOOT.chest, scale: 0.5 });
         else if (n.id === 'riftAltar') {
           const it = this.addInteractable('riftAltar', n.id, n.name, x, y, BLENDER_PREFIX + 'rift_gate', { originY: TOWN_ART.rift_gate.originY });
           const G = RIFT_GATE;
@@ -928,7 +928,7 @@ export class WorldScene extends Phaser.Scene {
           this.riftSwirl = this.add.image(0, 0, BLENDER_PREFIX + 'rift_swirl');
           this.add.container(isoX(x, y), isoY(x, y) - G.up * G.scale, [this.riftSwirl]).setScale(G.scaleX * G.scale, G.scaleY * G.scale).setDepth(isoY(x, y) - 0.1);
         }
-        else if (n.id === 'waypoint') this.addInteractable('waypoint', n.id, n.name, x, y, TEX.waypoint, { flat: true, originY: 0.5 });
+        else if (n.id === 'waypoint') this.addInteractable('waypoint', n.id, n.name, x, y, BLENDER_PREFIX + 'waypoint', { flat: true, originY: 0.5, scale: 0.5 });
         else if (n.id === 'gate') this.addGate(n.id, n.name, x, y);
         else {
           // Blender로 찍은 마을별 NPC 그림 (2배 해상도), 없으면 기본 NPC에 색
@@ -956,15 +956,15 @@ export class WorldScene extends Phaser.Scene {
       return;
     }
     this.addGate('gate', josa(`${townName}(으)로`), lm.gate.x + 0.5, lm.gate.y + 0.5);
-    this.addInteractable('waypoint', 'waypoint', '웨이포인트 (2구역)', lm.waypoint.x, lm.waypoint.y, TEX.waypoint, { flat: true, originY: 0.5 });
-    if (lm.waypoint2) this.addInteractable('waypoint', 'waypoint2', '웨이포인트 (3구역)', lm.waypoint2.x, lm.waypoint2.y, TEX.waypoint, { flat: true, originY: 0.5 });
-    if (lm.waypoint3) this.addInteractable('waypoint', 'waypoint3', '웨이포인트 (보스 제단)', lm.waypoint3.x, lm.waypoint3.y, TEX.waypoint, { flat: true, originY: 0.5 });
-    this.addInteractable('altar', 'altar', '보스 제단', lm.altar.x, lm.altar.y - 2, TEX.altar, { originY: 0.8 });
+    this.addInteractable('waypoint', 'waypoint', '웨이포인트 (2구역)', lm.waypoint.x, lm.waypoint.y, BLENDER_PREFIX + 'waypoint', { flat: true, originY: 0.5, scale: 0.5 });
+    if (lm.waypoint2) this.addInteractable('waypoint', 'waypoint2', '웨이포인트 (3구역)', lm.waypoint2.x, lm.waypoint2.y, BLENDER_PREFIX + 'waypoint', { flat: true, originY: 0.5, scale: 0.5 });
+    if (lm.waypoint3) this.addInteractable('waypoint', 'waypoint3', '웨이포인트 (보스 제단)', lm.waypoint3.x, lm.waypoint3.y, BLENDER_PREFIX + 'waypoint', { flat: true, originY: 0.5, scale: 0.5 });
+    this.addInteractable('altar', 'altar', '보스 제단', lm.altar.x, lm.altar.y - 2, BLENDER_PREFIX + 'altar', { originY: PROP_FOOT.altar, scale: 0.5 });
     // 마지막 장은 다음 장이 없으니 문도 없음 (유저)
     if (this.area.kind !== 'field' || !this.area.next) return this.updateAltarLabel();
     // 다음 장 문 (유저: 너무 멀고 초라함 → 큰 지옥문, 너무 붙어 있음 → 제단 오른쪽 약 11칸). 보스를 잡으면 열린다
     const g = lm.exit;
-    this.addInteractable('exit', 'exit', '봉인된 지옥문', g.x, g.y, BLENDER_PREFIX + 'act_gate_closed', { originY: 0.86 }).sprite.setScale(ACT_GATE_SCALE);
+    this.addInteractable('exit', 'exit', '봉인된 지옥문', g.x, g.y, BLENDER_PREFIX + 'act_gate_closed', { originY: PROP_FOOT.actGate, scale: ACT_GATE_SCALE });
     this.placeGate(g);
     this.updateAltarLabel();
   }
@@ -995,7 +995,7 @@ export class WorldScene extends Phaser.Scene {
     const sx = isoX(at.x, at.y);
     const sy = isoY(at.x, at.y);
     it.sprite.setPosition(sx, sy).setDepth(sy);
-    it.label.setPosition(sx, sy + 66 * ACT_GATE_SCALE + 8);
+    it.label.setPosition(sx, sy + 80 * ACT_GATE_SCALE + 26);
   }
 
   /** 보스를 처음 잡았을 때: 지옥문이 열린다. 문에서 아주 먼 곳에서 잡았으면 그 옆으로 옮겨 온다 */
@@ -1009,7 +1009,7 @@ export class WorldScene extends Phaser.Scene {
     this.effects.beam(sx, sy, 0xff4020);
     this.effects.shockwave(sx, sy, 4, 0xff3010, 0.7);
     this.effects.dustBurst(sx, sy, 24);
-    this.effects.elementBurst(sx, sy - 90 * ACT_GATE_SCALE, 'fire', 14);
+    this.effects.elementBurst(sx, sy - 142 * ACT_GATE_SCALE, 'fire', 14);
   }
 
   private updateAltarLabel(): void {
@@ -1798,7 +1798,6 @@ export class WorldScene extends Phaser.Scene {
           this.effects.shockwave(sx, sy, 2.5, col, 0.5);
           this.skillFx.echo(p.bodyLayers(), col, 0.45, 0.8);
           this.skillFx.light(sx, sy - 30, 150, 0.4);
-          if (id === 'frenzy') this.effects.elementBurst(sx, sy - 40, 'fire', 16);
           this.toast(`${SKILLS[id].name} 켜짐 (초당 마나 ${((this.player.maxMana * (v.p.upkeepPct ?? 0)) / 100).toFixed(1)})`, '#ff8060');
         }
         break;
@@ -2202,8 +2201,14 @@ export class WorldScene extends Phaser.Scene {
       }
       return;
     }
+    if (id === 'boneStorm') {
+      const n = Math.round(P.count);
+      const gap = stormGap(n, P.interval, this.cooldownTotal(id) * (1 - this.stats.cdrPct / 100));
+      this.attacks.spawnWhirl(() => p, P.radius, n, gap, { magMin: P.magMin, magMax: P.magMax, element: 'physical', knock: 'whirl', bossMul: P.bossMul, trait: SKILL_TRAIT[id] });
+      return;
+    }
     const color = 0xa0c8ff;
-    const spec: HitSpec = { magMin: P.magMin, magMax: P.magMax, element: id === 'boneStorm' ? 'physical' : 'light', bossMul: P.bossMul, trait: SKILL_TRAIT[id] };
+    const spec: HitSpec = { magMin: P.magMin, magMax: P.magMax, element: 'light', bossMul: P.bossMul, trait: SKILL_TRAIT[id] };
     // 한 몹에게 떨어지는 수 상한 (보스 하나에 전부 몰리지 않게)
     const cap = Math.max(1, Math.ceil(Math.round(P.count) * SKILL_BALANCE.limits.stormTargetShare));
     const got = new Map<Monster, number>();
@@ -2225,15 +2230,9 @@ export class WorldScene extends Phaser.Scene {
             x = p.x + Math.cos(a) * d;
             y = p.y + Math.sin(a) * d;
           }
-          if (id === 'boneStorm') {
-            this.skillFx.boneSpikes(isoX(x, y), isoY(x, y), 0.72);
-            this.effects.dent(isoX(x, y), isoY(x, y), 0.7, 2);
-            sfx.hit();
-          } else {
-            this.effects.strike(isoX(x, y), isoY(x, y), color);
-            this.lighting.addLight(isoX(x, y), isoY(x, y) - 40, 160, 1);
-            sfx.cast('light');
-          }
+          this.effects.strike(isoX(x, y), isoY(x, y), color);
+          this.lighting.addLight(isoX(x, y), isoY(x, y) - 40, 160, 1);
+          sfx.cast('light');
           for (const i of targetsInRadius({ x, y }, this.monsters, 0.9)) {
             const m = this.monsters[i];
             if ((got.get(m) ?? 0) >= cap) continue;
@@ -2528,7 +2527,7 @@ export class WorldScene extends Phaser.Scene {
     const ids: string[] = p.alive ? [...this.buffs.keys()] : [];
     if (p.alive && this.aura) ids.push(this.aura);
     const hf = this.aura === 'holyFireAura' ? this.skill('holyFireAura') : null;
-    this.skillFx.syncBuffs(ids, dt, sx, sy, isoY(p.x, p.y), hf ? { holyFireAura: hf.p.radius } : {});
+    this.skillFx.syncBuffs(ids, dt, sx, sy, isoY(p.x, p.y), hf ? { holyFireAura: hf.p.radius } : {}, () => p.bodyLayers());
     this.skillFx.syncMarks(this.monsters);
     const rush = p.rushing;
     this.rushT -= dt;
@@ -2709,7 +2708,7 @@ export class WorldScene extends Phaser.Scene {
       this.rng,
     );
     // (보스의 정수는 균열 열쇠 조건으로 바뀌어 더 이상 떨어지지 않음 — 유저 결정 C)
-    // 난입 보스 (하늘을 찢고 나온 균열의 군주): 덤 보상 // [ONLINE] 보상 지급은 서버가 확정
+    // 난입 보스 (공간을 가르고 나온 균열의 군주): 덤 보상 // [ONLINE] 보상 지급은 서버가 확정
     const intruded = m === this.intruderMob;
     if (intruded) {
       this.intruderMob = null;
@@ -3506,10 +3505,27 @@ export class WorldScene extends Phaser.Scene {
   /** 균열 열기: 열쇠 조건을 다 채웠으면 쓰고 (다음 조건이 새로 나옴) 들어간다 */
   openRift(): boolean {
     const c = this.character;
-    if (!useRiftKey(c, this.rng)) return false;
-    void Game.persist();
-    sfx.bossRoar();
-    this.goTo('rift', 'gate');
+    if (this.transitioning || !riftKeyReady(c)) return false;
+    // 열쇠는 연출이 끝나고 들어가는 순간에 씀 (연출 중에 앱이 꺼져도 열쇠를 잃지 않게)
+    const enter = () => {
+      this.transitioning = false;
+      if (!useRiftKey(c, this.rng)) return this.goTo(this.areaId, 'gate');
+      void Game.persist();
+      this.goTo('rift', 'gate');
+    };
+    const swirl = this.riftSwirl;
+    const hole = swirl?.parentContainer;
+    if (!swirl || !hole) {
+      enter();
+      return true;
+    }
+    this.transitioning = true;
+    this.paused = true;
+    const ui = this.scene.get('UI').cameras.main;
+    if (ui) this.tweens.add({ targets: ui, alpha: 0, duration: 250 }); // 다시 켜는 건 UIScene.onAreaReady
+    const p = this.player;
+    const { sx, sy } = p.screenPos();
+    playRiftEntry({ scene: this, gate: { x: hole.x, y: hole.y }, swirl, foot: { x: sx, y: sy }, body: p.bodyLayers(), hideBody: () => p.hide(), keyTex: GROUND_ART.essence!.key, done: enter });
     return true;
   }
 
@@ -3904,7 +3920,7 @@ export class WorldScene extends Phaser.Scene {
       // 열린 지옥문: 붉은 빛이 일렁임 (닫힌 문은 어렴풋이)
       if (it.kind === 'exit') {
         const open = it.sprite.texture.key.endsWith('open');
-        this.lighting.addLight(isoX(it.x, it.y), isoY(it.x, it.y) - 110 * ACT_GATE_SCALE, open ? 180 + Math.sin(this.elapsed * 3) * 10 : 125, open ? 1 : 0.55);
+        this.lighting.addLight(isoX(it.x, it.y), isoY(it.x, it.y) - 174 * ACT_GATE_SCALE, open ? 180 + Math.sin(this.elapsed * 3) * 10 : 125, open ? 1 : 0.55);
       }
       if (it.kind === 'altar' && this.altarReady()) this.lighting.addLight(isoX(it.x, it.y), isoY(it.x, it.y) - 30, 200, 0.8);
     }
@@ -4082,7 +4098,7 @@ export class WorldScene extends Phaser.Scene {
     });
   }
 
-  /** 균열의 군주 난입 (유저 결정): 보스를 다 잡은 뒤 가끔 하늘을 찢고 내려온다 */
+  /** 균열의 군주 난입 (유저 결정): 보스를 다 잡은 뒤 가끔 공간을 가르고 걸어 나온다 */
   private callIntruder(waited = 0): void {
     if (!this.intruder || this.intruderMob || !this.player.alive || this.transitioning || this.area.kind !== 'field') return;
     if (this.paused) {
@@ -4104,14 +4120,14 @@ export class WorldScene extends Phaser.Scene {
       pos = q;
       break;
     }
-    this.toast('하늘이 갈라진다…!', '#e0a0ff');
-    this.bossSkills.tearSky(pos.x, pos.y, RIFT_INTRUDER.tear, () => {
+    this.toast('공간이 갈라진다…!', '#e0a0ff');
+    this.bossSkills.tearSky(pos.x, pos.y, () => {
       const m = this.getMonster();
       m.spawn(riftBossData({ id: RIFT_INTRUDER.id, hp: 1 }), pos.x, pos.y, -1, this.levelRange().max + 1, this.diffMods(true));
       m.tag = RIFT_INTRUDER.id;
       m.alert();
       this.intruderMob = m;
-      this.game.events.emit('big-title', '하늘을 찢고 나타났다', '균열의 군주');
+      this.game.events.emit('big-title', '공간을 가르고 나타났다', '균열의 군주');
       return m;
     });
   }
@@ -4302,7 +4318,7 @@ export class WorldScene extends Phaser.Scene {
     n.nowX = n.x * q;
     n.nowY = n.y * q;
     cam.scrollX = baseX + (tx - baseX) * k + n.nowX;
-    cam.scrollY = baseY + (ty - baseY) * k + n.nowY;
+    cam.scrollY = baseY + (ty - cam.followOffset.y - baseY) * k + n.nowY; // followOffset: 큰 보스가 등장할 때 잠깐 위로
     const vw = cam.width / cam.zoom;
     const vh = cam.height / cam.zoom;
     const view = new Phaser.Geom.Rectangle(cam.scrollX + (cam.width - vw) / 2, cam.scrollY + (cam.height - vh) / 2, vw, vh);

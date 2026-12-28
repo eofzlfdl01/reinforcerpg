@@ -58,6 +58,50 @@ export class BossFx {
     if (l?.end) l.t = Math.max(l.t, l.end);
   }
 
+  /**
+   * 공간이 갈라진 틈: 위에서 아래로 금이 그어지고 → 멈칫 → 벌어져 있다가 → stay 초에 닫힌다. 그림이 없으면 false.
+   * tip = 긋는 칼끝 자리 (불꽃), slit = 다 그었을 때, wide = 다 벌어졌을 때
+   */
+  tear(sx: number, sy: number, stay: number, on: { tip(x: number, y: number): void; slit(): void; wide(): void; tick(t: number): void }): boolean {
+    const C = F.tear;
+    const q = this.seq('tear', 'tear');
+    const img = this.image('tear', 'tear', 0, sx, sy);
+    if (!q || !img) return false;
+    img.setScale(q.s * C.w, q.s * C.h);
+    const H = img.displayHeight;
+    const top = sy - H * (1 - q.foot);
+    let done = 0;
+    const glow = (depth: number) => this.scene.add.image(sx, sy, 'fx_glow').setBlendMode('ADD').setTint(0x7a30d0).setDepth(depth);
+    this.play(img, (t, im) => {
+      const g = Math.min(1, t / C.cut);
+      const o = Math.max(0, Math.min(1, (t - C.cut - C.hold) / C.open));
+      const c = Math.max(0, (t - stay) / C.close);
+      const e = o * o * (3 - 2 * o) * (1 - Math.min(1, c * 1.15)) ** 2;
+      im.setFrame(`tear_${Math.round(e * (q.n - 1))}`).setCrop(0, 0, im.frame.realWidth, im.frame.realHeight * g);
+      im.setX(sx + (o > 0 && o < 1 ? Math.sin(t * 70) * 1.6 : 0)).setAlpha(Math.max(0, 1 - Math.max(0, c - 0.75) * 4));
+      if (g < 1) on.tip(sx, top + H * g);
+      if (g >= 1 && done < 1) {
+        done = 1;
+        on.slit();
+      }
+      if (o >= 1 && done < 2) {
+        done = 2;
+        on.wide();
+      }
+      this.light(sx, sy - H * 0.45, 130 + e * 190, 0.08);
+      on.tick(t);
+      return c < 1;
+    });
+    // 바닥에 번지는 보랏빛
+    this.play(glow(LAYER.decal + 6), (t, im) => {
+      const o = Math.max(0, Math.min(1, (t - C.cut) / (C.hold + C.open)));
+      const c = Math.max(0, (t - stay) / C.close);
+      im.setDisplaySize(120 + o * 300, 50 + o * 130).setAlpha(0.6 * o * (1 - Math.min(1, c)) * (0.9 + Math.sin(t * 9) * 0.1));
+      return c < 1;
+    });
+    return true;
+  }
+
   update(dt: number): void {
     for (let i = this.live.length - 1; i >= 0; i--) {
       const l = this.live[i];
