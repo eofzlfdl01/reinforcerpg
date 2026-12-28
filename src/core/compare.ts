@@ -27,6 +27,7 @@ export function summaryLines(s: DerivedStats): StatLine[] {
     { label: '최대 체력', value: s.maxHp, decimals: 0, suffix: '' },
     { label: '최대 마나', value: s.maxMana, decimals: 0, suffix: '' },
     { label: '방어력', value: s.defense, decimals: 0, suffix: '' },
+    { label: '최종 피해 감소', value: s.finalTakenPct, decimals: 1, suffix: '%' },
     { label: '공격 속도', value: s.atkSpdPct, decimals: 0, suffix: '%' },
     { label: '이동 속도', value: s.moveSpeed, decimals: 2, suffix: '' },
     { label: '강타 확률', value: s.crushing * 100, decimals: 0, suffix: '%' },
@@ -55,10 +56,10 @@ function offence(s: DerivedStats, c: Character): number {
   return hit * s.attacksPerSec * (1 + s.crushing * 0.5) * (1 + lv * COMPARE.perSkillLevel);
 }
 
-/** 버티는 힘: 최대 체력 ÷ (내 레벨 몹에게 받는 비율), 저항은 평균만큼 조금 */
+/** 버티는 힘: 최대 체력 ÷ (내 레벨 몹에게 받는 비율 × 받는 최종 피해), 저항은 평균만큼 조금 */
 function toughness(s: DerivedStats, c: Character): number {
   const r = (s.resist.fire + s.resist.cold + s.resist.light + s.resist.poison) / 4;
-  return (s.maxHp / playerDefenseMultiplier(s.defense, c.level)) * (1 + (r / 100) * COMPARE.resistWeight);
+  return (s.maxHp / playerDefenseMultiplier(s.defense, c.level) / (1 - s.finalTakenPct / 100)) * (1 + (r / 100) * COMPARE.resistWeight);
 }
 
 /**

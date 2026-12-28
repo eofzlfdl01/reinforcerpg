@@ -17,11 +17,11 @@ describe('풀세트 강화', () => {
     expect(fullSetOf(fullSetLevel(gear([10, 10, 10, 10, 10, 7])))).toBeNull();
     expect(fullSetOf(fullSetLevel(gear([9, 9, 9, 9, 9, 9]).slice(1)))).toBeNull();
   });
-  it('능력치: 단계끼리 겹치지 않고 하나만, 완성 옵션과 더해진다', () => {
+  it('능력치: 단계끼리 겹치지 않고 하나만, 부위별 강화 효과와 더해진다', () => {
     const t = (n: number) => sumAffixes(gear(Array(6).fill(n))).totals;
-    expect([t(7).finalDmg ?? 0, t(7).finalTaken ?? 0]).toEqual([0, 0]);
-    expect([t(8).finalDmg, t(8).finalTaken]).toEqual([3 + 3, 3 + 3]);
-    expect([t(9).finalDmg, t(9).finalTaken]).toEqual([10 + 6, 8 + 6]);
-    expect([t(10).finalDmg, t(10).finalTaken]).toEqual([10 + 10, 8 + 10]);
+    expect([t(7).finalDmg ?? 0, t(7).finalTaken ?? 0]).toEqual([0, 5.5 * 3]);
+    expect([t(8).finalDmg, t(8).finalTaken]).toEqual([3 + 3, 8 * 3 + 3]);
+    expect([t(9).finalDmg, t(9).finalTaken]).toEqual([10 + 6, 11 * 3 + 6]);
+    expect([t(10).finalDmg, t(10).finalTaken]).toEqual([10 + 10, 15 * 3 + 10]);
   });
 });

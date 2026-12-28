@@ -35,13 +35,12 @@ export function enhanceMul(level: number): number {
   return ENHANCE_MULTIPLIER[Math.max(0, Math.min(ENHANCE_MAX, level))];
 }
 
-/** 강화 완성 옵션 (+8 약간 · +9 확실하게). 없으면 null */
-export function enhanceBonus(item: Item): { stat: StatKey; value: number; text: string; full: boolean } | null {
-  if (item.enhance < 8) return null;
+/** 부위별 강화 효과 (data/enhance ENHANCE_BONUS). 그 단계에 아직 없으면 null */
+export function enhanceBonus(item: Item, level = item.enhance): { stat: StatKey; value: number; label: string; amount: string; full: boolean } | null {
   const b = ENHANCE_BONUS[item.slot];
-  if (!b) return null;
-  const value = item.enhance >= 9 ? b.at9 : b.at8;
-  return { stat: b.stat, value, text: b.text.replace('{v}', String(value)), full: item.enhance >= 9 };
+  const value = b?.values[Math.max(0, Math.min(ENHANCE_MAX, level))] ?? 0;
+  if (!b || !value) return null;
+  return { stat: b.stat, value, label: b.label, amount: `${b.sign}${value}%`, full: level >= 9 };
 }
 
 /** 여섯 부위 중 가장 낮은 강화 단계 (빈 부위가 있으면 0) */

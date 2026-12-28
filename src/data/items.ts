@@ -57,6 +57,8 @@ export const GRADE_RULES: Record<ItemGrade, { options: { min: number; max: numbe
   unique: { options: { min: 4, max: 4 } },
   set: { options: { min: 2, max: 2 } },
 };
+/** 스킬 옵션이 안 붙는 부위 = 랜덤 옵션만 (유저 결정 12-28: 스킬 칸은 무기 1 + 방어구 5 = 모든 직업이 똑같이 여섯. 광전사는 보조가 없음). 예전 것은 그대로 */
+export const NO_SKILL_SLOTS: EquipSlot[] = ['offhand'];
 /** 광전사 양손 무기 보정 (유저: 보조 칸이 없어서 손해) → 레어 이상이면 옵션 +1개 (기본 옵션도 따로 붙음) */
 export const TWO_HAND_EXTRA_OPTIONS = 1;
 
@@ -275,14 +277,10 @@ export const ITEM_BASES: ItemBase[] = [
 ];
 
 /**
- * 부위별 기본 옵션 (유저 결정, 장비 개편). 방어는 모든 방어구에 남김 (강화가 방어력에 곱해지니까 — 방어가 0이면 강화해도 오르는 게 없음).
- * 갑옷은 방어가 가장 커서 따로 없음. 값 = 단계 1~5. 광전사 양손 도끼는 보조 칸 몫으로 화살통과 같은 공격력 %.
+ * 부위별 기본 옵션. 방어구(투구·갑옷·바지·장갑·신발)는 없음 (유저 결정 12-28: 같은 단계면 다 똑같고 랜덤 옵션과 겹쳐 복잡하기만 함
+ * → 강화 효과 하나로, data/enhance ENHANCE_BONUS). 값 = 단계 1~5. 광전사 양손 도끼는 보조 칸 몫으로 화살통과 같은 공격력 %.
  */
 export const KIND_IMPLICITS: Record<string, { stat: StatKey; values: number[]; text: string }> = {
-  helm: { stat: 'allRes', values: [2, 4, 6, 8, 10], text: '모든 저항 +{v}%' },
-  pants: { stat: 'hpPct', values: [3, 4, 6, 8, 10], text: '최대 체력 +{v}%' },
-  gloves: { stat: 'atkSpd', values: [2, 3, 4, 5, 6], text: '공격 속도 +{v}%' },
-  boots: { stat: 'moveSpd', values: [2, 3, 4, 5, 6], text: '이동 속도 +{v}%' },
   shield: { stat: 'dmgReduce', values: [2, 3, 4, 5, 6], text: '받는 피해 -{v}%' },
   greataxe: { stat: 'atkPct', values: [6, 10, 15, 20, 26], text: '공격력 +{v}%' },
   belt: { stat: 'potionBoost', values: [8, 12, 16, 20, 25], text: '물약 회복량 +{v}%' },

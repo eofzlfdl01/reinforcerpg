@@ -73,7 +73,7 @@ describe('스킬 옮기기', () => {
 
   it('유니크에는 옮길 수 있는 스킬 옵션이 언제나 하나', () => {
     for (let i = 0; i < 400; i++) {
-      const it = uni((['weapon', 'offhand', 'helm', 'armor', 'pants', 'gloves', 'boots', 'belt', 'amulet', 'ring'] as const)[i % 10]);
+      const it = uni((['weapon', 'helm', 'armor', 'pants', 'gloves', 'boots', 'belt', 'amulet', 'ring'] as const)[i % 9]);
       const skills = it.affixes.filter((a) => ['skillLevel', 'skillMod', 'classSkills'].includes(affixDef(a.id).stat));
       expect(skills.length).toBe(1);
       expect(affixValue(skills[0])).toBeGreaterThan(0);

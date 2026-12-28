@@ -117,10 +117,10 @@ export function tooltip(item: Item, c: Character, s: DerivedStats, title = ''): 
       lines.push(`<div class="small dim">내 캐릭터가 입으면 → <b style="color:${eff * soft >= 1 ? '#8fd08f' : '#e0a070'}">${Math.round(own * eff * soft)}</b> (${why})</div>`);
     }
   }
-  // 기본 옵션 (부위마다 정해진 것: 투구 = 모든 저항, 반지 = 모든 저항, 목걸이 = 체력·마나 회복 등). 지팡이 마법공격력은 위 '마법 공격력' 줄과 같은 뜻이라 뺌
+  // 기본 옵션 (방패 = 받는 피해, 반지 = 모든 저항, 목걸이 = 체력·마나 회복 등. 방어구는 없음). 지팡이 마법공격력은 위 '마법 공격력' 줄과 같은 뜻이라 뺌
   if (item.implicit && item.implicit.stat !== 'magFlat') lines.push(`<div style="color:#9fc4e6">기본 · ${esc(item.implicit.text)}</div>`);
   const eb = enhanceBonus(item);
-  if (eb) lines.push(`<div class="${eb.full ? 'enh-full' : 'enh-taste'}">${eb.full ? '★ 강화 완성' : '◆ 강화 +8'}: ${eb.text}</div>`);
+  if (eb) lines.push(`<div class="${eb.full ? 'enh-full' : 'enh-taste'}">${eb.full ? '★ ' : ''}강화 · ${eb.label} ${eb.amount}</div>`);
   const req: string[] = [`<span class="${c.level < item.reqLevel ? 'bad' : 'dim'}">요구 레벨 ${item.reqLevel}</span>`];
   const rq = itemRequirement(item);
   if (rq) {

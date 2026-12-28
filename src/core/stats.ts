@@ -8,7 +8,7 @@ import { SETS, setPiecesWorn, setTierFor } from '../data/sets';
 import { CLASSES, type ClassId } from '../data/classes';
 import type { Character } from './character';
 import { armorEnhanceMul, enhanceBonus, enhanceMul, fullSetLevel, fullSetOf } from './enhance';
-import { ENHANCE_ARMOR_PEN, ENHANCE_MAX } from '../data/enhance';
+import { ENHANCE_ARMOR_PEN, ENHANCE_MAX, FINAL_TAKEN_CAP } from '../data/enhance';
 import { affixDef, affixValue, itemRequirement, softDefenseMul, type Item } from './items';
 import { REQUIREMENTS } from '../data/items';
 import { skillValues, type SkillMods } from './skillcalc';
@@ -96,7 +96,7 @@ export interface DerivedStats {
   expPct: number;
   /** 최종 피해 % (무기 +8·+9 완성 옵션): 모든 피해 계산 끝에 곱함 */
   finalDmgPct: number;
-  /** 받는 최종 피해 감소 % (갑옷 +8·+9 완성 옵션) */
+  /** 받는 최종 피해 감소 % (투구·갑옷·바지 강화 + 풀세트): 물리·속성 모두, 모든 계산 끝에 곱함 */
   finalTakenPct: number;
   /** 스킬 쿨타임 감소 % (세트 효과, 최대 40) */
   cdrPct: number;
@@ -116,7 +116,7 @@ export function sumAffixes(items: (Item | null)[], cls: ClassId = 'berserker'): 
   for (const it of items) {
     if (!it) continue;
     if (it.implicit) totals[it.implicit.stat] = (totals[it.implicit.stat] ?? 0) + it.implicit.value;
-    // 강화 완성 옵션 (+8·+9)
+    // 부위별 강화 효과 (투구·갑옷·바지 = 받는 최종 피해, 장갑 = 강타, 신발 = 이동 속도)
     const eb = enhanceBonus(it);
     if (eb) totals[eb.stat] = (totals[eb.stat] ?? 0) + eb.value;
     for (const a of it.affixes) {
@@ -251,7 +251,7 @@ export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats
     cheatDeath: g('cheatDeath') > 0,
     expPct: g('expPct'),
     finalDmgPct: g('finalDmg'),
-    finalTakenPct: Math.min(50, g('finalTaken')),
+    finalTakenPct: Math.min(FINAL_TAKEN_CAP, g('finalTaken')),
     cdrPct: Math.min(40, g('cdr')),
     goldOnKill: g('goldOnKill'),
     potionCdCutPct: Math.min(40, g('potionCdCut')),

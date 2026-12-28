@@ -2887,7 +2887,7 @@ export class WorldScene extends Phaser.Scene {
       const t = this.skill('thornsAura');
       if (t) dmg *= 1 - t.p.damageReducePct / 100;
     }
-    // 갑옷 +8·+9 완성 옵션: 받는 최종 피해 감소
+    // 투구·갑옷·바지 강화와 풀세트: 받는 최종 피해 감소
     if (this.stats.finalTakenPct) dmg *= 1 - this.stats.finalTakenPct / 100;
     // 냉기 피해는 잠깐 느리게 (4장 특색)
     if (element === 'cold' && dmg > 0) this.chillPlayer(25, 1.2);

@@ -47,11 +47,11 @@ export const FIRST_ENHANCE_TO = 4;
 export const ENHANCE_GRADE_GOLD = { grades: ['unique', 'set'] as string[], base: 1.2, perStep: 0.1 };
 
 /** 강화 단계별 기본 수치 배율 (무기 피해 / 방어구 방어력). 높을수록 증가폭 큼 */
-export const ENHANCE_MULTIPLIER = [1, 1.06, 1.12, 1.19, 1.28, 1.38, 1.5, 1.65, 1.84, 2.1, 2.25];
-/** 무기 강화 단계별 몹 방어 무시 % (유저 결정: 강화해야 방어를 뚫는다. +1~+6 단계당 3%, +7~+9 단계당 6%) */
-export const ENHANCE_ARMOR_PEN = [0, 3, 6, 9, 12, 15, 18, 24, 30, 36, 36];
+export const ENHANCE_MULTIPLIER = [1, 1.06, 1.12, 1.19, 1.28, 1.38, 1.5, 1.65, 1.84, 2.1, 2.5];
+/** 무기 강화 단계별 몹 방어 무시 % (유저 결정 12-28: 피해 배율처럼 처음엔 조금, 뒤로 갈수록 크게. 예전 9강 36%) */
+export const ENHANCE_ARMOR_PEN = [0, 1, 2, 3, 4, 6, 8, 11, 15, 20, 26];
 /** 방어구(갑옷·투구·장갑·신발·허리띠·방패) 방어력 배율: 무기보다 크게 (시뮬레이션에서 갑옷 강화 효과가 약해서) */
-export const ARMOR_ENHANCE_MULTIPLIER = [1, 1.1, 1.2, 1.32, 1.46, 1.62, 1.8, 2.0, 2.25, 2.6, 2.8];
+export const ARMOR_ENHANCE_MULTIPLIER = [1, 1.1, 1.2, 1.32, 1.46, 1.62, 1.8, 2.0, 2.25, 2.6, 3.05];
 
 /** 강화 골드 비용 = goldBase × (단계)^goldExp × (1 + 아이템레벨 × goldPerItemLevel) */
 export const ENHANCE_COST = { goldBase: 60, goldExp: 1.6, goldPerItemLevel: 0.05 };
@@ -91,23 +91,27 @@ export const ARMOR_SHINE = {
   whiteColor: 0xb8c4d8,
 };
 /**
- * 강화 완성 옵션 (유저 결정: +9 는 너무 어려워서 보상이 있어야 함. +8 은 맛보기로 약간, +9 는 확실하게).
- * 그 단계에 닿으면 부위마다 정해진 옵션이 하나 더 붙는다 (강화가 내려가면 같이 사라짐)
+ * 부위마다 하나씩, 강화하면 방어력·피해 말고 함께 오르는 것 (유저 결정 12-28: 방어구가 조잡하고 복잡하다 →
+ * 방어구 기본 옵션과 +8·+9 완성 옵션을 없애고 이것 하나로. 1강부터 조금씩, 뒤로 갈수록 크게. 강화가 내려가면 같이 내려감).
+ * 투구·갑옷·바지 = 버티는 부위 (방어력은 물리만 막아서, 받는 최종 피해가 불·독까지 막아줌) / 장갑 = 때리는 부위 / 신발 = 움직이는 부위.
+ * values[강화 단계] (0~10)
  */
-export const ENHANCE_BONUS: Partial<Record<EquipSlot, { stat: StatKey; at8: number; at9: number; text: string }>> = {
-  // 무기 (유저 결정): 피해 % 는 힘 보너스와 같은 바구니라 체감이 약함 → 최종 피해 (마지막에 곱함). +9 무기 = 기본 피해 ×2.1 · 방어 무시 36% 위에 ×1.1
-  weapon: { stat: 'finalDmg', at8: 3, at9: 10, text: '최종 피해 +{v}%' },
-  // 갑옷 = 방어구의 무기 (유저 결정): 받는 최종 피해 (모든 계산 끝에 곱함, 받는 피해 % 상한 30 과 따로)
-  armor: { stat: 'finalTaken', at8: 3, at9: 8, text: '받는 최종 피해 -{v}%' },
-  helm: { stat: 'allRes', at8: 4, at9: 12, text: '모든 저항 +{v}%' },
-  gloves: { stat: 'atkSpd', at8: 2, at9: 6, text: '공격 속도 +{v}%' },
-  boots: { stat: 'moveSpd', at8: 2, at9: 6, text: '이동 속도 +{v}%' },
-  pants: { stat: 'defPct', at8: 4, at9: 10, text: '방어력 +{v}%' },
-  offhand: { stat: 'dmgReduce', at8: 2, at9: 5, text: '받는 피해 -{v}%' },
+const TOUGH = [0, 0.5, 1, 1.5, 2, 3, 4, 5.5, 8, 11, 15];
+export const ENHANCE_BONUS: Partial<Record<EquipSlot, { stat: StatKey; label: string; sign: '+' | '-'; values: number[] }>> = {
+  // 무기 (유저 결정): 피해 % 는 힘 보너스와 같은 바구니라 체감이 약함 → 최종 피해 (마지막에 곱함)
+  weapon: { stat: 'finalDmg', label: '최종 피해', sign: '+', values: [0, 0, 0, 0, 0, 0, 0, 0, 3, 10, 10] },
+  helm: { stat: 'finalTaken', label: '받는 최종 피해', sign: '-', values: TOUGH },
+  armor: { stat: 'finalTaken', label: '받는 최종 피해', sign: '-', values: TOUGH },
+  pants: { stat: 'finalTaken', label: '받는 최종 피해', sign: '-', values: TOUGH },
+  gloves: { stat: 'crushing', label: '강타 확률', sign: '+', values: [0, 1, 2, 3, 4, 5, 7, 9, 12, 16, 21] },
+  boots: { stat: 'moveSpd', label: '이동 속도', sign: '+', values: [0, 1, 2, 3, 4, 5, 6, 8, 10, 13, 17] },
+  offhand: { stat: 'dmgReduce', label: '받는 피해', sign: '-', values: [0, 0, 0, 0, 0, 0, 0, 0, 2, 5, 5] },
 };
+/** 받는 최종 피해 감소 한계 % (투구·갑옷·바지 10강 45 + 풀세트 10 = 딱 55) */
+export const FINAL_TAKEN_CAP = 55;
 /**
  * 풀세트 강화 효과 (유저 결정 2026-12-23): 여섯 부위 중 가장 낮은 강화 단계 기준 → 다 +8 이고 한두 개만 +9 면 +8 효과.
- * 최종 피해·받는 최종 피해라 무기·갑옷 완성 옵션과 더해진 뒤 맨 끝에 곱함
+ * 최종 피해·받는 최종 피해라 무기·방어구 강화 효과(ENHANCE_BONUS)와 더해진 뒤 맨 끝에 곱함
  */
 export const FULL_SET_SLOTS: EquipSlot[] = ['weapon', 'helm', 'armor', 'pants', 'gloves', 'boots'];
 export const FULL_SET: { from: number; finalDmg: number; finalTaken: number; aura: number; auraMul: number; color: string }[] = [

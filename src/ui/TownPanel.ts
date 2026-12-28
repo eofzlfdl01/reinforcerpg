@@ -2,8 +2,8 @@
 // 왼쪽 = 시설, 오른쪽 = 가방. 아이템을 누르면 맞은편 판에 옵션과 지금 낀 장비가 나란히 뜬다. 모양은 townStyle.ts
 
 import { josa } from '../core/josa';
-import { armorEnhanceMul, enhanceMul } from '../core/enhance';
-import { ENHANCE_ARMOR_PEN, ENHANCE_BONUS } from '../data/enhance';
+import { armorEnhanceMul, enhanceBonus, enhanceMul } from '../core/enhance';
+import { ENHANCE_ARMOR_PEN } from '../data/enhance';
 import { sfx } from '../audio/sfx';
 import { AREAS, ACT_COUNT, WAYPOINTS } from '../data/areas';
 import { CLASSES } from '../data/classes';
@@ -559,7 +559,7 @@ export class TownPanel {
   private renderEnhance(): string {
     const item = this.itemAt(this.work);
     const body = !item
-      ? '<div class="hint">오른쪽 가방·장비에서 아이템을 고르세요.<br><br><b>강화</b>: 강화석과 골드로 무기 피해·방어구 방어력을 올려요. 무기는 몹 방어도 무시해요 (+9 = 36%). +4부터 실패하면 단계가 내려가고, +7부터는 부서질 수 있어요. +9에 닿으면 더는 안 떨어지고, <b>황금 +10</b>에 도전할 수 있어요.</div>'
+      ? '<div class="hint">오른쪽 가방·장비에서 아이템을 고르세요.<br><br><b>강화</b>: 강화석과 골드로 무기와 방어구를 세게 만들어요. 높을수록 크게 올라요. +4부터 실패하면 단계가 내려가고, +7부터는 부서질 수 있어요. +9에 닿으면 더는 안 떨어지고, <b>황금 +10</b>에 도전할 수 있어요.</div>'
       : this.enhanceView(item, this.lastResult);
     return item ? body : `${body}${this.lastResult}`;
   }
@@ -641,11 +641,10 @@ export class TownPanel {
       const d1 = Math.round(item.defense * armorEnhanceMul(to));
       rows.push(row('방어력', `${d0}`, `${d1}`, `+${d1 - d0}`));
     }
-    const nb = ENHANCE_BONUS[item.slot];
-    if (nb && e + 1 >= 8 && e < 9) {
-      const v = e + 1 >= 9 ? nb.at9 : nb.at8;
-      rows.push(`<div class="kv"><span>${e + 1 >= 9 ? '★ 강화 완성' : '◆ 강화 +8'}</span><span class="${e + 1 >= 9 ? 'enh-full' : 'enh-taste'}">${nb.text.replace('{v}', String(v))}</span></div>`);
-    }
+    // 부위별 강화 효과 (받는 최종 피해·강타 확률·이동 속도 등)
+    const b0 = enhanceBonus(item);
+    const b1 = enhanceBonus(item, to);
+    if (b1 && b1.value !== b0?.value) rows.push(row(b1.label, b0?.amount ?? '0%', b1.amount, `${b1.amount[0]}${b1.value - (b0?.value ?? 0)}%`));
     return rows.length ? `<div class="h2" style="margin:6px 0 2px">성공하면</div>${rows.join('')}` : '';
   }
 

@@ -13,11 +13,11 @@ describe('아이템 생성', () => {
       for (let i = 0; i < 200; i++) {
         const it = generateItem(10, grade, rng);
         const r = GRADE_RULES[grade];
-        expect(it.affixes.length).toBeGreaterThanOrEqual(r.options.min);
+        expect(it.affixes.length + (grade === 'unique' && it.slot === 'offhand' ? 1 : 0)).toBeGreaterThanOrEqual(r.options.min);
         // 광전사 양손 무기는 레어 이상이면 옵션 +1 (보조 칸 보정)
         expect(it.affixes.length).toBeLessThanOrEqual(r.options.max + (it.twoHanded && grade !== 'normal' ? 1 : 0));
         expect(new Set(it.affixes.map((a) => a.id)).size).toBe(it.affixes.length);
-        if (grade === 'unique') expect(it.affixes.some((a) => affixDef(a.id).pool === 'unique')).toBe(true);
+        if (grade === 'unique') expect(it.affixes.some((a) => affixDef(a.id).pool === 'unique')).toBe(it.slot !== 'offhand');
         if (grade === 'normal') expect(it.affixes.every((a) => affixDef(a.id).pool === 'common')).toBe(true);
       }
     }

@@ -8,11 +8,11 @@ import { SETS } from '../src/data/sets';
 
 // 장비 개편 (바지 칸 · 허리띠 장신구 · 부위별 기본 옵션 · 세트 3/5)
 describe('장비 개편', () => {
-  it('바지는 방어력 + 최대 체력 기본 옵션, 허리띠는 방어력·요구치 없이 물약 회복량', () => {
+  it('바지는 방어력만 (방어구 기본 옵션 없음), 허리띠는 방어력·요구치 없이 물약 회복량', () => {
     const rng = new SeededRng(3);
     const pants = generateItem(30, 'rare', rng, 'pants');
     expect(pants.defense).toBeGreaterThan(0);
-    expect(pants.implicit?.stat).toBe('hpPct');
+    expect(pants.implicit).toBeUndefined();
     const belt = generateItem(30, 'rare', rng, 'belt');
     expect(belt.defense).toBeUndefined();
     expect(belt.implicit?.stat).toBe('potionBoost');

@@ -44,8 +44,8 @@ describe('황금 +10', () => {
     expect(n / 5000).toBeGreaterThan(3);
     expect(n / 5000).toBeLessThan(4);
   });
-  it('세기는 조금만 오르고 빛은 붉은색 → 황금색', () => {
-    expect(enhanceMul(10)).toBe(2.25);
+  it('9강보다 크게 오르고 빛은 붉은색 → 황금색', () => {
+    expect(enhanceMul(10)).toBe(2.5);
     expect(weaponGlowOf(9)!.color).toBe(0xff3050);
     expect(weaponGlowOf(10)!.color).toBe(0xffc030);
   });

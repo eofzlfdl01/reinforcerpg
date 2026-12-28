@@ -3,7 +3,7 @@
 
 import { AFFIXES, AFFIX_TIERS, AFFIX_VALUE_MUL, CLASS_AFFIX_FAVOR, SKILL_AFFIX_STATS, SKILL_AFFIX_TIER2_CHANCE, type AffixDef, type StatKey, AFFIX_LEVEL_SCALE, SLOT_DROP_WEIGHTS } from '../data/affixes';
 import { ARMOR_COLOR_COUNT, isLookPart, randomDesignCount } from '../data/armorLooks';
-import { ITEM_LEVEL_BASE_PCT, GRADE_BASE_MUL, REQUIREMENTS, GRADE_RULES, ITEM_BASES, ITEM_LOOKS, UNIQUE_QUALITY, RARE_PREFIXES, UNIQUE_NAMES, type EquipSlot, type ItemBase, type ItemGrade, CLASS_GEAR, CLASS_GEAR_DROP_FAVOR, baseKind, JEWEL_SLOTS, TWO_HAND_EXTRA_OPTIONS } from '../data/items';
+import { ITEM_LEVEL_BASE_PCT, GRADE_BASE_MUL, REQUIREMENTS, GRADE_RULES, ITEM_BASES, ITEM_LOOKS, UNIQUE_QUALITY, RARE_PREFIXES, UNIQUE_NAMES, type EquipSlot, type ItemBase, type ItemGrade, CLASS_GEAR, CLASS_GEAR_DROP_FAVOR, baseKind, JEWEL_SLOTS, NO_SKILL_SLOTS, TWO_HAND_EXTRA_OPTIONS } from '../data/items';
 import { SET_AFFIX_TIER, SETS, setById } from '../data/sets';
 import type { ClassId } from '../data/classes';
 import { LEARNABLE_SKILLS, SKILLS, type LearnableSkillId } from '../data/skills';
@@ -188,14 +188,16 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
   }
   const base = pickBase(itemLevel, rng, setPiece?.slot ?? slot, favorCls);
   const rules = GRADE_RULES[grade];
-  const count = randInt(rng, rules.options.min, rules.options.max) + (base.twoHanded && grade !== 'normal' ? TWO_HAND_EXTRA_OPTIONS : 0);
+  // 보조는 스킬 칸 없이 랜덤 옵션만
+  const noSkill = NO_SKILL_SLOTS.includes(base.slot);
+  const count = randInt(rng, rules.options.min, rules.options.max) + (base.twoHanded && grade !== 'normal' ? TWO_HAND_EXTRA_OPTIONS : 0) - (noSkill && grade === 'unique' ? 1 : 0);
   const pools = poolsForGrade(grade);
   const melee = base.slot === 'weapon' && !base.implicit && !base.id.startsWith('bow');
   const candidates = AFFIXES.filter((d) => !d.legacy && pools.has(d.pool) && (!d.slots || d.slots.includes(base.slot)) && (!d.meleeOnly || melee));
   const affixes: Affix[] = [];
   const used = new Set<string>();
   // 유니크는 전용 옵션을 최소 1개 보장
-  if (grade === 'unique') {
+  if (grade === 'unique' && !noSkill) {
     const uniq = candidates.filter((d) => d.pool === 'unique');
     const d = favor(pickWeighted(uniq, rng), used, uniq);
     // 유니크 전용 옵션은 최소 Ⅱ단계
@@ -204,7 +206,7 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
   }
   // 스킬 관련 옵션(스킬 레벨·직업 스킬·스킬 강화·변형)은 아이템당 1개까지 (유저 결정)
   const isSkillAff = (d: AffixDef) => d.stat === 'skillLevel' || d.stat === 'classSkills' || d.stat === 'skillMod';
-  let skillTaken = affixes.some((a) => isSkillAff(affixDef(a.id)));
+  let skillTaken = noSkill || affixes.some((a) => isSkillAff(affixDef(a.id)));
   // 세트: 부위마다 정해진 옵션 (수치·단계만 무작위)
   const fixed = setPiece ? setById(setPiece.setId)?.pieces.find((p) => p.name === setPiece!.name)?.affixes : undefined;
   if (fixed) {
