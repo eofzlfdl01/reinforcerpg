@@ -114,6 +114,13 @@ export function useRiftKey(c: Character, rng: Rng): boolean {
   return true;
 }
 
+/** 5장을 처음 깬 선물: 균열 맛보기 열쇠 (유저 결정). 받았으면 true */
+export function firstClearRiftKey(c: Character): boolean {
+  if (riftKeyCount(c) >= RIFT_KEY.maxKeys) return false;
+  addKey(c, RIFT_KEY.firstClear);
+  return true;
+}
+
 /** 균열의 군주가 떨어뜨린 열쇠 (최대를 넘으면 못 받음). 받았으면 true */
 export function lordRiftKey(c: Character, rng: Rng): boolean {
   if (riftKeyCount(c) >= RIFT_KEY.maxKeys || rng.next() >= RIFT_KEY.lordDropChance) return false;

@@ -5,7 +5,7 @@ import Phaser from 'phaser';
 import { BLENDER_PREFIX, weaponTierOf } from '../data/art';
 import { RIFT } from '../data/spawn';
 import { onQuestKill, questState, questTarget } from '../core/quests';
-import { collectRiftKey, lordRiftKey, riftCondText, riftKey, riftKeyCount, riftKeyOnKill, useRiftKey } from '../core/riftKey';
+import { collectRiftKey, firstClearRiftKey, lordRiftKey, riftCondText, riftKey, riftKeyCount, riftKeyOnKill, useRiftKey } from '../core/riftKey';
 import { RIFT_KEY } from '../data/riftKey';
 import { GUIDE_CHECK_SEC } from '../data/guide';
 import { claimGuide, nextGuide } from '../core/guide';
@@ -51,7 +51,7 @@ import { BladeTrail } from '../render/bladeTrail';
 import { BLADE_SWINGS, TRAIL_LOOK, type SwingAnim, type TrailId } from '../data/bladeTrail';
 import { CASTER_CLASSES, CLASSES, RANGED_BASIC } from '../data/classes';
 import { SPAWN } from '../data/spawn';
-import { actProgress, actTimeText, tickActTime, addExp, addToInventory, expPenaltyMul, levelUp, wpKey, type Character } from '../core/character';
+import { actProgress, tickActTime, addExp, addToInventory, expPenaltyMul, levelUp, wpKey, type Character } from '../core/character';
 import { isWalkable } from '../core/collision';
 import { computeDamage, computeSimpleDamage, type AttackInput } from '../core/combat';
 import { rollMonsterDrops, type DropContext, type DropResult } from '../core/drops';
@@ -66,7 +66,7 @@ import { applySynergy, skillValues, stormGap, synergyPct, type SkillValues } fro
 import { quakeSpots } from '../core/quake';
 import { Spawner, type PointSnapshot } from '../core/spawner';
 import { riftArea, rollRift, type RiftRoll } from '../core/riftRoll';
-import { riftItemsToKeep, riftOnStart, type RiftRun } from '../core/riftRun';
+import { riftItemsToKeep, riftVitals, riftOnStart, type RiftRun } from '../core/riftRun';
 import { packGear, usedTest, type RankRow } from '../core/rank';
 import { townArtOf, townBlocks } from '../core/town';
 import { GATE_FIRE, PODIUM_SCALE, RIFT_GATE, TOWN_ART } from '../data/townArt';
@@ -412,6 +412,8 @@ export class WorldScene extends Phaser.Scene {
     const keep = this.registry.get('vitals') as { hp: number; mana: number } | undefined;
     this.player.hp = this.entry === 'death' || this.entry === 'start' || !keep ? this.stats.maxHp : Math.min(keep.hp, this.stats.maxHp);
     this.player.mana = this.entry === 'death' || this.entry === 'start' || !keep ? this.stats.maxMana : Math.min(keep.mana, this.stats.maxMana);
+    // 하던 균열은 떠날 때 체력·마나 그대로 (유저: 껐다 켜면 마나가 가득 차서 악용할 수 있음)
+    if (this.riftResume) Object.assign(this.player, riftVitals(this.riftResume, this.stats.maxHp, this.stats.maxMana));
 
     this.buildInteractables();
 
@@ -958,6 +960,8 @@ export class WorldScene extends Phaser.Scene {
     if (lm.waypoint2) this.addInteractable('waypoint', 'waypoint2', '웨이포인트 (3구역)', lm.waypoint2.x, lm.waypoint2.y, TEX.waypoint, { flat: true, originY: 0.5 });
     if (lm.waypoint3) this.addInteractable('waypoint', 'waypoint3', '웨이포인트 (보스 제단)', lm.waypoint3.x, lm.waypoint3.y, TEX.waypoint, { flat: true, originY: 0.5 });
     this.addInteractable('altar', 'altar', '보스 제단', lm.altar.x, lm.altar.y - 2, TEX.altar, { originY: 0.8 });
+    // 마지막 장은 다음 장이 없으니 문도 없음 (유저)
+    if (this.area.kind !== 'field' || !this.area.next) return this.updateAltarLabel();
     // 다음 장 문 (유저: 너무 멀고 초라함 → 큰 지옥문, 너무 붙어 있음 → 제단 오른쪽 약 11칸). 보스를 잡으면 열린다
     const g = lm.exit;
     this.addInteractable('exit', 'exit', '봉인된 지옥문', g.x, g.y, BLENDER_PREFIX + 'act_gate_closed', { originY: 0.86 }).sprite.setScale(ACT_GATE_SCALE);
@@ -1194,6 +1198,7 @@ export class WorldScene extends Phaser.Scene {
         this.startCooldown(id);
         this.onAimCast(id, dest, from);
       },
+      onDashStart: (id) => this.startCooldown(id),
       onDashStep: (id, x, y) => this.onDashStep(id, x, y),
       skill: (id) => (this.isTown ? null : this.skill(id)),
       spendMana: (a) => this.spendMana(a),
@@ -1215,6 +1220,7 @@ export class WorldScene extends Phaser.Scene {
       },
     };
     this.monsterWorld = {
+      noLeash: this.area.kind === 'field' && !!this.area.rift,
       grid: this.map,
       flow: this.flow,
       rng: this.rng,
@@ -2797,34 +2803,6 @@ export class WorldScene extends Phaser.Scene {
     });
   }
 
-  /** 장 클리어 팝업 (처음 잡았을 때만): 걸린 시간 + 바로 다음 장으로 */
-  private actClearPopup(at: Vec2): void {
-    if (this.transitioning || this.area.kind !== 'field') return;
-    if (this.paused || !this.player.alive) {
-      this.time.delayedCall(600, () => this.actClearPopup(at));
-      return;
-    }
-    const A = this.area;
-    const gear = this.groundItems.gearNear(at.x, at.y, QUEST_LOOT.near);
-    const next = A.next;
-    showGuidePopup(
-      this,
-      `${A.act}장 클리어!`,
-      [
-        `걸린 시간: <b>${actTimeText(actProgress(this.character, A.act))}</b>`,
-        next ? `지옥문이 열렸어요. 다음 장: <b>${AREAS[next].name}</b>` : '모든 장을 정복했어요! 이제 5장 마을의 <b>균열 문</b>과 <b>어려움 난이도</b>(캐릭터 선택 화면)에 도전해 보세요.',
-        ...(gear ? [`<span class="up">바닥에 아직 안 주운 장비가 ${gear}개 있어요.</span>`] : []),
-        ...(next && gear ? ['<span class="dim small">지금 넘어가면 바닥에 있는 아이템은 사라져요.</span>'] : []),
-      ],
-      {
-        ok: next ? '다음 장으로' : '확인',
-        later: gear ? '아이템 먼저 줍기' : next ? '여기 더 있기' : undefined,
-        onOk: next ? () => this.goTo(next, 'start') : undefined,
-        onLater: gear && next ? () => this.waitLoot(at, () => this.actClearPopup(at)) : undefined,
-      },
-    );
-  }
-
   private onBossKilled(m: Monster): void {
     const A = this.area;
     if (A.kind !== 'field') return;
@@ -2849,7 +2827,10 @@ export class WorldScene extends Phaser.Scene {
         if (A.next) this.toast('지옥문이 열렸다', '#ffd890');
         this.openGate(at);
       });
-      this.time.delayedCall(m.fallSec * 1000 + 1900, () => this.actClearPopup(at));
+      // 마지막 장을 처음 깬 선물: 균열 맛보기 열쇠 (유저 결정)
+      if (!A.next && this.character.difficulty === 'normal' && firstClearRiftKey(this.character)) {
+        this.time.delayedCall(m.fallSec * 1000 + 1200, () => this.toast('균열 열쇠를 얻었다! 5장 마을 균열 문에서 쓸 수 있다', '#e0a0ff'));
+      }
     }
     this.updateAltarLabel();
     void Game.persist();
@@ -3628,6 +3609,8 @@ export class WorldScene extends Phaser.Scene {
       bosses: this.riftBosses.map((b) => ({ ...b })),
       week: this.riftWeekNo,
       sec: this.riftSec ?? undefined,
+      hp: this.player.hp,
+      mana: this.player.mana,
       items: riftItemsToKeep(this.groundItems.snapshot()),
     };
   }
@@ -3719,7 +3702,7 @@ export class WorldScene extends Phaser.Scene {
     // 살아있는 준보스는 미니맵에 안 보인다 (찾는 재미, 유저 결정). 잡은 자리만 표시
     if (this.area.kind === 'field' && this.area.rift) {
       // 균열: 남은 무리가 몇 안 되면 미니맵에 자리를 보여준다 (넓은 맵에서 마지막 몇 무리 찾느라 헤매지 않게)
-      const left = this.spawner?.remaining() ?? [];
+      const left = this.spawner?.remaining((i) => this.monsters.find((m) => m.alive && m.pointIndex === i) ?? null) ?? [];
       if (left.length <= RIFT.showPacksAt) for (const q of left) out.push({ x: q.x, y: q.y, kind: 'pack' });
       for (const s of this.subbosses) if (s.monster?.alive) out.push({ x: s.monster.x, y: s.monster.y, kind: 'boss' });
     } else for (const s of this.subbosses) if (!s.monster?.alive) out.push({ x: s.pos.x, y: s.pos.y, kind: 'subbossDead' });
@@ -3935,7 +3918,8 @@ export class WorldScene extends Phaser.Scene {
     for (const m of this.monsters) {
       if (!m.alive || !m.animated || m.gone || m.noShadow) continue;
       const q = m.screenPos();
-      this.lighting.addLight(q.sx, q.sy - m.bodyHeight() * 0.45, 170, 0.65);
+      const L = m.sheetData?.light;
+      this.lighting.addLight(q.sx, q.sy - m.bodyHeight() * (L?.up ?? 0.45), L?.r ?? 170, 0.65);
     }
     if (this.curseT > 0) this.lighting.addLight(sx, sy - 30, 60, 0.3);
     this.lighting.render(dt, sx, sy - 30, this.isTown ? TOWN.darkness : this.look.darkness);
@@ -4049,6 +4033,14 @@ export class WorldScene extends Phaser.Scene {
       const was = this.riftLeft;
       this.riftLeft = left;
       if (was >= 0 && left > 0 && RIFT.notifyLeft.some((k) => (k < 1 ? left === Math.ceil(total * k) : left === k))) this.toast(`균열: 남은 무리 ${left}`, '#d080ff');
+    }
+    // 마지막 몇 무리: 근처의 몹이 먼저 찾아온다 (어디 있는지 몰라 헤매거나, 한 마리가 남아 보스가 안 나오지 않게)
+    if (left <= RIFT.huntAt.packs) {
+      for (const m of this.monsters) {
+        if (!m.alive || m.pointIndex < 0) continue;
+        m.fixPlace();
+        if (!m.asleep && Math.hypot(m.x - this.player.x, m.y - this.player.y) < RIFT.huntAt.range) m.alert();
+      }
     }
     if (left > 0) return;
     // 무리에서 나온 몹이 아직 살아 있으면 기다린다 (소환된 몹은 제외)

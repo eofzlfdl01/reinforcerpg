@@ -69,6 +69,8 @@ export interface PlayerWorld {
   onAimCast(id: LearnableSkillId, dest: Vec2, from: Vec2): void;
   /** 돌진 중 매 프레임 */
   onDashStep(id: LearnableSkillId, x: number, y: number): void;
+  /** 돌진·구르기 시작 (재사용 대기) */
+  onDashStart(id: LearnableSkillId): void;
   onArriveAt(tag: unknown): void;
 }
 
@@ -607,6 +609,7 @@ export class Player {
           if (id !== 'roll') this.facing = dir;
           this.state = 'dash';
           this.dash = { id, dx: dir.x, dy: dir.y, left: v.p.range, speed: v.p.speed };
+          w.onDashStart(id);
           this.rollGone = 0;
           if (id === 'roll') this.facing = dir;
           this.walkTo = null;

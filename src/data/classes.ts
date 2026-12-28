@@ -64,8 +64,8 @@ export const CLASS_IDS: ClassId[] = ['berserker', 'paladin', 'mage', 'archer', '
 /** 지팡이를 두 손으로 드는 마법 직업 (기본 무기 두 손·이동하며 시전) */
 export const CASTER_CLASSES: ClassId[] = ['mage', 'archer', 'necromancer'];
 
-/** 쏘는 동안에도 천천히 걷는 직업 (유저 결정: 지금은 모두 멈춰서 쏨. 되돌리려면 여기에 'mage'·'necromancer'·'archer' 를 넣기) */
-export const MOVE_WHILE_CAST: ClassId[] = [];
+/** 쏘는 동안에도 천천히 걷는 직업 (유저 결정 2026-12-28: 궁수만. 마법사·강령술사는 멈춰서 씀) */
+export const MOVE_WHILE_CAST: ClassId[] = ['archer'];
 
 /** 원거리 기본 공격 */
 export const RANGED_BASIC = {

@@ -33,9 +33,18 @@ export interface RiftRun {
   intruder?: boolean;
   /** 시작한 주 (이번 주의 균열 조건) */
   week?: number;
+  /** 남은 체력·마나 (껐다 켜면 가득 차서 악용할 수 있던 것) */
+  hp?: number;
+  mana?: number;
   /** 지금까지 걸린 시간 (초). 없으면 재기 전의 옛 균열 → 기록 안 함 */
   sec?: number;
   items: RiftItem[];
+}
+
+/** 이어하기: 저장해 둔 체력·마나 (옛 저장이거나 이상한 값이면 가득. 체력은 최소 1) */
+export function riftVitals(run: RiftRun, maxHp: number, maxMana: number): { hp: number; mana: number } {
+  const v = (n: number | undefined, lo: number, max: number): number => (typeof n === 'number' && Number.isFinite(n) ? Math.max(lo, Math.min(max, n)) : max);
+  return { hp: v(run.hp, 1, maxHp), mana: v(run.mana, 0, maxMana) };
 }
 
 /** 저장할 바닥 아이템: 일반 등급은 빼고, 너무 많으면 최근 것만 (저장이 무거워지지 않게) */

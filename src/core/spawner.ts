@@ -86,9 +86,13 @@ export class Spawner {
     });
   }
 
-  /** 아직 전멸시키지 않은 무리 자리 (균열: 다 잡으면 보스) */
-  remaining(): Vec2[] {
-    return this.points.filter((pt) => pt.respawnAt === null).map((pt) => pt.pos);
+  /** 아직 전멸시키지 않은 무리 자리 (균열: 다 잡으면 보스). at = 이미 나온 무리가 지금 있는 곳 (없으면 무리 자리) */
+  remaining(at?: (i: number) => Vec2 | null): Vec2[] {
+    const out: Vec2[] = [];
+    this.points.forEach((pt, i) => {
+      if (pt.respawnAt === null) out.push((pt.active && at?.(i)) || pt.pos);
+    });
+    return out;
   }
 
   get pointCount(): number {

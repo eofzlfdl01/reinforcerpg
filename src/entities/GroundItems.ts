@@ -120,7 +120,7 @@ export class GroundItems {
     const img = this.scene.add.image(isoX(ox, oy), isoY(ox, oy), key).setOrigin(0.5, 0.8);
     const scale = useArt ? art.size / Math.max(img.width, img.height) : 1;
     img.setScale(scale).setTint(GROUND_LOOK.tint);
-    if (d.kind === 'stone' || d.kind === 'goldStone' || d.kind === 'essence') img.setDepth(LAYER.glowOverDark); // 어둠 속에서도 혼자 빛남
+    img.setDepth(LAYER.drop); // 시체보다도 아래 (유저). 강화석·정수는 아래 update 의 빛으로 어둠 속에서도 보임
     if (d.kind === 'potion' && !useArt) img.setTint(POTIONS[d.potion].colorNum);
     let label: Phaser.GameObjects.Text | null = null;
     if (d.kind !== 'gold') {
@@ -289,7 +289,6 @@ export class GroundItems {
       const sx = isoX(e.x, e.y);
       const sy = isoY(e.x, e.y);
       e.img.setPosition(sx, sy - hop);
-      if (e.drop.kind !== 'stone' && e.drop.kind !== 'essence') e.img.setDepth(sy - 1);
       if (e.drop.kind === 'essence') {
         lighting.addLight(sx, sy - 10, LIGHTING.stoneGlowRadius * 1.3, 0.9);
       } else if (e.drop.kind === 'stone') {

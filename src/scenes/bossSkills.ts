@@ -287,7 +287,7 @@ export class BossSkills {
         // 끌어온 자리에 큰 칼질 (구르거나 뛰어나오면 피함)
         const x = m.x + dir.x * c.pullTo * 0.8;
         const y = m.y + dir.y * c.pullTo * 0.8;
-        m.strike('s2', c.chopWarn);
+        m.strike(m.sheetData?.chop ?? 's2', c.chopWarn);
         this.h.hazards.telegraph([{ x, y, r: c.chopRadius }], c.chopWarn, () => {
           if (!m.alive) return;
           this.boom(x, y, c.chopRadius, 0xff6030);

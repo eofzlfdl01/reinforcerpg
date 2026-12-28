@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { riftItemsToKeep, riftOnStart, type RiftRun } from '../src/core/riftRun';
+import { riftItemsToKeep, riftOnStart, riftVitals, type RiftRun } from '../src/core/riftRun';
+import { firstClearRiftKey, riftKeyCount } from '../src/core/riftKey';
+import { Spawner } from '../src/core/spawner';
 import { generateItem } from '../src/core/items';
 import { SeededRng } from '../src/core/rng';
 import { rollRift } from '../src/core/riftRoll';
@@ -32,6 +34,29 @@ describe('균열 짧게 + 이어하기', () => {
     expect(m.riftRun).toEqual(run());
     expect(m.riftKeys!.hard!.map((r) => r.act)).toEqual([1, 3]);
     expect(newRiftKey(new SeededRng(5)).length).toBe(RIFT_KEY.count);
+  });
+
+  it('이어하기: 체력·마나는 떠날 때 그대로, 옛 저장이거나 이상한 값이면 가득', () => {
+    expect(riftVitals(run({ hp: 40, mana: 12 }), 200, 100)).toEqual({ hp: 40, mana: 12 });
+    expect(riftVitals(run({ hp: 0, mana: 0 }), 200, 100)).toEqual({ hp: 1, mana: 0 });
+    expect(riftVitals(run({ hp: 9999, mana: NaN }), 200, 100)).toEqual({ hp: 200, mana: 100 });
+    expect(riftVitals(run(), 200, 100)).toEqual({ hp: 200, mana: 100 });
+  });
+
+  it('5장 첫 클리어 선물 열쇠 1개 (꽉 찼으면 못 받음)', () => {
+    const c = createCharacter('p', 'p', 'mage');
+    expect(firstClearRiftKey(c)).toBe(true);
+    expect(riftKeyCount(c)).toBe(1);
+    c.riftKeyCount = { [c.difficulty]: RIFT_KEY.maxKeys };
+    expect(firstClearRiftKey(c)).toBe(false);
+  });
+
+  it('남은 무리 자리: 이미 나온 무리는 몹이 있는 곳, 아직 안 나온 무리는 무리 자리', () => {
+    const g = { width: 100, height: 100, tiles: new Uint8Array(100 * 100).fill(1) };
+    const sp = new Spawner([{ x: 10, y: 10 }, { x: 90, y: 90 }], g, new SeededRng(1), { skeleton: 1 }, 1, 1e9);
+    sp.update(0, { x: 12, y: 12 }, () => 0);
+    expect(sp.remaining((i) => (i === 0 ? { x: 20, y: 21 } : null))).toEqual([{ x: 20, y: 21 }, { x: 90, y: 90 }]);
+    expect(sp.remaining()).toEqual([{ x: 10, y: 10 }, { x: 90, y: 90 }]);
   });
 
   it('바닥 아이템은 일반 등급을 빼고 정해진 수까지만 저장', () => {

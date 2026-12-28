@@ -35,6 +35,12 @@ export interface BossSheet {
   crash?: number[];
   /** 전리품이 튀어나오는 때 (쓰러지는 시간의 몇 %). 안 적으면 마지막 덩어리가 땅에 닿을 때, 그것도 없으면 바로 */
   loot?: number;
+  /** 갈고리로 끌어온 뒤 내려치는 동작 (안 적으면 s2) */
+  chop?: BossAnim;
+  /** 몸이 어두워 얼굴까지 비춰야 하는 보스: 빛의 높이(키의 몇 배)와 반지름 (px) */
+  light?: { up: number; r: number };
+  /** 발밑 기운과 화났을 때의 색 (안 적으면 붉은색) */
+  hue?: { aura: number; rage: number };
   /** 이 동작 대신 쓸 동작 (다른 보스와 같이 쓰는 기술) */
   alias?: Partial<Record<BossAnim, BossAnim>>;
   anims: Partial<Record<BossAnim, BossAnimDef>>;

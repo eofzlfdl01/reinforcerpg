@@ -26,21 +26,21 @@ export const PALADIN_SKILLS: Record<string, SkillDef> = {
     milestones: { 10: '기절 시간 증가', 20: '기절 시간 크게 증가' },
   },
   shieldCharge: {
-    id: 'shieldCharge', cls: 'paladin', name: '방패 돌진', tree: 'pShield', tier: 1, prereq: 'shieldBash', reqLevel: 6,
+    id: 'shieldCharge', cls: 'paladin', name: '방패 돌진', tree: 'pShield', tier: 2, prereq: 'holyShield', reqLevel: 30, // 유저(12-28): 신성 방패와 자리 바꿈 (천벌과 돌진 중 하나를 고르게)
     kind: 'dash', aim: false,
     desc: '방패를 앞세워 돌진하며 부딪힌 적을 밀쳐내고 피해를 준다.',
     mana: { base: 6, perLevel: 0.3 },
     params: {
-      damage: { base: 1.2, perLevel: 0.1 },
-      range: { base: 6, perLevel: 0.1, at: { 10: 1.5 } },
+      damage: { base: 2.4, perLevel: 0.2 }, // 마지막 기술이라 세게 (예전 1.2 / 0.1) + 재사용 2.5초
+      range: { base: 4.5, perLevel: 0.05, at: { 10: 0.5 } }, // 유저: 너무 멀리 돌진함 (예전 6 / 0.1 / +1.5)
       speed: { base: 16 },
       radius: { base: 1.1 },
-      stun: { base: 0.4 },
+      stun: { base: 0.8 },
     },
     milestones: { 10: '돌진 거리 증가' },
   },
   holyShield: {
-    id: 'holyShield', cls: 'paladin', name: '신성 방패', tree: 'pShield', tier: 2, prereq: 'shieldCharge', reqLevel: 18,
+    id: 'holyShield', cls: 'paladin', name: '신성 방패', tree: 'pShield', tier: 1, prereq: 'shieldBash', reqLevel: 6,
     kind: 'buff', aim: false,
     desc: '켜두는 동안 방어력과 막기 확률이 크게 오른다. 켜둔 동안 초당 마나가 닳는다.',
     mana: { base: 0 },
@@ -96,7 +96,7 @@ export const PALADIN_SKILLS: Record<string, SkillDef> = {
   justiceStrike: {
     id: 'justiceStrike', cls: 'paladin', name: '정의의 일격', tree: 'pJudge', tier: 0, prereq: null, reqLevel: 6,
     kind: 'melee', aim: false,
-    desc: '빛을 실은 일격으로 한 적에게 큰 피해.',
+    desc: '빛을 실은 일격으로 한 적에게 큰 피해. 강한 적일수록 더 아프다.',
     mana: { base: 5, perLevel: 0.3 },
     params: {
       damage: { base: 2.8, perLevel: 0.2 },
@@ -105,6 +105,7 @@ export const PALADIN_SKILLS: Record<string, SkillDef> = {
       windup: { base: 0.18 },
       swingTime: { base: 0.45 },
       stun: { base: 0.2 },
+      bossMul: { base: 1.5 }, // 유저(12-28): 수호기사가 보스를 잡기 힘듦
     },
   },
   judgmentHammer: {

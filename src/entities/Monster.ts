@@ -14,6 +14,7 @@ import type { EliteAffix } from '../data/elites';
 import { isWalkable, moveWithCollision, type Grid } from '../core/collision';
 import { fleeDir } from '../core/fieldEvents';
 import { THIEF } from '../data/fieldEvents';
+import { MOB_RETURN } from '../data/spawn';
 import { newTraits, resetTraits } from '../core/elements';
 import { TRAITS } from '../data/elements';
 import type { FlowField } from '../core/flowfield';
@@ -52,6 +53,8 @@ export interface SpawnMods {
 }
 
 export interface MonsterWorld {
+  /** 균열: 집으로 돌아가지 않고 끝까지 쫓는다 (한 마리가 엉뚱한 곳에 남아 보스가 안 나오는 일 방지) */
+  noLeash?: boolean;
   grid: Grid;
   flow: FlowField;
   rng: Rng;
@@ -104,6 +107,8 @@ export class Monster implements Targetable {
   tag = '';
   /** 잠자기 (멀리 있어서 업데이트 생략) */
   asleep = false;
+  /** 집으로 돌아가기 시작한 뒤 지난 시간 (초) */
+  private returnT = 0;
   speedMul = 1;
   /** 냉기 감속 (0~1) */
   private slowPct = 0;
@@ -267,6 +272,11 @@ export class Monster implements Targetable {
     this.patternT = Math.max(this.patternT, sec);
   }
 
+  /** 보스 그림 묶음의 설정 (동작·빛) */
+  get sheetData(): BossSheet | null {
+    return this.sheet;
+  }
+
   /** 움직이는 사람꼴 보스 그림을 쓰는 중 */
   get animated(): boolean {
     return !!this.sheet;
@@ -384,7 +394,7 @@ export class Monster implements Targetable {
     const shadowScale = Math.max(1, this.radius / 0.34);
     this.shadow.setVisible(true).setScale(shadowScale * 1.05, shadowScale);
     const auraOn = this.isBossLike || !!this.elite?.leader;
-    this.aura.setVisible(auraOn).setTint(data.rank === 'boss' ? 0xff3010 : this.elite ? 0x4080ff : 0xc03020).setScale(this.radius * 1.6 * this.scaleMul, this.radius * 1.6 * this.scaleMul);
+    this.aura.setVisible(auraOn).setTint(this.sheet?.hue ? this.sheet.hue.aura : data.rank === 'boss' ? 0xff3010 : this.elite ? 0x4080ff : 0xc03020).setScale(this.radius * 1.6 * this.scaleMul, this.radius * 1.6 * this.scaleMul);
     this.nameLabel.setText(this.elite?.leader ? this.elite.name : '').setVisible(false);
     this.hpBg.setVisible(false);
     this.hpFill.setVisible(false);
@@ -500,6 +510,14 @@ export class Monster implements Targetable {
     if (!this.alive || this.isBossLike) return;
     this.state = 'flee';
     this.stateT = duration;
+  }
+
+  /** 자리가 깨졌으면 (숫자가 아님) 집으로 되돌린다 */
+  fixPlace(): void {
+    if (Number.isFinite(this.x) && Number.isFinite(this.y)) return;
+    this.x = this.homeX;
+    this.y = this.homeY;
+    this.kbx = this.kby = 0;
   }
 
   alert(): void {
@@ -700,8 +718,9 @@ export class Monster implements Targetable {
         }
         case 'chase': {
           if (d.attackRange <= 0) break; // 알·석관·얼음 벽: 가만히
-          if (!p.alive || (this.engagedT <= 0 && dist(this, { x: this.homeX, y: this.homeY }) > d.leashRange)) {
+          if (!p.alive || (!w.noLeash && this.engagedT <= 0 && dist(this, { x: this.homeX, y: this.homeY }) > d.leashRange)) {
             this.state = 'return';
+            this.returnT = 0;
             break;
           }
           // 준보스·보스 패턴
@@ -864,6 +883,21 @@ export class Monster implements Targetable {
             this.state = 'idle';
             this.hp = this.maxHp;
             break;
+          }
+          // 돌아가는 길은 일직선이라 숲에 걸려 나무 뒤에 서 있을 수 있다 → 오래 걸리면: 플레이어가 가까우면 여기서 다시 싸우고, 화면 밖이면 제자리로
+          this.returnT += dt;
+          if (this.returnT > MOB_RETURN.stuckSec) {
+            if (p.alive && dPlayer < d.aggroRange) {
+              this.homeX = this.x;
+              this.homeY = this.y;
+              this.state = 'chase';
+              break;
+            }
+            if (dPlayer > MOB_RETURN.offscreen) {
+              this.x = this.homeX;
+              this.y = this.homeY;
+              break;
+            }
           }
           const n = normalize(home.x - this.x, home.y - this.y);
           moveX = n.x;
@@ -1062,7 +1096,7 @@ export class Monster implements Targetable {
       const tint = this.traitTint(0x90c0ff);
       if (this.flashT > 0) this.body.setTint(FEEL.flashColor);
       else if (tint !== null) this.body.setTint(tint);
-      else if (this.enraged) this.body.setTint(0xffb8a8);
+      else if (this.enraged) this.body.setTint(this.sheet.hue?.rage ?? 0xffb8a8);
       else this.body.clearTint();
       this.renderHpBar(sx, sy);
       return;

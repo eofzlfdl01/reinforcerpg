@@ -59,7 +59,7 @@ export const GROUND_ART: Partial<Record<string, { key: string; size: number }>> 
 /** 바닥에 떨어진 장비 = 가방 아이콘 그대로 (public/art/items). 종류별 긴 변 크기(px) */
 export const GROUND_ITEM_SIZE: Partial<Record<string, number>> & { other: number } = { weapon: 40, offhand: 32, ring: 20, amulet: 24, other: 31 };
 /** 바닥 물건 밝기 (그림에 곱하는 색)와 이름표 (유저 12-25: 너무 크고 밝음). auto = 저절로 주워지는 것: 배경 없이 작은 글자 */
-export const GROUND_LOOK = { tint: 0xc4c0bc, label: { size: 14, back: 'rgba(8,6,6,0.55)', padX: 6, padY: 2 }, auto: { size: 12 } };
+export const GROUND_LOOK = { tint: 0xc4c0bc, label: { size: 18, back: 'rgba(8,6,6,0.55)', padX: 7, padY: 3 }, auto: { size: 15 } };
 /**
  * UI 그림 안의 비율. 구슬·고리·칸·아래 띠는 유저가 AI로 만든 그림 (원본 art_src/ui, 다듬기 tools/blender/cutout.py — 구멍 크기를 출력함)
  * orbFrameDiv = 구슬 테두리 그림 크기 ÷ 구슬 반지름 (그림 폭 ÷ 구멍 반지름 3.047 × 구멍이 액체 가장자리를 살짝 덮게 0.95)

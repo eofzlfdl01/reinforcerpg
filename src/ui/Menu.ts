@@ -110,6 +110,7 @@ function countLabel(id: LearnableSkillId, v: number): string {
   const k = SKILLS[id].kind;
   if (k === 'hammers') return `망치 ${n}개`;
   if (id === 'divineWrath') return `폭발 ${n}회`;
+  if (id === 'boneStorm') return `뼈 가시 ${n}번`;
   if (k === 'storm') return `낙뢰 ${n}번`;
   if (id === 'meteor') return `운석 ${n}개`;
   if (id === 'earthquake') return `바위 ${n}번`;
@@ -117,7 +118,6 @@ function countLabel(id: LearnableSkillId, v: number): string {
   if (id === 'raiseSkeleton') return `해골 최대 ${n}마리`;
   if (id === 'skeletonMage') return `해골 마법사 최대 ${n}마리`;
   if (id === 'boneGolem') return `골렘 ${n}마리`;
-  if (id === 'boneStorm') return `뼈 가시 ${n}번`;
   if (k === 'projectile') return SKILLS[id].cls === 'archer' ? `화살 ${n}발` : `투사체 ${n}개`;
   return `폭발 ${n}회`;
 }

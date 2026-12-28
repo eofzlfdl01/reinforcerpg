@@ -167,7 +167,10 @@ def render_to(path, border_fade=0.12, final_scale=1.0):
     px[..., 3] *= 1 - is_shadow * (1 - mask)
     if sc.get('outline'):
         # 실루엣 외곽선: 물체 영역을 굵기만큼 넓힌 테두리 (가장자리 넘어가지 않게 패딩)
-        obj = ((px[..., 3] > 0.5) & (lum >= 0.02)).astype(np.float32)
+        solid = (px[..., 3] > 0.5) & (lum >= 0.02)
+        # 비치는 불길에는 테두리를 두르지 않는다 (sc['flame'] 을 켠 몹만: 균열의 군주의 보랏빛 불)
+        fire = solid & (px[..., 3] < 0.93) & (px[..., 2] > px[..., 1] * 1.4) if sc.get('flame') else np.zeros_like(solid)
+        obj = (solid & ~fire).astype(np.float32)
         r = max(1, int(round(STYLE['outline']['thickness'] * sc.get('res_scale', 1.0) / 2 + 0.5)))
         pad = np.pad(obj, r)
         grown = np.zeros_like(pad)
@@ -177,7 +180,9 @@ def render_to(path, border_fade=0.12, final_scale=1.0):
                     continue
                 grown = np.maximum(grown, np.roll(np.roll(pad, dy, 0), dx, 1))
         grown = grown[r:-r, r:-r]
-        ring = (grown > 0) & (obj == 0)
+        ring = (grown > 0) & (obj == 0) & ~fire
+        if sc.get('flame'):
+            ring &= ~((px[..., 3] > 0.05) & (lum > 0.05) & (px[..., 2] > px[..., 1] * 1.4))
         col = STYLE['outline']['color']
         px[ring, 0], px[ring, 1], px[ring, 2] = col
         px[ring, 3] = np.maximum(px[ring, 3], 0.95)
