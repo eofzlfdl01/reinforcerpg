@@ -57,8 +57,6 @@ export const GRADE_RULES: Record<ItemGrade, { options: { min: number; max: numbe
   unique: { options: { min: 4, max: 4 } },
   set: { options: { min: 2, max: 2 } },
 };
-/** 스킬 옵션이 안 붙는 부위 = 랜덤 옵션만 (유저 결정 12-28: 스킬 칸은 무기 1 + 방어구 5 = 모든 직업이 똑같이 여섯. 광전사는 보조가 없음). 예전 것은 그대로 */
-export const NO_SKILL_SLOTS: EquipSlot[] = ['offhand'];
 /** 광전사 양손 무기 보정 (유저: 보조 칸이 없어서 손해) → 레어 이상이면 옵션 +1개 (기본 옵션도 따로 붙음) */
 export const TWO_HAND_EXTRA_OPTIONS = 1;
 

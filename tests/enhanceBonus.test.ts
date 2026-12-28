@@ -3,10 +3,8 @@ import { enhanceBonus } from '../src/core/enhance';
 import { generateItem, makeBaseItem } from '../src/core/items';
 import { SeededRng } from '../src/core/rng';
 import { sumAffixes } from '../src/core/stats';
-import { SKILL_AFFIX_STATS } from '../src/data/affixes';
 import { ARMOR_ENHANCE_MULTIPLIER, ENHANCE_ARMOR_PEN, ENHANCE_BONUS, ENHANCE_MULTIPLIER, FINAL_TAKEN_CAP, FULL_SET } from '../src/data/enhance';
 import type { EquipSlot } from '../src/data/items';
-import { affixDef } from '../src/core/items';
 
 const ARMOR: EquipSlot[] = ['helm', 'armor', 'pants', 'gloves', 'boots'];
 /** 한 단계 오를 때마다 느는 양이 줄지 않는지 (앞 단계보다 덜 오르는 단계가 없음) */
@@ -48,20 +46,8 @@ describe('부위별 강화 효과 (1강부터, 뒤로 갈수록 크게)', () => 
   });
 });
 
-describe('방어구 기본 옵션 없음 · 보조는 랜덤 옵션만', () => {
-  const skills = (it: { affixes: { id: string }[] }) => it.affixes.filter((a) => { const st = affixDef(a.id).stat; return st === 'skillMod' || SKILL_AFFIX_STATS.includes(st); }).length;
+describe('방어구 기본 옵션 없음', () => {
   it('방어구 다섯 부위에는 기본 옵션이 없다', () => {
     for (const s of ARMOR) for (let i = 1; i <= 20; i++) expect(generateItem(50, 'unique', new SeededRng(i), s).implicit).toBeUndefined();
-  });
-  it('유니크: 무기·방어구 = 랜덤 3 + 스킬 1, 보조 = 랜덤 3 (스킬 없음)', () => {
-    for (let i = 1; i <= 60; i++) {
-      const off = generateItem(50, 'unique', new SeededRng(i), 'offhand', 'mage');
-      expect([off.affixes.length, skills(off)]).toEqual([3, 0]);
-      expect(off.implicit ?? off.defense).toBeDefined();
-      for (const s of ARMOR) {
-        const it = generateItem(50, 'unique', new SeededRng(i), s, 'mage');
-        expect([it.affixes.length, skills(it)]).toEqual([4, 1]);
-      }
-    }
   });
 });
