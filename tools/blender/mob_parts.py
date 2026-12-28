@@ -416,8 +416,20 @@ def fall_front(B, base, t):
     return K.keys([(0, base), (0.25, a), (0.65, b), (1, c)], t)
 
 
-def biped(base, atk, stride=0.18, lift=0.09, duty=0.6, width=0.1, arms=(0.12, 0.12), bob=0.02, twist=8, nod=6, fall=fall_back, extra=None, hover=None, cast=None):
-    """두 발 몹 자세 함수. atk = [(시각, 바꿀 자세)...], cast = 준보스 기술 동작(a2), hover = 떠다니는 높이"""
+def breathe(b, w, k=1.0):
+    """가만히 서서 숨 쉬기: 가슴이 부풀고 어깨와 손이 조금 늦게 따라 오르내리며 고개를 천천히 돌린다"""
+    s, c = math.sin, math.cos
+    add = lambda q, d: tuple(x + y * k for x, y in zip(q, d))  # noqa: E731
+    return {**b, 'root': add(b['root'], (0, 0.006 * s(w), 0.006 * s(w))), 'belly': add(b['belly'], (1.4 * s(w - 0.4), 0, 0)), 'chest': add(b['chest'], (-2.6 * s(w - 0.6), 1.6 * c(w - 0.3), 0)),
+            'head': add(b['head'], (2.4 * s(w - 1.2), 5 * c(w - 0.8), 1.4 * s(w))), 'jaw': b['jaw'] + 2 * k * (1 + s(w - 0.5)),
+            'hands': {n: add(h, (0.008 * s(w - 1), 0.004 * y * s(w - 0.6), 0.014 * s(w - 0.8 - 0.3 * y))) for (n, h), y in zip(b['hands'].items(), (1, -1))}}
+
+
+def biped(base, atk, stride=0.18, lift=0.09, duty=0.6, width=0.1, arms=(0.12, 0.12), bob=0.02, twist=8, nod=6, fall=fall_back, extra=None, hover=None, cast=None, acts=None, calm=None):
+    """두 발 몹 자세 함수. atk = [(시각, 바꿀 자세)...], cast = 준보스 기술 동작(a2), hover = 떠다니는 높이
+    acts = {동작: [(시각, 바꿀 자세)...] 또는 (base, w) → 자세}, calm = 가만히 있을 때 숨 쉬는 크기 (없으면 멈춘 그림 한 장)"""
+    kw = {k: v for k, v in locals().items() if k not in ('base', 'atk')}
+    raw = base
     base = {**BASE, **base}
 
     def pose(B, act, t):
@@ -445,6 +457,11 @@ def biped(base, atk, stride=0.18, lift=0.09, duty=0.6, width=0.1, arms=(0.12, 0.
             p['feet'] = {'L': (f['L'][0] + 0.06 * math.sin(w - 1.2), f['L'][1] + 0.03 * math.cos(w), f['L'][2]), 'R': (f['R'][0] + 0.06 * math.sin(w - 2.2), f['R'][1] + 0.03 * math.cos(w), f['R'][2])}
         elif act in ('a1', 'a2'):
             p = K.keys([(0, base)] + [(k, {**base, **d}) for k, d in (atk if act == 'a1' or not cast else cast)] + [(1, base)], t)
+        elif acts and act in acts:
+            k = acts[act]
+            p = k(base, w) if callable(k) else K.keys([(0, base)] + [(a, {**base, **d}) for a, d in k] + [(1, base)], t)
+        elif act == 'idle' and calm:
+            p = breathe(base, w, calm)
         elif act == 'death' and fall != 'scatter':
             p = fall(B, base, t)
         M = K.human_pose(B, **p)
@@ -453,6 +470,7 @@ def biped(base, atk, stride=0.18, lift=0.09, duty=0.6, width=0.1, arms=(0.12, 0.
                 M = extra(B, M, 'idle', 0) or M
             return scatter(B, M, t)
         return (extra(B, M, act, t) or M) if extra else M
+    pose.again = lambda **new: biped(raw, new.pop('atk', atk), **{**kw, **new})   # 동작을 더해 다시 만들기
     return pose
 
 

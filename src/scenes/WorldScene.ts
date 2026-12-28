@@ -37,7 +37,7 @@ import { COMBAT, CHEAT_DEATH } from '../data/combat';
 import { DROPS } from '../data/drops';
 import { FEEL } from '../data/feel';
 import { ENHANCE_STONE, GRADES, type ItemGrade } from '../data/items';
-import { BOSS_PATTERNS, MONSTERS, type BossPatternId, type Element, type MonsterId, DEATH_BURST_JITTER } from '../data/monsters';
+import { BOSS_PATTERNS, boltOf, MONSTERS, type BossPatternId, type Element, type MonsterId, DEATH_BURST_JITTER } from '../data/monsters';
 import { DEATH_PENALTY, INVENTORY, PLAYER_BASE } from '../data/player';
 import { AUTO_POTION, POTIONS, POTION_COOLDOWN, type PotionKind } from '../data/potions';
 import { BASIC_ATTACK, SKILLS, classSkills, SKILL_BALANCE, SKILL_MAX_LEVEL, isToggleSkill, type LearnableSkillId } from '../data/skills';
@@ -3043,7 +3043,7 @@ export class WorldScene extends Phaser.Scene {
         const c = P.slam;
         const x = m.x;
         const y = m.y;
-        m.strike('a2', c.warn);
+        m.castMove(id, 'a2', c.warn);
         this.hazards.telegraph([{ x, y, r: c.radius }], c.warn, () => {
           boom(x, y, c.radius, 0xff6030);
           if (this.playerInside(x, y, c.radius)) this.damagePlayer(this.patternDamage(m, c.damageMul), 'physical', m.level);
@@ -3058,7 +3058,7 @@ export class WorldScene extends Phaser.Scene {
         const fx = m.x;
         const fy = m.y;
         const dur = Math.max(0.1, len / c.speed);
-        m.strike('a1', c.warn + dur * 0.6);
+        m.castMove(id, 'a1', c.warn + dur * 0.6);
         this.hazards.telegraphLane([{ x: fx, y: fy, a: Math.atan2(dir.y, dir.x), len, half: c.width / 2 + 0.2 }], c.warn, () => {
           sfx.monsterCast();
           // 돌진 경로 위에 있으면 피해 (돌진이 끝날 때 판정)
@@ -3078,7 +3078,7 @@ export class WorldScene extends Phaser.Scene {
         const c = P.leapAt;
         const tx = p.x;
         const ty = p.y;
-        m.strike('a2', c.warn);
+        m.castMove(id, 'a2', c.warn);
         this.hazards.telegraph([{ x: tx, y: ty, r: c.radius }], c.warn, () => {
           boom(tx, ty, c.radius, 0xffa040);
           if (this.playerInside(tx, ty, c.radius)) this.damagePlayer(this.patternDamage(m, c.damageMul), 'physical', m.level);
@@ -3088,7 +3088,7 @@ export class WorldScene extends Phaser.Scene {
       case 'summon': {
         const c = P.summon;
         const minion = c.minions[m.data.id] ?? 'skeleton';
-        m.strike('s1', c.warn);
+        m.castMove(id, 's1', c.warn);
         this.hazards.telegraph([{ x: m.x, y: m.y, r: 2 }], c.warn, () => {
           sfx.monsterCast();
           this.summonMinions(m, minion, c.count, 8);
@@ -3097,6 +3097,7 @@ export class WorldScene extends Phaser.Scene {
       }
       case 'pools': {
         const c = P.pools;
+        m.castMove(id, null, c.warn * 0.55);
         const circles = [{ x: p.x, y: p.y, r: c.radius }];
         for (let i = 1; i < c.count; i++) {
           const a = randRange(this.rng, 0, Math.PI * 2);
@@ -3104,13 +3105,15 @@ export class WorldScene extends Phaser.Scene {
           circles.push({ x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, r: c.radius });
         }
         const dps = ((m.damageMin + m.damageMax) / 2) * c.dpsMul;
+        const pool = el === 'fire' ? 'fire' : 'poison'; // 지옥의 준보스는 독이 아니라 불구덩이
         this.hazards.telegraph(circles, c.warn, () => {
-          for (const ci of circles) this.hazards.addPool(ci.x, ci.y, ci.r, c.duration, dps, 'poison');
-        }, 'poison');
+          for (const ci of circles) this.hazards.addPool(ci.x, ci.y, ci.r, c.duration, dps, pool);
+        }, pool);
         return { duration: c.warn * 0.6 };
       }
       case 'volley': {
         const c = P.volley;
+        m.castMove(id, null, 0.45);
         this.scheduled.push({
           t: 0.45,
           run: () => {
@@ -3118,7 +3121,7 @@ export class WorldScene extends Phaser.Scene {
             const spread = (c.spreadDeg * Math.PI) / 180;
             for (let i = 0; i < c.count; i++) {
               const a = base - spread / 2 + (spread * i) / (c.count - 1);
-              this.hazards.shoot(m.x, m.y, { x: Math.cos(a), y: Math.sin(a) }, c.projectile, c.speed, this.patternDamage(m, 0.8), el);
+              this.hazards.shoot(m.x, m.y, { x: Math.cos(a), y: Math.sin(a) }, boltOf(m.data.id, el) ?? c.projectile, c.speed, this.patternDamage(m, 0.8), el);
             }
             sfx.swing();
           },
@@ -3127,33 +3130,28 @@ export class WorldScene extends Phaser.Scene {
       }
       case 'ring': {
         const c = P.ring;
+        m.castMove(id, null, 0.6);
         this.hazards.telegraph([{ x: m.x, y: m.y, r: 1.2 }], 0.6, () => {
           for (let i = 0; i < c.count; i++) {
             const a = (i / c.count) * Math.PI * 2;
-            this.hazards.shoot(m.x, m.y, { x: Math.cos(a), y: Math.sin(a) }, c.projectile, c.speed, this.patternDamage(m, 0.8), el);
+            this.hazards.shoot(m.x, m.y, { x: Math.cos(a), y: Math.sin(a) }, boltOf(m.data.id, el) ?? c.projectile, c.speed, this.patternDamage(m, 0.8), el);
           }
           sfx.monsterCast();
-        }, 'rift');
+        }, warnOf(el));
         return { duration: 1 };
       }
       case 'pull': {
         const c = P.pull;
+        m.castMove(id, null, c.warn);
         const dir = normalize(p.x - m.x, p.y - m.y);
         let len = 0;
         while (len < c.length && isWalkable(this.map, m.x + dir.x * (len + 1), m.y + dir.y * (len + 1))) len += 1;
         this.hazards.telegraphLane([{ x: m.x, y: m.y, a: Math.atan2(dir.y, dir.x), len, half: c.width / 2 + 0.15 }], c.warn, () => {
           sfx.swing();
           const t = Math.max(0, Math.min(c.length, (p.x - m.x) * dir.x + (p.y - m.y) * dir.y));
-          if (this.playerInside(m.x + dir.x * t, m.y + dir.y * t, c.width / 2 + 0.3) && !p.isAirborne) {
-            this.damagePlayer(this.patternDamage(m, c.damageMul), 'physical', m.level);
-            const tx = m.x + dir.x * 1.6;
-            const ty = m.y + dir.y * 1.6;
-            if (isWalkable(this.map, tx, ty)) {
-              this.effects.lightning(isoX(m.x, m.y), isoY(m.x, m.y) - 40, isoX(p.x, p.y), isoY(p.x, p.y) - 40, 0xc0a080);
-              p.x = tx;
-              p.y = ty;
-            }
-          }
+          const hit = this.playerInside(m.x + dir.x * t, m.y + dir.y * t, c.width / 2 + 0.3) && !p.isAirborne;
+          if (hit) this.damagePlayer(this.patternDamage(m, c.damageMul), 'physical', m.level);
+          if (m.alive) this.bossSkills.lash(m, dir, len, hit, 1.6);
         });
         return { duration: c.warn + 0.4 };
       }
@@ -3162,6 +3160,7 @@ export class WorldScene extends Phaser.Scene {
         const tx = p.x;
         const ty = p.y;
         m.hide(c.warn);
+        m.castMove(id, null, c.warn * 0.8);
         this.effects.dustBurst(isoX(m.x, m.y), isoY(m.x, m.y), 16);
         this.hazards.telegraph([{ x: tx, y: ty, r: c.radius }], c.warn, () => {
           boom(tx, ty, c.radius, 0xc09060);
@@ -3172,6 +3171,7 @@ export class WorldScene extends Phaser.Scene {
       }
       case 'blink': {
         const c = P.blink;
+        m.castMove(id, null, c.warn + 0.25);
         let tx = m.x;
         let ty = m.y;
         for (let k = 0; k < 10; k++) {
@@ -3205,7 +3205,7 @@ export class WorldScene extends Phaser.Scene {
       }
       case 'breath': {
         const c = P.breath;
-        m.strike('s2', c.warn);
+        m.castMove(id, 's2', c.warn);
         const base = Math.atan2(p.y - m.y, p.x - m.x);
         const spread = (c.spreadDeg * Math.PI) / 180;
         const circles: { x: number; y: number; r: number }[] = [];
@@ -3227,6 +3227,7 @@ export class WorldScene extends Phaser.Scene {
       }
       case 'meteorRain': {
         const c = P.meteorRain;
+        m.castMove(id, null, 0.6);
         const color = el === 'cold' ? 0x90c8ff : el === 'fire' ? 0xff6020 : 0xc0a070;
         for (let k = 0; k < c.count; k++) {
           const a = randRange(this.rng, 0, Math.PI * 2);
@@ -3244,6 +3245,7 @@ export class WorldScene extends Phaser.Scene {
       }
       case 'eggs': {
         const c = P.eggs;
+        m.castMove(id, null, c.warn);
         const into = (P.summon.minions as Record<string, MonsterId>)[`${m.data.id}_egg`] ?? P.summon.minions[m.data.id] ?? 'ghoul';
         const spots: Vec2[] = [];
         for (let k = 0; k < c.count; k++) {
@@ -3267,7 +3269,7 @@ export class WorldScene extends Phaser.Scene {
       case 'rootLine': {
         const c = P.rootLine;
         const dir = normalize(p.x - m.x, p.y - m.y);
-        m.strike('s1', c.warn); // 땅을 치면 앞으로 뿌리가 솟는다
+        m.castMove(id, 's1', c.warn); // 땅을 치면 앞으로 뿌리가 솟는다
         for (let k = 0; k < c.count; k++) {
           const x = m.x + dir.x * (1.5 + k * c.spacing);
           const y = m.y + dir.y * (1.5 + k * c.spacing);
@@ -3277,7 +3279,7 @@ export class WorldScene extends Phaser.Scene {
             if (el === 'cold') this.bossSkills.iceBloom(x, y, c.radius);
             else this.bossSkills.rootUp(x, y, c.radius);
             if (this.playerInside(x, y, c.radius)) this.damagePlayer(this.patternDamage(m, c.damageMul), 'physical', m.level);
-          }, 'root');
+          }, el === 'cold' ? 'cold' : 'root');
         }
         return { duration: c.warn + c.count * c.step + 0.2 };
       }

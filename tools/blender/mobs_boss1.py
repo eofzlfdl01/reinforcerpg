@@ -28,6 +28,7 @@ def dire(P):
     B = K.Body(P_.quad_rest(h, l, w))
     S = lambda x, y, z: V((x * l, y * w, z * h))  # noqa: E731
     ice = P['kind'] == 'frost'
+    old = P['kind'] == 'old'  # 준보스 스콜 (mobs_sub1.py): 뿔·가시·사슬 없이 늙고 한쪽 눈이 먼 우두머리
     fur = K.flesh_mat('fur', noise=14, mix=0.5, bump=0.7, rough=0.85, spec=0.1)
     bone = solid('bone', P['bone'], noise_scale=10, noise_mix=0.7, bump=0.6)
     dark = style.material('mouth', (0.09, 0.015, 0.012), noise_mix=0.1)
@@ -86,9 +87,11 @@ def dire(P):
     for y in (1, -1):
         B.cone('head', T(0.55, 0.02 * y, 0.79), T(0.465, 0.056 * y, 0.815), 0.017 * q, 0.02 * q, k=0.012, col=bk)
         B.cone('head', T(0.62, 0.02 * y, 0.712), T(0.5, 0.052 * y, 0.722), 0.017 * q, 0.022 * q, k=0.012, col=bl)
-        B.cone('head', T(0.41, 0.06 * y, 0.815), T(0.35, 0.09 * y, 0.905), 0.03 * q, 0.004, k=0.012, col=bk)
+        B.cone('head', T(0.41, 0.06 * y, 0.815), T(0.375, 0.085 * y, 0.858) if old and y < 0 else T(0.35, 0.09 * y, 0.905), 0.03 * q, 0.013 if old and y < 0 else 0.004, k=0.012, col=bk)
         B.ell('head', T(0.548, 0.049 * y, 0.768), R(0.032, 0.018, 0.0145), rot=(0, 18, 0), k=0.008, op='-')
     B.path('head', [T(0.6, 0, 0.758), T(0.5, 0, 0.8)], [0.012 * q, 0.016 * q], k=0.016, col=bk)
+    if old:  # 하얗게 센 주둥이
+        B.ell('head', T(0.61, 0, 0.72), R(0.075, 0.07, 0.05), k=0.05, op='paint', col=mul(bl, 1.35))
     B.build('head', cell=0.0062, mat=fur, ao=(0.018, 0.85), ridge=(0.022, 0.5))
     B.tufts(520, lambda p: V((-1, p[1] * 6, -0.3)), fur, width=0.0115, dark=0.55, tip=1.5, jitter=0.2, lift=0.22, seed=2)
     B.path('jaw', [T(0.44, 0, 0.7), T(0.52, 0, 0.684), T(0.622, 0, 0.674)], [0.04 * q, 0.033 * q, 0.021 * q], k=0.02, col=bl)
@@ -98,8 +101,9 @@ def dire(P):
         C.ball(T(0.668, 0, 0.732), 0.021 * q, nose, scale=(0.9, 1.15, 0.8), sub=1)
         C.ball(T(0.55, 0, 0.703), 0.055 * q, dark, scale=(1.5, 0.6, 0.22), sub=0)
         for y in (1, -1):
-            e = C.eye(T(0.546, 0.048 * y, 0.767), 0.0125 * q, P['eye'], 1.7)
-            e.scale = (1.25, 0.8, 0.7)
+            if not (old and y < 0):
+                e = C.eye(T(0.546, 0.048 * y, 0.767), 0.0125 * q, P['eye'], 1.7)
+                e.scale = (1.25, 0.8, 0.7)
             for i, (x, L) in enumerate(((0.65, 0.024), (0.63, 0.088), (0.605, 0.026), (0.583, 0.032), (0.56, 0.028))):
                 C.limb(T(x, 0.016 * y + i * 0.006 * y, 0.712), T(x + 0.006, (0.018 + i * 0.006) * y, 0.705 - L), 0.0088 * q if i != 1 else 0.012 * q, 0.0008, fang, sub=0, verts=6)
     with B.rigid('jaw'):
@@ -107,7 +111,7 @@ def dire(P):
         for y in (1, -1):
             for i, (x, L) in enumerate(((0.622, 0.05), (0.6, 0.024), (0.578, 0.026), (0.556, 0.022))):
                 C.limb(T(x, (0.012 + i * 0.006) * y, 0.682), T(x + 0.004, (0.013 + i * 0.006) * y, 0.688 + L), 0.0078 * q, 0.0008, fang, sub=0, verts=5)
-    if ice:
+    if ice or old:
         return B, S, T, q
     # 등을 뚫고 나온 뼈 가시
     rnd = random.Random(4)

@@ -55,6 +55,17 @@ export const BOSS_NORMALS: Record<MonsterId, BossNormal[]> = {
   ],
 };
 
+/**
+ * 끌어당기기 때 뻗어 나가는 것 (두꺼비 = 혀, 그 밖 = 낡은 붕대). 하얀 번개 줄이던 것을 바꿈.
+ * from = 나오는 자리 (발에서 앞으로·위로, 픽셀), w = 굵기 (뿌리 → 끝), tip = 끝의 뭉툭한 혹, strip = 납작한 천(뒤집히며 꼬이고 감긴 자국), out·back = 뻗고 끌어오는 시간 (초)
+ */
+export const LASH = {
+  out: 0.07,
+  back: 0.26,
+  tongue: { from: { x: 32, y: 12 }, w: [9, 5], tip: 5.5, edge: 0x1c0c10, body: 0x5c2a31, shine: 0x8a4a52, wave: 5, strip: false },
+  wrap: { from: { x: 48, y: 52 }, w: [6, 7], tip: 0, edge: 0x14100a, body: 0x5e5238, shine: 0x7a6a48, wave: 9, strip: true },
+};
+
 export const BOSS_SKILLS = {
   /** 도살자 — 갈고리 사슬: 맞으면 끌려가 큰 칼질. 빗나가면 비틀거림 */
   hook: { length: 8.5, width: 1.2, warn: 0.85, damageMul: 0.7, pullTo: 1.6, pullSec: 0.28, chopWarn: 0.75, chopRadius: 2.0, chopMul: 1.8, tired: 1.4 },

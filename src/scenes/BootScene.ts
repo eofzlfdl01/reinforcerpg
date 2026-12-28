@@ -9,7 +9,7 @@ import { THEMES } from '../data/themes';
 import { generateAllTextures } from '../render/textures';
 import { setHeroPortrait, setHeroPortraitPart } from '../render/icons';
 import { ensureMaskChannels, queueHeroAtlases } from '../render/heroLoad';
-import { ART_SHEETS, BLENDER_MOBS, BLENDER_NPCS, BLENDER_PREFIX, BLENDER_PROPS, BLENDER_UI, HERO_SHEETS, heroBodyKey, heroOffKey, PMASK_SCALE } from '../data/art';
+import { ART_SHEETS, BLENDER_NPCS, BLENDER_PREFIX, BLENDER_PROPS, BLENDER_UI, HERO_SHEETS, heroBodyKey, heroOffKey, PMASK_SCALE } from '../data/art';
 
 /** 텍스처를 만들고 저장을 불러온 뒤 캐릭터 선택 화면으로 */
 export class BootScene extends Phaser.Scene {
@@ -25,7 +25,6 @@ export class BootScene extends Phaser.Scene {
     for (const a of Object.values(ART_SHEETS)) this.load.spritesheet(a.key, base + a.file + V, { frameWidth: a.frameW, frameHeight: a.frameH });
     // Blender 배경 물체 (없으면 코드 그림 그대로)
     for (const k of BLENDER_PROPS) this.load.image(BLENDER_PREFIX + k, base + 'props/' + k + '.png' + V);
-    for (const k of BLENDER_MOBS) this.load.image(BLENDER_PREFIX + k, base + 'mobs/' + k + '.png' + V);
     for (const k of BLENDER_UI) this.load.image(k, base + 'ui/' + k + '.png' + V);
     // 스킬 이펙트 (data/skillFx.ts)
     for (const k of FX_IMAGES) this.load.image(k, base + 'fx/' + k + '.png' + V);

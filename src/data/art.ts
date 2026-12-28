@@ -32,16 +32,7 @@ export const BLENDER_PROPS: string[] = [
   // 석관·얼음 벽 (tools/blender/boss_props.py). 보스 기술 그림은 data/bossFx.ts
   'fx_coffin', 'fx_icewall_0', 'fx_icewall_1',
 ];
-/**
- * Blender로 찍은 몹·보스 그림 (유저 결정). public/art/mobs/<키>.png
- * 한 장짜리 그림: 준보스만. 필드 몹과 소환수는 움직이는 그림이다 (data/mobArt.ts, data/minions.ts)
- */
-export const BLENDER_MOBS: string[] = [
-  // 준보스 (필드 보스와 도살자는 public/art/bosses 의 움직이는 그림)
-  'boss_wolfLord', 'boss_witch', 'boss_giantToad', 'boss_plagueLord', 'boss_rotMother',
-  'boss_mummyKing', 'boss_giantScarab', 'boss_sandWitch', 'boss_yetiKing', 'boss_frostWolf', 'boss_iceHeart',
-  'boss_gatekeeper', 'boss_fireLord', 'boss_demonWitch',
-];
+// 몹·보스는 모두 움직이는 그림이라 여기 없다: 필드 몹 = data/mobArt.ts, 소환수 = data/minions.ts, 보스·준보스 = data/bossArt.ts
 /** Blender로 찍은 마을 NPC (public/art/npcs/npc_<장>_<역할>.png). 없으면 기본 NPC 그림에 색만 입힘 */
 export const BLENDER_NPCS: string[] = [1, 2, 3, 4, 5].flatMap((a) => ['general', 'weapon', 'armor', 'smith'].map((r) => `npc_${a}_${r}`));
 /** Blender로 찍은 화면 UI (public/art/ui). 없으면 코드로 그린 UI. 만들기: tools/blender/ui.py */

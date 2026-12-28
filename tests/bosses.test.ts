@@ -41,7 +41,9 @@ describe('필드 보스', () => {
   });
 
   it('그림 묶음에 모든 동작·방향·장면이 있고, 한 쪽이 2048 을 넘지 않는다', () => {
-    for (const id of BIG) {
+    const subs = Object.values(AREAS).flatMap((a) => (a.kind === 'field' ? a.subbosses.map((s) => s.id) : []));
+    expect(new Set(subs.filter((id) => id !== 'riftLord')).size).toBe(15);
+    for (const id of new Set([...BIG, ...subs])) {
       const f = `public/art/bosses/boss_${id}.json`;
       expect(existsSync(f), f).toBe(true);
       const j = JSON.parse(readFileSync(f, 'utf8')) as { textures: { image: string; size: { w: number; h: number }; frames: { filename: string }[] }[] };

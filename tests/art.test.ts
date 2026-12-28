@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BLENDER_MOBS, BLENDER_PREFIX, BLENDER_PROPS, BLENDER_UI, GROUND_ART } from '../src/data/art';
+import { BLENDER_PREFIX, BLENDER_PROPS, BLENDER_UI, GROUND_ART } from '../src/data/art';
 import { MONSTERS, PROJECTILES } from '../src/data/monsters';
 import { BOSS_SHEETS } from '../src/data/bossArt';
 import { bossFxKey, bossFxOf } from '../src/data/bossFx';
@@ -44,8 +44,7 @@ describe('그림', () => {
     }
   });
   it('모든 몹에 그림이 있다', () => {
-    for (const k of BLENDER_MOBS) expect(file(`mobs/${k}.png`), k).toBe(true);
-    const still = new Set([...BLENDER_MOBS.map((k) => k), ...BLENDER_PROPS.map((k) => BLENDER_PREFIX + k)]);
+    const still = new Set(BLENDER_PROPS.map((k) => BLENDER_PREFIX + k));
     for (const [id, m] of Object.entries(MONSTERS)) expect(!!MOB_SHEETS[m.texture] || !!BOSS_SHEETS[id] || still.has(m.texture), `${id} ${m.texture}`).toBe(true);
   });
   it('몹이 쏘는 것·내가 쏘는 것·떨어진 것의 그림이 모두 불러오는 목록에 있다', () => {

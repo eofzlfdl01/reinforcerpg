@@ -1,6 +1,8 @@
-// 사람꼴 보스 그림 묶음 (유저 결정: 필드 보스 5종 + 균열의 군주는 사람 모습으로, 캐릭터처럼 움직이게).
-// 만들기: tools/blender/boss_sheet.py → public/art/bosses/boss_<id>.json + _<쪽>.webp. 장 수(n)는 그 파일의 SHEETS 와 같아야 한다.
+// 움직이는 보스 그림 묶음 (필드 보스 5종 + 균열의 군주 + 준보스 15종).
+// 만들기: tools/blender/mobs.py → public/art/bosses/boss_<id>.json + _<쪽>.webp. 장 수(n)는 만드는 파일의 anims 와 같아야 한다.
 // 장면 이름 = <동작>_<방향>_<번호>, f = 오른쪽 아래 앞모습, b = 오른쪽 위 뒷모습 (왼쪽은 뒤집기). death 는 f 만.
+
+import type { BossPatternId } from './monsters';
 
 export type BossAnim = 'idle' | 'walk' | 'a1' | 'a2' | 's1' | 's2' | 'land' | 'tired' | 'death';
 
@@ -41,6 +43,8 @@ export interface BossSheet {
   light?: { up: number; r: number };
   /** 발밑 기운과 화났을 때의 색 (안 적으면 붉은색) */
   hue?: { aura: number; rage: number };
+  /** 여러 보스가 같이 쓰는 기술마다 어떤 동작으로 할지 (준보스) */
+  skill?: Partial<Record<BossPatternId, BossAnim>>;
   /** 이 동작 대신 쓸 동작 (다른 보스와 같이 쓰는 기술) */
   alias?: Partial<Record<BossAnim, BossAnim>>;
   anims: Partial<Record<BossAnim, BossAnimDef>>;
@@ -49,9 +53,13 @@ export interface BossSheet {
 /** 칸 크기와 발 위치 (그림 px, frame 을 따로 적지 않은 보스) */
 export const BOSS_FRAME = { w: 620, h: 500, foot: 150 };
 
-const idle = { n: 6, fps: 5 };
-const tired = { n: 3, fps: 3 };
-const death = { n: 7 };
+/** 준보스 한 벌: 모두 앞모습만, 칸이 같다 (tools/blender/mobs_sub_moves.py 의 장 수와 같아야 한다. 배율 = 1 / 1.5) */
+const sub = (tall: number, half: number, walk: number, anims: BossSheet['anims'], more: Partial<BossSheet> = {}): BossSheet => ({
+  scale: 1 / 1.5, tall, frame: { w: 660, h: 570, foot: 180 }, oneSide: true, settle: true, half, skirt: 40, fall: 1.4, ...more,
+  anims: { idle: { n: 12, fps: 6 }, ...(walk ? { walk: { n: 12, fps: walk } } : {}), a1: { n: 12, hit: 0.74 }, ...anims, death: { n: 14 } },
+});
+/** 무거운 준보스는 쓰러질 때 땅이 울린다. 전리품은 기다리지 않고 바로 */
+const heavy = { crash: [0.76], loot: 0.3 };
 
 export const BOSS_SHEETS: Partial<Record<string, BossSheet>> = {
   // 나무는 만드는 곳이 다르다: tools/blender/mobs_boss1.py horror → mobs.py packonly. 배율 = 1 / out(1.5)
@@ -59,7 +67,6 @@ export const BOSS_SHEETS: Partial<Record<string, BossSheet>> = {
     scale: 1 / 1.5, tall: 322, frame: { w: 690, h: 600, foot: 165 }, oneSide: true, settle: true, half: 92, skirt: 75, fall: 1.65, crash: [0.58, 0.77], alias: { s1: 'a2', s2: 'a2', land: 'a2' },
     anims: { idle: { n: 24, fps: 8 }, walk: { n: 16, fps: 11 }, a1: { n: 16, hit: 0.58 }, a2: { n: 24, hit: 0.6 }, death: { n: 20 } },
   },
-  butcher: { scale: 1, tall: 200, anims: { idle, walk: { n: 8, fps: 8 }, a1: { n: 7, hit: 0.71 }, a2: { n: 6, hit: 0.5 }, s1: { n: 6, hit: 0.5 }, s2: { n: 6, hit: 0.5 }, tired, death } },
   // 늪의 여왕: tools/blender/mobs_boss2.py queen (배율 = 1 / 1.5)
   swampQueen: {
     scale: 1 / 1.5, tall: 333, frame: { w: 690, h: 600, foot: 165 }, oneSide: true, settle: true, half: 80, skirt: 60, fall: 2, loot: 0.72,
@@ -86,6 +93,25 @@ export const BOSS_SHEETS: Partial<Record<string, BossSheet>> = {
     anims: { idle: { n: 20, fps: 8 }, walk: { n: 16, fps: 11 }, a1: { n: 14, hit: 0.58 }, a2: { n: 18, hit: 0.6 }, s1: { n: 14, hit: 0.6 }, s2: { n: 28, hit: 0.97 }, tired: { n: 10, fps: 7 }, death: { n: 24 } },
   },
 };
+
+// ───────── 준보스 15종. a1 = 때리기, a2 = 기술, s1·s2 = 그 준보스만의 기술 ─────────
+Object.assign(BOSS_SHEETS, {
+  butcher: sub(204, 62, 13, { a2: { n: 12, hit: 0.66 }, s1: { n: 12, hit: 0.6 }, tired: { n: 8, fps: 6 } }, { ...heavy, alias: { s2: 'a1' } }),
+  wolfLord: sub(132, 66, 22, { a2: { n: 14, hit: 0.6 }, s1: { n: 12, hit: 0.66 } }, { skill: { slam: 'a1', leapAt: 's1', summon: 'a2' } }),
+  witch: sub(168, 40, 13, { a2: { n: 12, hit: 0.64 } }, { skill: { summon: 'a2', blink: 'a2', pools: 'a1', volley: 'a1' } }),
+  giantToad: sub(138, 66, 13, { a2: { n: 12, hit: 0.72 }, s1: { n: 12, hit: 0.66 } }, { ...heavy, skill: { pull: 'a2', leapAt: 's1', pools: 'a1' } }),
+  plagueLord: sub(189, 46, 14, { a2: { n: 12, hit: 0.62 } }, { skill: { pools: 'a2', eggs: 'a2' } }),
+  rotMother: sub(146, 84, 0, { idle: { n: 16, fps: 8 }, a2: { n: 12, hit: 0.74 } }, { skill: { rootLine: 'a1', eggs: 'a2', pools: 'a2', volley: 'a2', meteorRain: 'a1' } }),
+  mummyKing: sub(189, 42, 12, { a2: { n: 12, hit: 0.66 } }, { skill: { pull: 'a2', slam: 'a2', summon: 'a2' } }),
+  giantScarab: sub(117, 80, 20, { s1: { n: 12, hit: 0.66 } }, { skill: { leapAt: 's1', burrow: 'walk', summon: 'a1' } }),
+  sandWitch: sub(177, 42, 12, { a1: { n: 12, hit: 0.68 }, a2: { n: 12, hit: 0.74 } }, { skill: { ring: 'a2', volley: 'a1', meteorRain: 'a2', blink: 'a1' } }),
+  yetiKing: sub(186, 72, 13, { a2: { n: 12, hit: 0.68 } }, { ...heavy, skill: { slam: 'a1', volley: 'a2', meteorRain: 'a2' } }),
+  frostWolf: sub(126, 66, 22, { a2: { n: 14, hit: 0.72 }, s1: { n: 12, hit: 0.66 }, s2: { n: 14, hit: 0.6 } }, { skill: { breath: 'a2', leapAt: 's1', summon: 's2' } }),
+  iceHeart: sub(177, 60, 0, { idle: { n: 16, fps: 13 }, a2: { n: 12, hit: 0.74 } }, { skill: { rootLine: 'a2', breath: 'a2', pull: 'a2', slam: 'a1' } }),
+  gatekeeper: sub(183, 84, 13, { a2: { n: 12, hit: 0.74 } }, { ...heavy, skill: { slam: 'a1', charge: 'a2', pull: 'a2', pools: 'a1' } }),
+  fireLord: sub(210, 66, 18, { a2: { n: 12, hit: 0.62 }, s1: { n: 12, hit: 0.66 } }, { ...heavy, skill: { meteorRain: 'a2', ring: 'a2', leapAt: 's1' } }),
+  demonWitch: sub(213, 50, 13, { a1: { n: 12, hit: 0.68 }, a2: { n: 12, hit: 0.74 } }, { skill: { ring: 'a2', volley: 'a1', summon: 'a2', pools: 'a2', blink: 'a1' } }),
+} satisfies Partial<Record<string, BossSheet>>);
 
 /** 그 동작이 없는 보스는 이걸로 (훔친 기술을 쓸 때) */
 export const BOSS_ANIM_FALLBACK: Partial<Record<BossAnim, BossAnim>> = { s2: 's1', land: 'a2', a2: 'a1', s1: 'a1', tired: 'idle' };

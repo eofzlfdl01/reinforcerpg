@@ -4,7 +4,7 @@
 
 import Phaser from 'phaser';
 import { BOSS_FX as F, bossFxKey } from '../data/bossFx';
-import { BOSS_SKILLS as K, type BossNormal } from '../data/bossSkills';
+import { BOSS_SKILLS as K, LASH, type BossNormal } from '../data/bossSkills';
 import { MONSTERS, type BossPatternId, type Element, type MonsterData } from '../data/monsters';
 import { isWalkable, moveWithCollision, type Grid } from '../core/collision';
 import { randRange, type Rng } from '../core/rng';
@@ -297,6 +297,63 @@ export class BossSkills {
       });
     });
     return { duration: c.warn + 0.6 };
+  }
+
+  /** 끌어당기기: 혀·붕대가 len 칸 뻗어 나간다. 맞았으면(hit) 휘감아 보스 앞 pullTo 칸까지 끌고 오고, 빗나가면 빈손으로 돌아온다 */
+  lash(m: Monster, dir: Vec2, len: number, hit: boolean, pullTo: number): void {
+    const p = this.h.player;
+    const L = m.data.id === 'giantToad' ? LASH.tongue : LASH.wrap;
+    const g = this.h.scene.add.graphics();
+    const pull = Math.max(0, Math.hypot(p.x - m.x, p.y - m.y) - pullTo);
+    const N = 18;
+    this.run(m, (dt, t) => {
+      if (!p.alive || t > LASH.out + LASH.back) return false;
+      if (hit && t > LASH.out) {
+        const left = Math.hypot(p.x - m.x, p.y - m.y) - pullTo;
+        if (left > 0.03) {
+          const v = Math.min(left, (pull / (LASH.back * 0.85)) * dt);
+          const n = normalize(m.x - p.x, m.y - p.y);
+          moveWithCollision(this.h.grid, p, n.x * v, n.y * v, p.radius);
+        }
+      }
+      // 닿을 곳: 맞으면 내 몸, 빗나가면 줄 끝
+      const ex = hit ? p.x : m.x + dir.x * len;
+      const ey = hit ? p.y : m.y + dir.y * len;
+      const x0 = isoX(m.x, m.y) + (isoX(ex, ey) < isoX(m.x, m.y) ? -1 : 1) * L.from.x;
+      const y0 = isoY(m.x, m.y) - L.from.y;
+      const k = t < LASH.out ? t / LASH.out : hit ? 1 : 1 - (t - LASH.out) / LASH.back;
+      const x1 = x0 + (isoX(ex, ey) - x0) * k;
+      const y1 = y0 + (isoY(ex, ey) - (hit ? 34 : 14) - y0) * k;
+      // 뻗을 때는 출렁이고, 끌 때는 팽팽하게
+      const w = L.wave * (!hit || t < LASH.out ? 1 : Math.max(0, 1 - (t - LASH.out) / 0.12));
+      const pts: Vec2[] = [];
+      const wide: number[] = [];
+      for (let i = 0; i <= N; i++) {
+        const q = i / N;
+        pts.push({ x: x0 + (x1 - x0) * q, y: y0 + (y1 - y0) * q + Math.sin(q * Math.PI * 2.4 + t * 30) * w * Math.sin(q * Math.PI) + Math.sin(q * Math.PI) * 5 });
+        // 천은 뒤집히며 얇아졌다 넓어졌다
+        wide.push((L.w[0] + (L.w[1] - L.w[0]) * q) * (L.strip ? 0.45 + 0.55 * Math.abs(Math.cos(q * 7 + t * 9)) : 1));
+      }
+      g.clear().setDepth(Math.max(isoY(m.x, m.y), isoY(p.x, p.y)) + 3);
+      const draw = (color: number, grow: number, add: number, dy: number) => {
+        g.fillStyle(color, 1);
+        for (let i = 0; i < N; i++) {
+          g.lineStyle(Math.max(1, wide[i] * grow + add), color, 1).lineBetween(pts[i].x, pts[i].y + dy, pts[i + 1].x, pts[i + 1].y + dy);
+          if (!L.strip) g.fillCircle(pts[i + 1].x, pts[i + 1].y + dy, Math.max(0.5, (wide[i] * grow + add) / 2));
+        }
+        if (L.tip) g.fillCircle(pts[N].x, pts[N].y + dy, L.tip * grow + add / 2);
+      };
+      draw(L.edge, 1, 3, 0);
+      draw(L.body, 1, 0, 0);
+      draw(L.shine, 0.3, 0, -L.w[1] * 0.2);
+      // 감긴 자국: 비스듬한 어두운 줄, 끝은 너덜너덜
+      if (L.strip) {
+        g.lineStyle(1.2, L.edge, 0.7);
+        for (let i = 1; i < N; i++) g.lineBetween(pts[i].x - 2, pts[i].y - wide[i] / 2, pts[i].x + 2, pts[i].y + wide[i] / 2);
+        for (const a of [-0.7, 0.1, 0.8]) g.lineStyle(1.6, L.body, 1).lineBetween(pts[N].x, pts[N].y, pts[N].x + Math.sign(x1 - x0 || 1) * 9, pts[N].y + a * 9);
+      }
+      return true;
+    }, () => g.destroy());
   }
 
   /** 날아갔다 돌아오는 사슬과 갈고리 */

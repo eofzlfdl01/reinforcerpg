@@ -562,3 +562,8 @@ Object.assign(MONSTERS.forestHorror, { normals: BOSS_NORMALS.forestHorror, knock
 // 보스 기술로 생기는 것들
 MONSTERS.coffin = { ...MONSTERS.egg, id: 'coffin', name: '석관', texture: 'bl_fx_coffin', scale: 0.62, tint: undefined, hp: 60, exp: 0, radius: 0.5, prop: 'coffin', hatch: { after: 6, count: 2 } };
 MONSTERS.iceWall = { ...MONSTERS.egg, id: 'iceWall', name: '얼음 벽', texture: 'bl_fx_icewall_0', scale: 0.62, tint: undefined, hp: 60, exp: 0, radius: 0.55, prop: 'wall', hatch: undefined };
+
+/** 부채꼴·사방으로 쏘는 것의 그림: 그 보스의 속성대로 (예티가 초록 독을, 불의 마녀가 보라 구슬을 던지던 것). 피해·개수는 그대로 */
+export function boltOf(id: MonsterId, el: Element): ProjectileKind | null {
+  return id === 'yetiKing' || el === 'cold' ? 'iceBolt' : el === 'fire' ? 'fireBolt' : el === 'poison' ? 'poisonBolt' : null;
+}

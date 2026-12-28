@@ -265,6 +265,12 @@ export class Monster implements Targetable {
     if (this.sheet) this.play(name, windup / (this.sheet.anims[bossAnim(this.sheet, name)]?.hit ?? 0.6));
   }
 
+  /** 여러 보스가 같이 쓰는 기술의 동작: 그 보스가 정해 둔 것(BossSheet.skill)이 먼저, 없으면 base (null 이면 startPattern 이 알아서) */
+  castMove(id: BossPatternId, base: BossAnim | null, windup: number): void {
+    const k = this.sheet?.skill?.[id] ?? base;
+    if (k) this.strike(k, windup);
+  }
+
   /** 기술 시간을 더 끈다 (sec초 뒤에 끝남) */
   hold(sec: number): void {
     if (this.state === 'pattern') this.stateT = sec;
@@ -835,6 +841,8 @@ export class Monster implements Targetable {
           break;
         }
         case 'windup': {
+          // 준보스: 일반 공격 동작 (수치는 그대로, 그림만)
+          if (this.sheet && !this.normal && !this.act) this.strike('a1', Math.max(0.1, this.stateT));
           if (this.stateT <= 0) {
             if (this.pendingSummon) {
               this.pendingSummon = false;
