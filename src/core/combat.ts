@@ -56,7 +56,7 @@ export function effectiveDefense(atk: AttackInput, defense: number): number {
 export function computeDamage(atk: AttackInput, def: DefenderInput, rng: Rng): DamageResult {
   const base = randRange(rng, atk.weaponMin, atk.weaponMax) * atk.enhanceMul + atk.flatBonus;
   const bonus = 1 + (atk.statBonusPct + atk.optionPct) / 100;
-  const crushing = atk.physical && atk.crushingChance > 0 && chance(rng, atk.crushingChance);
+  const crushing = atk.crushingChance > 0 && chance(rng, atk.crushingChance);
   const d = effectiveDefense(atk, def.defense) * (crushing ? 1 - COMBAT.crushingDefenseIgnore : 1);
   let amount = base * bonus * atk.skillMul * armorMultiplier(refHit(atk), d);
   if (crushing) amount *= COMBAT.crushingDamageMul;

@@ -62,7 +62,7 @@ import { ensureThiefTexture } from '../render/goldThief';
 import { FlowField } from '../core/flowfield';
 import { generateItem, type Item } from '../core/items';
 import { generateFieldMap, generateTownMap, type FieldMap } from '../core/mapgen';
-import { mathRng, randInt, randRange, SeededRng } from '../core/rng';
+import { chance, mathRng, randInt, randRange, SeededRng } from '../core/rng';
 import { applySynergy, skillValues, stormGap, synergyPct, type SkillValues } from '../core/skillcalc';
 import { quakeSpots } from '../core/quake';
 import { Spawner, type PointSnapshot } from '../core/spawner';
@@ -315,6 +315,7 @@ export class WorldScene extends Phaser.Scene {
     this.dashHit.clear();
     this.hitstopT = 0;
     this.hitstopReadyAt = 0;
+    this.crushThumpAt = 0;
     this.elapsed = 0;
     this.punchAt = -1; // 지난 구역의 시각이 남으면 한동안 안 흔들림
     this.nudge = { t: 9, x: 0, y: 0, nowX: 0, nowY: 0, at: -9 };
@@ -1508,7 +1509,7 @@ export class WorldScene extends Phaser.Scene {
     };
   }
 
-  /** 마법 공격: 무기(지팡이) 피해 × 스킬 % × 지능·마법 옵션. 몹 방어는 일부만 받고 강타 없음 */
+  /** 마법 공격: 무기(지팡이) 피해 × 스킬 % × 지능·마법 옵션. 강타도 터짐 (유저 12-29: 장갑 강화가 마법사·강령술사에게도 쓸모 있게) */
   private spellAttack(pct: number, skill?: string): AttackInput {
     const s = this.stats;
     const sp = spellPower(s, skill);
@@ -1522,7 +1523,7 @@ export class WorldScene extends Phaser.Scene {
       skillMul: pct / 100,
       armorPen: s.armorPen,
       physical: false,
-      crushingChance: 0,
+      crushingChance: s.crushing,
     };
   }
 
@@ -1539,6 +1540,8 @@ export class WorldScene extends Phaser.Scene {
   private fxBudget = FEEL.hitFx.perFrame;
   /** 화면 멈춤을 다시 쓸 수 있는 때 (this.elapsed) */
   private hitstopReadyAt = 0;
+  /** 스킬 강타 진동·소리를 다시 낼 수 있는 때 */
+  private crushThumpAt = 0;
 
   /** 세트 한 방(죽음 버티기) 다시 쓸 수 있는 시각 (ms) */
   private cheatDeathReadyAt = 0;
@@ -1591,12 +1594,17 @@ export class WorldScene extends Phaser.Scene {
       if (Math.random() < FEEL.crowd.decal[this.crowd ? 1 : 0]) this.effects.stain(sx, sy, stuff, 0.42, kbDir);
     }
     this.effects.sparkBurst(sx, top + 10, kind === 'heavy' ? 10 : 4);
-    if (res.crushing) vibrate(15);
+    // 마법은 여러 마리를 자주 때리므로 강타 진동·소리는 잠깐씩 쉰다
+    const thump = res.crushing && (!light || this.elapsed >= this.crushThumpAt);
+    if (thump) {
+      vibrate(15);
+      this.crushThumpAt = this.elapsed + FEEL.crushThumpGap;
+    }
     // 회전베기 소리는 한 바퀴에 한 번 (onChannelTick)
     if (kind !== 'whirl') {
       if (kind === 'heavy') sfx.heavyHit();
       else sfx.hit();
-      if (res.crushing) sfx.heavyHit();
+      if (thump) sfx.heavyHit();
     }
     if (killed) this.onKill(m);
     return amount;
@@ -1844,20 +1852,20 @@ export class WorldScene extends Phaser.Scene {
     if (!m.alive) return;
     const s = this.stats;
     let amount = 0;
-    let crushing = false;
+    // 강타는 한 방에 한 번만 굴린다: 무기와 마법이 섞인 스킬은 둘이 같이 터짐. 마법·소환수도 똑같이
+    const crushing = s.crushing > 0 && chance(this.rng, s.crushing);
+    const crushingChance = crushing ? 1 : 0;
     if (spec.weaponMul) {
-      const atk = this.playerAttack(spec.weaponMul);
+      const atk = { ...this.playerAttack(spec.weaponMul), crushingChance };
       if (spec.ranged) atk.statBonusPct = s.rangedStatPct;
-      const r = computeDamage(atk, { defense: m.defense }, this.rng);
-      amount += r.amount;
-      crushing = r.crushing;
+      amount += computeDamage(atk, { defense: m.defense }, this.rng).amount;
     }
     if (spec.magMax && spec.flat) {
       // 고정 피해 (시체 폭발): 지능·마법 옵션만, 방어 무시
-      amount += randRange(this.rng, spec.magMin ?? 0, spec.magMax) * (1 + (s.magStatPct + s.magOptionPct) / 100);
+      amount += randRange(this.rng, spec.magMin ?? 0, spec.magMax) * (1 + (s.magStatPct + s.magOptionPct) / 100) * (crushing ? COMBAT.crushingDamageMul : 1);
     } else if (spec.magMax) {
       // 마법: 무기 피해의 magMin~magMax %, 몹 방어 일부 (유저 결정: 마법도 무기가 중요)
-      amount += computeDamage(this.spellAttack(randRange(this.rng, spec.magMin ?? 0, spec.magMax), spec.skill), { defense: m.defense * (1 - (spec.defIgnorePct ?? 0) / 100) }, this.rng).amount;
+      amount += computeDamage({ ...this.spellAttack(randRange(this.rng, spec.magMin ?? 0, spec.magMax), spec.skill), crushingChance }, { defense: m.defense * (1 - (spec.defIgnorePct ?? 0) / 100) }, this.rng).amount;
     }
     if (spec.bossMul && this.isStrong(m)) amount *= spec.bossMul;
     const dealt = this.dealDamage(m, Math.max(1, Math.round(amount)), crushing, spec.knock ?? 'basic', normalize(m.x - from.x, m.y - from.y), spec.stun ?? 0, spec.element, true);

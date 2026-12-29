@@ -4,7 +4,7 @@
 // 피해 종류
 //  - 무기 기반(damage = 무기 피해 배율): 수호기사·궁수. 강타 적용.
 //  - 마법(magMin~magMax): 아래 수치는 옛 고정 피해 기준이고, skills.ts SKILL_BALANCE.spellWeapon 이 "무기 피해의 %"로 바꾼다.
-//    지능·마법 옵션으로 강해지고, 몹 방어는 일부만(combat.ts magicDefenseWeight), 강타 없음.
+//    지능·마법 옵션으로 강해지고, 몹 방어는 일부만(combat.ts magicDefenseWeight). 강타도 터짐.
 
 import type { SkillDef } from './skills';
 

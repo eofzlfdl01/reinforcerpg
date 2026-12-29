@@ -23,10 +23,13 @@ describe('전투 공식', () => {
     expect(b).toBeGreaterThan(a);
   });
 
-  it('강타는 마법에 발동하지 않는다', () => {
+  it('강타는 물리도 마법도 터진다 (장갑 강화가 모든 직업에 쓸모 있게)', () => {
     const atk = { weaponMin: 10, weaponMax: 10, enhanceMul: 1, flatBonus: 0, statBonusPct: 0, optionPct: 0, skillMul: 1, armorPen: 0, physical: false, crushingChance: 1 };
-    expect(computeDamage(atk, { defense: 0 }, fixed(0)).crushing).toBe(false);
-    expect(computeDamage({ ...atk, physical: true }, { defense: 0 }, fixed(0)).crushing).toBe(true);
+    for (const physical of [true, false]) {
+      const r = computeDamage({ ...atk, physical }, { defense: 0 }, fixed(0));
+      expect(r).toEqual({ amount: 15, crushing: true });
+      expect(computeDamage({ ...atk, physical, crushingChance: 0 }, { defense: 0 }, fixed(0)).crushing).toBe(false);
+    }
   });
 
   it('강타: 피해 ×1.5', () => {
