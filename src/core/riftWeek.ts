@@ -35,7 +35,7 @@ export function rollRiftBosses(rng: Rng, count: number): RiftBoss[] {
   for (let i = 0; i < count && pool.length; i++) {
     const [id] = pool.splice(Math.floor(rng.next() * pool.length), 1);
     const own = ownPatterns(id);
-    const can = (Object.keys(RIFT_BOSS.steal) as BossPatternId[]).filter((p) => !own.has(p));
+    const can = (Object.keys(RIFT_BOSS.steal) as BossPatternId[]).filter((p) => !own.has(p) && !RIFT_BOSS.cant[id]?.includes(p));
     out.push({ id, steal: can[Math.floor(rng.next() * can.length)], hp: 1 });
   }
   return out;
@@ -51,12 +51,13 @@ export function riftBossData(b: RiftBoss, twins?: RiftMod['twins']): MonsterData
   const dm = twins?.damageMul ?? 1;
   return {
     ...m,
-    rank: 'boss', // 예전에 저장된 균열의 보스가 준보스로 내려갔어도
+    rank: 'boss', // 준보스도 여기서는 보스 (방어·격노·전리품)
     hp: RIFT_BOSS.hp * (twins?.hpMul ?? 1),
     defense: RIFT_BOSS.defense,
     damage: { min: RIFT_BOSS.damage.min * dm, max: RIFT_BOSS.damage.max * dm },
     exp: MONSTERS.riftLord.exp,
     patternInterval: RIFT_BOSS.patternInterval * (twins?.intervalMul ?? 1),
+    ...(m.normals ? {} : { attackInterval: RIFT_BOSS.hitEvery - m.attackWindup }),
     patterns: [...(m.patterns ?? []), ...extra],
     // 단계에서 기술이 통째로 바뀌는 보스(타락의 왕)도 훔친 기술은 계속
     stages: m.stages?.map((s) => (s.patterns ? { ...s, patterns: [...s.patterns, ...extra] } : s)),

@@ -27,11 +27,9 @@ describe('장신구 기본 옵션 (12-29)', () => {
         const [lo, hi] = JEWEL_BASE[slot].range[grade];
         for (const lv of [1, 50]) {
           const vals = Array.from({ length: 1500 }, () => generateItem(lv, grade, rng, slot));
-          for (const it of vals) {
-            expect(it.implicit!.stat).toBe(JEWEL_BASE[slot].stat);
-            expect(it.implicit!.value).toBe(Math.round(lo + (hi - lo) * it.quality!));
-            expect(it.implicit!.text).toContain(`+${it.implicit!.value}%`);
-          }
+          // 하나씩 expect 하면 느려서 (올리는 서버에서 5초를 넘김) 한 번에
+          const odd = vals.find(({ implicit: m, quality: q }) => m!.stat !== JEWEL_BASE[slot].stat || m!.value !== Math.round(lo + (hi - lo) * q!) || !m!.text.includes(`+${m!.value}%`));
+          expect(odd, `${slot} ${grade}`).toBeUndefined();
           const nums = vals.map((it) => it.implicit!.value);
           expect(Math.min(...nums)).toBe(lo);
           expect(Math.max(...nums)).toBeGreaterThanOrEqual(hi - Math.ceil((hi - lo) * 0.05));

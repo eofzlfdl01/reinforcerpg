@@ -5,7 +5,7 @@
 
 import Phaser from 'phaser';
 import { BLENDER_PREFIX } from '../data/art';
-import { BOSS_FRAME, BOSS_SHEETS, bossAnim, bossSheetKey, type BossAnim, type BossSheet } from '../data/bossArt';
+import { BOSS_FRAME, BOSS_SHEETS, BRACE, bossAnim, bossSheetKey, type BossAnim, type BossSheet } from '../data/bossArt';
 import type { BossNormal } from '../data/bossSkills';
 import { MOB_ANIM, MOB_SHEETS, mobSheetKey, type MobSheet } from '../data/mobArt';
 import { FEEL } from '../data/feel';
@@ -185,7 +185,13 @@ export class Monster implements Targetable {
   private hitT = 9;
   private lastX = 0;
   private lastY = 0;
-  private act: { name: BossAnim; t: number; dur: number; loop: boolean } | null = null;
+  private act: {
+    name: BossAnim; t: number; dur: number; loop: boolean;
+    /** 동작의 at(0~1)에서 sec초 버틴다 (dur 에 이 시간도 들어 있음) */
+    hold?: { at: number; sec: number };
+    /** 기술이 안 끝났어도 동작이 끝나면 숨 고르기로 */
+    rest?: boolean;
+  } | null = null;
   private normal: { n: BossNormal; dir: Vec2 } | null = null;
   private lastNormal: BossNormal | null = null;
   private lastPattern: BossPatternId | null = null;
@@ -240,11 +246,51 @@ export class Monster implements Targetable {
     return this.data.rank !== 'normal';
   }
 
+  /** 기술 사이의 박자를 지키는 보스 (필드 보스·도살자, 균열에 나온 준보스). 필드의 준보스는 전처럼 */
+  private get paced(): boolean {
+    return !!this.data.normals || this.data.rank === 'boss';
+  }
+
   /** 사람꼴 보스 동작 하나 (dur초 동안 한 번, loop 면 되풀이) */
   play(name: BossAnim, dur: number, loop = false): void {
     if (!this.sheet) return;
     const k = bossAnim(this.sheet, name);
+    // 지친 자세가 없는 준보스: 하던 동작을 끝까지 하고 숨을 고른다
+    if (name === 'tired' && k === 'idle' && this.act && !this.act.loop) {
+      this.act.rest = true;
+      return;
+    }
     if (this.sheet.anims[k]) this.act = { name: k, t: 0, dur: Math.max(0.05, dur), loop };
+  }
+
+  /** 동작의 from~to 만 sec초에 (0~1) */
+  part(name: BossAnim, from: number, to: number, sec: number): void {
+    this.play(name, sec / (to - from));
+    if (this.act) this.act.t = from * this.act.dur;
+  }
+
+  /** 준보스가 훔친 긴 기술 — 힘을 모으기: 무기를 든 자세로 버티다가 sec초에 딱 때린다. 정해 둔 동작이 없는 보스는 false */
+  brace(id: BossPatternId, sec: number): boolean {
+    const k = this.sheet?.skill?.[id];
+    if (!k) return false;
+    const { hit = 0.6, up = BRACE.up } = this.sheet!.anims[k]!;
+    this.stay(k, BRACE.move, up, sec - Math.max(hit, up) * BRACE.move);
+    return true;
+  }
+
+  /** 준보스가 훔친 긴 기술 — 땅에 박기: windup초에 때리고, 때린 자세로 sec초까지 버틴다 */
+  plant(id: BossPatternId, windup: number, sec: number): boolean {
+    const k = this.sheet?.skill?.[id];
+    if (!k) return false;
+    const { hit = 0.6, up = 0 } = this.sheet!.anims[k]!;
+    const at = Math.max(hit + BRACE.after, up);
+    this.stay(k, windup / hit, at, sec - (at * windup) / hit);
+    return true;
+  }
+
+  private stay(k: BossAnim, move: number, at: number, sec: number): void {
+    this.play(k, move + Math.max(0, sec));
+    if (this.act) this.act.hold = { at, sec: Math.max(0, sec) };
   }
 
   /** 한 장면으로 멈춰 있기 (frac = 동작의 어디쯤, 0~1) */
@@ -600,7 +646,7 @@ export class Monster implements Targetable {
     this.age += dt;
     if (this.act) {
       this.act.t += dt;
-      if (!this.act.loop && this.act.t >= this.act.dur && this.state !== 'pattern' && this.state !== 'windup') this.act = null;
+      if (!this.act.loop && this.act.t >= this.act.dur && (this.act.rest || (this.state !== 'pattern' && this.state !== 'windup'))) this.act = null;
     }
     if (this.engagedT > 0) this.engagedT -= dt;
     if (this.digging) {
@@ -955,8 +1001,8 @@ export class Monster implements Targetable {
 
   private startPattern(w: MonsterWorld, forced?: BossPatternId): void {
     let list = this.curPatterns.length ? this.curPatterns : this.data.patterns!;
-    // 사람꼴 보스: 같은 기술을 두 번 이어서 쓰지 않음
-    if (this.data.normals && list.some((p) => p.id !== this.lastPattern)) list = list.filter((p) => p.id !== this.lastPattern);
+    // 보스: 같은 기술을 두 번 이어서 쓰지 않음
+    if (this.paced && list.some((p) => p.id !== this.lastPattern)) list = list.filter((p) => p.id !== this.lastPattern);
     const total = list.reduce((s, p) => s + p.weight, 0);
     let r = w.rng.next() * total;
     let id = forced ?? list[0].id;
@@ -1003,7 +1049,7 @@ export class Monster implements Targetable {
       this.lift = 0;
       if (!this.sheet?.settle || !this.act || this.act.loop || this.act.dur > 5) this.act = null;
       // 기술이 길어도 끝난 뒤에 쉬는 시간이 있게 (그동안 일반 공격)
-      if (this.data.normals) this.patternT = Math.max(this.patternT, (this.data.patternInterval ?? 3) * this.patternMul * 0.8);
+      if (this.paced) this.patternT = Math.max(this.patternT, (this.data.patternInterval ?? 3) * this.patternMul * 0.8);
     }
   }
 
@@ -1045,6 +1091,13 @@ export class Monster implements Targetable {
     if (a && !a.loop && def.from !== undefined) {
       i = Math.floor(a.t * Math.max(def.fps ?? 12, def.n / a.dur));
       if (i >= def.n) i = def.from + ((i - def.from) % (def.n - def.from));
+    } else if (a?.hold) {
+      const { at, sec } = a.hold;
+      const move = a.dur - sec;
+      const held = a.t - at * move; // 버티기 시작한 뒤로
+      i = Math.min(def.n - 1, Math.floor((held < 0 ? a.t / move : held < sec ? at : (a.t - sec) / move) * def.n));
+      // 굳어 보이지 않게: 옆 장면과 번갈아 (든 자세는 앞 장면, 때린 자세는 뒤 장면)
+      if (held > 0 && held < sec && Math.floor(held * BRACE.fps) % 2) i = Math.min(def.n - 1, i + (at < (def.hit ?? 0.6) ? -1 : 1));
     } else if (a && !a.loop) i = Math.min(def.n - 1, Math.floor((a.t / a.dur) * def.n));
     else {
       const t = (a ? a.t : this.animT) * (def.fps ?? 6) * (name === 'walk' ? Math.max(0.7, this.speedMul) : 1);

@@ -2,15 +2,23 @@
 
 import type { BossPatternId, MonsterId } from './monsters';
 
+/** 손이나 무기가 있어야 하는 기술 (짐승·벌레·살덩이는 안 훔침) */
+const HANDS: BossPatternId[] = ['hook', 'tripleChop', 'judgment'];
+
 export const RIFT_BOSS = {
-  /** 이 중 하나가 나온다 */
-  pool: ['forestHorror', 'swampQueen', 'tombLord', 'frostQueen', 'fallenKing'] as MonsterId[],
+  /** 이 중 하나가 나온다: 필드 준보스 15종 (유저 결정 12-29: 필드 보스 다섯은 주간 보스로) */
+  pool: [
+    'butcher', 'wolfLord', 'witch', 'giantToad', 'plagueLord', 'rotMother', 'mummyKing', 'giantScarab', 'sandWitch',
+    'yetiKing', 'frostWolf', 'iceHeart', 'gatekeeper', 'fireLord', 'demonWitch',
+  ] as MonsterId[],
   /** 누가 나와도 시간 기록이 공평하게: 균열의 군주와 같은 체력·방어·피해 */
   hp: 2400,
   defense: 60,
   damage: { min: 22, max: 34 },
   /** 기술 사이 쉬는 시간 (초). 장에서 만날 때(2.6~3.2초)보다 훨씬 짧다. 체력 절반부터는 여기에 격노 배율 */
   patternInterval: 1.6,
+  /** 평타 하나에 걸리는 시간 (초, 준비 + 쉬기). 필드 보스들의 평균. 준보스는 저마다 1.2~2.2초로 달라서 균열에서는 이걸로 맞춤 */
+  hitEvery: 2.25,
   /** 훔친 기술이 나오는 비중 */
   stealWeight: 3,
   /** 훔칠 수 있는 기술과 이름 (그 보스가 원래 안 쓰는 것 중에서) */
@@ -18,6 +26,10 @@ export const RIFT_BOSS = {
     // 다른 보스의 대표 기술 (균열의 군주가 나눠 준 힘)
     hook: '갈고리 사슬', tripleChop: '세 번 찍기', sink: '가라앉기', sandstorm: '모래폭풍', freezeGround: '얼어붙는 땅', skyDrop: '하늘에서 내리꽂기', judgment: '왕의 심판',
   } as Partial<Record<BossPatternId, string>>,
+  /** 그 몸에는 안 어울려서 안 훔치는 기술. 바닥에 붙은 것은 하늘로도 안 오른다 */
+  cant: {
+    wolfLord: HANDS, giantToad: HANDS, giantScarab: HANDS, frostWolf: HANDS, rotMother: [...HANDS, 'skyDrop'], iceHeart: [...HANDS, 'skyDrop'],
+  } as Partial<Record<MonsterId, BossPatternId[]>>,
 };
 
 /**

@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { fmtRiftTime, recordRift, riftBossData, riftMod, riftWeek, riftWeekDaysLeft, rollRiftBosses, weekTime, type RiftRecords } from '../src/core/riftWeek';
 import { SeededRng } from '../src/core/rng';
-import { MONSTERS } from '../src/data/monsters';
+import { AREAS } from '../src/data/areas';
+import { BOSS_SHEETS } from '../src/data/bossArt';
+import { MONSTERS, type BossPatternId } from '../src/data/monsters';
 import { RIFT_BOSS, RIFT_INTRUDER, RIFT_MODS } from '../src/data/riftWeek';
 
 describe('균열 보스 랜덤 · 이번 주의 균열', () => {
-  it('장 보스 다섯이 모두 나오고 (균열의 군주는 난입 보스라 빠짐), 원래 안 쓰는 기술 하나를 훔친다', () => {
+  it('필드 준보스 열다섯이 모두 나오고, 힘과 박자가 같고, 원래 안 쓰는 기술 하나를 훔친다', () => {
+    const subs = Object.values(AREAS).flatMap((a) => (a.kind === 'field' ? a.subbosses.map((s) => s.id) : []));
+    expect([...RIFT_BOSS.pool].sort()).toEqual([...new Set(subs)].filter((id) => id !== RIFT_INTRUDER.id).sort());
     const rng = new SeededRng(3);
     const seen = new Set<string>();
     for (let i = 0; i < 300; i++) {
@@ -16,13 +20,29 @@ describe('균열 보스 랜덤 · 이번 주의 균열', () => {
         expect(x.steal).toBeTruthy();
         expect(MONSTERS[x.id].patterns!.some((p) => p.id === x.steal)).toBe(false);
         const d = riftBossData(x);
-        expect([d.id, d.hp, d.defense]).toEqual([x.id, RIFT_BOSS.hp, RIFT_BOSS.defense]);
+        expect([d.id, d.rank, d.hp, d.defense, d.damage]).toEqual([x.id, 'boss', RIFT_BOSS.hp, RIFT_BOSS.defense, RIFT_BOSS.damage]);
+        if (!d.normals) expect(d.attackWindup + d.attackInterval).toBeCloseTo(RIFT_BOSS.hitEvery);
         for (const list of [d.patterns!, ...(d.stages ?? []).flatMap((s) => (s.patterns ? [s.patterns] : []))]) expect(list.some((p) => p.id === x.steal)).toBe(true);
       }
     }
     expect(seen.size).toBe(RIFT_BOSS.pool.length);
     expect(seen.has(RIFT_INTRUDER.id)).toBe(false);
-    expect(MONSTERS.forestHorror.hp).toBe(900); // 장에서 만나는 보스는 그대로
+    expect([MONSTERS.butcher.hp, MONSTERS.butcher.rank]).toEqual([360, 'subboss']); // 필드에서 만나는 준보스는 그대로
+  });
+
+  it('훔친 기술마다 어울리는 동작이 정해져 있다 (짐승은 손 쓰는 기술을 안 훔침)', () => {
+    for (const id of RIFT_BOSS.pool) {
+      const own = new Set(MONSTERS[id].patterns!.map((p) => p.id));
+      const can = (Object.keys(RIFT_BOSS.steal) as BossPatternId[]).filter((p) => !own.has(p) && !RIFT_BOSS.cant[id]?.includes(p));
+      expect(can.length, id).toBeGreaterThanOrEqual(3);
+      const S = BOSS_SHEETS[id]!;
+      for (const p of can) {
+        const k = S.skill?.[p];
+        expect(k && S.anims[k], `${id} ${p}`).toBeTruthy();
+        if (p !== 'sink') expect(S.anims[k!]!.hit, `${id} ${p}`).toBeGreaterThan(0.5);
+      }
+    }
+    expect(RIFT_BOSS.cant.wolfLord).toContain('hook');
   });
 
   it('한국 시간 월요일 0시에 바뀌고, 다섯 주에 한 바퀴', () => {

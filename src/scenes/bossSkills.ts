@@ -259,7 +259,7 @@ export class BossSkills {
     const dir = normalize(p.x - m.x, p.y - m.y);
     let len = 0;
     for (let d = 1; d <= c.length && this.ok(m.x + dir.x * d, m.y + dir.y * d); d += 1) len = d;
-    m.strike('s1', c.warn);
+    m.castMove('hook', 's1', c.warn);
     this.h.hazards.telegraphLane([{ x: m.x, y: m.y, a: Math.atan2(dir.y, dir.x), len, half: c.width / 2 + 0.1 }], c.warn, () => {
       if (!m.alive) return;
       sfx.swing();
@@ -287,7 +287,7 @@ export class BossSkills {
         // 끌어온 자리에 큰 칼질 (구르거나 뛰어나오면 피함)
         const x = m.x + dir.x * c.pullTo * 0.8;
         const y = m.y + dir.y * c.pullTo * 0.8;
-        m.strike(m.sheetData?.chop ?? 's2', c.chopWarn);
+        m.castMove('tripleChop', m.sheetData?.chop ?? 's2', c.chopWarn);
         this.h.hazards.telegraph([{ x, y, r: c.chopRadius }], c.chopWarn, () => {
           if (!m.alive) return;
           this.boom(x, y, c.chopRadius, 0xff6030);
@@ -414,7 +414,7 @@ export class BossSkills {
       const x = m.x + dir.x * (go + c.reach);
       const y = m.y + dir.y * (go + c.reach);
       m.look(dir.x, dir.y);
-      m.strike('s2', warn);
+      m.castMove('tripleChop', 's2', warn);
       m.hold(warn + 0.6);
       this.run(m, (_dt, t) => {
         const q = Math.min(1, t / (warn * 0.8));
@@ -427,7 +427,7 @@ export class BossSkills {
         if (this.h.inside(x, y, c.radius)) this.h.hurt(m, c.damageMul, 'physical');
         if (k + 1 < c.hits) this.after(m, 0.16, () => chop(k + 1));
         else {
-          this.once('chop', '칼이 땅에 박혔다. 지금이다!', '#ffd070');
+          this.once('chop', m.data.id === 'butcher' ? '칼이 땅에 박혔다. 지금이다!' : '힘이 빠졌다. 지금이다!', '#ffd070');
           this.after(m, 0.15, () => this.tired(m, c.tired));
         }
       });
@@ -443,7 +443,7 @@ export class BossSkills {
     const total = c.down + c.chase + c.lock + c.up;
     let ripple = 0;
     let locked = false;
-    m.play('a2', c.down * 1.6);
+    m.play(m.sheetData?.skill?.sink ?? 'a2', c.down * 1.6);
     sfx.monsterCast();
     this.once('sink', '물결이 멈추면 그 자리에서 벗어나라!', '#a0e0a0');
     this.run(m, (dt, t) => {
@@ -571,7 +571,7 @@ export class BossSkills {
     // 폭풍이 지나갈 때까지 서 있다가 도로 가라앉는다
     const stay = c.warn - F.coffin.up + 0.35;
     const coffins = rows.map((s) => this.fx.rise('coffin', 'up', s.x, s.y, { up: F.coffin.up, stay, down: F.coffin.down, size: F.coffin.size, flip: false }));
-    m.channel('s1', c.warn, 0.7);
+    if (!m.brace('sandstorm', c.warn)) m.channel('s1', c.warn, 0.7);
     sfx.bossRoar();
     const radius = safe.length ? c.radius : c.narrow;
     if (safe.length) {
@@ -643,14 +643,15 @@ export class BossSkills {
   private freezeGround(m: Monster): { duration: number } {
     const c = K.freezeGround;
     const p = this.h.player;
-    m.strike('s1', c.cast);
-    this.once('freeze', '땅이 얼어붙는다! 멈추지 말고 움직여라!', '#a0d8ff');
     let k = 0;
     const total = c.cast + c.count * c.gap;
+    const planted = m.plant('freezeGround', c.cast, total);
+    if (!planted) m.strike('s1', c.cast);
+    this.once('freeze', '땅이 얼어붙는다! 멈추지 말고 움직여라!', '#a0d8ff');
     this.run(m, (_dt, t) => {
       if (k === 0 && t >= c.cast) {
         this.boom(m.x, m.y, 1.6, 0x90d0ff);
-        m.pose('s1', 0.95); // 지팡이를 꽂은 채
+        if (!planted) m.pose('s1', 0.95); // 지팡이를 꽂은 채
       }
       while (k < c.count && t >= c.cast + k * c.gap) {
         k++;
@@ -743,7 +744,10 @@ export class BossSkills {
     const p = this.h.player;
     const up = 640;
     let locked = false;
-    m.play('s1', c.rise * 0.9); // 웅크렸다가 날개를 치며 솟는다 (화면을 벗어나기 전에 다 펴지게)
+    const sub = m.sheetData?.skill?.skyDrop; // 준보스: 뛰거나 내려치는 동작 하나를 솟을 때와 떨어질 때로 나눠 쓴다
+    const hit = (sub && m.sheetData!.anims[sub]!.hit) || 0.7;
+    if (sub) m.part(sub, 0.15, 0.5, c.rise * 0.65);
+    else m.play('s1', c.rise * 0.9); // 웅크렸다가 날개를 치며 솟는다 (화면을 벗어나기 전에 다 펴지게)
     sfx.swing();
     this.h.effects.dustBurst(isoX(m.x, m.y), isoY(m.x, m.y), 18);
     this.once('sky', '그림자가 멈추면 피해라! 떨어진 뒤 땅이 갈라진다', '#ffb080');
@@ -769,12 +773,13 @@ export class BossSkills {
       if (t < t2) {
         const left = t2 - t;
         m.rise = up * Math.min(1, left / 0.16);
-        if (left < 0.16) m.pose('land', 0);
+        if (left < 0.16) m.pose(sub ?? 'land', sub ? hit - 0.12 : 0);
         return true;
       }
       m.rise = 0;
       m.gone = false;
-      m.play('land', 0.6);
+      if (sub) m.part(sub, hit, 1, 0.5);
+      else m.play('land', 0.6);
       const { x, y } = m;
       this.boom(x, y, c.radius, 0xff7030);
       this.burst(x, y, 'fire', 20);
@@ -815,7 +820,7 @@ export class BossSkills {
     const c = K.judgment;
     const p = this.h.player;
     const a = Math.atan2(p.y - m.y, p.x - m.x);
-    m.strike('s2', c.warn);
+    if (!m.brace('judgment', c.warn)) m.strike('s2', c.warn);
     sfx.monsterCast();
     this.once('judge', '앞쪽을 모두 벤다! 등 뒤로 돌아가라!', '#ffb080');
     this.h.hazards.telegraphFan(m.x, m.y, c.radius, a, c.warn, () => {
