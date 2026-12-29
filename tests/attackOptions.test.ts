@@ -4,7 +4,7 @@ import { createCharacter } from '../src/core/character';
 import { affixDef, affixValue, generateItem, type Item } from '../src/core/items';
 import { SeededRng } from '../src/core/rng';
 import { createEmptySave, normalizeSave, SAVE_VERSION } from '../src/core/save';
-import { OLD_ATTACK_V7, OLD_STATS_V8 } from '../src/data/affixes';
+import { LOW_ATTACK_V9, LOW_STATS_V9, OLD_ATTACK_V7, OLD_STATS_V8 } from '../src/data/affixes';
 import { JEWEL_BASE } from '../src/data/items';
 
 const OLD = { ...OLD_ATTACK_V7, ...OLD_STATS_V8 };
@@ -23,14 +23,14 @@ const tops = (lv: number, grade: 'rare' | 'unique'): Record<string, number> => {
 };
 
 describe('공격 옵션', () => {
-  it('50레벨 유니크 최고: % 15, 공격 속도 12, 강타 8, 숫자 공격력 12, 스탯 15 (반지 기본 옵션 20%보다 작음)', () => {
+  it('50레벨 유니크 최고: % 18, 공격 속도 14, 강타 10, 숫자 공격력 15, 스탯 18 (반지 기본 옵션 20%보다 작음)', () => {
     const t = tops(50, 'unique');
-    for (const id of ['atkPct', 'magPct', 'dmgPct', ...STATS]) expect(t[id], id).toBeLessThanOrEqual(15);
-    expect(t.dmgPct).toBeGreaterThanOrEqual(13);
+    for (const id of ['atkPct', 'magPct', 'dmgPct', ...STATS]) expect(t[id], id).toBeLessThanOrEqual(18);
+    expect(t.dmgPct).toBeGreaterThanOrEqual(16);
     expect(t.dmgPct).toBeLessThan(JEWEL_BASE.ring.range.unique[1]);
-    expect(t.atkSpd).toBeLessThanOrEqual(12);
-    expect(t.crushing).toBeLessThanOrEqual(8);
-    expect(Math.max(t.atkFlat, t.magFlat)).toBeLessThanOrEqual(12);
+    expect(t.atkSpd).toBeLessThanOrEqual(14);
+    expect(t.crushing).toBeLessThanOrEqual(10);
+    expect(Math.max(t.atkFlat, t.magFlat)).toBeLessThanOrEqual(15);
   });
 
   it('% 옵션과 스탯은 레벨이 낮아도 같은 값이 나온다', () => {
@@ -45,7 +45,7 @@ describe('공격 옵션', () => {
       const roll = (o.min + (o.max - o.min) * luck + o.perLevel * 50) * o.mul * (1 + 0.3 * quality);
       return { ...it, quality, affixes: [{ id, tier: 3, roll }, { id: 'hpFlat', tier: 3, roll: 18 }, { id: 'resFire', tier: 3, roll: 40 }] };
     };
-    const best = { atkPct: 15, magPct: 15, dmgPct: 15, atkSpd: 12, crushing: 8, atkFlat: 12, magFlat: 12, str: 15, dex: 15, int: 15, vit: 15 } as Record<string, number>;
+    const best = { atkPct: 18, magPct: 18, dmgPct: 18, atkSpd: 14, crushing: 10, atkFlat: 15, magFlat: 15, str: 18, dex: 18, int: 18, vit: 18 } as Record<string, number>;
     for (const id of IDS) {
       const [top, low] = load([mk(id, 1, 1), mk(id, 0, 0)], 7);
       expect(affixValue(top.affixes[0]), id).toBe(best[id]);
@@ -56,9 +56,16 @@ describe('공격 옵션', () => {
     }
   });
 
-  it('버전 8 저장(공격 옵션은 이미 줄어듦)에서는 스탯만 바뀐다', () => {
+  it('하루 동안 너무 작았던 저장(버전 8 = 공격만, 9 = 스탯까지)도 최고는 새 최고, 최저는 새 최저로', () => {
     const it = generateItem(50, 'unique', new SeededRng(1), 'ring');
-    const [r] = load([{ ...it, quality: 1, affixes: [{ id: 'dmgPct', tier: 3, roll: 6.4 * 1.3 }, { id: 'str', tier: 3, roll: 12.5 * 1.5 * 1.3 }] }], 8);
-    expect(r.affixes.map(affixValue)).toEqual([15, 15]);
+    const raw = (o: { min: number; max: number; perLevel: number; mul: number }, luck: number) => (o.min + (o.max - o.min) * luck + o.perLevel * 50) * o.mul;
+    for (const luck of [0, 1]) for (const ver of [8, 9]) for (const [a, s] of [['dmgPct', 'str'], ['atkFlat', 'vit'], ['atkSpd', 'dex'], ['crushing', 'int']]) {
+      const old = [raw(LOW_ATTACK_V9[a], luck), raw(ver === 8 ? OLD_STATS_V8[s] : LOW_STATS_V9[s], luck)];
+      const [r] = load([{ ...it, quality: 0, affixes: [{ id: a, tier: 1, roll: old[0] }, { id: s, tier: 1, roll: old[1] }] }], ver);
+      [a, s].forEach((id, k) => {
+        const d = affixDef(id);
+        expect(r.affixes[k].roll, id + ver).toBeCloseTo((luck ? d.max : d.min) + d.perLevel * 50, 5);
+      });
+    }
   });
 });
