@@ -12,29 +12,19 @@ const fixed = (v: number) => ({ next: () => v });
 describe('강화', () => {
   it('+1은 항상 성공, 단계별 배율이 오른다', () => {
     const it = generateItem(5, 'normal', new SeededRng(1), 'weapon');
-    expect(tryEnhance(it, fixed(0.999), false)).toBe('success');
+    expect(tryEnhance(it, fixed(0.999))).toBe('success');
     expect(it.enhance).toBe(1);
     expect(enhanceMul(9)).toBeGreaterThan(enhanceMul(5));
   });
 
-  it('+4 실패는 1단계 하락, +7 이상은 파괴될 수 있고 보호 주문서가 막는다', () => {
+  it('+3 까지는 실패해도 그대로, +4 도전부터 실패하면 1단계 하락', () => {
     const it = generateItem(5, 'normal', new SeededRng(2), 'weapon');
-    it.enhance = 3;
-    expect(tryEnhance(it, fixed(0.99), false)).toBe('drop');
+    it.enhance = 2;
+    expect(tryEnhance(it, fixed(0.99))).toBe('fail');
     expect(it.enhance).toBe(2);
-    it.enhance = 7;
-    expect(tryEnhance(it, fixed(0.01 + 0.99 * 0), false)).toBe('success');
-    it.enhance = 7;
-    // 성공 판정 실패(0.99) → 파괴 판정 (0.99 < 0.3 아님) → 하락
-    expect(tryEnhance(it, fixed(0.99), false)).toBe('drop');
-    it.enhance = 7;
-    let n = 0;
-    const seq = { next: () => [0.99, 0.1][n++ % 2] };
-    expect(tryEnhance(it, seq, false)).toBe('destroy');
-    it.enhance = 7;
-    n = 0;
-    expect(tryEnhance(it, seq, true)).toBe('protected');
-    expect(it.enhance).toBe(6);
+    it.enhance = 3;
+    expect(tryEnhance(it, fixed(0.99))).toBe('drop');
+    expect(it.enhance).toBe(2);
   });
 
   it('강화 비용은 단계가 높을수록 비싸다', () => {

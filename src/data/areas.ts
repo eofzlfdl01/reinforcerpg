@@ -64,7 +64,7 @@ export interface FieldAreaData {
   subbossRespawn: { min: number; max: number };
   essence: { id: string; name: string } | null;
   /** 균열: 드랍률 배율, 몹 레벨 고정. theme·mul 은 들어갈 때 뽑은 균열에만 (core/riftRoll.ts): 일반 몹의 힘 맞추기 배율 */
-  rift?: { itemRateMul: number; stoneRateMul: number; protectChance: number; theme?: RiftThemeId; mul?: { hp: number; damage: number; exp: number } };
+  rift?: { itemRateMul: number; stoneRateMul: number; theme?: RiftThemeId; mul?: { hp: number; damage: number; exp: number } };
 }
 
 export interface NpcData {
@@ -415,7 +415,7 @@ AREAS.rift = {
   boss: null,
   subbossRespawn: { min: 1e9, max: 1e9 },
   essence: null,
-  rift: { itemRateMul: 2, stoneRateMul: 1.2, protectChance: 0.0006 }, // 유저: 강화석이 거의 무한 → 2 → 1.2배 / 보호 주문서는 드물게 (균열당 약 8장 → 2장)
+  rift: { itemRateMul: 2, stoneRateMul: 1.2 }, // 유저: 강화석이 거의 무한 → 2 → 1.2배
 };
 
 export const ACT_COUNT = ACTS.length;

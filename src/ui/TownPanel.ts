@@ -11,14 +11,14 @@ import { DIFFICULTY } from '../data/difficulty';
 import { SKILL_MOVE } from '../data/skillMove';
 import { skillClass } from '../data/skills';
 import { PRICES } from '../data/economy';
-import { ENHANCE_FX, ENHANCE_MAX, ENHANCE_TABLE, FIRST_ENHANCE_TO, GOLD_ENHANCE, GOLD_STONE } from '../data/enhance';
+import { ENHANCE_FX, ENHANCE_GUARD, ENHANCE_MAX, ENHANCE_TABLE, FIRST_ENHANCE_TO, GOLD_ENHANCE, GOLD_STONE, PROTECT_SCROLL } from '../data/enhance';
 import { EQUIP_SLOT_KEYS, GRADES, type EquipSlotKey, JEWEL_SLOTS } from '../data/items';
 import { INVENTORY } from '../data/player';
 import { addToInventory, respecSkills, respecStats, slotKeyFor, wpKey } from '../core/character';
 import { buyPrice, gamble, gamblePrice, respecPrice, sellPrice, stonePrice, type GambleKind } from '../core/economy';
 import { GAMBLE } from '../data/economy';
 import { upgradeMark } from '../core/compare';
-import { applyFirstEnhance, canDestroy, canPayEnhance, enhanceChance, enhanceCost, firstEnhanceReady, fullSetLevel, fullSetOf, tryEnhance, type EnhanceOutcome } from '../core/enhance';
+import { applyFirstEnhance, canGuard, canPayEnhance, enhanceCost, firstEnhanceReady, fullSetLevel, fullSetOf, tryEnhance, type EnhanceGuard, type EnhanceOutcome } from '../core/enhance';
 import { affixText, type Item } from '../core/items';
 import { CLOUD } from '../data/online';
 import { podiumLine, type RankRow } from '../core/rank';
@@ -103,7 +103,10 @@ export class TownPanel {
   private respecConfirm: 'stat' | 'skill' | null = null;
   /** 대장간에서 작업 중인 아이템 (팝업이 아니라 오른쪽 작업대에 놓인다) */
   private work: Sel = null;
-  private useProtect = false;
+  /** 켜 둔 물건 (data/enhance.ts ENHANCE_GUARD). 귀한 것이라 다른 아이템을 고르면 꺼진 채로 시작 */
+  private guard: EnhanceGuard = {};
+  /** +10 도전에서는 주문서가 저절로 켜지는데, 직접 끔 */
+  private protectOff = false;
   private busy = false;
   private openFlag = false;
   private lastResult = '';
@@ -147,7 +150,7 @@ export class TownPanel {
     if (hero) this.hero = { ...hero, say: podiumLine(hero.row, hero.place, { me: hero.row.uid === Cloud.user?.uid, last: hero.last }, Math.random()) };
     this.npcName = npcName;
     this.sel = null;
-    this.work = null;
+    this.pickWork(null);
     this.donor = null;
     this.smithMode = 'enhance';
     this.stashTab = 0;
@@ -559,7 +562,7 @@ export class TownPanel {
   private renderEnhance(): string {
     const item = this.itemAt(this.work);
     const body = !item
-      ? '<div class="hint">오른쪽 가방·장비에서 아이템을 고르세요.<br><br><b>강화</b>: 강화석과 골드로 무기와 방어구를 세게 만들어요. 높을수록 크게 올라요. +4부터 실패하면 단계가 내려가고, +7부터는 부서질 수 있어요. +9에 닿으면 더는 안 떨어지고, <b>황금 +10</b>에 도전할 수 있어요.</div>'
+      ? '<div class="hint">오른쪽 가방·장비에서 아이템을 고르세요.<br><br><b>강화</b>: 강화석과 골드로 무기와 방어구를 세게 만들어요. 높을수록 크게 올라요.<br><br>+4부터는 실패하면 한 단계 내려가고, +8부터는 깨져서 사라질 수도 있어요. <b>보호 주문서</b>는 깨지는 것을, <b>황금 강화석</b>은 내려가는 것을 막아요. 둘 다 어려움 균열의 보스가 가끔 줘요.</div>'
       : this.enhanceView(item, this.lastResult);
     return item ? body : `${body}${this.lastResult}`;
   }
@@ -589,14 +592,21 @@ export class TownPanel {
     }
     const step = ENHANCE_TABLE[item.enhance];
     const cost = enhanceCost(item)!;
-    const risk = canDestroy(item);
-    const failText = step.destroyOnFail > 0 ? `-1단계, ${Math.round(step.destroyOnFail * 100)}% 확률로 파괴` : step.dropOnFail ? '-1단계' : '변화 없음';
     const enough = canPayEnhance(c, cost);
-    const golden = item.enhance === GOLD_ENHANCE.from;
-    void failText;
-    // 유저: 배치가 별로 → 모루 카드 한 장: 위 = 아이템·+단계·바뀌는 수치 / 가운데 = 성공·실패·비용 세 칸 / 보호 주문서 / 결과 / 꽉 찬 강화 버튼
-    const failMain = golden ? `+${item.enhance} 유지` : step.dropOnFail || step.destroyOnFail > 0 ? '-1단계' : '변화 없음';
-    const failSub = golden ? `다음 확률 +${Math.round(GOLD_ENHANCE.failBonus * 100)}%` : step.destroyOnFail > 0 ? `파괴 ${Math.round(step.destroyOnFail * 100)}%` : step.dropOnFail ? '단계 하락' : '그대로';
+    const e = item.enhance;
+    const on = this.guardOf(item);
+    // 유저: 배치가 별로 → 모루 카드 한 장: 위 = 아이템·+단계·바뀌는 수치 / 가운데 = 성공·하락·깨짐·비용 칸 / 막아 주는 물건 / 결과 / 꽉 찬 강화 버튼
+    const pct = (p: number) => Math.round(p * 100);
+    const pill = (cls: string, top: string, main: string) => `<div class="pill ${cls}"><small>${top}</small><b>${main}</b></div>`;
+    const down = pct(1 - step.success - step.destroy);
+    const gone = pct(step.destroy);
+    const pills = [pill('ok', '성공', `${pct(step.success)}%`)];
+    if (down) pills.push(!step.drop ? pill('', `실패 ${down}%`, '그대로') : on.hold ? pill('safe', `하락 ${down}%`, '막음') : pill('warn', `하락 → +${e - 1}`, `${down}%`));
+    if (gone) pills.push(on.protect ? pill('safe', `깨짐 ${gone}%`, '막음') : pill('bad', '깨짐', `${gone}%`));
+    pills.push(pill(enough ? '' : 'bad', `${cost.gold.toLocaleString()} 골드`, `<img class="inl" src="${miscIconUrl('stone')}">${cost.stones}`));
+    const guards = canGuard(item)
+      ? `<div class="av-guards">${this.guardSwitch('protect', '깨짐 막기', PROTECT_SCROLL, c.protectScrolls, '장', !!on.protect)}${this.guardSwitch('hold', '하락 막기', GOLD_STONE, c.goldStones ?? 0, '개', !!on.hold)}</div>`
+      : '';
     const g2 = GRADES[item.grade];
     return `<div class="anvil">
       <div class="av-top">
@@ -607,16 +617,32 @@ export class TownPanel {
           <div class="av-gain">${this.enhanceGain(item)}</div>
         </div>
       </div>
-      <div class="av-odds">
-        <div class="pill ok"><small>성공</small><b>${Math.round(enhanceChance(item) * 100)}%</b>${golden && item.goldFails ? `<small>${item.goldFails}번 쌓임</small>` : ''}</div>
-        <div class="pill ${step.destroyOnFail > 0 ? 'bad' : step.dropOnFail ? 'warn' : ''}"><small>실패하면</small><b>${failMain}</b><small>${failSub}</small></div>
-        <div class="pill ${enough ? '' : 'bad'}"><small>비용</small><b>${cost.goldStones ? `<img class="inl" src="${miscIconUrl('goldstone')}">${cost.goldStones} ` : ''}${cost.stones ? `<img class="inl" src="${miscIconUrl('stone')}">${cost.stones}` : '-'}</b><small>${cost.gold.toLocaleString()} 골드</small></div>
-      </div>
-      ${golden ? `<div class="av-gift">${GOLD_STONE.name} <b>${c.goldStones ?? 0}개</b> · 어려움 균열 보스가 가끔, 난입 보스는 꼭 줘요</div>` : ''}
-      ${risk ? `<label class="av-protect ${c.protectScrolls ? '' : 'dim'}"><input type="checkbox" data-a="protect" ${this.useProtect ? 'checked' : ''} ${c.protectScrolls ? '' : 'disabled'}><img class="inl" src="${miscIconUrl('protect')}"> 보호 주문서 <span class="dim small">파괴만 막음 · 켜면 1장 사용 · 보유 ${c.protectScrolls}</span></label>` : ''}
-      ${result}
-      <button class="main big av-go" data-a="enhance" ${enough ? '' : 'disabled'}>${enough ? `강화하기 (+${item.enhance + 1})` : golden && !c.goldStones ? `${GOLD_STONE.name}이 필요해요` : '재료가 부족해요'}</button>
+      <div class="av-odds" style="--n:${pills.length}">${pills.join('')}</div>
+      ${guards}
+      <div class="av-foot">${result}<button class="main big av-go" data-a="enhance" ${enough ? '' : 'disabled'}>${enough ? `강화하기 (+${e + 1})` : '재료가 부족해요'}</button></div>
     </div>`;
+  }
+
+  /** 지금 켜져 있는 막아 주는 물건 (없거나 아직 못 쓰는 단계면 꺼짐). +10 도전은 주문서가 저절로 켜짐 */
+  private guardOf(item: Item): EnhanceGuard {
+    if (!canGuard(item)) return {};
+    const c = this.c;
+    const protect = item.enhance === ENHANCE_GUARD.autoProtectAt ? !this.protectOff : !!this.guard.protect;
+    return { protect: protect && c.protectScrolls > 0, hold: !!this.guard.hold && (c.goldStones ?? 0) > 0 };
+  }
+
+  /** 막아 주는 물건 스위치: 무엇을 막는지 크게, 그 아래에 물건 이름과 가진 수 (켜면 하나씩 쓴다고) */
+  private guardSwitch(key: 'protect' | 'hold', what: string, it: { name: string; color: string }, have: number, unit: string, on: boolean): string {
+    const icon = miscIconUrl(key === 'protect' ? 'protect' : 'goldstone');
+    const note = !have ? `${it.name} 없음` : `${on ? `1${unit}씩 사용` : it.name} · 보유 ${have}`;
+    return `<label class="av-guard${on ? ' on' : ''}${have ? '' : ' none'}" style="--g:${it.color}"><input type="checkbox" data-a="guard" data-v="${key}" ${on ? 'checked' : ''} ${have ? '' : 'disabled'}><img src="${icon}" alt=""><span><b>${what}</b><small>${note}</small></span></label>`;
+  }
+
+  /** 작업대에 올리기. 막아 주는 물건은 꺼진 채로 */
+  private pickWork(s: Sel): void {
+    this.work = s;
+    this.guard = {};
+    this.protectOff = false;
   }
 
   /** 강화하면 바뀌는 수치: 지금 → 성공하면 (유저: 성공 시 공격력·방어력이 얼마나 오르는지 보이게) */
@@ -785,7 +811,7 @@ export class TownPanel {
     }
     const cost = enhanceCost(item);
     if (!cost || !canPayEnhance(c, cost)) return;
-    const protect = this.useProtect && canDestroy(item) && c.protectScrolls > 0;
+    const on = this.guardOf(item);
     const golden = item.enhance === GOLD_ENHANCE.from;
     if (golden && !(await this.goldReady())) return;
     // 화면은 그대로 둔 채(결과가 미리 보이지 않게) 결과를 계산하고 즉시 저장한다
@@ -794,14 +820,17 @@ export class TownPanel {
     this.setButtonsDisabled();
     c.stones -= cost.stones;
     c.gold -= cost.gold;
-    if (cost.goldStones) c.goldStones = (c.goldStones ?? 0) - cost.goldStones;
     const before = item.enhance;
     const fullBefore = fullSetOf(fullSetLevel(Object.values(c.equipment)));
     // 실패해도 단계가 안 내려가는 구간은 연출 없이 바로 (유저 결정: 쪼는 맛은 하락 구간부터)
-    const quick = !golden && !ENHANCE_TABLE[before].dropOnFail && ENHANCE_TABLE[before].destroyOnFail === 0;
-    const outcome: EnhanceOutcome = tryEnhance(item, mathRng, protect);
-    // 유저 결정: 켜고 강화하면 파괴가 아니어도 무조건 1장 소모
-    if (protect) c.protectScrolls--;
+    const quick = !ENHANCE_TABLE[before].drop && ENHANCE_TABLE[before].destroy === 0;
+    const outcome: EnhanceOutcome = tryEnhance(item, mathRng, on);
+    // 유저 결정: 켜고 강화하면 결과와 상관없이 하나씩 소모. 다 쓰면 꺼 둔다 (다음에 얻은 것이 모르게 쓰이지 않게)
+    if (on.protect && --c.protectScrolls <= 0) this.guard.protect = false;
+    if (on.hold) {
+      c.goldStones = (c.goldStones ?? 0) - 1;
+      if (c.goldStones <= 0) this.guard.hold = false;
+    }
     if (outcome === 'destroy') this.removeAt(this.work);
     await Game.persist();
     // 높은 강화는 결과를 바로 서버에도 (되돌리기 막기, 유저 결정). +10 은 서버에 닿은 뒤에 결과를 보여 준다
@@ -831,9 +860,7 @@ export class TownPanel {
       case 'fail':
         sfx.enhanceFail();
         forge?.classList.add('fail');
-        msg = golden
-          ? `<div class="result bad">아깝다! +${item.enhance}는 그대로, 다음 성공 확률 <b class="up">${Math.round(enhanceChance(item) * 100)}%</b></div>`
-          : '<div class="result bad">강화 실패 (변화 없음)</div>';
+        msg = '<div class="result bad">강화 실패 (변화 없음)</div>';
         break;
       case 'drop':
         sfx.enhanceDrop();
@@ -841,10 +868,15 @@ export class TownPanel {
         msg = `<div class="result bad">강화 실패… +${before} → +${item.enhance}</div>`;
         break;
       case 'protected':
+      case 'held': {
+        // 막음: 그 물건의 빛이 감쌌다가 사라진다
+        const by = outcome === 'protected' ? PROTECT_SCROLL : GOLD_STONE;
         sfx.enhanceProtected();
-        forge?.classList.add('fail');
-        msg = `<div class="result bad">부서질 뻔했지만 보호 주문서가 막았다. +${before} → +${item.enhance}</div>`;
+        (forge as HTMLElement | null)?.style.setProperty('--g', by.color);
+        forge?.classList.add('guard');
+        msg = josa(`<div class="result" style="color:${by.color}">${outcome === 'protected' ? '깨질' : '떨어질'} 뻔했지만 ${by.name}이(가) 막았다! +${item.enhance} 그대로</div>`);
         break;
+      }
       case 'destroy':
         sfx.enhanceDestroy();
         forge?.classList.add('destroy');
@@ -865,7 +897,7 @@ export class TownPanel {
   private async goldReady(): Promise<boolean> {
     if (!CAN_LOGIN) return true;
     let why = '';
-    if (!Cloud.link) why = '황금 강화는 구글로 로그인해야 할 수 있어요.';
+    if (!Cloud.link) why = '+10 도전은 구글로 로그인해야 할 수 있어요.';
     else {
       this.busy = true;
       this.setButtonsDisabled();
@@ -900,7 +932,7 @@ export class TownPanel {
     const c = this.c;
     if (a === 'noop') return;
     sfx.click();
-    if (a !== 'protect') this.lastResult = '';
+    if (a !== 'guard') this.lastResult = '';
     if (a !== 'bulkDo') this.bulk.confirm = false;
     if (a !== 'respec' && a !== 'respecSkill') this.respecConfirm = null;
     switch (a) {
@@ -1005,7 +1037,7 @@ export class TownPanel {
         const s: Sel = a === 'inv' ? { where: 'inv', index: Number(v) } : { where: 'eq', key: v as EquipSlotKey };
         if (!this.itemAt(s)) break;
         if (this.kind === 'smith') {
-          this.work = s;
+          this.pickWork(s);
           this.donor = null;
         } else this.sel = s;
         break;
@@ -1180,9 +1212,13 @@ export class TownPanel {
         } else sfx.denied();
         break;
       }
-      case 'protect':
-        this.useProtect = (el as HTMLInputElement).checked;
-        return;
+      case 'guard': {
+        const on = (el as HTMLInputElement).checked;
+        if (v === 'hold') this.guard.hold = on;
+        else if (this.itemAt(this.work)?.enhance === ENHANCE_GUARD.autoProtectAt) this.protectOff = !on;
+        else this.guard.protect = on;
+        break;
+      }
       case 'enhance':
         void this.doEnhance();
         return;

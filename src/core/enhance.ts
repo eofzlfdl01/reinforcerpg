@@ -1,11 +1,11 @@
 // 강화 판정 (설계서 10장). 순수 로직. (재련은 유저 결정으로 없앰)
 // [ONLINE] 강화 확률 판정과 결과 저장은 반드시 서버에서 한다 (결과 되돌리기·조작 방지).
 
-import { ARMOR_ENHANCE_MULTIPLIER, ARMOR_SHINE, ENHANCE_BONUS, ENHANCE_COST, ENHANCE_GLOW, ENHANCE_MAX, ENHANCE_MULTIPLIER, ENHANCE_TABLE, FULL_SET, FULL_SET_SLOTS, ENHANCE_GRADE_GOLD, FIRST_ENHANCE_TO, GOLD_ENHANCE, WEAPON_GLOW_MUL } from '../data/enhance';
+import { ARMOR_ENHANCE_MULTIPLIER, ARMOR_SHINE, ENHANCE_BONUS, ENHANCE_COST, ENHANCE_GLOW, ENHANCE_GUARD, ENHANCE_MAX, ENHANCE_MULTIPLIER, ENHANCE_TABLE, FULL_SET, FULL_SET_SLOTS, ENHANCE_GRADE_GOLD, FIRST_ENHANCE_TO, WEAPON_GLOW_MUL } from '../data/enhance';
 import type { StatKey } from '../data/affixes';
 import type { Item } from './items';
 import type { Character } from './character';
-import { chance, type Rng } from './rng';
+import type { Rng } from './rng';
 
 /** 무기·보조 강화 빛 (외곽선 색·세기). +4 미만이면 null. 필드 캐릭터와 같은 표 */
 export function weaponGlowOf(enh: number, cls = ''): { color: number; strength: number } | null {
@@ -56,19 +56,11 @@ export function fullSetOf(level: number): (typeof FULL_SET)[number] | null {
 export interface EnhanceCost {
   stones: number;
   gold: number;
-  /** 황금 강화석 (+10 도전만) */
-  goldStones: number;
-}
-
-/** 다음 강화의 성공 확률. +10 도전은 실패할 때마다 오름 */
-export function enhanceChance(item: Item): number {
-  const base = ENHANCE_TABLE[item.enhance]?.success ?? 0;
-  return item.enhance === GOLD_ENHANCE.from ? Math.min(1, base + (item.goldFails ?? 0) * GOLD_ENHANCE.failBonus) : base;
 }
 
 /** 재료가 다 있는지 */
 export function canPayEnhance(c: Character, cost: EnhanceCost): boolean {
-  return c.stones >= cost.stones && c.gold >= cost.gold && (c.goldStones ?? 0) >= cost.goldStones;
+  return c.stones >= cost.stones && c.gold >= cost.gold;
 }
 
 export function enhanceCost(item: Item): EnhanceCost | null {
@@ -78,7 +70,7 @@ export function enhanceCost(item: Item): EnhanceCost | null {
   const G = ENHANCE_GRADE_GOLD;
   const gradeMul = G.grades.includes(item.grade) ? G.base + G.perStep * next : 1;
   const gold = Math.round(ENHANCE_COST.goldBase * Math.pow(next, ENHANCE_COST.goldExp) * (1 + item.itemLevel * ENHANCE_COST.goldPerItemLevel) * gradeMul);
-  return { stones: step.stones, gold, goldStones: step.goldStones ?? 0 };
+  return { stones: step.stones, gold };
 }
 
 /** 첫 강화 선물을 받을 수 있는지: 아직 강화를 한 번도 안 해 본 캐릭터의 +0 무기 */
@@ -96,34 +88,31 @@ export function applyFirstEnhance(c: Character, item: Item): boolean {
   return true;
 }
 
-export type EnhanceOutcome = 'success' | 'fail' | 'drop' | 'destroy' | 'protected';
+/** fail = 변화 없음, drop = 하락, destroy = 깨짐, protected = 깨질 뻔한 것을 주문서가, held = 떨어질 뻔한 것을 황금 강화석이 막음 (둘 다 그 단계 그대로) */
+export type EnhanceOutcome = 'success' | 'fail' | 'drop' | 'destroy' | 'protected' | 'held';
 
-/**
- * 강화 시도. item.enhance를 직접 바꾼다.
- * @param useProtection 보호 주문서 사용 (파괴만 막음, 하락은 막지 못함)
- * @returns 결과. 'protected' = 파괴될 뻔했지만 주문서로 막고 하락
- */
-export function tryEnhance(item: Item, rng: Rng, useProtection: boolean): EnhanceOutcome {
-  const step = ENHANCE_TABLE[item.enhance];
-  if (chance(rng, enhanceChance(item))) {
-    item.enhance++;
-    delete item.goldFails;
-    return 'success';
-  }
-  if (step.destroyOnFail > 0 && chance(rng, step.destroyOnFail)) {
-    if (!useProtection) return 'destroy';
-    item.enhance = Math.max(0, item.enhance - 1);
-    return 'protected';
-  }
-  if (step.dropOnFail) {
-    item.enhance = Math.max(0, item.enhance - 1);
-    return 'drop';
-  }
-  if (item.enhance === GOLD_ENHANCE.from) item.goldFails = (item.goldFails ?? 0) + 1;
-  return 'fail';
+/** 켜 둔 물건: 보호 주문서(깨짐을 막음) · 황금 강화석(하락을 막음) */
+export interface EnhanceGuard {
+  protect?: boolean;
+  hold?: boolean;
 }
 
-/** 다음 강화가 파괴 위험이 있는지 */
-export function canDestroy(item: Item): boolean {
-  return item.enhance < ENHANCE_MAX && ENHANCE_TABLE[item.enhance].destroyOnFail > 0;
+/** 강화 시도. item.enhance를 직접 바꾼다. 물건을 줄이는 일은 부르는 쪽이 한다 (결과와 상관없이 하나씩) */
+export function tryEnhance(item: Item, rng: Rng, guard: EnhanceGuard = {}): EnhanceOutcome {
+  const step = ENHANCE_TABLE[item.enhance];
+  const r = rng.next();
+  if (r < step.success) {
+    item.enhance++;
+    return 'success';
+  }
+  if (r < step.success + step.destroy) return guard.protect ? 'protected' : 'destroy';
+  if (!step.drop) return 'fail';
+  if (guard.hold) return 'held';
+  item.enhance = Math.max(0, item.enhance - 1);
+  return 'drop';
+}
+
+/** 다음 강화에 막아 주는 물건을 쓸 수 있는지 */
+export function canGuard(item: Item): boolean {
+  return item.enhance >= ENHANCE_GUARD.from && item.enhance < ENHANCE_MAX;
 }

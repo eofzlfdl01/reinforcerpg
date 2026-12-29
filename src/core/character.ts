@@ -48,9 +48,9 @@ export interface Character {
   gold: number;
   stones: number;
   kills: number;
-  /** 보호 주문서 수 */
+  /** 보호 주문서 (강화할 때 깨짐을 막음) */
   protectScrolls: number;
-  /** 황금 강화석 (+10 도전 재료) */
+  /** 황금 강화석 (강화할 때 하락을 막음) */
   goldStones?: number;
   /** 보스의 정수 (종류별 개수) */
   essences: Record<string, number>;

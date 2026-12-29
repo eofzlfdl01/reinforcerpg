@@ -173,6 +173,7 @@ function cleanItem(it: Item | null): Item | null {
   // 장신구는 아이템마다 값이 달라서 저장된 것을 지킨다 (범위를 벗어난 값만 고침)
   if (base) it.implicit = JEWEL_SLOTS.includes(base.slot) ? savedJewelBase({ ...it, slot: base.slot }) : base.implicit ? { ...base.implicit } : undefined;
   if (JEWEL_SLOTS.includes(it.slot)) it.reqLevel = 1; // 장신구는 요구 레벨 없음 (12-29)
+  delete (it as { goldFails?: number }).goldFails; // +10 실패할 때마다 쌓이던 확률은 없어짐 (12-29)
   if (it.slot === 'belt') {
     delete it.defense;
     delete it.reqVit;

@@ -296,7 +296,7 @@ export const MENU_CSS = `
 
 /* 대장간 연출 */
 /* 강화 화면 (모루 카드): 위 아이템 | 가운데 성공·실패·비용 | 보호 | 결과 | 꽉 찬 버튼 */
-.overlay .anvil { display: flex; flex-direction: column; gap: 8px; max-width: 440px; margin: 0 auto; }
+.overlay .anvil { display: flex; flex-direction: column; gap: 6px; max-width: 440px; margin: 0 auto; }
 .overlay .av-top { display: flex; gap: 12px; align-items: center; }
 .overlay .anvil .forge { width: 88px; height: 88px; margin: 0; flex: none; }
 .overlay .av-info { flex: 1; min-width: 0; }
@@ -304,14 +304,16 @@ export const MENU_CSS = `
 .overlay .av-step b { color: #ffd070; font-size: 20px; }
 .overlay .av-gain .h2 { display: none; }
 .overlay .av-gain .kv { padding: 1px 0; border: 0; font-size: 14px; gap: 6px; }
-.overlay .av-odds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.overlay .pill { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.25; padding: 5px 4px; border: 1px solid #3a2a1c; border-radius: 8px; background: #140e0b; min-width: 0; }
+.overlay .av-odds { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 6px; }
+.overlay .pill { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.2; padding: 4px; border: 1px solid #3a2a1c; border-radius: 8px; background: #140e0b; min-width: 0; }
 .overlay .pill small { font-size: 11px; color: #8a7a68; white-space: nowrap; }
 .overlay .pill b { font-size: 18px; white-space: nowrap; }
 .overlay .pill.ok b { color: #8fd08f; }
 .overlay .pill.warn b { color: #e0b060; }
 .overlay .pill.bad b { color: #e07060; }
 .overlay .pill.bad { border-color: #6a2a20; }
+.overlay .pill.safe b { color: #9ad0ff; }
+.overlay .pill.safe { border-color: #35536a; }
 .overlay .mv-now { color: #ff9a88; font-size: 14px; }
 .overlay .mv-now.off { color: var(--dim); text-decoration: line-through; }
 .overlay .mv-new { color: #ff9a88; font-weight: bold; font-size: 15px; }
@@ -319,9 +321,20 @@ export const MENU_CSS = `
 .overlay .mvrow.on { border-color: #c8963c; background: rgba(200,140,40,0.16); }
 .overlay .mvrow img { width: 34px; height: 34px; flex: none; }
 .overlay .mvrow b { font-size: 14px; }
-.overlay .av-protect { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 15px; }
-.overlay .anvil .result { margin: 0; padding: 6px 8px; font-size: 15px; text-align: center; }
+.overlay .av-guards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.overlay .av-guard { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 8px; border: 1px solid #3a2a1c; border-radius: 8px; background: #140e0b; line-height: 1.25; cursor: pointer; }
+.overlay .av-guard.on { border-color: var(--g); background: #1c1612; }
+.overlay .av-guard.none { opacity: 0.5; cursor: default; }
+.overlay .av-guard input { flex: none; margin: 0; }
+.overlay .av-guard img { width: 24px; height: 24px; flex: none; }
+.overlay .av-guard span { display: flex; flex-direction: column; min-width: 0; }
+.overlay .av-guard b { font-size: 14px; white-space: nowrap; }
+.overlay .av-guard.on b { color: var(--g); }
+.overlay .av-guard small { font-size: 11px; color: #8a7a68; white-space: nowrap; }
+.overlay .anvil .result { margin: 0; padding: 1px 6px; font-size: 14px; text-align: center; }
 .overlay .anvil .av-go { width: 100%; margin: 0; }
+/* 결과 글과 강화 버튼은 화면이 낮아도 늘 보이게 */
+.overlay .anvil .av-foot { position: sticky; bottom: 0; z-index: 1; display: flex; flex-direction: column; gap: 4px; background: #0d0c0b; }
 .overlay .forge2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
 .overlay .forge2 .fr .result { margin: 6px 0 0; padding: 8px; font-size: 15px; }
 .overlay .forge2 .fr .btns { margin-top: 6px; }
@@ -339,6 +352,8 @@ export const MENU_CSS = `
 .overlay .forge.golden { animation: golden 2.2s ease-out; overflow: visible; }
 @keyframes golden { 0% { filter: brightness(1); box-shadow: 0 0 0 0 rgba(255,200,60,0); } 12% { filter: brightness(2.6) sepia(0.6); box-shadow: 0 0 40px 18px rgba(255,210,80,0.95), 0 0 160px 80px rgba(255,180,40,0.55); } 45% { filter: brightness(1.5); box-shadow: 0 0 30px 12px rgba(255,200,60,0.8), 0 0 110px 60px rgba(255,170,30,0.3); } 100% { filter: brightness(1); box-shadow: 0 0 0 0 rgba(255,200,60,0); } }
 .overlay .result.gold10 { color: #ffd860; text-shadow: 0 0 10px rgba(255,190,50,0.8); }
+.overlay .forge.guard { animation: guard 0.9s ease-out; }
+@keyframes guard { 0% { box-shadow: 0 0 0 3px var(--g), 0 0 36px 12px var(--g); filter: brightness(1.8); } 45% { box-shadow: 0 0 0 2px var(--g), 0 0 20px 4px var(--g); filter: brightness(1.15); } 100% { box-shadow: 0 0 0 1px transparent; filter: none; } }
 .overlay .forge.fail { animation: fail 0.6s; filter: grayscale(0.6); }
 @keyframes fail { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
 .overlay .forge.destroy { animation: destroy 0.9s forwards; }
@@ -492,6 +507,8 @@ export const MENU_CSS = `
   .overlay .tab { font-size: 14px; padding: 0 10px; }
   .overlay .bag > .col, .overlay .stats > .col, .overlay .skills > *, .overlay .shop > .col, .overlay .wplist, .overlay .col.single, .overlay .popup { border-width: 7px; border-image-width: 16px; }
   .overlay .body { padding-top: 2px; }
+  .overlay .anvil .av-go { padding: 0; min-height: 0; height: 42px; }
+  .overlay .anvil .av-gain .kv { padding: 0; line-height: 1.3; }
 }
 /* 캐릭터 선택: 밤의 야영지 장면(Phaser) 위에 글씨·정보창만 띄움 (유저 결정: 디아블로2처럼 캐릭터들이 모닥불 앞에 서 있음) */
 #title.camp { background: transparent; justify-content: flex-start; pointer-events: none; overflow: hidden; }

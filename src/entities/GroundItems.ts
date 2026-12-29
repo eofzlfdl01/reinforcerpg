@@ -8,7 +8,7 @@ import { LIGHTING } from '../data/display';
 import { GROUND_ART, GROUND_ITEM_SIZE, GROUND_LOOK } from '../data/art';
 import { itemArtFile } from '../render/icons';
 import { DROPS } from '../data/drops';
-import { GOLD_STONE } from '../data/enhance';
+import { GOLD_STONE, PROTECT_SCROLL } from '../data/enhance';
 import { ENHANCE_STONE, GRADES } from '../data/items';
 import type { DropResult } from '../core/drops';
 import type { Item } from '../core/items';
@@ -65,7 +65,7 @@ function labelColor(d: DropResult): string {
   switch (d.kind) {
     case 'stone': return ENHANCE_STONE.color;
     case 'potion': return POTIONS[d.potion].color;
-    case 'protect': return '#9ad0ff';
+    case 'protect': return PROTECT_SCROLL.color;
     case 'goldStone': return GOLD_STONE.color;
     case 'essence': return '#40ff80';
     case 'item': return GRADES[d.item.grade].color;
@@ -77,7 +77,7 @@ function labelText(d: DropResult): string {
   switch (d.kind) {
     case 'stone': return ENHANCE_STONE.name;
     case 'potion': return POTIONS[d.potion].name;
-    case 'protect': return '보호 주문서';
+    case 'protect': return PROTECT_SCROLL.name;
     case 'goldStone': return GOLD_STONE.name;
     case 'essence': return d.name;
     case 'item': return d.item.name;

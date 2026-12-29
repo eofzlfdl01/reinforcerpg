@@ -5,36 +5,45 @@ import type { EquipSlot } from './items';
 export interface EnhanceStep {
   /** 성공 확률 0~1 */
   success: number;
-  /** 실패 시 1단계 하락 */
-  dropOnFail: boolean;
-  /** 실패 시 파괴 확률 (하락 대신) 0~1 */
-  destroyOnFail: number;
+  /** 깨질 확률 0~1 (성공과 따로, 전체에서) */
+  destroy: number;
+  /** 성공도 깨짐도 아니면: true = 1단계 하락, false = 그대로 */
+  drop: boolean;
   stones: number;
-  /** 황금 강화석 (+10 만) */
-  goldStones?: number;
 }
 
 /** index 0 = +1 시도, index 8 = +9 시도, index 9 = +10 시도 */
 export const ENHANCE_TABLE: EnhanceStep[] = [
-  { success: 1.0, dropOnFail: false, destroyOnFail: 0, stones: 1 },
-  { success: 0.95, dropOnFail: false, destroyOnFail: 0, stones: 1 },
-  { success: 0.9, dropOnFail: false, destroyOnFail: 0, stones: 1 },
-  { success: 0.75, dropOnFail: true, destroyOnFail: 0, stones: 2 },
-  { success: 0.65, dropOnFail: true, destroyOnFail: 0, stones: 2 },
-  { success: 0.55, dropOnFail: true, destroyOnFail: 0, stones: 3 },
-  // +7~+9 (유저 결정): 확률↑·파괴↓ 대신 강화석↑ → +8 평균 강화석 약 87개·파괴 0.55번 (예전 102개·1.26번)
-  { success: 0.5, dropOnFail: true, destroyOnFail: 0.1, stones: 4 },
-  { success: 0.4, dropOnFail: true, destroyOnFail: 0.2, stones: 6 },
-  { success: 0.3, dropOnFail: true, destroyOnFail: 0.3, stones: 8 },
-  // +10 황금 (유저 결정 2026-12-23): +9 에 닿으면 그 뒤로는 안전. 실패해도 +9 그대로, 실패할 때마다 확률이 쌓임 (GOLD_ENHANCE.failBonus)
-  { success: 0.2, dropOnFail: false, destroyOnFail: 0, stones: 20, goldStones: 1 },
+  { success: 1.0, destroy: 0, drop: false, stones: 1 },
+  { success: 0.95, destroy: 0, drop: false, stones: 1 },
+  { success: 0.9, destroy: 0, drop: false, stones: 1 },
+  { success: 0.75, destroy: 0, drop: true, stones: 2 },
+  { success: 0.65, destroy: 0, drop: true, stones: 2 },
+  { success: 0.55, destroy: 0, drop: true, stones: 3 },
+  // +7~+10 (유저 결정 2026-12-29: +8 이 너무 쉽고 +9 면 끝이던 것). +8 도전부터 깨질 수 있고, +10 도전도 깨지거나 떨어진다. 하락은 모두 55%
+  { success: 0.45, destroy: 0, drop: true, stones: 4 },
+  { success: 0.35, destroy: 0.1, drop: true, stones: 6 },
+  { success: 0.25, destroy: 0.2, drop: true, stones: 8 },
+  { success: 0.15, destroy: 0.3, drop: true, stones: 20 },
 ];
 
 export const ENHANCE_MAX = 10;
 
-/** +10 도전: 실패할 때마다 다음 성공 확률이 이만큼 오름 (아이템에 계속 남음) */
-export const GOLD_ENHANCE = { from: 9, failBonus: 0.05 };
-/** 황금 강화석: 어려움 균열에서만. 균열의 주인이 가끔 (spawn.ts RIFT.lordGoldStoneChance), 난입 보스는 꼭 (riftWeek.ts RIFT_INTRUDER) */
+/** +10 도전: 황금빛 연출 + 결과가 서버에 닿은 뒤에 보여 줌 */
+export const GOLD_ENHANCE = { from: 9 };
+/**
+ * 막아 주는 물건 둘 (유저 결정 2026-12-29). 막으면 그 단계 그대로. 둘을 같이 써도 되고, 켜고 누르면 결과와 상관없이 하나씩 없어진다.
+ * 둘 다 어려움 균열에서만 나온다: 보호 주문서 = 난입 보스 (riftWeek.ts RIFT_INTRUDER), 황금 강화석 = 균열 보스 (spawn.ts RIFT.bossGoldStoneChance)
+ */
+export const ENHANCE_GUARD = {
+  /** 이 단계에서 누를 때부터 쓸 수 있음 (7 = +8 도전: 깨질 수 있는 첫 단계) */
+  from: 7,
+  /** 이 단계(+10 도전)에서는 주문서가 있으면 저절로 켜짐 (끌 수 있음) */
+  autoProtectAt: 9,
+};
+/** 깨지는 것만 막음 */
+export const PROTECT_SCROLL = { name: '보호 주문서', color: '#9ad0ff' };
+/** 떨어지는 것만 막음 (예전에는 +10 도전 재료) */
 export const GOLD_STONE = { name: '황금 강화석', color: '#ffd040' };
 
 /** 첫 강화 선물 (유저 결정: 처음 강화는 바로 +4 — 빛나는 맛을 먼저 보게). 무기 하나, 공짜·무조건 성공, 캐릭터마다 한 번 */

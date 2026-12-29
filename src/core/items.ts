@@ -36,8 +36,6 @@ export interface Item {
   implicit?: { stat: StatKey; value: number; text: string };
   /** 강화 단계 (Phase 3) */
   enhance: number;
-  /** +10 도전에 실패한 횟수 (다음 성공 확률이 오름) */
-  goldFails?: number;
   /** 스킬 옮기기에 실패한 횟수 (다음 성공 확률이 오름) / 성공한 횟수 (골드가 비싸짐) — core/skillMove.ts */
   skillFails?: number;
   skillMoves?: number;

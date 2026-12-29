@@ -54,8 +54,6 @@ export interface DropContext {
   /** 난이도 보너스 */
   rareMul?: number;
   uniqueMul?: number;
-  /** 일반 몹도 보호 주문서를 떨어뜨림 (균열) */
-  protectChance?: number;
   /** 레어 이상 1개 확정 (정예 대장) */
   guaranteedRare?: boolean;
 }
@@ -80,7 +78,6 @@ export function rollMonsterDrops(ctx: DropContext, rng: Rng): DropResult[] {
     if (g === 'normal') g = 'rare';
     out.push({ kind: 'item', item: generateItem(ctx.monsterLevel, g, rng, undefined, ctx.playerClass, ctx.playerSkills) });
   }
-  if (ctx.protectChance && chance(rng, ctx.protectChance)) out.push({ kind: 'protect', count: 1 });
   if (chance(rng, DROPS.stoneChance * penalty * (ctx.stoneRateMul ?? 1))) out.push({ kind: 'stone', count: 1 });
   if (chance(rng, DROPS.potionChance.hp)) out.push({ kind: 'potion', potion: 'hp' });
   if (chance(rng, DROPS.potionChance.mp)) out.push({ kind: 'potion', potion: 'mp' });
@@ -98,7 +95,6 @@ function rollRankDrops(ctx: DropContext, rank: Exclude<MonsterRank, 'normal'>, r
   }
   const stones = Math.max(rank === 'boss' ? 1 : 0, Math.round(randInt(rng, r.stones.min, r.stones.max) * penalty * (ctx.stoneRateMul ?? 1)));
   for (let i = 0; i < stones; i++) out.push({ kind: 'stone', count: 1 });
-  if (chance(rng, r.protectChance)) out.push({ kind: 'protect', count: 1 });
   out.push({ kind: 'potion', potion: 'hp' }, { kind: 'potion', potion: 'mp' });
   return out;
 }

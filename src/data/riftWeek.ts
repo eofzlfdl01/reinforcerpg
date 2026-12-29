@@ -26,13 +26,14 @@ export const RIFT_BOSS = {
  */
 export const RIFT_INTRUDER = {
   id: 'riftLord' as MonsterId,
-  chance: 0.15,
+  /** 유저 결정 12-29: 조금 더 자주 만나고 (15 → 20%) 주문서는 가끔만 */
+  chance: 0.2,
   /** 보스를 다 잡고 나서 공간이 갈라지기까지 (초). 등장 장면의 빠르기는 bossSkills.ts arrive */
   delay: 5,
   /** 유니크·세트·황금 강화석이 바닥에 남아 있으면 주울 때까지 기다려 줌 (최대 초) */
   lootWait: 40,
-  /** 이기면 주는 덤. 황금 강화석은 어려움에서만, 대신 꼭 줌 (유저 결정) */
-  reward: { uniques: 1, stones: 5, goldStones: { hard: 1 } as Record<string, number> },
+  /** 이기면 주는 덤. 보호 주문서는 여기서만 나온다: 어려움에서 35% 로 1장 (유저 결정 12-29: 엄청 귀하게) */
+  reward: { uniques: 1, stones: 5, protectChance: { hard: 0.35 } as Record<string, number> },
 };
 
 export interface RiftMod {

@@ -11,7 +11,7 @@ import { GUIDE_CHECK_SEC } from '../data/guide';
 import { claimGuide, nextGuide } from '../core/guide';
 import { showGuidePopup } from '../ui/Tutorial';
 import { fullSetLevel } from '../core/enhance';
-import { GOLD_STONE, NINE_PREVIEW_SEC } from '../data/enhance';
+import { GOLD_STONE, NINE_PREVIEW_SEC, PROTECT_SCROLL } from '../data/enhance';
 import { QUESTS, QUEST_LOOT } from '../data/quests';
 import { MinionManager, type Minion } from '../entities/Minions';
 import { MINIONS, type MinionKind } from '../data/minions';
@@ -1317,16 +1317,17 @@ export class WorldScene extends Phaser.Scene {
         return true;
       },
       onProtect: (count) => {
+        // [ONLINE] 획득은 서버가 확정
         c.protectScrolls += count;
-        sfx.pickup();
-        this.toast('보호 주문서 획득', '#9ad0ff');
+        sfx.rareDrop(true);
+        this.toast(`${PROTECT_SCROLL.name} 획득! 강화할 때 깨지는 것을 막아 준다`, PROTECT_SCROLL.color);
         void Game.persist();
       },
       onGoldStone: (count) => {
         // [ONLINE] 획득은 서버가 확정
         c.goldStones = (c.goldStones ?? 0) + count;
         sfx.rareDrop(true);
-        this.toast(`${GOLD_STONE.name} 획득! 대장간에서 +10에 도전할 수 있다`, GOLD_STONE.color);
+        this.toast(`${GOLD_STONE.name} 획득! 강화할 때 떨어지는 것을 막아 준다`, GOLD_STONE.color);
         void Game.persist();
       },
       onEssence: (id, name) => {
@@ -2714,7 +2715,6 @@ export class WorldScene extends Phaser.Scene {
         uniqueMul: DIFFICULTY[c.difficulty].uniqueMul * (this.area.kind === 'field' && this.area.rift ? DIFFICULTY[c.difficulty].riftUniqueMul : 1),
         itemRateMul: (this.area.kind === 'field' && this.area.rift ? this.area.rift.itemRateMul : 1) * (m.elite ? (m.elite.leader ? ELITE.leader.itemRateMul : ELITE.minion.itemRateMul) : 1),
         stoneRateMul: this.area.kind === 'field' && this.area.rift ? this.area.rift.stoneRateMul : 1,
-        protectChance: this.area.kind === 'field' && this.area.rift ? this.area.rift.protectChance : 0,
         guaranteedRare: !!m.elite?.leader,
       },
       this.rng,
@@ -2728,7 +2728,7 @@ export class WorldScene extends Phaser.Scene {
       const R = RIFT_INTRUDER.reward;
       for (let i = 0; i < R.uniques; i++) drops.push({ kind: 'item', item: generateItem(m.level, 'unique', this.rng) });
       for (let i = 0; i < R.stones; i++) drops.push({ kind: 'stone', count: 1 });
-      for (let i = 0; i < (R.goldStones[c.difficulty] ?? 0); i++) drops.push({ kind: 'goldStone', count: 1 });
+      if (this.rng.next() < (R.protectChance[c.difficulty] ?? 0)) drops.push({ kind: 'protect', count: 1 });
       this.cameras.main.flash(600, 200, 150, 255);
       sfx.bossDeath();
       this.game.events.emit('big-title', '하늘이 다시 닫힌다', '균열의 군주를 쓰러뜨렸다!');
@@ -2746,8 +2746,7 @@ export class WorldScene extends Phaser.Scene {
     if (!intruded && m.tag && this.riftBossDone) {
       for (let i = 0; i < RIFT.lordUniques[c.difficulty]; i++) drops.push({ kind: 'item', item: generateItem(m.level, 'unique', this.rng) });
       drops.push({ kind: 'item', item: generateItem(m.level, 'set', this.rng) });
-      if (this.rng.next() < RIFT.lordProtectChance) drops.push({ kind: 'protect', count: 1 });
-      if (this.rng.next() < (RIFT.lordGoldStoneChance[c.difficulty] ?? 0)) drops.push({ kind: 'goldStone', count: 1 });
+      if (this.rng.next() < (RIFT.bossGoldStoneChance[c.difficulty] ?? 0)) drops.push({ kind: 'goldStone', count: 1 });
       for (let i = 0; i < 10; i++) drops.push({ kind: 'stone', count: 1 });
       // 균열 클리어 골드 (유저 결정) // [ONLINE] 보상 지급은 서버가 확정
       drops.push({ kind: 'gold', amount: RIFT.clearGold[c.difficulty] });
@@ -2781,9 +2780,9 @@ export class WorldScene extends Phaser.Scene {
     if (drops.some((d) => d.kind === 'item' || d.kind === 'potion')) sfx.itemDrop();
     // 좋은 아이템: 빛기둥 + 종소리
     const best = drops.reduce((b, d) => (d.kind === 'item' ? Math.max(b, { normal: 0, rare: 1, set: 2, unique: 3 }[d.item.grade]) : b), 0);
-    const goldStone = drops.some((d) => d.kind === 'goldStone');
-    if (best >= 2 || goldStone) {
-      this.effects.beam(sx, sy, goldStone ? 0xffd040 : best === 3 ? 0xffb040 : 0x40ff70);
+    const guard = drops.some((d) => d.kind === 'protect') ? PROTECT_SCROLL : drops.some((d) => d.kind === 'goldStone') ? GOLD_STONE : null;
+    if (best >= 2 || guard) {
+      this.effects.beam(sx, sy, guard ? parseInt(guard.color.slice(1), 16) : best === 3 ? 0xffb040 : 0x40ff70);
       sfx.rareDrop(true);
     }
   }
@@ -3566,9 +3565,9 @@ export class WorldScene extends Phaser.Scene {
     if (this.area.kind !== 'field') return;
     const town = this.area.town;
     const left = this.groundItems.snapshot();
-    const goldLeft = left.some((g) => g.drop.kind === 'goldStone');
+    const guard = left.some((g) => g.drop.kind === 'protect') ? PROTECT_SCROLL : left.some((g) => g.drop.kind === 'goldStone') ? GOLD_STONE : null;
     const good = left.filter((g) => g.drop.kind === 'item' && (g.drop.item.grade === 'unique' || g.drop.item.grade === 'set')).length;
-    const ask = !this.riftBossDone ? '아직 보스를 잡지 않았어요. 지금 나가면 균열이 닫히고 열쇠는 돌아오지 않아요.' : goldLeft ? `줍지 않은 <b class="up">${GOLD_STONE.name}</b>이 있어요. 나가면 사라져요.` : good ? `줍지 않은 <b class="up">유니크·세트가 ${good}개</b> 있어요. 나가면 사라져요.` : '';
+    const ask = !this.riftBossDone ? '아직 보스를 잡지 않았어요. 지금 나가면 균열이 닫히고 열쇠는 돌아오지 않아요.' : guard ? josa(`줍지 않은 <b class="up">${guard.name}</b>이(가) 있어요. 나가면 사라져요.`) : good ? `줍지 않은 <b class="up">유니크·세트가 ${good}개</b> 있어요. 나가면 사라져요.` : '';
     if (!ask) return this.goTo(town, 'gate');
     showGuidePopup(this, '균열에서 나갈까요?', [ask], { ok: '나가기', later: '더 있기', onOk: () => this.goTo(town, 'gate') });
   }
@@ -4123,7 +4122,7 @@ export class WorldScene extends Phaser.Scene {
       return;
     }
     // 져도 손해가 없게: 좋은 것을 다 주운 뒤에
-    const loot = this.groundItems.snapshot().some((g) => g.drop.kind === 'goldStone' || (g.drop.kind === 'item' && (g.drop.item.grade === 'unique' || g.drop.item.grade === 'set')));
+    const loot = this.groundItems.snapshot().some((g) => g.drop.kind === 'goldStone' || g.drop.kind === 'protect' || (g.drop.kind === 'item' && (g.drop.item.grade === 'unique' || g.drop.item.grade === 'set')));
     if (loot && waited < RIFT_INTRUDER.lootWait) {
       this.time.delayedCall(1000, () => this.callIntruder(waited + 1));
       return;
