@@ -147,12 +147,15 @@ const JEWEL_AFFIXES: AffixDef[] = [
 
 export const AFFIXES: AffixDef[] = [
   // ── 공통 ──
+  // 공격 옵션 줄임 (유저 결정 12-29: 추가 옵션이 장신구 기본 옵션보다 크면 안 됨. 공격 옵션 세 개가 다 붙는 것은 그대로 나옴)
+  //   50레벨 유니크 최고: 공격력·마법공격력·피해 % 15 / 공격 속도 12 / 강타 8 / 숫자 공격력 12. % 는 레벨과 상관없이 같은 값
+  //   가지고 있던 아이템도 같은 운 그대로 새 범위로 (core/save.ts shrinkAttack, 예전 범위는 아래 OLD_ATTACK_V7)
   // 고정 공격력은 무기·장갑·장신구만, 작게 (유저 결정: 무기가 약하면 옵션으로 메우지 못하게)
-  { ...A('atkFlat', 'atkFlat', 'common', '공격력 +{v}', 1, 3, 0.15), slots: ['weapon', 'gloves', 'ring', 'amulet'] },
+  { ...A('atkFlat', 'atkFlat', 'common', '공격력 +{v}', 1, 2.1, 0.06), slots: ['weapon', 'gloves', 'ring', 'amulet'], noValueMul: true },
   // 전체에 곱해지는 % 옵션 (유저 결정): 붙는 부위를 제한하고 1.5배에서 뺌 — 여러 부위에 쌓이면 무기 강화보다 세져서
-  { ...A('atkPct', 'atkPct', 'common', '공격력 +{v}%', 5, 10, 0.2), slots: ['weapon', 'offhand', 'gloves', 'ring', 'amulet'], noValueMul: true },
-  { ...A('magFlat', 'magFlat', 'common', '마법공격력 +{v}', 1, 3, 0.15, 0, 6), slots: ['weapon', 'offhand', 'ring', 'amulet'] },
-  { ...A('magPct', 'magPct', 'common', '마법공격력 +{v}%', 5, 10, 0.2, 0, 6), slots: ['weapon', 'offhand', 'gloves', 'ring', 'amulet'], noValueMul: true },
+  { ...A('atkPct', 'atkPct', 'common', '공격력 +{v}%', 3, 6.4, 0), slots: ['weapon', 'offhand', 'gloves', 'ring', 'amulet'], noValueMul: true },
+  { ...A('magFlat', 'magFlat', 'common', '마법공격력 +{v}', 1, 2.1, 0.06, 0, 6), slots: ['weapon', 'offhand', 'ring', 'amulet'], noValueMul: true },
+  { ...A('magPct', 'magPct', 'common', '마법공격력 +{v}%', 3, 6.4, 0, 0, 6), slots: ['weapon', 'offhand', 'gloves', 'ring', 'amulet'], noValueMul: true },
   // 고정 방어·체력 (유저 결정: 방어 +87 은 너무 높음 — 장갑 세 개 값) → 방어 약 1/3, 체력 약 0.6배. 대신 갑옷 본체 방어(items.ts ARMOR_BASE_MUL)와 레벨당 체력(classes.ts)을 올려 전체 튼튼함은 그대로
   A('defFlat', 'defFlat', 'common', '방어력 +{v}', 2, 5, 0.25),
   { ...A('defPct', 'defPct', 'common', '방어력 +{v}%', 5, 12, 0.2), slots: ['helm', 'armor', 'pants', 'gloves', 'boots', 'offhand'], noValueMul: true },
@@ -165,7 +168,7 @@ export const AFFIXES: AffixDef[] = [
   { ...A('mpRegen', 'mpRegen', 'common', '초당 마나 회복 +{v}', 0.3, 0.7, 0.03, 1), slots: ['ring'], legacy: true },
   // 속도 %도 모든 부위에 쌓이면 너무 빨라짐 → 부위 제한 (유저 결정)
   { ...A('moveSpd', 'moveSpd', 'common', '이동 속도 +{v}%', 3, 7, 0.05, 0, 6), slots: ['boots', 'pants', 'amulet'], legacy: true }, // 신발 강화로만 (유저 결정 12-29). 예전 아이템 것은 효과 유지
-  { ...A('atkSpd', 'atkSpd', 'common', '공격 속도 +{v}%', 4, 9, 0.08, 0, 7), slots: ['weapon', 'gloves', 'ring', 'amulet'] },
+  { ...A('atkSpd', 'atkSpd', 'common', '공격 속도 +{v}%', 2.4, 5.1, 0, 0, 7), slots: ['weapon', 'gloves', 'ring', 'amulet'], noValueMul: true },
   A('resFire', 'resFire', 'common', '화염 저항 +{v}%', 5, 12, 0.25, 0, 5),
   A('resCold', 'resCold', 'common', '냉기 저항 +{v}%', 5, 12, 0.25, 0, 5),
   A('resLight', 'resLight', 'common', '번개 저항 +{v}%', 5, 12, 0.25, 0, 5),
@@ -186,8 +189,8 @@ export const AFFIXES: AffixDef[] = [
   { ...A('manaSteal', 'manaSteal', 'rare', '피해의 {v}% 마나 흡수', 1, 3, 0.03, 0, 6), slots: ['ring', 'amulet'] },
   // 근접 무기 전용 체력 흡수 (유저 결정: 붙어서 싸우는 근접이 버티게. 일반 흡수보다 자주·크게, 일반 등급에도)
   { ...A('mLifeSteal', 'lifeSteal', 'common', '피해의 {v}% 체력 흡수', 3, 5, 0.04, 0, 14), slots: ['weapon'], meleeOnly: true },
-  A('crushing', 'crushing', 'rare', '강타 확률 +{v}%', 3, 6, 0.05, 0, 7),
-  { ...A('dmgPct', 'dmgPct', 'rare', '피해 +{v}%', 5, 12, 0.2, 0, 8), slots: ['weapon', 'ring', 'amulet'], noValueMul: true },
+  { ...A('crushing', 'crushing', 'rare', '강타 확률 +{v}%', 1.6, 3.4, 0, 0, 7), noValueMul: true },
+  { ...A('dmgPct', 'dmgPct', 'rare', '피해 +{v}%', 3, 6.4, 0, 0, 8), slots: ['weapon', 'ring', 'amulet'], noValueMul: true },
   A('magicFind', 'magicFind', 'rare', '상위 등급 확률 +{v}%', 5, 15, 0.2, 0, 5),
   // ── 유니크 이상 전용 ──
   // 직업 스킬 전부 +1 은 세트 효과로만 (유저 결정: 유니크에 붙으면 너무 셈). 예전 아이템에 붙은 건 그대로 효과
@@ -261,6 +264,17 @@ export const SLOT_DROP_WEIGHTS = { weapon: 14, offhand: 8, helm: 10, armor: 10, 
 
 /** 줄이기 전 고정 방어·체력 (저장 버전 3까지) — 가지고 있던 아이템을 새 수치로 바꿀 때만 씀 */
 export const OLD_FLAT_V3: Record<string, { min: number; max: number; perLevel: number }> = { defFlat: { min: 3, max: 8, perLevel: 0.8 }, hpFlat: { min: 6, max: 12, perLevel: 1.2 } };
+
+/** 줄이기 전 공격 옵션 범위 (저장 버전 7까지, mul = 그때 곱하던 배율) — 가지고 있던 아이템을 새 범위로 바꿀 때만 씀 */
+export const OLD_ATTACK_V7: Record<string, { min: number; max: number; perLevel: number; mul: number }> = {
+  atkFlat: { min: 1, max: 3, perLevel: 0.15, mul: 1.5 },
+  magFlat: { min: 1, max: 3, perLevel: 0.15, mul: 1.5 },
+  atkPct: { min: 5, max: 10, perLevel: 0.2, mul: 1 },
+  magPct: { min: 5, max: 10, perLevel: 0.2, mul: 1 },
+  dmgPct: { min: 5, max: 12, perLevel: 0.2, mul: 1 },
+  atkSpd: { min: 4, max: 9, perLevel: 0.08, mul: 1.5 },
+  crushing: { min: 3, max: 6, perLevel: 0.05, mul: 1.5 },
+};
 
 /** 옵션 수치 배율 (유저 결정, 장비 개편: 옵션 수가 줄어든 만큼 하나하나를 1.5배). 스킬 레벨·스킬 강화 옵션은 그대로 */
 export const AFFIX_VALUE_MUL = 1.5;
