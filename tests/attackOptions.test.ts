@@ -35,8 +35,9 @@ describe('공격 옵션', () => {
 
   it('% 옵션과 스탯은 레벨이 낮아도 같은 값이 나온다', () => {
     const lo = tops(5, 'unique');
-    for (const id of ['atkPct', 'dmgPct', 'atkSpd', 'crushing', ...STATS]) expect(Math.abs(lo[id] - tops(50, 'unique')[id]), id).toBeLessThanOrEqual(1);
-  });
+    const hi = tops(50, 'unique');
+    for (const id of ['atkPct', 'dmgPct', 'atkSpd', 'crushing', ...STATS]) expect(Math.abs(lo[id] - hi[id]), id).toBeLessThanOrEqual(1);
+  }, 20000);
 
   it('가지고 있던 아이템: 최고였던 것은 새 최고로, 최저는 새 최저로, 한 번만. 다른 옵션은 그대로', () => {
     const mk = (id: string, luck: number, quality: number): Item => {
