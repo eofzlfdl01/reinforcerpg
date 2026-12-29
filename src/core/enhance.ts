@@ -36,14 +36,9 @@ export function armorShineOf(enh: number): ArmorShine | null {
   return { color, hot: up(16) | up(8) | up(0), alpha: L.alpha, rest: L.rest, every: L.every };
 }
 
-/** 온몸을 훑는 빛의 간격: 가장 높이 강화한 부위에 맞춘다 (한 줄기가 같이 지나가야 정신없지 않음) */
-export function armorSweepEvery(shines: (ArmorShine | null)[]): number {
-  return Math.min(ARMOR_SHINE.levels[0].every, ...shines.map((s) => s?.every ?? Infinity));
-}
-
-/** 온몸을 훑는 빛이 지금 어디쯤인지: 0 = 머리 위, 1 = 발아래. 쉬는 동안은 null */
-export function armorSweepAt(t: number, every: number): number | null {
-  const k = (t % every) / (every * ARMOR_SHINE.pass);
+/** 그 부위의 빛 띠가 지금 어디쯤인지: 0 = 왼쪽 위, 1 = 오른쪽 아래. 쉬는 동안은 null */
+export function armorSweepAt(t: number, part: keyof typeof ARMOR_SHINE.phase, every: number): number | null {
+  const k = ((t + ARMOR_SHINE.phase[part] * every) % every) / (every * ARMOR_SHINE.pass);
   return k < 1 ? k : null;
 }
 

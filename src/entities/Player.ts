@@ -268,7 +268,7 @@ export class Player {
   private heroHelm: Phaser.GameObjects.Sprite | null = null;
   private heroHelmLook = 0;
   private heroLooks: HeroLooks = { armor: 0, gloves: 0, pants: 0, boots: 0 };
-  /** 사람 모델: 온몸을 훑는 강화 빛, 부위별 그림과 강화 단계 */
+  /** 사람 모델: 부위마다 따로 지나가는 강화 빛 */
   private sweep: BodySweep | null = null;
   private sweepKey: Partial<Record<SweepPart, string | null>> = {};
   private sweepEnh: Partial<Record<SweepPart, number>> = {};
@@ -323,7 +323,7 @@ export class Player {
     const wfx = (this.heroWeapon ?? this.weapon).preFX;
     // 방어구: 부위마다 따로, 강화 단계별 색으로 빛이 스친다
     this.body.setEnhance(parts);
-    // 사람 모델: 빛 한 줄기가 온몸을 훑을 때 부위마다 제 강화 색으로
+    // 사람 모델: 부위마다 제 강화 색으로
     this.sweepEnh = { helm: parts.helm, armor: parts.armor, gloves: parts.gloves, boots: parts.boots, pants: parts.pants };
     this.wearHero();
     // 방패: 같은 색으로 주기적으로 번쩍
@@ -997,7 +997,7 @@ export class Player {
         else this.heroHelm.clearTint();
       }
     }
-    // 방어구 강화 빛: 빛 한 줄기가 머리에서 발끝까지 온몸을 훑고, 지나가는 부위마다 제 강화 색으로 빛난다
+    // 방어구 강화 빛: 부위마다 제 때에 제 강화 색의 빛 띠가 스쳐 지나간다
     this.sweep?.update(this.state === 'dead' || roll ? null : this.animT, sx, sy - lift, 100, depth, (s) => s.setFrame(name).setPosition(px, py).setScale(0.5, breathe).setOrigin(0.5, originY).setRotation(rot).setFlipX(flip));
     if (this.heroOff) {
       this.heroOff.setVisible(this.heroOffOn);
