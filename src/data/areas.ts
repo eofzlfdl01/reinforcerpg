@@ -65,6 +65,8 @@ export interface FieldAreaData {
   essence: { id: string; name: string } | null;
   /** 균열: 드랍률 배율, 몹 레벨 고정. theme·mul 은 들어갈 때 뽑은 균열에만 (core/riftRoll.ts): 일반 몹의 힘 맞추기 배율 */
   rift?: { itemRateMul: number; stoneRateMul: number; theme?: RiftThemeId; mul?: { hp: number; damage: number; exp: number } };
+  /** 주간 보스 결투장: 몹·상자·장 진행이 없고 보스 하나만 (data/weeklyBoss.ts) */
+  arena?: boolean;
 }
 
 export interface NpcData {
@@ -416,6 +418,33 @@ AREAS.rift = {
   subbossRespawn: { min: 1e9, max: 1e9 },
   essence: null,
   rift: { itemRateMul: 2, stoneRateMul: 1.2 }, // 유저: 강화석이 거의 무한 → 2 → 1.2배
+};
+
+/** 주간 보스 결투장: 가운데 둥근 터와 아래쪽 입구. 들어갈 때 그 주 보스의 이름과 땅으로 바뀐다 (core/weeklyBoss.ts weeklyArea) */
+AREAS.weekly = {
+  id: 'weekly', kind: 'field', act: 5, name: '주간 보스', subtitle: '주간 보스', theme: 'hell',
+  town: 'act5Town', next: null,
+  map: {
+    ...fieldMap(9191, false, 52),
+    band: 0,
+    chokes: [],
+    landmarks: [
+      { id: 'gate', fx: 0.68, fy: 0.68, radius: 5 },
+      { id: 'waypoint', fx: 0.48, fy: 0.48, radius: 6 },
+      { id: 'altar', fx: 0.48, fy: 0.48, radius: 13 },
+    ],
+    routes: [['gate', 'altar']],
+    clearingCount: 4,
+    clearingRadius: { min: 4, max: 6 },
+    connectorWidth: { min: 5, max: 7 },
+    sideTrailCount: 0,
+  },
+  spawn: { pointCount: 0, maxMonsters: 0, packWeights: {} },
+  subbosses: [],
+  boss: null,
+  subbossRespawn: { min: 1e9, max: 1e9 },
+  essence: null,
+  arena: true,
 };
 
 export const ACT_COUNT = ACTS.length;

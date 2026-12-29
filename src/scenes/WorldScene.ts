@@ -78,6 +78,8 @@ import { Rank } from '../game/rank';
 import { PodiumHero } from '../render/podiumHero';
 import { fmtRiftTime, recordRift, riftBossData, riftMod, riftWeek, rollIntruder, rollRiftBosses, type RiftBoss } from '../core/riftWeek';
 import { RIFT_BOSS, RIFT_INTRUDER, type RiftMod } from '../data/riftWeek';
+import { placeFires, weeklyArea, weeklyBoss, weeklyBossData, weeklyWin, type WeeklyBoss } from '../core/weeklyBoss';
+import { ARENA_FIRES, WEEKLY_BOSS } from '../data/weeklyBoss';
 import { pickSpawnPoints, pickSpotInClock, reachableFrom, type Avoid, type Clock } from '../core/placement';
 import { deriveStats, skillLevelOf, spellPower, type Buffs, type DerivedStats } from '../core/stats';
 import { targetsInArc, targetsInRadius, type Targetable } from '../core/targeting';
@@ -210,6 +212,8 @@ export class WorldScene extends Phaser.Scene {
   private riftWeekNo = 0;
   /** 걸린 시간 (초). null = 재지 않음 */
   private riftSec: number | null = null;
+  /** 주간 보스 결투장: 이번 보스와 들어온 주. test = 테스트 도구로 부른 보스 (이겨도 보상 없음) */
+  private weekly: (WeeklyBoss & { week: number; test: boolean }) | null = null;
   /** 앞 장면을 그린 진짜 시각 (균열 시간은 게임이 느려져도 진짜 시간으로) */
   private realAt = 0;
   private realDt = 0;
@@ -252,6 +256,16 @@ export class WorldScene extends Phaser.Scene {
     return this.area.kind === 'town';
   }
 
+  /** 주간 보스 결투장인가 */
+  get isArena(): boolean {
+    return this.area.kind === 'field' && !!this.area.arena;
+  }
+
+  /** 장의 사냥터 (균열·결투장이 아님): 장 진행·균열 열쇠 조건·의뢰·사냥터 사건은 여기서만 */
+  private get inAct(): boolean {
+    return this.area.kind === 'field' && !this.area.rift && !this.area.arena;
+  }
+
   /** 땅·나무·안개 색: 균열은 이번에 뽑힌 것 */
   private get look(): ThemeData {
     const rift = this.area.kind === 'field' ? this.area.rift?.theme : undefined;
@@ -292,6 +306,14 @@ export class WorldScene extends Phaser.Scene {
       this.riftWeekNo = run?.week ?? riftWeek(Date.now());
       this.riftBosses = run ? run.bosses?.map((b) => ({ ...b })) ?? [{ id: 'riftLord', hp: run.lordDead ? 0 : run.lordHp ?? 1 }] : rollRiftBosses(this.rng, this.riftMod!.twins ? 2 : 1);
       this.riftSec = run ? run.sec ?? null : 0;
+    }
+    this.weekly = null;
+    if (this.area.kind === 'field' && this.area.arena) {
+      const test = this.registry.get('weeklyTest') as MonsterId | undefined;
+      this.registry.remove('weeklyTest');
+      const week = riftWeek(Date.now()); // [ONLINE] 몇째 주인지는 서버 시간으로
+      this.weekly = { ...weeklyBoss(week, test), week, test: !!test };
+      this.area = weeklyArea(this.area, this.weekly);
     }
     // 장면을 다시 시작하면 필드 값이 남아 있으므로 초기화
     this.monsters = [];
@@ -340,14 +362,15 @@ export class WorldScene extends Phaser.Scene {
         if (TOWN_ART[k]?.glow && !this.textures.exists(key + '_glow')) this.load.spritesheet(key + '_glow', `${url}_glow.webp?v=${__ASSET_V__}`, { frameWidth: 460, frameHeight: 220 });
       }
     }
+    if (this.isArena && !this.textures.exists(BLENDER_PREFIX + ARENA_FIRES.art)) this.load.image(BLENDER_PREFIX + ARENA_FIRES.art, `${import.meta.env.BASE_URL}art/town/${ARENA_FIRES.art}.png?v=${__ASSET_V__}`);
     // 필드 몹: 이 사냥터에 나오는 것만
     const riftIds = [...this.riftBosses.map((b) => b.id), ...(this.intruder ? [RIFT_INTRUDER.id] : [])];
-    const bosses = A.kind !== 'field' ? [] : A.rift ? riftIds : [...A.subbosses.map((s) => s.id), ...(A.boss ? [A.boss.id] : [])];
-    queueMobSheets(this, A.kind === 'field' ? fieldMobs(A.spawn, bosses, !A.rift) : [], this.character.className === 'necromancer');
+    const bosses = A.kind !== 'field' ? [] : this.weekly ? [this.weekly.id] : A.rift ? riftIds : [...A.subbosses.map((s) => s.id), ...(A.boss ? [A.boss.id] : [])];
+    queueMobSheets(this, A.kind === 'field' ? fieldMobs(A.spawn, bosses, this.inAct) : [], this.character.className === 'necromancer');
     // 보스·준보스: 이번에 싸울 것만
     queueBossSheets(this, bosses);
-    // 그 보스들이 쓰는 기술 그림만 (균열에서 훔친 기술까지)
-    queueBossFx(this, bosses.flatMap((id) => bossFxOf(id, A.kind === 'field' && A.rift ? this.riftBosses.find((b) => b.id === id)?.steal : undefined)));
+    // 그 보스들이 쓰는 기술 그림만 (훔친 기술까지)
+    queueBossFx(this, bosses.flatMap((id) => bossFxOf(id, this.weekly?.steal ?? (A.kind === 'field' && A.rift ? this.riftBosses.find((b) => b.id === id)?.steal : undefined))));
   }
 
   create(): void {
@@ -415,6 +438,8 @@ export class WorldScene extends Phaser.Scene {
     const keep = this.registry.get('vitals') as { hp: number; mana: number } | undefined;
     this.player.hp = this.entry === 'death' || this.entry === 'start' || !keep ? this.stats.maxHp : Math.min(keep.hp, this.stats.maxHp);
     this.player.mana = this.entry === 'death' || this.entry === 'start' || !keep ? this.stats.maxMana : Math.min(keep.mana, this.stats.maxMana);
+    // 주간 보스는 언제나 가득 찬 채로 시작
+    if (this.weekly) Object.assign(this.player, { hp: this.stats.maxHp, mana: this.stats.maxMana, facing: { x: Math.SQRT1_2, y: -Math.SQRT1_2 } });
     // 하던 균열은 떠날 때 체력·마나 그대로 (유저: 껐다 켜면 마나가 가득 차서 악용할 수 있음)
     if (this.riftResume) Object.assign(this.player, riftVitals(this.riftResume, this.stats.maxHp, this.stats.maxMana));
 
@@ -424,7 +449,7 @@ export class WorldScene extends Phaser.Scene {
       const area = this.area;
       // 포탈로 돌아온 경우: 떠날 때 상태 그대로
       const snap = this.entry === 'portal' && FIELD_SNAPSHOT && FIELD_SNAPSHOT.area === this.areaId && FIELD_SNAPSHOT.difficulty === c.difficulty ? FIELD_SNAPSHOT : null;
-      if (!snap) FIELD_SNAPSHOT = null;
+      if (!snap && !area.arena) FIELD_SNAPSHOT = null; // 결투장에 다녀와도 마을 포탈 너머 사냥터는 그대로
       const run = this.riftResume;
       // 입장할 때마다 새 배치: 준보스는 3·6·9시 구역에 하나씩, 몹 무리 지점도 새로 (지형은 그대로)
       const lm = this.map.landmarks;
@@ -486,7 +511,8 @@ export class WorldScene extends Phaser.Scene {
       }
       // 바닥에 두고 간 아이템도 그대로 (유저: 보스 아이템을 못 줍고 마을로 가면 곤란)
       if (snap ?? run) this.groundItems.restore((snap ?? run)!.items);
-      if (!area.rift) this.setupFieldEvents(reach, start, snap);
+      if (this.inAct) this.setupFieldEvents(reach, start, snap);
+      if (this.weekly) this.time.delayedCall(WEEKLY_BOSS.delay * 1000, () => this.wakeWeekly());
       if (area.rift && this.riftBossDone) {
         this.time.delayedCall(300, () => this.openRiftExit(start)); // 보스를 잡은 뒤 껐다 켠 균열
         this.time.delayedCall(RIFT_INTRUDER.delay * 1000, () => this.callIntruder());
@@ -519,7 +545,8 @@ export class WorldScene extends Phaser.Scene {
     });
 
     // 진입 처리: 마을이면 웨이포인트 활성화 + 자동 저장
-    c.lastArea = this.areaId;
+    // 결투장에서 앱이 꺼지면 마을에서 다시 시작
+    c.lastArea = this.area.kind === 'field' && this.area.arena ? this.area.town : this.areaId;
     const inRift = this.area.kind === 'field' && !!this.area.rift;
     if (!inRift) c.riftRun = null;
     Game.beforeSave = inRift ? () => this.captureRift() : null;
@@ -533,7 +560,7 @@ export class WorldScene extends Phaser.Scene {
       this.toast(`이번 주: ${this.riftMod!.name} — ${this.riftMod!.desc}`, '#e0b0ff');
     }
     // 의뢰 안내: 필드에 들어오면 한 줄
-    if (this.area.kind === 'field' && !this.area.rift && questState(c, this.area.act) === 'active') {
+    if (this.inAct && questState(c, this.area.act) === 'active') {
       const t = questTarget(this.area.act);
       if (t) this.time.delayedCall(2500, () => this.toast(`의뢰: ${MONSTERS[t].name} 처치 (3구역)`, '#d8c090'));
     }
@@ -567,6 +594,7 @@ export class WorldScene extends Phaser.Scene {
       },
       new SeededRng(area.map.seed),
     );
+    if (area.arena) placeFires(this.map);
   }
 
   // ───────────── 명예의 단상: 균열 순위 1·2·3등 (data/rank.ts, save/rank.ts) ─────────────
@@ -669,6 +697,9 @@ export class WorldScene extends Phaser.Scene {
     if (this.area.kind === 'town') {
       const o = this.townOrigin();
       const find = (id: NpcData['id']) => this.area.kind === 'town' && this.area.npcs.find((n) => n.id === id);
+      // 결투장에서 돌아오면 균열 문 앞 (바로 다시 도전하게)
+      const rift = this.registry.get('fromArena') ? find('riftAltar') : null;
+      if (rift) for (let k = 1.5; k < 5; k += 0.5) if (isWalkable(this.map, o.x + rift.x + k, o.y + rift.y + k)) return { x: o.x + rift.x + k, y: o.y + rift.y + k };
       if (this.entry === 'gate') {
         const g = find('gate');
         if (g) return { x: o.x + g.x - 1.2, y: o.y + g.y - 1.2 };
@@ -682,6 +713,7 @@ export class WorldScene extends Phaser.Scene {
     const run = this.riftResume;
     if (run && isWalkable(this.map, run.x, run.y)) return { x: run.x, y: run.y };
     const lm = this.map.landmarks;
+    if (this.weekly) return { x: lm.altar.x - WEEKLY_BOSS.start, y: lm.altar.y + WEEKLY_BOSS.start };
     if (this.entry === 'portal' && c.fieldPortal && c.fieldPortal.area === this.areaId && isWalkable(this.map, c.fieldPortal.x, c.fieldPortal.y)) {
       return { x: c.fieldPortal.x, y: c.fieldPortal.y };
     }
@@ -954,8 +986,8 @@ export class WorldScene extends Phaser.Scene {
     }
     const lm = this.map.landmarks;
     const townName = AREAS[this.area.town].name;
-    if (this.area.rift) {
-      this.addInteractable('gate', 'gate', `균열에서 나가기 (${townName})`, lm.gate.x + 0.5, lm.gate.y + 0.5, TEX.portal).sprite.setTint(0xc060ff).setBlendMode(Phaser.BlendModes.ADD);
+    if (this.area.rift || this.area.arena) {
+      this.addInteractable('gate', 'gate', `${this.area.rift ? '균열에서 ' : ''}나가기 (${townName})`, lm.gate.x + 0.5, lm.gate.y + 0.5, TEX.portal).sprite.setTint(0xc060ff).setBlendMode(Phaser.BlendModes.ADD);
       return;
     }
     this.addGate('gate', josa(`${townName}(으)로`), lm.gate.x + 0.5, lm.gate.y + 0.5);
@@ -1223,7 +1255,7 @@ export class WorldScene extends Phaser.Scene {
       },
     };
     this.monsterWorld = {
-      noLeash: this.area.kind === 'field' && !!this.area.rift,
+      noLeash: !this.isTown && !this.inAct,
       grid: this.map,
       flow: this.flow,
       rng: this.rng,
@@ -1359,7 +1391,7 @@ export class WorldScene extends Phaser.Scene {
   /** 이 지역·난이도의 몹 레벨 범위 */
   private levelRange(): { min: number; max: number } {
     const d = this.character.difficulty;
-    if (this.area.kind === 'field' && this.area.rift) {
+    if (this.area.kind === 'field' && !this.inAct) {
       const L = DIFFICULTY[d].riftLevel;
       return { min: L, max: L };
     }
@@ -1473,6 +1505,70 @@ export class WorldScene extends Phaser.Scene {
     m.hp = Math.max(1, m.maxHp * hpPct);
     m.alert();
     this.boss = m;
+  }
+
+  // ───────────── 주간 보스 (core/weeklyBoss.ts) ─────────────
+
+  /** 결투장으로 (몇 번이든). test = 테스트 도구로 고른 보스 */
+  enterWeekly(test?: MonsterId): void {
+    if (this.transitioning) return;
+    if (test) this.registry.set('weeklyTest', test);
+    sfx.portal();
+    this.goTo('weekly', 'gate');
+  }
+
+  /** 결투장 가운데에서 보스가 깨어난다 (장 보스 제단과 같은 장면) */
+  private wakeWeekly(): void {
+    const b = this.weekly;
+    if (!b || this.boss || this.transitioning) return;
+    if (this.paused) {
+      this.time.delayedCall(500, () => this.wakeWeekly());
+      return;
+    }
+    const at = this.map.landmarks.altar;
+    sfx.monsterCast();
+    this.toast(josa(`${MONSTERS[b.id].name}이(가) 깨어난다…`), '#ff4030');
+    this.cameras.main.shake(1200, 0.004);
+    this.hazards.telegraph([{ x: at.x, y: at.y, r: 3 }], WEEKLY_BOSS.wake, () => {
+      const m = this.getMonster();
+      m.spawn(weeklyBossData(b), at.x, at.y, -1, this.levelRange().max + 1, this.diffMods(true));
+      m.tag = b.id;
+      m.look(this.player.x - at.x, this.player.y - at.y);
+      m.daze(WEEKLY_BOSS.stare);
+      this.boss = m;
+      this.effects.shockwave(isoX(at.x, at.y), isoY(at.x, at.y), 4, 0xff3010, 0.6);
+      sfx.bossRoar();
+      this.toast(`${MONSTERS[b.id].name}: ${RIFT_BOSS.steal[b.steal]} 기술을 훔쳤다!`, '#ff9070');
+    }, warnOf(MONSTERS[b.id].element));
+  }
+
+  /** 이김: 이번 주 보상이 남아 있으면 고르는 창이 뜬다. 전리품·경험치는 없음 // [ONLINE] 승리 확정은 서버가 */
+  private onWeeklyWin(m: Monster): void {
+    this.boss = null;
+    const pick = !this.weekly!.test && weeklyWin(Game.save, this.weekly!.week);
+    void Game.persist();
+    this.cameras.main.flash(600, 255, 220, 180);
+    vibrate([80, 60, 160]);
+    sfx.bossDeath();
+    this.game.events.emit('big-title', '주간 보스', `${m.data.name} 처치!`);
+    const at = { x: m.x, y: m.y };
+    const show = () => {
+      if (this.transitioning || !this.player.alive) return;
+      if (this.paused) this.time.delayedCall(500, show);
+      else this.game.events.emit('open-panel', 'weekly');
+    };
+    this.time.delayedCall((m.fallSec + WEEKLY_BOSS.rewardDelay) * 1000, () => {
+      this.openRiftExit(at);
+      if (pick) show();
+    });
+  }
+
+  /** 결투장에서 나가기. 싸우는 중에 잘못 눌렀을 수 있으니 한 번 물어봄 */
+  leaveArena(): void {
+    if (this.area.kind !== 'field') return;
+    const town = this.area.town;
+    if (!this.boss?.alive) return this.goTo(town, 'gate');
+    showGuidePopup(this, '그만 싸우고 나갈까요?', ['언제든 다시 도전할 수 있어요.'], { ok: '나가기', later: '계속 싸우기', onOk: () => this.goTo(town, 'gate') });
   }
 
   private summonMinions(m: Monster, id: MonsterId, count: number, max: number): void {
@@ -2635,7 +2731,7 @@ export class WorldScene extends Phaser.Scene {
       if (this.stats.lifeOnKill) this.player.hp = Math.min(this.player.maxHp, this.player.hp + this.stats.lifeOnKill);
     }
     // 편의 옵션: 처치 시 골드 // [ONLINE] 골드 지급은 서버가 확정
-    if (this.stats.goldOnKill) c.gold += Math.round(this.stats.goldOnKill);
+    if (this.stats.goldOnKill && !this.weekly) c.gold += Math.round(this.stats.goldOnKill);
     const { sx, sy } = m.screenPos();
     const stuff = hitStuff(m.data.id);
     const big = m.isBossLike ? 2 : 1;
@@ -2659,6 +2755,12 @@ export class WorldScene extends Phaser.Scene {
       }, m.element === 'fire' || m.element === 'cold' ? m.element : 'poison');
     }
 
+    // 결투장: 경험치·골드·아이템 없음 (보스가 부르는 졸개를 끝없이 잡지 못하게)
+    if (this.weekly) {
+      if (m === this.boss) this.onWeeklyWin(m);
+      return;
+    }
+
     const eventKill = this.fieldEventKill(m);
     // 경험치 // [ONLINE] 경험치 지급은 서버가 확정 (파티 분배 포함)
     const exp = Math.max(1, Math.round(m.expValue * expPenaltyMul(c.level, m.level) * (1 + this.stats.expPct / 100)));
@@ -2666,7 +2768,7 @@ export class WorldScene extends Phaser.Scene {
     if (levels > 0) this.onLevelUp(levels);
 
     // 균열 열쇠 진행 (준보스·보스·정예 대장)
-    if (this.area.kind === 'field' && !this.area.rift) {
+    if (this.inAct) {
       const act = this.area.act;
       const ev = m === this.boss ? { kind: 'boss' as const, id: m.data.id } : m.tag ? { kind: 'subboss' as const, id: m.data.id } : m.elite?.leader ? { kind: 'elite' as const } : null;
       const r = ev ? riftKeyOnKill(c, act, ev) : null;
@@ -2935,8 +3037,8 @@ export class WorldScene extends Phaser.Scene {
     sfx.playerDeath();
     // [ONLINE] 사망 패널티는 서버가 확정
     const c = this.character;
-    // 난입 보스에게 지면 골드를 잃지 않음 (유저 결정: 져도 손해 없음)
-    const lost = this.intruderMob?.alive ? 0 : Math.floor(c.gold * DEATH_PENALTY.goldPct / 100);
+    // 난입 보스에게 지면 골드를 잃지 않음 (유저 결정: 져도 손해 없음). 몇 번이든 도전하는 주간 보스도
+    const lost = this.intruderMob?.alive || this.weekly ? 0 : Math.floor(c.gold * DEATH_PENALTY.goldPct / 100);
     c.gold -= lost;
     // 균열에서 죽으면 균열이 닫힌다 (앱을 껐다 켜도 이어지지 않게 바로 저장)
     if (this.areaId === 'rift') c.riftRun = null;
@@ -3343,6 +3445,11 @@ export class WorldScene extends Phaser.Scene {
       this.toast('균열에서는 포탈을 열 수 없습니다 (입장하면 끝까지!)', '#a09080');
       return;
     }
+    if (this.isArena) {
+      sfx.denied();
+      this.toast('여기서는 포탈을 열 수 없습니다. 입구로 나가세요', '#a09080');
+      return;
+    }
     if (c.belt.town <= 0) {
       sfx.denied();
       this.toast('마을 귀환 주문서가 없습니다 (잡화점)', '#a09080');
@@ -3448,6 +3555,7 @@ export class WorldScene extends Phaser.Scene {
       case 'gate':
         if (this.area.kind === 'town') this.goTo(this.area.field, 'gate');
         else if (this.area.rift) this.leaveRift();
+        else if (this.area.arena) this.leaveArena();
         else this.goTo(this.area.town, 'gate');
         return;
       case 'portal':
@@ -3675,6 +3783,7 @@ export class WorldScene extends Phaser.Scene {
     const keep: Partial<Record<MinionKind, number>> = {};
     if (entry !== 'death' && this.minions) for (const k of Object.keys(MINIONS) as MinionKind[]) keep[k] = this.minions.count(k);
     this.registry.set('minionCounts', keep);
+    this.registry.set('fromArena', this.isArena);
     this.transitioning = true;
     this.paused = true;
     this.cameras.main.fadeOut(400, 0, 0, 0);
@@ -3817,7 +3926,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** 테스트: 준보스 처치 완료 상태로 */
   debugUnlockAltar(): void {
-    if (this.area.kind !== 'field') {
+    if (this.area.kind !== 'field' || !this.inAct) {
       this.toast('필드에서 눌러 주세요', '#a09080');
       return;
     }
@@ -3836,7 +3945,7 @@ export class WorldScene extends Phaser.Scene {
     this.realAt = performance.now();
     const input = this.input2;
     const { sx: psx, sy: psy } = this.player.screenPos();
-    if (!(this.area.kind === 'field' && this.area.rift)) tickActTime(this.character, this.area.act, Math.min(delta, 1000) / 1000);
+    if (this.isTown || this.inAct) tickActTime(this.character, this.area.act, Math.min(delta, 1000) / 1000);
     if (this.paused) {
       input.attackPressed = false;
       input.skillPressed.fill(false);
@@ -4056,7 +4165,7 @@ export class WorldScene extends Phaser.Scene {
     if (st === 'ready') this.tweens.add({ targets: m, scale: 1.25, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
   }
 
-  /** 균열: 무리를 다 잡으면 균열의 군주가 차원을 찢고 나타난다 */
+  /** 균열: 무리를 다 잡으면 이번 균열의 보스가 나타난다 */
   private updateRift(): void {
     if (!this.spawner || this.riftBossCalled || this.riftBossDone) return;
     const left = this.spawner.remaining().length;

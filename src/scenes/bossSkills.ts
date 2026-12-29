@@ -45,6 +45,8 @@ interface Run {
 
 const FX = { wood: 0x9a7a48, blood: 0xc04030, poison: 0x80d060, fire: 0xff7030, cold: 0x90d0ff, sand: 0xd0a860, rift: 0xb070ff };
 const DEG = Math.PI / 180;
+/** 보스 체력의 %로 정하는 가짜 여왕·얼음 벽의 체력 */
+const partHp = (m: Monster, pct: number): number => Math.max(1, Math.round(m.maxHp * pct * (m.data.partHpMul ?? 1)));
 
 export class BossSkills {
   private runs: Run[] = [];
@@ -529,7 +531,7 @@ export class BossSkills {
       };
       const fakes = spots.filter((_, i) => i !== real).map((s) => {
         const f = this.h.spawn(data, s.x, s.y, m);
-        f.hp = f.maxHp = Math.max(1, Math.round(m.maxHp * c.hpPct));
+        f.hp = f.maxHp = partHp(m, c.hpPct);
         f.noShadow = true;
         f.alert();
         return f;
@@ -686,7 +688,7 @@ export class BossSkills {
       const step = (Math.PI * 2) / c.walls;
       const walls = [...Array(c.walls).keys()].map((i) => {
         const w = this.h.spawn(MONSTERS.iceWall, cx + Math.cos(i * step) * c.radius, cy + Math.sin(i * step) * c.radius, m);
-        w.hp = w.maxHp = Math.max(1, Math.round(m.maxHp * c.hpPct));
+        w.hp = w.maxHp = partHp(m, c.hpPct);
         this.standWall(w, i * step);
         this.burst(w.x, w.y, 'cold', 6);
         return w;

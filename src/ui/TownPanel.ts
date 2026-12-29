@@ -1,4 +1,4 @@
-// 마을 시설 화면: 상인 선택창(거래·강화·대화…), 잡화점, 무기점, 방어구점, 창고, 대장간, 웨이포인트, 균열 문, 명예의 단상.
+// 마을 시설 화면: 상인 선택창(거래·강화·대화…), 잡화점, 무기점, 방어구점, 창고, 대장간, 웨이포인트, 균열 문(균열·주간 보스), 명예의 단상.
 // 왼쪽 = 시설, 오른쪽 = 가방. 아이템을 누르면 맞은편 판에 옵션과 지금 낀 장비가 나란히 뜬다. 모양은 townStyle.ts
 
 import { josa } from '../core/josa';
@@ -30,6 +30,10 @@ import { claimQuest, questState, questText } from '../core/quests';
 import { riftCondText, riftKey, riftKeyCount, riftKeyReady } from '../core/riftKey';
 import { fmtRiftTime, riftMod, riftWeek, riftWeekDaysLeft, weekTime } from '../core/riftWeek';
 import { RIFT_KEY } from '../data/riftKey';
+import { weeklyBoss, weeklyState, weeklyTake } from '../core/weeklyBoss';
+import { MONSTERS } from '../data/monsters';
+import { RIFT_BOSS } from '../data/riftWeek';
+import { WEEKLY_BOSS, type WeeklyPick } from '../data/weeklyBoss';
 import { STATUES } from '../data/rank';
 import { QUESTS } from '../data/quests';
 import { Game } from '../game/state';
@@ -38,11 +42,11 @@ import { bulkIndexes, sortInventory, sortItems, takeItems } from '../core/invent
 import { STASH_GOLD_STEPS, STASH_TAB_SIZE } from '../data/economy';
 import { itemIconUrl, miscIconUrl, portraitHtml, type MiscIcon } from '../render/icons';
 import { NPC_TALK, type TalkNpc } from '../data/npcTalk';
-import { npcFaceUrl, riftArtUrl, uiArtUrl } from './townStyle';
+import { bossCardUrl, npcFaceUrl, riftArtUrl, uiArtUrl } from './townStyle';
 import type { WorldScene } from '../scenes/WorldScene';
 import { setCellClass, compareHtml, compareSummaryHtml, sideBySide, enhanceClass, esc, itemCell, makeOverlay, tooltip, bagTools, bulkBar, newBulkState, renderKeepScroll } from './common';
 
-export type PanelKind = 'talk' | 'box' | 'general' | 'weapon' | 'armor' | 'stash' | 'smith' | 'waypoint' | 'rift' | 'rank' | 'hero';
+export type PanelKind = 'talk' | 'box' | 'general' | 'weapon' | 'armor' | 'stash' | 'smith' | 'waypoint' | 'rift' | 'weekly' | 'rank' | 'hero';
 /** 명예의 단상에서 누른 사람 */
 export interface PodiumView {
   row: RankRow;
@@ -76,6 +80,7 @@ const TITLES: Record<PanelKind, string> = {
   smith: '대장간',
   waypoint: '웨이포인트',
   rift: '균열 문',
+  weekly: '주간 보스',
   rank: '균열 순위',
   hero: '명예의 단상',
 };
@@ -100,6 +105,8 @@ export class TownPanel {
   /** 순위판: null = 읽는 중, 글자 = 못 읽은 까닭 */
   private ranks: RankRow[] | string | null = null;
   private hero: (PodiumView & { say: string }) | null = null;
+  /** 주간 보스 보상에서 고른 것 (받기를 눌러야 받음) */
+  private prize: WeeklyPick | null = null;
   private respecConfirm: 'stat' | 'skill' | null = null;
   /** 대장간에서 작업 중인 아이템 (팝업이 아니라 오른쪽 작업대에 놓인다) */
   private work: Sel = null;
@@ -149,6 +156,7 @@ export class TownPanel {
     this.respecConfirm = null;
     if (hero) this.hero = { ...hero, say: podiumLine(hero.row, hero.place, { me: hero.row.uid === Cloud.user?.uid, last: hero.last }, Math.random()) };
     this.npcName = npcName;
+    this.prize = null;
     this.sel = null;
     this.pickWork(null);
     this.donor = null;
@@ -215,6 +223,9 @@ export class TownPanel {
       case 'rift':
         body = this.renderRift();
         break;
+      case 'weekly':
+        body = this.renderWeekly();
+        break;
       case 'rank':
         body = this.renderRank();
         break;
@@ -238,7 +249,7 @@ export class TownPanel {
       : '';
     const who = this.npc
       ? `<button class="round" data-a="backTalk" aria-label="뒤로">◀</button><span class="face"><img src="${npcFaceUrl(this.w.area.act, this.npc.kind)}" alt=""></span><span class="title">${esc(this.npcName)}</span>`
-      : this.kind === 'rift' ? '' : `<span class="title">${TITLES[this.kind]}${this.kind === 'waypoint' && c.hardUnlocked ? ` <span class="dim small">${DIFFICULTY[c.difficulty].name}</span>` : ''}</span>`;
+      : this.kind === 'rift' || this.kind === 'weekly' ? this.gateTabs() : `<span class="title">${TITLES[this.kind]}${this.kind === 'waypoint' && c.hardUnlocked ? ` <span class="dim small">${DIFFICULTY[c.difficulty].name}</span>` : ''}</span>`;
     return `<div class="top">${who}<span class="gold">${coins}</span><button class="round close" data-a="close" aria-label="닫기">✕</button></div>`;
   }
 
@@ -770,6 +781,44 @@ export class TownPanel {
     </div>`;
   }
 
+  /** 균열 문 창의 두 쪽. 이번 주 보상이 남아 있으면 주간 보스에 ! */
+  private gateTabs(): string {
+    if (!this.w.isTown) return '';
+    const left = this.c.difficulty === WEEKLY_BOSS.difficulty && weeklyState(Game.save.weekly, riftWeek(Date.now())) !== 'done';
+    const tab = (k: 'rift' | 'weekly', name: string, mark = '') => `<button class="tab ${this.kind === k ? 'on' : ''}" data-a="gateTab" data-v="${k}">${name}${mark}</button>`;
+    return `<span class="gtabs">${tab('rift', '균열')}${tab('weekly', '주간 보스', left ? '<i class="hot">!</i>' : '')}</span>`;
+  }
+
+  /** 주간 보스: 이번 주 보스와 보상. 이기고 나면 보상 고르기 (결투장에서 바로 뜨고, 안 골랐으면 여기서도) */
+  private renderWeekly(): string {
+    const R = WEEKLY_BOSS.reward;
+    const now = Date.now(); // [ONLINE] 서버 시간으로
+    const week = riftWeek(now);
+    const state = weeklyState(Game.save.weekly, week);
+    const pick = state === 'pick';
+    const b = weeklyBoss(pick ? Game.save.weekly!.won! : week);
+    const name = MONSTERS[b.id].name;
+    const prizes: { id: WeeklyPick; icon: MiscIcon; it: { name: string; color: string }; n: string; does: string }[] = [
+      { id: 'protect', icon: 'protect', it: PROTECT_SCROLL, n: `${R.protect}장`, does: '강화 깨짐을 막아요' },
+      { id: 'gold', icon: 'goldstone', it: GOLD_STONE, n: `${R.gold}개`, does: '강화 하락을 막아요' },
+    ];
+    const card = (p: (typeof prizes)[0], side: string) => `<button class="card ${side} ${this.prize === p.id ? 'on' : ''}" style="--p:${p.it.color}" data-a="prize" data-v="${p.id}"><img src="${miscIconUrl(p.icon)}" alt=""><b>${p.it.name}</b><span>${p.n}</span><small>${p.does}</small></button>`;
+    const row = (p: (typeof prizes)[0]) => `<div class="prize"><img src="${miscIconUrl(p.icon)}" alt=""><span>${p.it.name} <b>${p.n}</b></span></div>`;
+    const sides = pick
+      ? card(prizes[0], 'l') + card(prizes[1], 'r')
+      : `<div class="side l"><h4>훔친 기술</h4><div>${RIFT_BOSS.steal[b.steal]}</div><h4>다음 주</h4><div>${MONSTERS[weeklyBoss(week + 1).id].name}</div></div>
+      <div class="side r ${state}"><h4>보상 · 주 1회</h4>${prizes.map(row).join('<div class="or">또는</div>')}${state === 'done' ? '<div class="got">✔ 이번 주는 받았어요</div>' : ''}</div>`;
+    const go = pick ? `<button class="main go" data-a="prizeTake" ${this.prize ? '' : 'disabled'}>받기</button>`
+      : this.w.isArena ? '<button class="main go" data-a="leaveArena">마을로</button>'
+      : this.c.difficulty !== WEEKLY_BOSS.difficulty ? `<button class="main go" disabled>${DIFFICULTY[WEEKLY_BOSS.difficulty].name}에서 도전할 수 있어요</button>`
+      : `<button class="main go" data-a="weeklyGo">${state === 'done' ? '다시 도전' : '도전하기'}</button>`;
+    return `<div class="rift weekly ${state}" style="--g:${WEEKLY_BOSS.glow[b.id]}"><div class="glow"></div>
+      <img class="boss" src="${bossCardUrl(b.id)}" alt="">
+      <div class="rule"><b>${name}${pick ? ' 처치!' : ''}</b>${this.lastResult || (pick ? '보상을 하나 고르세요' : `이번 주 보스 · ${riftWeekDaysLeft(now)}일 남음`)}</div>
+      ${sides}${go}
+    </div>`;
+  }
+
   // ───────── 강화·재련 연출 ─────────
 
   private async animateForge(hits: number): Promise<void> {
@@ -1231,6 +1280,32 @@ export class TownPanel {
       }
       case 'rank':
         this.open('rank');
+        return;
+      case 'gateTab':
+        this.kind = v as 'rift' | 'weekly';
+        this.prize = null;
+        break;
+      case 'prize':
+        this.prize = v as WeeklyPick;
+        break;
+      case 'prizeTake': {
+        // [ONLINE] 보상 지급은 서버가 확정
+        const p = this.prize;
+        if (!p || !weeklyTake(Game.save, c, p)) break;
+        this.prize = null;
+        sfx.rareDrop(true);
+        const it = p === 'protect' ? PROTECT_SCROLL : GOLD_STONE;
+        this.lastResult = `<span style="color:${it.color}">${josa(`${it.name} ${WEEKLY_BOSS.reward[p]}${p === 'protect' ? '장' : '개'}을(를) 받았어요`)}</span>`;
+        break;
+      }
+      case 'weeklyGo':
+      case 'leaveArena':
+        this.openFlag = false;
+        this.root.style.display = 'none';
+        this.done();
+        this.w.paused = false;
+        if (a === 'weeklyGo') this.w.enterWeekly();
+        else this.w.leaveArena();
         return;
       case 'openRift':
         this.openFlag = false;

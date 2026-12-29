@@ -24,7 +24,7 @@ export const DROPS = {
   itemPickupRange: 1.2,
   /**
    * 준보스·보스 드랍 (높은 확률로 높은 등급, 여러 개, 강화석 다수).
-   * 보호 주문서는 안 줌 (유저 결정 12-29: 엄청 귀하게. 제단 보스는 공짜로 바로 또 부를 수 있어서 조금만 줘도 무한히 모을 수 있음) → 난입 보스만, data/riftWeek.ts
+   * 보호 주문서는 안 줌 (유저 결정 12-29: 엄청 귀하게. 제단 보스는 공짜로 바로 또 부를 수 있어서 조금만 줘도 무한히 모을 수 있음) → 난입 보스(data/riftWeek.ts)와 주간 보스(data/weeklyBoss.ts)만
    */
   rank: {
     subboss: { items: { min: 2, max: 4 }, rareMul: 3, uniqueMul: 5, setMul: 2, stones: { min: 1, max: 3 }, goldMul: 8 },

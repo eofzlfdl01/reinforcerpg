@@ -69,6 +69,8 @@ export interface MonsterData {
   normals?: BossNormal[];
   /** 이 보스 그림 묶음을 씀 (없으면 id) */
   sheet?: MonsterId;
+  /** 보스 체력의 %로 정하는 가짜 여왕·얼음 벽의 체력에 곱함 (체력만 늘린 주간 보스에서 벽까지 두꺼워지지 않게) */
+  partHpMul?: number;
   /** 보스 기술로 생긴 것 (가짜 여왕·얼음 벽·석관): 경험치·드랍·처치 수에 안 들어감 */
   prop?: 'shade' | 'wall' | 'coffin';
   /** 때리지 않고 도망만 다님 (보물 도둑, data/fieldEvents.ts) */

@@ -8,7 +8,7 @@ import { SeededRng } from '../src/core/rng';
 import { AREAS } from '../src/data/areas';
 import { CHEST, THIEF } from '../src/data/fieldEvents';
 
-const fields = Object.values(AREAS).flatMap((a) => (a.kind === 'field' && !a.rift ? [a] : []));
+const fields = Object.values(AREAS).flatMap((a) => (a.kind === 'field' && !a.rift && !a.arena ? [a] : []));
 const mapOf = (f: (typeof fields)[number]) => generateFieldMap({ ...f.map, startLandmark: 'gate', spawnPointCount: 10, minSpawnDistanceFromStart: 16, landmarkClearance: 9 }, new SeededRng(f.map.seed));
 
 describe('숨은 상자 자리', () => {

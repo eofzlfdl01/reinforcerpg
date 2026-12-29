@@ -28,14 +28,19 @@ function ownPatterns(id: MonsterId): Set<BossPatternId> {
   return new Set([...(m.patterns ?? []), ...(m.stages ?? []).flatMap((s) => [...(s.patterns ?? []), ...(s.add ?? [])])].map((p) => p.id));
 }
 
+/** 그 보스가 훔칠 수 있는 기술: 자기가 원래 쓰는 것과 몸에 안 어울리는 것은 빼고 */
+export function stealable(id: MonsterId): BossPatternId[] {
+  const own = ownPatterns(id);
+  return (Object.keys(RIFT_BOSS.steal) as BossPatternId[]).filter((p) => !own.has(p) && !RIFT_BOSS.cant[id]?.includes(p));
+}
+
 /** 이번 균열에 나올 보스 (둘이면 서로 다르게) + 저마다 다른 보스의 기술 하나 */
 export function rollRiftBosses(rng: Rng, count: number): RiftBoss[] {
   const pool = [...RIFT_BOSS.pool];
   const out: RiftBoss[] = [];
   for (let i = 0; i < count && pool.length; i++) {
     const [id] = pool.splice(Math.floor(rng.next() * pool.length), 1);
-    const own = ownPatterns(id);
-    const can = (Object.keys(RIFT_BOSS.steal) as BossPatternId[]).filter((p) => !own.has(p) && !RIFT_BOSS.cant[id]?.includes(p));
+    const can = stealable(id);
     out.push({ id, steal: can[Math.floor(rng.next() * can.length)], hp: 1 });
   }
   return out;

@@ -1,4 +1,4 @@
-// 균열 보스 랜덤 + 난입 보스 + 이번 주의 균열 (유저 결정: 필드 보스가 랜덤으로 + 더 어렵게, 매주 균열이 바뀜)
+// 균열 보스 랜덤 + 난입 보스 + 이번 주의 균열 (유저 결정: 필드 준보스가 랜덤으로 + 더 어렵게, 매주 균열이 바뀜)
 
 import type { BossPatternId, MonsterId } from './monsters';
 
@@ -6,7 +6,7 @@ import type { BossPatternId, MonsterId } from './monsters';
 const HANDS: BossPatternId[] = ['hook', 'tripleChop', 'judgment'];
 
 export const RIFT_BOSS = {
-  /** 이 중 하나가 나온다: 필드 준보스 15종 (유저 결정 12-29: 필드 보스 다섯은 주간 보스로) */
+  /** 이 중 하나가 나온다: 필드 준보스 15종 (유저 결정 12-29: 필드 보스 다섯은 주간 보스로, data/weeklyBoss.ts) */
   pool: [
     'butcher', 'wolfLord', 'witch', 'giantToad', 'plagueLord', 'rotMother', 'mummyKing', 'giantScarab', 'sandWitch',
     'yetiKing', 'frostWolf', 'iceHeart', 'gatekeeper', 'fireLord', 'demonWitch',

@@ -23,6 +23,8 @@ import { Game } from '../game/state';
 import { bulkIndexes, sortInventory, takeItems } from '../core/inventory';
 import { applyLoadout, saveLoadout } from '../core/loadout';
 import { CLASSES } from '../data/classes';
+import { MONSTERS, type MonsterId } from '../data/monsters';
+import { WEEKLY_BOSS } from '../data/weeklyBoss';
 import { STAT_EFFECTS } from '../data/player';
 import { Settings, saveSettings } from '../game/settings';
 import { Cloud, cloudStatus } from '../game/cloud';
@@ -508,6 +510,7 @@ export class Menu {
             <button class="mini" data-a="dbgFill">물약·주문서 가득 + 강화석 20 + 보호 3 + 골드 20000</button>
             <button class="mini" data-a="dbgAltar">보스 제단 바로 활성화 (필드에서)</button>
             <button class="mini" data-a="dbgActs">모든 액트 보스 처치 + 정수 5종</button>
+            ${WEEKLY_BOSS.order.map((id) => `<button class="mini" data-a="dbgWeekly" data-v="${id}">주간 보스: ${MONSTERS[id].name}</button>`).join('')}
             <button class="mini" data-a="dbgErrors">오류 기록 복사 (${readErrors().length}개)</button>
           </div>` : ''}
         </div>
@@ -719,6 +722,14 @@ export class Menu {
       case 'dbgActs':
         w.debugClearActs();
         break;
+      case 'dbgWeekly':
+        if (!w.isTown) {
+          w.toast('마을에서 눌러 주세요', '#a09080');
+          break;
+        }
+        this.close();
+        w.enterWeekly(v as MonsterId);
+        return;
     }
     this.render();
   }

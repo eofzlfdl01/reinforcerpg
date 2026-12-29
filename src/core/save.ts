@@ -12,6 +12,7 @@ import { savedJewelBase, type Item } from './items';
 import { fixCharacter, fixItem, within } from './saveCheck';
 import { checkSeal } from './saveSeal';
 import { SAVE_CHECK } from '../data/saveCheck';
+import type { WeeklyDone } from './weeklyBoss';
 import { ARMOR_BASE_MUL, CLASS_GEAR, ITEM_BASES, JEWEL_SLOTS, LEGACY_TO, MACE_DAMAGE_MUL, UNIQUE_QUALITY, baseKind } from '../data/items';
 
 /** 예전 저장은 불러올 때 한 번만 고침. 2 = 둔기 피해 1.35배, 3 = 유니크 품질 0.7~1.3배 → 1.0~1.3배, 4 = 고정 방어·체력 옵션 줄임 + 방어구 본체 1.35배, 5 = 처음 안내를 캐릭터마다 기억, 6 = 저장 도장(saveSeal), 7 = 개인창고가 생김 (그전부터 하던 저장은 계정창고 100칸 그대로), 8 = 공격 옵션 줄임, 9 = 스탯 옵션 줄임, 10 = 줄인 옵션을 조금 올림 */
@@ -30,6 +31,8 @@ export interface SaveData {
   edited?: boolean;
   /** 이번 주 순위에 이미 올린 기록 (core/rank.ts) */
   rankSent?: { week: number; sec: number };
+  /** 주간 보스를 이긴 주와 보상을 받은 주 (core/weeklyBoss.ts). 캐릭터가 아니라 계정에 하나 */
+  weekly?: WeeklyDone;
 }
 
 export interface SaveStore {
@@ -84,6 +87,9 @@ export function normalizeSave(raw: unknown): SaveData {
   base.stashGold = Math.floor(within(r.stashGold, 0, SAVE_CHECK.maxGold));
   base.lastSlot = typeof r.lastSlot === 'number' ? r.lastSlot : 0;
   if (typeof r.rankSent?.week === 'number' && typeof r.rankSent.sec === 'number') base.rankSent = { week: r.rankSent.week, sec: r.rankSent.sec };
+  const weekly: WeeklyDone = {};
+  for (const k of ['won', 'got'] as const) if (Number.isInteger(r.weekly?.[k])) weekly[k] = r.weekly![k];
+  if (Object.keys(weekly).length) base.weekly = weekly;
   return base;
 }
 

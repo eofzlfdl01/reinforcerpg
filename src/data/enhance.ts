@@ -33,7 +33,7 @@ export const ENHANCE_MAX = 10;
 export const GOLD_ENHANCE = { from: 9 };
 /**
  * 막아 주는 물건 둘 (유저 결정 2026-12-29). 막으면 그 단계 그대로. 둘을 같이 써도 되고, 켜고 누르면 결과와 상관없이 하나씩 없어진다.
- * 둘 다 어려움 균열에서만 나온다: 보호 주문서 = 난입 보스 (riftWeek.ts RIFT_INTRUDER), 황금 강화석 = 균열 보스 (spawn.ts RIFT.bossGoldStoneChance)
+ * 둘 다 어려움에서만 나온다: 보호 주문서 = 난입 보스 (riftWeek.ts RIFT_INTRUDER), 황금 강화석 = 균열 보스 (spawn.ts RIFT.bossGoldStoneChance), 일주일에 한 번 둘 중 하나 = 주간 보스 (weeklyBoss.ts)
  */
 export const ENHANCE_GUARD = {
   /** 이 단계에서 누를 때부터 쓸 수 있음 (7 = +8 도전: 깨질 수 있는 첫 단계) */

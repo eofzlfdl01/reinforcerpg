@@ -11,7 +11,7 @@ describe('보스 제단 주변', () => {
   it('다섯 장 모두 웨이포인트·제단·지옥문이 서로 9칸 넘게 떨어지고, 걸어서 갈 수 있다', () => {
     let n = 0;
     for (const f of Object.values(AREAS)) {
-      if (f.kind !== 'field' || f.rift) continue;
+      if (f.kind !== 'field' || f.rift || f.arena) continue;
       n++;
       const map = generateFieldMap({ ...f.map, startLandmark: 'gate', spawnPointCount: 10, minSpawnDistanceFromStart: 16, landmarkClearance: 9 }, new SeededRng(f.map.seed));
       const { altar, waypoint3, exit, gate } = map.landmarks;

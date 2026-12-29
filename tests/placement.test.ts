@@ -16,7 +16,7 @@ describe('입장할 때마다 바뀌는 배치', () => {
 
   it('모든 액트에서 준보스 3마리가 3·6·9시 구역에 하나씩, 걸어서 갈 수 있고 입구·제단과 떨어진 곳에', () => {
     for (const a of Object.values(AREAS)) {
-      if (a.kind !== 'field' || a.rift) continue;
+      if (a.kind !== 'field' || a.rift || a.arena) continue;
       const f = a as FieldAreaData;
       const map = generateFieldMap({ ...f.map, startLandmark: 'gate', spawnPointCount: 10, minSpawnDistanceFromStart: 16, landmarkClearance: 10 }, new SeededRng(f.map.seed));
       const reach = reachableFrom(map, map.landmarks.gate);
