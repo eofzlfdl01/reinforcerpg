@@ -13,17 +13,37 @@ export function weaponGlowOf(enh: number, cls = ''): { color: number; strength: 
   return t ? { color: t.weapon.color, strength: (1 + t.weapon.strength * 0.35) * (WEAPON_GLOW_MUL[cls] ?? 1) } : null;
 }
 
-/** 방어구 부위 빛 (색·밝기). +4 미만이면 null. 필드·선택창·가방이 같이 쓴다 */
-export function armorShineOf(enh: number): { color: number; alpha: number } | null {
+export interface ArmorShine {
+  color: number;
+  /** 띠 한가운데 색 (흰빛 쪽으로) */
+  hot: number;
+  alpha: number;
+  /** 늘 깔려 있는 빛 (0 = 없음) */
+  rest: number;
+  every: number;
+}
+
+/** 방어구 부위 빛 (색·밝기·빠르기). +4 미만이면 null. 필드·선택창·가방이 같이 쓴다 */
+export function armorShineOf(enh: number): ArmorShine | null {
   const t = ENHANCE_GLOW.find((g) => enh >= g.from && enh <= g.to);
-  if (!t) return null;
-  const white = t.weapon.color === 0xdde8ff;
-  return { color: white ? ARMOR_SHINE.whiteColor : t.weapon.color, alpha: white ? ARMOR_SHINE.whiteAlpha : ARMOR_SHINE.alpha };
+  const L = [...ARMOR_SHINE.levels].reverse().find((l) => enh >= l.from);
+  if (!t || !L) return null;
+  const color = t.weapon.color === 0xdde8ff ? ARMOR_SHINE.whiteColor : t.weapon.color;
+  const up = (sh: number) => {
+    const c = (color >> sh) & 255;
+    return Math.round(c + (255 - c) * L.hot) << sh;
+  };
+  return { color, hot: up(16) | up(8) | up(0), alpha: L.alpha, rest: L.rest, every: L.every };
+}
+
+/** 온몸을 훑는 빛의 간격: 가장 높이 강화한 부위에 맞춘다 (한 줄기가 같이 지나가야 정신없지 않음) */
+export function armorSweepEvery(shines: (ArmorShine | null)[]): number {
+  return Math.min(ARMOR_SHINE.levels[0].every, ...shines.map((s) => s?.every ?? Infinity));
 }
 
 /** 온몸을 훑는 빛이 지금 어디쯤인지: 0 = 머리 위, 1 = 발아래. 쉬는 동안은 null */
-export function armorSweepAt(t: number): number | null {
-  const k = (t % ARMOR_SHINE.every) / ARMOR_SHINE.sweep;
+export function armorSweepAt(t: number, every: number): number | null {
+  const k = (t % every) / (every * ARMOR_SHINE.pass);
   return k < 1 ? k : null;
 }
 

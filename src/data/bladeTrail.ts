@@ -51,16 +51,24 @@ export interface TrailLook {
 
 export type TrailId = 'basic' | 'smash' | 'smash20' | 'double' | 'leap' | 'whirl' | 'whirl20' | 'mace' | 'justice';
 export const TRAIL_LOOK: Record<TrailId, TrailLook> = {
-  basic: { edge: 0xece2de, wind: 0xa8321e, alpha: 0.9, width: 20, life: 0.2 },
+  basic: { edge: 0xf4e6e0, wind: 0xb83420, alpha: 1, width: 26, life: 0.22 },
   smash: { edge: 0xfbe4d8, wind: 0xc03016, alpha: 1, width: 28, life: 0.26 },
   smash20: { edge: 0xffa890, wind: 0xd8200e, alpha: 1, width: 34, life: 0.28 },
-  double: { edge: 0xffd0c4, wind: 0xc8200e, alpha: 0.85, width: 20, life: 0.16 },
+  double: { edge: 0xffd0c4, wind: 0xd4240e, alpha: 1, width: 27, life: 0.18 },
   leap: { edge: 0xfbe4d8, wind: 0xb83420, alpha: 1, width: 28, life: 0.24 },
-  whirl: { edge: 0xe8e0de, wind: 0xa42c1a, alpha: 0.85, width: 24, life: 0.16 },
-  whirl20: { edge: 0xff8c70, wind: 0xdc1c0c, alpha: 1, width: 32, life: 0.2 },
+  whirl: { edge: 0xf6e4dc, wind: 0xb8301a, alpha: 0.95, width: 32, life: 0.18 },
+  whirl20: { edge: 0xffa088, wind: 0xe4200e, alpha: 1, width: 40, life: 0.22 },
   mace: { edge: 0xf0ece2, wind: 0x8c7c5c, alpha: 0.85, width: 18, life: 0.2 },
   justice: { edge: 0xfff2c0, wind: 0xe8a020, alpha: 0.95, width: 26, life: 0.24 },
 };
 
-/** 회전베기: 날 자국 길이(도)와, 스킬이 닿는 가장자리를 스치는 옅은 바람 */
-export const WHIRL_TRAIL = { arc: 230, bladeOut: 14, windArc: 150, windLag: 30, windAlpha: 0.45, windWidth: 20, windY: -10 } as const;
+/**
+ * 회전베기: 날 자국 길이(도), 몹 몸 높이를 가르며 도는 칼바람(gale, 몹 앞에 그림: 발밑 자국은 몹에 가려 안 보였음), 스킬이 닿는 가장자리를 스치는 옅은 바람(wind).
+ * hit = 살을 벨 때마다 자국이 이만큼 더 굵고 진해졌다가 fade(초당) 빠르기로 돌아옴
+ */
+export const WHIRL_TRAIL = {
+  arc: 260, bladeOut: 14,
+  galeR: 0.66, galeY: -30, galeArc: 175, galeLag: 14, galeAlpha: 0.55, galeWidth: 34, galeOver: 95,
+  windArc: 170, windLag: 30, windAlpha: 0.5, windWidth: 24, windY: -10,
+  hit: 0.5, fade: 7,
+} as const;

@@ -272,10 +272,10 @@ def tone(im, L, keep=None, more=1.0):
     return im
 
 
-def pack(src, out, with_arms=True):
+def pack(src, out, with_arms=True, ports=(False, True)):
     import hero_make as HM
     import weapon_skin as WS
-    for port in (False, True):
+    for port in ports:
         names = [f'{n}_{v}_{i}' for v in (('p',) if port else ('f', 'b')) for n, i, _ in MV.frames(v)]
         pre = 'hero_paladin_' + ('p_' if port else '')
         layer = lambda g, nm: PA.load_png(os.path.join(src, f'{g}@{nm}.png'))  # noqa: E731
@@ -321,5 +321,5 @@ if __name__ == '__main__':
     elif A[0] == 'arms':
         arms(A[1], opt.get('view', 'fbp'), only, [int(v) for v in opt.get('tiers', '1,2,3,4,5').split(',')])
     else:
-        pack(A[1], A[2], 'body' not in A)
+        pack(A[1], A[2], 'body' not in A, {'p': (True,), 'fb': (False,)}.get(opt.get('view'), (False, True)))
     print('DONE')

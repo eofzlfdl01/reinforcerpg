@@ -45,7 +45,7 @@ function ensureDamageFont(scene: Phaser.Scene): void {
   scene.cache.bitmapFont.add(DMG_FONT, data);
 }
 
-export type DamageTextKind = 'normal' | 'heavy' | 'crushing' | 'playerHurt' | 'gold' | 'burn' | 'shock';
+export type DamageTextKind = 'normal' | 'whirl' | 'whirlCrit' | 'heavy' | 'crushing' | 'playerHurt' | 'gold' | 'burn' | 'shock';
 
 interface FloatingText {
   text: Phaser.GameObjects.BitmapText;
@@ -198,6 +198,11 @@ export class Effects {
     let color = cfg.normalColor;
     let size = cfg.normalSize;
     if (kind === 'heavy') size = cfg.heavySize;
+    if (kind === 'whirl') size = cfg.whirlSize;
+    if (kind === 'whirlCrit') {
+      color = cfg.crushingColor;
+      size = cfg.whirlCritSize;
+    }
     if (kind === 'crushing') {
       color = cfg.crushingColor;
       size = cfg.crushingSize;
@@ -216,8 +221,8 @@ export class Effects {
       size = cfg.normalSize * 0.8;
     }
     const base = size / DMG_PX;
-    const pop = kind === 'normal' || kind === 'playerHurt' || kind === 'gold' || kind === 'burn' ? 1 : kind === 'crushing' ? cfg.crushingPop : 1.4;
-    t.setText(kind === 'crushing' ? `${amount}!` : `${amount}`)
+    const pop = kind === 'normal' || kind === 'whirl' || kind === 'playerHurt' || kind === 'gold' || kind === 'burn' ? 1 : kind === 'crushing' ? cfg.crushingPop : kind === 'whirlCrit' ? cfg.whirlCritPop : 1.4;
+    t.setText(kind === 'crushing' || kind === 'whirlCrit' ? `${amount}!` : `${amount}`)
       .setTint(Phaser.Display.Color.HexStringToColor(color).color)
       .setPosition(sx + Phaser.Math.Between(-10, 10), sy)
       .setDepth(LAYER.damageText)

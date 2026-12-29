@@ -147,6 +147,9 @@ function sheet(scene: Phaser.Scene, key: string, items: { name: string; w: numbe
   }
 }
 
+/** 강화 빛이 갑옷의 명암대로 보이게: 밝은 곳일수록 진하게 (0~1) */
+export const shineAlpha = (r: number, g: number, b: number): number => Math.min(1, 0.1 + ((r * 0.3 + g * 0.59 + b * 0.11) / 255) * 2);
+
 /** 강화 빛용 부위 그림: 흰색, 투명도 = 그 자리 갑옷의 밝기 (색 덩어리가 아니라 쇠에 비친 빛처럼). half = 절반 크기 (초상화) */
 export function shineOf(f: MixFrame, part: HeroPart, half: boolean): { w: number; h: number; ox: number; oy: number; px: Uint8ClampedArray } {
   const no = PART_NO[part];
@@ -172,8 +175,7 @@ export function shineOf(f: MixFrame, part: HeroPart, half: boolean): { w: number
     for (let x = x0; x <= x1; x++) {
       const i = y * f.w + x;
       if (f.lab[i] !== no) continue;
-      const lum = (f.px[i * 4] * 0.3 + f.px[i * 4 + 1] * 0.59 + f.px[i * 4 + 2] * 0.11) / 255;
-      sum[(Math.floor((y + f.oy) / k) - oy) * w + Math.floor((x + f.ox) / k) - ox] += f.px[i * 4 + 3] * Math.min(1, 0.1 + lum * 2);
+      sum[(Math.floor((y + f.oy) / k) - oy) * w + Math.floor((x + f.ox) / k) - ox] += f.px[i * 4 + 3] * shineAlpha(f.px[i * 4], f.px[i * 4 + 1], f.px[i * 4 + 2]);
     }
   for (let i = 0; i < sum.length; i++) {
     px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = 255;

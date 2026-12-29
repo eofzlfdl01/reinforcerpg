@@ -192,9 +192,12 @@ export const MENU_CSS = `
 @keyframes hlive { ${BREATH_FRAMES} }
 .hlive > .hstrip { position: absolute; bottom: 0; left: 50%; height: 100%; aspect-ratio: 3 / 4; transform: translateX(-50%); background-repeat: no-repeat; background-size: 100% 100%; }
 /* 강화 빛 층 (무기·보조 외곽선 / 방어구 부위 빛 띠) */
-.hlive > .hstrip.hsweep { background-image: linear-gradient(172deg, transparent 47.4%, var(--c) 50%, transparent 52.6%); background-size: 100% 300%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; mix-blend-mode: screen; pointer-events: none; }
+.hlive > .hstrip.hsweep { background-image: linear-gradient(172deg, transparent 45.5%, var(--c) 48.8%, var(--h) 50%, var(--c) 51.2%, transparent 54.5%); background-size: 100% 300%; }
+.hlive > .hstrip.hrest { animation: hrest 2s ease-in-out infinite; }
+.hlive > .hstrip.hsweep, .hlive > .hstrip.hrest { -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; mix-blend-mode: screen; pointer-events: none; }
 .hlive > .hstrip.hwglow { pointer-events: none; }
-@keyframes hsweep { 0% { background-position: 0 82%; } ${((ARMOR_SHINE.sweep / ARMOR_SHINE.every) * 100).toFixed(1)}%, 100% { background-position: 0 18%; } }
+@keyframes hsweep { 0% { background-position: 0 82%; } ${ARMOR_SHINE.pass * 100}%, 100% { background-position: 0 18%; } }
+@keyframes hrest { 0%, 100% { opacity: ${1 - ARMOR_SHINE.breath.amp}; } 50% { opacity: 1; } }
 @keyframes hpulse { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
 .pwrap > .pglow { mix-blend-mode: screen; opacity: 0.25; animation: pglow 2s ease-in-out infinite; }
 .pwrap > .pglow.arm { animation-name: pglowArm; }

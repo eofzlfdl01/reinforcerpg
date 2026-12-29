@@ -106,7 +106,7 @@ export function affixValue(a: Affix): number {
   if (d.fixed !== undefined) return d.fixed;
   // 스킬 레벨 옵션: Ⅰ = +1, Ⅱ 이상 = +2 (유저 결정)
   if (SKILL_AFFIX_STATS.includes(d.stat)) return a.tier >= 2 ? 2 : 1;
-  const v = a.roll * (1 + AFFIX_TIERS.perTierBonus * (a.tier - 1));
+  const v = a.roll * (1 + (d.tierBonus ?? AFFIX_TIERS.perTierBonus) * (a.tier - 1));
   const p = Math.pow(10, d.decimals);
   return Math.max(d.decimals ? 1 / p : 1, Math.round(v * p) / p);
 }

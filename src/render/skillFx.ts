@@ -294,9 +294,9 @@ export class SkillFx {
   }
 
   /** 칼자국: 화면 각도 rot 로 길게 베인 빛 */
-  cut(sx: number, sy: number, rot: number, len: number, tint: number, life = 0.2, flip = false): void {
+  cut(sx: number, sy: number, rot: number, len: number, tint: number, life = 0.2, flip = false, core = 0xffffff): void {
     if (!this.has('fx_cut')) return;
-    for (const [w, h, a, col] of [[1, 0.46, 0.9, tint], [0.86, 0.2, 1, 0xffffff]] as const) {
+    for (const [w, h, a, col] of [[1, 0.46, 0.9, tint], [0.86, 0.2, 1, core]] as const) {
       const img = this.take('fx_cut').setPosition(sx, sy).setRotation(rot).setFlipY(flip).setBlendMode(ADD).setTint(col).setDepth(LAYER.glowOverDark);
       this.play(img, life, (k, i) => i.setDisplaySize(len * w * (0.35 + 0.65 * easeOut(Math.min(1, k * 3.2))), len * h * (1 - k * 0.7)).setAlpha(a * (1 - k * k)));
     }

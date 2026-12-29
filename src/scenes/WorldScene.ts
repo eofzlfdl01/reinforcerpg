@@ -1662,8 +1662,10 @@ export class WorldScene extends Phaser.Scene {
     const res = { amount, crushing };
     const killed = m.takeHit(res.amount, kbDir, FEEL.knockback[kind], Math.max(stun, kind === 'heavy' ? 0.2 : 0));
     // 맞은 몹은 제자리에서 움찔, 근접 강타·처치는 화면이 때린 쪽으로 툭
-    if (!killed) m.flinch(kbDir, res.crushing ? FEEL.flinch.crit : kind === 'heavy' ? FEEL.flinch.heavy : 1, light);
-    if (!light && (res.crushing || killed)) this.nudgeCamera(kbDir, killed);
+    // 회전베기는 날이 도는 쪽으로 쓸린다 (밀려나는 자리는 그대로)
+    const fxDir = kind === 'whirl' ? this.sweepDir(kbDir) : kbDir;
+    if (!killed) m.flinch(fxDir, (res.crushing ? FEEL.flinch.crit : kind === 'heavy' ? FEEL.flinch.heavy : 1) * (kind === 'whirl' ? FEEL.whirl.flinch : 1), light);
+    if (!light && (res.crushing || killed)) this.nudgeCamera(fxDir, killed);
     // 스킬 투사체·바닥 피해는 화면 멈춤 연출을 하지 않는다 (여러 발이면 버벅임)
     // 회전베기도 안 멈추고, 한 번 멈추면 잠깐 쉰다 (강타·처치가 이어지면 계속 멈춰서 끊겨 보였음)
     if (!light && kind !== 'whirl' && this.elapsed >= this.hitstopReadyAt) {
@@ -1684,13 +1686,13 @@ export class WorldScene extends Phaser.Scene {
     const { sx, sy } = m.screenPos();
     const top = sy - m.bodyHeight() * 0.7;
     const B = FEEL.blood;
-    this.effects.damageNumber(sx, top - 10, res.amount, res.crushing ? 'crushing' : kind === 'heavy' ? 'heavy' : 'normal');
+    this.effects.damageNumber(sx, top - 10, res.amount, res.crushing ? (kind === 'whirl' ? 'whirlCrit' : 'crushing') : kind === 'heavy' || kind === 'whirl' ? kind : 'normal');
     if (element && element !== 'physical') this.effects.elementBurst(sx, top + 10, element, light ? 4 : 8);
     // 타격감: 때린 쪽으로 튐, 강타는 조금 더
     else {
       const stuff = hitStuff(m.data.id);
-      this.effects.hitBurst(sx, top + 10, stuff, kind === 'whirl' ? (res.crushing ? B.whirlCrit : B.whirl) : res.crushing ? B.crit : B[kind], kbDir);
-      if (Math.random() < FEEL.crowd.decal[this.crowd ? 1 : 0]) this.effects.stain(sx, sy, stuff, 0.42, kbDir);
+      this.effects.hitBurst(sx, top + 10, stuff, kind === 'whirl' ? (res.crushing ? B.whirlCrit : B.whirl) : res.crushing ? B.crit : B[kind], fxDir);
+      if (Math.random() < FEEL.crowd.decal[this.crowd ? 1 : 0]) this.effects.stain(sx, sy, stuff, 0.42, fxDir);
     }
     this.effects.sparkBurst(sx, top + 10, kind === 'heavy' ? 10 : 4);
     // 마법은 여러 마리를 자주 때리므로 강타 진동·소리는 잠깐씩 쉰다
@@ -1707,6 +1709,12 @@ export class WorldScene extends Phaser.Scene {
     }
     if (killed) this.onKill(m);
     return amount;
+  }
+
+  /** 회전베기 날이 지나가는 방향 (화면에서 시계 반대로 돈다) + 바깥 방향 */
+  private sweepDir(out: Vec2): Vec2 {
+    const s = FEEL.whirl.side;
+    return normalize(out.x + out.y * s, out.y - out.x * s);
   }
 
   /** 지금 휘두름이 여러 마리를 맞혔나 (FEEL.crowd: 피·소리를 묵직하게) */
@@ -1811,6 +1819,7 @@ export class WorldScene extends Phaser.Scene {
       this.skillFx.sigil(hx, hy, 'fx_sigil_holy', 1.15, 0xffdc70, 0.65, 1.2);
       this.effects.sparkBurst(hx, hy - 24, 10);
     } else this.swingTrail('attack', p.cls === 'paladin' ? 'mace' : 'basic');
+    if (spec.id === 'basicAttack' && p.cls === 'berserker' && 'alive' in near) this.skillFx.cut(hx, hy - 34, (hx < sx ? -1 : 1) * (0.35 + Math.random() * 0.4), FEEL.basicCut.len, FEEL.whirl.cutColor, FEEL.basicCut.life, hx < sx, FEEL.whirl.cutCore);
     const kind: FeelKind = spec.id === 'shieldBash' || spec.id === 'justiceStrike' ? 'heavy' : 'basic';
     const hit = targetsInArc(p, facing, this.monsters, spec.reach, spec.arcDeg);
     this.crowd = hit.length >= FEEL.crowd.from;
@@ -1832,7 +1841,7 @@ export class WorldScene extends Phaser.Scene {
     this.bladeTrail.setSpin(TRAIL_LOOK[v.level >= SKILL_MAX_LEVEL ? 'whirl20' : 'whirl'], v.p.radius);
     const a = Math.random() * Math.PI * 2;
     const R = v.p.radius * ISO_UNIT * 0.85;
-    this.effects.dustBurst(sx + Math.cos(a) * R, sy + Math.sin(a) * R * 0.5, 2);
+    this.effects.dustBurst(sx + Math.cos(a) * R, sy + Math.sin(a) * R * 0.5, 3);
     const hit = targetsInRadius(p, this.monsters, v.p.radius);
     this.crowd = hit.length >= FEEL.crowd.from;
     let crit = false;
@@ -1840,7 +1849,19 @@ export class WorldScene extends Phaser.Scene {
       const m = this.monsters[i];
       if (this.applyHit(m, v.p.damage * (this.isStrong(m) ? v.p.bossMul ?? 1 : 1), 'whirl', normalize(m.x - p.x, m.y - p.y))) crit = true;
     }
-    if (hit.length) sfx.whirlHit(crit || this.crowd);
+    if (hit.length) {
+      sfx.whirlHit(crit || this.crowd);
+      p.spinBite();
+      this.bladeTrail.spinHit();
+      // 가까운 몹부터 몇 마리에 날이 지나간 방향으로 베인 자국
+      const W = FEEL.whirl;
+      const near = hit.map((i) => this.monsters[i]).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
+      for (const m of near.slice(0, Settings.quality === 'low' ? W.cutsLow : W.cuts)) {
+        const d = this.sweepDir(normalize(m.x - p.x, m.y - p.y));
+        const at = m.screenPos();
+        this.skillFx.cut(at.sx, at.sy - m.bodyHeight() * 0.5, Math.atan2(isoY(d.x, d.y), isoX(d.x, d.y)) + (Math.random() - 0.5) * 0.5, W.cutLen * (0.85 + Math.random() * 0.3), W.cutColor, W.cutLife, Math.random() < 0.5, W.cutCore);
+      }
+    }
     this.crowd = false;
   }
 

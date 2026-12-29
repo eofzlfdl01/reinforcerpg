@@ -914,7 +914,7 @@ def sockets(B, M, p):
     return {'arm': (np.array(a.lerp(b, 0.3)), np.array(M['handL'] @ (hl[1] + (hl[1] - hl[0]).normalized() * 0.05))), 'w': (np.array(Rw), np.array(M['handR'] @ g)), 'off': (np.array(Rs), np.array(a.lerp(b, 0.62) + n * p.get('gap', 0.085) + V(p.get('sat', (0, 0, 0.02)))))}
 
 
-SPEC = {'p': ((400, 480), (200, 432), 164, 78, 2, -45), 'f': ((320, 340), (160, 248), 82, 60, 3, 0), 'b': ((320, 340), (160, 248), 82, 60, 3, 90)}
+SPEC = {'p': ((400, 480), (200, 432), 164, 78, 2, -17), 'f': ((320, 340), (160, 248), 82, 60, 3, 0), 'b': ((320, 340), (160, 248), 82, 60, 3, 90)}
 _built = {}
 
 
@@ -1009,7 +1009,7 @@ def camera(view, s):
     sc.camera = cam
 
 
-FACES = {'p': -45, 'f': 0, 'b': 90}
+FACES = {'p': -17, 'f': 0, 'b': 90}      # p = 정면(-45)에서 28도 비스듬히
 
 
 def setup(s, n):

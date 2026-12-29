@@ -14,7 +14,8 @@ import { BASIC_ATTACK, SKILLS, type LearnableSkillId, SKILL_BALANCE } from '../d
 import { fullSetOf } from '../core/enhance';
 import { ENHANCE_GLOW, NINE_FX } from '../data/enhance';
 import { BodySweep, type SweepPart } from '../render/bodySweep';
-import { armorShineOf, armorSweepAt, weaponGlowOf } from '../core/enhance';
+import { FEEL } from '../data/feel';
+import { armorShineOf, weaponGlowOf } from '../core/enhance';
 import { moveWithCollision, isWalkable, type Grid } from '../core/collision';
 import type { SkillValues } from '../core/skillcalc';
 import { meleeIntent, pickSoftTarget, STRIKE_REACH, type Targetable } from '../core/targeting';
@@ -105,6 +106,9 @@ export class Player {
   private channelId: LearnableSkillId | null = null;
   private channelT = 0;
   private channelTickT = 0;
+  /** 회전베기: 날이 살에 박혀 회전이 밀린 시간 (판정·마나와 상관없이 그림만), 남은 멈칫 */
+  private spinLag = 0;
+  private biteT = 0;
   private castT = 0;
   private dash: { id: LearnableSkillId; dx: number; dy: number; left: number; speed: number } | null = null;
   /** 이번 돌진에서 지나온 거리 (구르는 각도) */
@@ -497,6 +501,8 @@ export class Player {
           this.channelId = id;
           this.channelTickT = 0;
           this.channelT = 0;
+          this.spinLag = 0;
+          this.biteT = 0;
           this.state = 'channel';
         }
       }
@@ -516,6 +522,10 @@ export class Player {
       if (dt > 0) {
         this.channelT += dt;
         this.channelTickT -= dt;
+        if (this.biteT > 0) {
+          this.biteT -= dt;
+          this.spinLag += dt;
+        } else this.spinLag = Math.max(0, this.spinLag - dt * (FEEL.whirl.catchUp - 1));
         if (this.channelTickT <= 0) {
           const ramp = Math.min(v.p.manaRampMax ?? 1, 1 + (v.p.manaRamp ?? 0) * this.channelT);
           if (w.spendMana((v.mana / v.p.tickRate) * ramp)) {
@@ -831,6 +841,16 @@ export class Player {
     return out;
   }
 
+  /** 회전베기가 살을 벴다: 회전만 잠깐 멈칫 */
+  spinBite(): void {
+    this.biteT = FEEL.whirl.bite;
+  }
+
+  /** 회전베기로 지금까지 돈 바퀴 수 (그림) */
+  private get spinTurns(): number {
+    return (this.channelT - this.spinLag) * (this.channelId ? SKILLS[this.channelId].params.spinsPerSec?.base ?? 3 : 3);
+  }
+
   /** 무기 자국을 그릴 자리 (render/bladeTrail.ts): 지금 그려진 캐릭터의 발 위치·방향 */
   bladeBase(): BladeBase {
     const fs = worldDirToScreen(this.facing.x, this.facing.y);
@@ -839,7 +859,7 @@ export class Player {
     return {
       x: h ? h.x : isoX(this.x, this.y), y: h ? h.y : isoY(this.x, this.y), depth: h ? h.depth : depthOf(this.x, this.y),
       back: fs.y < -0.1, flip: fs.x < 0,
-      turns: spinning ? this.channelT * (SKILLS[this.channelId!].params.spinsPerSec?.base ?? 3) : null,
+      turns: spinning ? this.spinTurns : null,
     };
   }
 
@@ -911,7 +931,7 @@ export class Player {
       anim = 'spin';
       dir = 'f';
       flip = false;
-      const turns = this.channelT * (this.channelId ? SKILLS[this.channelId].params.spinsPerSec?.base ?? 3 : 3);
+      const turns = this.spinTurns;
       k = turns - Math.floor(turns);
     } else if (this.state === 'leap' && this.leap) {
       // 도약·도약 강타: 뛰어들며 내려찍기
@@ -977,8 +997,8 @@ export class Player {
         else this.heroHelm.clearTint();
       }
     }
-    // 방어구 강화 빛: 이따금 빛 한 줄기가 머리에서 발끝까지 온몸을 훑고, 지나가는 부위마다 제 강화 색으로 빛난다
-    this.sweep?.update(this.state === 'dead' || roll ? null : armorSweepAt(this.animT), sx, sy - lift, 100, depth, (s) => s.setFrame(name).setPosition(px, py).setScale(0.5, breathe).setOrigin(0.5, originY).setRotation(rot).setFlipX(flip));
+    // 방어구 강화 빛: 빛 한 줄기가 머리에서 발끝까지 온몸을 훑고, 지나가는 부위마다 제 강화 색으로 빛난다
+    this.sweep?.update(this.state === 'dead' || roll ? null : this.animT, sx, sy - lift, 100, depth, (s) => s.setFrame(name).setPosition(px, py).setScale(0.5, breathe).setOrigin(0.5, originY).setRotation(rot).setFlipX(flip));
     if (this.heroOff) {
       this.heroOff.setVisible(this.heroOffOn);
       if (this.heroOffOn) this.heroOff.setFrame(name).setPosition(px, py).setDepth(S.offBehind && dir === 'b' ? depth - 0.002 : depth + 0.005).setFlipX(flip);
@@ -1008,7 +1028,7 @@ export class Player {
     let handY = -34;
 
     if (this.state === 'channel') {
-      const ang = this.channelT * (this.channelId ? SKILLS[this.channelId].params.spinsPerSec?.base ?? 3 : 3) * Math.PI * 2;
+      const ang = this.spinTurns * Math.PI * 2;
       const c = Math.cos(ang);
       this.body.setFlipX(c < 0);
       this.weapon

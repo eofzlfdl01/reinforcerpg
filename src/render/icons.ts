@@ -10,7 +10,7 @@ import { armorIconCanvas } from './armorArt';
 import { bodyCanvas, partCanvas } from './playerParts';
 import { CASTER_CLASSES, CLASSES, type ClassId } from '../data/classes';
 import { ARMOR_SHINE, ENHANCE_GLOW } from '../data/enhance';
-import { armorShineOf, weaponGlowOf } from '../core/enhance';
+import { armorShineOf, armorSweepEvery, weaponGlowOf } from '../core/enhance';
 import type { Item } from '../core/items';
 
 const SIZE = 64;
@@ -870,7 +870,7 @@ export function setHeroPortraitPart(fn: (cls: ClassId, tier: number, off: number
 }
 const cssColor = (n: number, a = 1) => `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 /**
- * 가방·캐릭터 만들기 초상화 강화 빛 (유저: 필드처럼 강화한 만큼 빛나게): 무기·보조 = 외곽선 빛이 은은히 맥동, 방어구 = 빛 한 줄기가 가끔 머리에서 발끝까지 훑음.
+ * 가방·캐릭터 만들기 초상화 강화 빛 (유저: 필드처럼 강화한 만큼 빛나게): 무기·보조 = 외곽선 빛이 은은히 맥동, 방어구 = 빛 한 줄기가 머리에서 발끝까지 훑음 (+8부터는 늘 은은히).
  * 몸 그림과 한 통(.hlive)에 들어 있어서 같이 숨쉰다
  */
 function heroGlowHtml(eq: Record<string, Item | null>, cls: ClassId, hero: HeroPortrait): string {
@@ -886,11 +886,16 @@ function heroGlowHtml(eq: Record<string, Item | null>, cls: ClassId, hero: HeroP
     const r = 1.5 + g.strength;
     out += `<div class="hstrip hwglow" style="background-image:url(${url});${base}animation:hpulse 1.25s ease-in-out infinite;filter:drop-shadow(0 0 ${(r * 0.5).toFixed(1)}px ${c}) drop-shadow(0 0 ${r.toFixed(1)}px ${c})"></div>`;
   }
-  for (const p of ['helm', 'armor', 'pants', 'gloves', 'boots']) {
-    const st = armorShineOf(eq[p]?.enhance ?? 0);
+  const parts = ['helm', 'armor', 'pants', 'gloves', 'boots'].map((p) => ({ p, st: armorShineOf(eq[p]?.enhance ?? 0) }));
+  const every = armorSweepEvery(parts.map((q) => q.st));
+  for (const { p, st } of parts) {
     const url = st && heroPortraitPart(cls, ...a, p);
     if (!st || !url) continue;
-    out += `<div class="hstrip hsweep" style="${base}--c:${cssColor(st.color, p === 'helm' ? st.alpha * 0.5 : st.alpha)};-webkit-mask-image:url(${url});mask-image:url(${url});animation:hsweep ${ARMOR_SHINE.every}s linear infinite"></div>`;
+    // 투구는 밝은 쇠와 뼈라 몸보다 훨씬 밝게 물들어 보임 → 약하게
+    const k = p === 'helm' ? 0.55 : 1;
+    const mask = `${base}-webkit-mask-image:url(${url});mask-image:url(${url});`;
+    if (st.rest) out += `<div class="hstrip hrest" style="${mask}background-color:${cssColor(st.color, st.rest * 1.15 * k)};animation-duration:${ARMOR_SHINE.breath.sec}s"></div>`;
+    out += `<div class="hstrip hsweep" style="${mask}--c:${cssColor(st.color, st.alpha * 0.8 * k)};--h:${cssColor(st.hot, st.alpha * k)};animation:hsweep ${every}s linear infinite"></div>`;
   }
   return out;
 }

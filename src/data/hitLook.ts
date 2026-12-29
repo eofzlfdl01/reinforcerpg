@@ -17,8 +17,8 @@ export interface StuffLook {
 
 export const STUFF: Record<HitStuff, StuffLook> = {
   blood: { shape: 'drop', tints: [0x5e0f0c, 0x480a09, 0x741711], stain: 0x2c0a08, puff: 0x4a2420 },
-  // 죽은 몸: 굳은 검은 진액
-  ichor: { shape: 'drop', tints: [0x2f251c, 0x3c3022, 0x241c17], stain: 0x17120e, puff: 0x5a5344 },
+  // 죽은 몸: 굳은 진액 (검은색은 어두운 바닥에서 안 보임)
+  ichor: { shape: 'drop', tints: [0x6a5136, 0x544029, 0x7e6446], stain: 0x17120e, puff: 0x5a5344 },
   goo: { shape: 'drop', tints: [0x56701f, 0x425a18, 0x6d8430], stain: 0x222c0e, puff: 0x5c6a38 },
   bone: { shape: 'chip', tints: [0xc6baa0, 0x978b72, 0xaea288], puff: 0x8c8474 },
   stone: { shape: 'chip', tints: [0x8d7a58, 0x6a5a40, 0xa59270], puff: 0x8a7a5c },

@@ -8,7 +8,7 @@ import { DENT, WARN_CELL, WARN_SHEETS } from '../data/warnFx';
 import { THEMES } from '../data/themes';
 import { generateAllTextures } from '../render/textures';
 import { setHeroPortrait, setHeroPortraitPart } from '../render/icons';
-import { heroStill, queueHeroAtlases, shineOf, spotOf } from '../render/heroLoad';
+import { heroStill, queueHeroAtlases, shineAlpha, shineOf, spotOf } from '../render/heroLoad';
 import { HERO_PARTS, type HeroLooks, type HeroPart, sameLook } from '../core/heroMix';
 import { ART_SHEETS, BLENDER_NPCS, BLENDER_PREFIX, BLENDER_PROPS, BLENDER_UI, HERO_SHEETS, heroBodyKey, heroOffKey } from '../data/art';
 
@@ -162,6 +162,12 @@ export class BootScene extends Phaser.Scene {
       };
       if (lit) g.drawImage(canvasOf(lit), lit.ox, lit.oy);
       else draw(src!);
+      // 투구도 다른 부위처럼 밝은 곳이 더 빛나게 (검은 털·그늘까지 한 색으로 칠해지지 않게)
+      if (part === 'helm') {
+        const im = g.getImageData(0, 0, c.width, c.height);
+        for (let i = 0; i < im.data.length; i += 4) im.data[i + 3] *= shineAlpha(im.data[i], im.data[i + 1], im.data[i + 2]);
+        g.putImageData(im, 0, 0);
+      }
       g.globalCompositeOperation = 'destination-out';
       for (const tk of cut) if (tk && this.textures.exists(tk)) draw(tk);
       const cut1 = document.createElement('canvas');

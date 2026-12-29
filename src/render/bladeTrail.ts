@@ -39,10 +39,10 @@ class Ribbon {
     for (const r of this.ropes) r.setVisible(false);
   }
 
-  /** at(t): 꼬리 0 → 날 1. [바깥 x, y, 안쪽 x, y, 앞쪽인지 0~1] */
-  draw(look: TrailLook, alpha: number, depth: number, at: (t: number) => readonly [number, number, number, number, number]): void {
+  /** at(t): 꼬리 0 → 날 1. [바깥 x, y, 안쪽 x, y, 앞쪽인지 0~1]. over = 앞쪽 띠를 얼마나 앞에 (몹 앞까지) */
+  draw(look: TrailLook, alpha: number, depth: number, at: (t: number) => readonly [number, number, number, number, number], over = 0.05): void {
     this.ropes.forEach((r, side) => {
-      r.setVisible(alpha > 0.01).setDepth(depth + (side ? 0.05 : -0.05));
+      r.setVisible(alpha > 0.01).setDepth(depth + (side ? over : -0.05));
       r.dirty = false;
     });
     for (let i = 0; i < N; i++) {
@@ -91,7 +91,9 @@ export function bulgeSide(path: SwingPath): 1 | -1 {
 export class BladeTrail {
   private pool: Ribbon[] = [];
   private swings: { r: Ribbon; path: SwingPath; side: 1 | -1; look: TrailLook; flip: boolean; t: number }[] = [];
-  private spin: { blade: Ribbon; wind: Ribbon } | null = null;
+  private spin: { blade: Ribbon; gale: Ribbon; wind: Ribbon } | null = null;
+  /** 방금 살을 벤 만큼 (1 → 0) */
+  private bite = 0;
   /** 회전베기를 멈춘 뒤 잦아드는 정도 */
   private spinK = 0;
   private lastTurns = 0;
@@ -115,6 +117,11 @@ export class BladeTrail {
   setSpin(look: TrailLook, radius: number): void {
     this.spinLook = look;
     this.spinRadius = radius;
+  }
+
+  /** 회전베기가 몹을 벴다: 자국이 순간 굵고 진해진다 */
+  spinHit(): void {
+    this.bite = 1;
   }
 
   update(dt: number, base: BladeBase): void {
@@ -148,12 +155,14 @@ export class BladeTrail {
     if (on) {
       this.lastTurns = base.turns!;
       this.spinK = 1;
-      this.spin ??= { blade: new Ribbon(this.scene), wind: new Ribbon(this.scene) };
+      this.spin ??= { blade: new Ribbon(this.scene), gale: new Ribbon(this.scene), wind: new Ribbon(this.scene) };
     } else this.spinK = Math.max(0, this.spinK - dt / this.spinLook.life);
+    this.bite = Math.max(0, this.bite - dt * WHIRL_TRAIL.fade);
     const S = this.spin;
     if (!S) return;
     if (this.spinK <= 0) {
       S.blade.hide();
+      S.gale.hide();
       S.wind.hide();
       return;
     }
@@ -171,7 +180,9 @@ export class BladeTrail {
       const r1 = R - width * girth(t);
       return [base.x + c * R, base.y + cy + s * R * 0.5, base.x + c * r1, base.y + cy + s * r1 * 0.5, Math.min(1, Math.max(0, s * 4 + 0.5))] as const;
     };
-    S.blade.draw(L, L.alpha * this.spinK, base.depth, ring(BLADE_SPIN.r + W.bladeOut, BLADE_SPIN.cy, W.arc, 0, L.width));
+    const hit = 1 + W.hit * this.bite;
+    S.blade.draw(L, Math.min(1, L.alpha * hit) * this.spinK, base.depth, ring(BLADE_SPIN.r + W.bladeOut, BLADE_SPIN.cy, W.arc, 0, L.width * hit));
+    S.gale.draw(L, Math.min(1, L.alpha * W.galeAlpha * hit) * this.spinK, base.depth, ring(this.spinRadius * ISO_UNIT * W.galeR, W.galeY, W.galeArc, W.galeLag, W.galeWidth * hit), W.galeOver);
     S.wind.draw({ ...L, edge: L.wind }, L.alpha * W.windAlpha * this.spinK, base.depth - 0.2, ring(this.spinRadius * ISO_UNIT, W.windY, W.windArc, W.windLag, W.windWidth));
   }
 }

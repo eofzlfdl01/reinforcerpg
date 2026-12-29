@@ -223,7 +223,8 @@ class Sfx {
     if (!this.gate('whirlHit', 110)) return;
     big = big && this.gate('whirlBig', 300); // 묵직한 소리는 한 번 걸러 한 번 (계속이면 귀가 피곤)
     const v = this.vol('whirlHit');
-    this.file('gore', v * (big ? 0.8 : 0.55), 0.85);
+    this.file('gore', v * (big ? 0.9 : 0.7), 0.85);
+    this.tone('sine', big ? 120 : 105, 40, v * (big ? 0.55 : 0.4), 0.002, 0.13); // 배에 울리는 낮은 퍽
     if (this.file(big ? 'heavyHit' : 'hit', v, big ? 0.85 : 0.95)) return;
     this.noiseBurst('lowpass', big ? 1400 : 2200, 1, v * 0.7, 0.002, big ? 0.2 : 0.1, 300);
     this.tone('sine', big ? 110 : 140, 40, v, 0.002, big ? 0.24 : 0.14);
