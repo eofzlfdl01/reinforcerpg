@@ -341,6 +341,7 @@ export class WorldScene extends Phaser.Scene {
     this.elapsed = 0;
     this.punchAt = -1; // 지난 구역의 시각이 남으면 한동안 안 흔들림
     this.nudge = { t: 9, x: 0, y: 0, nowX: 0, nowY: 0, at: -9 };
+    this.shock = { t: 9, time: 1, x: 0, y: 0, nowX: 0, nowY: 0, at: -9 };
     this.paused = false;
     this.previewingNine = false;
     this.transitioning = false;
@@ -1665,7 +1666,7 @@ export class WorldScene extends Phaser.Scene {
     // 회전베기는 날이 도는 쪽으로 쓸린다 (밀려나는 자리는 그대로)
     const fxDir = kind === 'whirl' ? this.sweepDir(kbDir) : kbDir;
     if (!killed) m.flinch(fxDir, (res.crushing ? FEEL.flinch.crit : kind === 'heavy' ? FEEL.flinch.heavy : 1) * (kind === 'whirl' ? FEEL.whirl.flinch : 1), light);
-    if (!light && (res.crushing || killed)) this.nudgeCamera(fxDir, killed);
+    if (!light && kind !== 'whirl' && (res.crushing || killed)) this.nudgeCamera(fxDir, killed);
     // 스킬 투사체·바닥 피해는 화면 멈춤 연출을 하지 않는다 (여러 발이면 버벅임)
     // 회전베기도 안 멈추고, 한 번 멈추면 잠깐 쉰다 (강타·처치가 이어지면 계속 멈춰서 끊겨 보였음)
     if (!light && kind !== 'whirl' && this.elapsed >= this.hitstopReadyAt) {
@@ -1731,6 +1732,18 @@ export class WorldScene extends Phaser.Scene {
     Object.assign(n, { t: 0, x: x * k, y: y * k, at: this.elapsed });
   }
 
+  /** 화면 출렁 (FEEL.thump): 지난 시간, 잦아드는 시간, 처음 크기, 지금 밀려 있는 만큼, 마지막으로 친 때 */
+  private shock = { t: 9, time: 1, x: 0, y: 0, nowX: 0, nowY: 0, at: -9 };
+  /** dir 이 없으면 땅이 쿵 (아래로 먼저), 있으면 그 쪽으로. 더 센 출렁임이 남아 있으면 그대로 둔다 */
+  private thump(s: { px: number; time: number }, dir?: Vec2): void {
+    const q = this.shock;
+    if (!Settings.shake || Math.hypot(q.x, q.y) * Math.max(0, 1 - q.t / q.time) ** 2 > s.px) return;
+    const x = dir ? isoX(dir.x, dir.y) : (Math.random() < 0.5 ? -1 : 1) * 0.3;
+    const y = dir ? isoY(dir.x, dir.y) : -1;
+    const k = s.px / (Math.hypot(x, y) || 1);
+    Object.assign(q, { t: 0, time: s.time, x: x * k, y: y * k, at: this.elapsed });
+  }
+
   /** 내 공격의 화면 흔들림. 너무 자주 흔들리지 않게 쉬는 시간을 두고, 더 센 것은 바로 (유저: 강타·강력한 스킬은 조금씩, 멀미는 안 나게) */
   private punchAt = -1;
   private punchPow = 0;
@@ -1781,7 +1794,7 @@ export class WorldScene extends Phaser.Scene {
       this.effects.shockwave(isoX(tx, ty), isoY(tx, ty), Math.max(1.4, v.p.splashRadius), top ? 0xff5040 : 0xffb070);
       this.effects.dent(isoX(tx, ty), isoY(tx, ty), top ? 1.7 : 1.15, 4);
       this.effects.dustBurst(isoX(tx, ty), isoY(tx, ty), 10);
-      this.punch(FEEL.shake.mySkill);
+      this.thump(FEEL.thump.smash);
       if (tgt) this.applyHit(tgt, v.p.damage * (this.isStrong(tgt) ? (v.p.bossMul ?? 1) : 1), 'heavy', normalize(tgt.x - p.x, tgt.y - p.y), v.p.stun);
       else sfx.heavyHit();
       if (v.p.splashRadius > 0) {
@@ -1827,6 +1840,7 @@ export class WorldScene extends Phaser.Scene {
       const m = this.monsters[i];
       this.applyHit(m, mul * (ds?.bossMul && this.isStrong(m) ? ds.bossMul : 1), kind, normalize(m.x - p.x, m.y - p.y), ds?.stun ?? 0);
     }
+    if (spec.id === 'doubleStrike' && hit.length) this.thump(FEEL.thump.double, facing);
     if (this.crowd) sfx.crowdHit();
     this.crowd = false;
   }
@@ -1851,11 +1865,13 @@ export class WorldScene extends Phaser.Scene {
     }
     if (hit.length) {
       sfx.whirlHit(crit || this.crowd);
+      const T = FEEL.thump;
       p.spinBite();
       this.bladeTrail.spinHit();
       // 가까운 몹부터 몇 마리에 날이 지나간 방향으로 베인 자국
       const W = FEEL.whirl;
       const near = hit.map((i) => this.monsters[i]).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
+      if (this.elapsed - this.shock.at >= T.whirl.gap) this.thump(this.crowd ? T.whirlCrowd : T.whirl, this.sweepDir(normalize(near[0].x - p.x, near[0].y - p.y)));
       for (const m of near.slice(0, Settings.quality === 'low' ? W.cutsLow : W.cuts)) {
         const d = this.sweepDir(normalize(m.x - p.x, m.y - p.y));
         const at = m.screenPos();
@@ -1949,7 +1965,7 @@ export class WorldScene extends Phaser.Scene {
         this.skillFx.echo(p.bodyLayers(), 0xffa040, 0.4, 0.8);
         this.skillFx.light(sx, sy - 30, 240, 0.45);
         this.effects.dustBurst(sx, sy, 16);
-        this.punch(FEEL.shake.mySkill);
+        this.thump(FEEL.thump.roar);
         this.hitArea(p.x, p.y, v.p.radius, v.p.damage, 'heavy', v.p.stun, v.p.bossMul ?? 1);
         break;
       }
@@ -2701,7 +2717,7 @@ export class WorldScene extends Phaser.Scene {
     sfx.heavyHit();
     if (id === 'leapSlam') {
       this.effects.dent(sx, sy, v.p.radius * 0.8, 4);
-      this.punch(FEEL.shake.mySkill);
+      this.thump(FEEL.thump.leap);
       this.hitArea(x, y, v.p.radius, v.p.damage, 'heavy', 0.3, v.p.bossMul ?? 1);
     } else {
       for (const i of targetsInRadius({ x, y }, this.monsters, v.p.radius)) {
@@ -2729,7 +2745,7 @@ export class WorldScene extends Phaser.Scene {
             this.effects.dustBurst(sx, sy, 6);
             this.effects.rockSpikes(sx, sy, r, wave ? 0.6 : 1);
             if (!wave) this.effects.dent(sx, sy, r * 0.85, 3);
-            if (!wave && k === 0) this.punch(FEEL.shake.mySkill);
+            if (k === 0) this.thump(wave ? FEEL.thump.aftershock : FEEL.thump.quake);
             sfx.heavyHit();
             this.hitArea(x, y, r, v.p.damage * mul, 'basic', wave ? 0 : 0.1, v.p.bossMul ?? 1);
           },
@@ -4456,15 +4472,22 @@ export class WorldScene extends Phaser.Scene {
     const k = 1 - Math.pow(1 - CAMERA.followLerp, dt * 60);
     // 화면 툭 (FEEL.nudge): 따라가는 자리는 그대로 두고 밀린 만큼만 얹음
     const n = this.nudge;
-    const baseX = cam.scrollX - n.nowX;
-    const baseY = cam.scrollY - n.nowY;
+    const s = this.shock;
+    const baseX = cam.scrollX - n.nowX - s.nowX;
+    const baseY = cam.scrollY - n.nowY - s.nowY;
     n.t += dt;
     const N = FEEL.nudge;
     const q = n.t < N.out ? n.t / N.out : Math.max(0, 1 - (n.t - N.out) / N.back) ** 2;
     n.nowX = n.x * q;
     n.nowY = n.y * q;
-    cam.scrollX = baseX + (tx - baseX) * k + n.nowX;
-    cam.scrollY = baseY + (ty - cam.followOffset.y - baseY) * k + n.nowY; // followOffset: 큰 보스가 등장할 때 잠깐 위로
+    // 화면 출렁 (FEEL.thump): 잦아드는 물결. 가로는 조금 빠르게 흔들려 한 줄로만 튀지 않게
+    s.t += dt;
+    const fade = Math.max(0, 1 - s.t / s.time) ** 2;
+    const wave = Math.PI * 2 * FEEL.thump.hz * s.t;
+    s.nowX = s.x * fade * Math.sin(wave * 1.2);
+    s.nowY = s.y * fade * Math.sin(wave);
+    cam.scrollX = baseX + (tx - baseX) * k + n.nowX + s.nowX;
+    cam.scrollY = baseY + (ty - cam.followOffset.y - baseY) * k + n.nowY + s.nowY; // followOffset: 큰 보스가 등장할 때 잠깐 위로
     const vw = cam.width / cam.zoom;
     const vh = cam.height / cam.zoom;
     const view = new Phaser.Geom.Rectangle(cam.scrollX + (cam.width - vw) / 2, cam.scrollY + (cam.height - vh) / 2, vw, vh);
