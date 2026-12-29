@@ -32,11 +32,14 @@ export const REQUIREMENTS = {
 export const ITEM_LOOKS = { gear: 3, jewel: 5 };
 
 /** 등급별 기본 피해·방어력 배율 (유니크·세트는 기본부터 강하게) */
-export const GRADE_BASE_MUL: Record<ItemGrade, number> = { normal: 1, rare: 1, unique: 1.3, set: 1.15 };
+export const GRADE_BASE_MUL: Record<ItemGrade, number> = { normal: 1, rare: 1, unique: 1.3, set: 1.3 };
+/** 저장 버전 10까지의 세트 방어력 배율 (유저 12-29: 세트와 유니크는 비슷하고 레어는 더 안 좋아야 함 → 유니크와 같게) */
+export const OLD_SET_BASE_MUL = 1.15;
 
 /** 같은 기본 아이템이라도 아이템 레벨이 요구 레벨보다 높을수록 피해·방어력 +4%/레벨 (다음 단계 무기가 나오기 전까지도 조금씩 강해지게) */
 export const ITEM_LEVEL_BASE_PCT = 4;
 
+// 유니크와 세트의 옵션 배율 (세트는 12-29부터: 유니크와 같은 최고).
 // 유저 결정 (2026-12-22): 0.7 → 1.0배부터 (평균 0.9배라 레어보다 별로였음). 최고 1.3배는 그대로
 export const UNIQUE_QUALITY = { min: 1.0, max: 1.3, curve: 2, perfectFrom: 0.95 };
 
@@ -291,9 +294,9 @@ type JewelSlot = 'belt' | 'amulet' | 'ring';
  * range = [최하, 최고] %. 보스·정예 피해는 목걸이에서만 나온다.
  */
 export const JEWEL_BASE: Record<JewelSlot, { stat: StatKey; text: string; range: Record<ItemGrade, [number, number]> }> = {
-  belt: { stat: 'allRes', text: '모든 저항 +{v}%', range: { normal: [5, 10], rare: [5, 20], set: [5, 20], unique: [10, 30] } },
-  amulet: { stat: 'bossDmg', text: '보스·정예에게 주는 피해 +{v}%', range: { normal: [5, 10], rare: [5, 20], set: [5, 20], unique: [10, 50] } },
-  ring: { stat: 'dmgPct', text: '피해 +{v}%', range: { normal: [3, 6], rare: [3, 13], set: [3, 13], unique: [7, 20] } },
+  belt: { stat: 'allRes', text: '모든 저항 +{v}%', range: { normal: [5, 10], rare: [5, 20], set: [10, 30], unique: [10, 30] } },
+  amulet: { stat: 'bossDmg', text: '보스·정예에게 주는 피해 +{v}%', range: { normal: [5, 10], rare: [5, 20], set: [10, 50], unique: [10, 50] } },
+  ring: { stat: 'dmgPct', text: '피해 +{v}%', range: { normal: [3, 6], rare: [3, 13], set: [7, 20], unique: [7, 20] } },
 };
 /** 12-29 전에 얻은 장신구의 기본 옵션 (단계 1~5). 이미 가진 것은 그대로 둔다 */
 export const OLD_JEWEL_BASE: Record<JewelSlot, { stat: StatKey; values: number[]; text: string }> = {

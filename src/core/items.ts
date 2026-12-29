@@ -120,8 +120,11 @@ function rollOf(def: AffixDef, itemLevel: number, base: number): number {
   return (base * lvMul + def.perLevel * itemLevel) * vMul;
 }
 
+/** 옵션에 품질 배율이 곱해지는 등급 (유저 12-29: 세트와 유니크는 비슷하게) */
+const hasQuality = (g: ItemGrade): boolean => g === 'unique' || g === 'set';
+
 /** 품질 배율이 곱해지는 옵션인지 (스킬 옵션은 빼고) */
-const qualityApplies = (d: AffixDef): boolean => d.stat !== 'skillLevel' && d.stat !== 'classSkills' && d.stat !== 'skillMod';
+export const qualityApplies = (d: AffixDef): boolean => d.stat !== 'skillLevel' && d.stat !== 'classSkills' && d.stat !== 'skillMod';
 
 /** 이 옵션이 같은 등급·같은 레벨 아이템에서 나올 수 있는 최고 값 (유저 12-29: 최고가 몇인지 몰라 헷갈림). 늘 같은 값인 옵션은 null */
 export function affixMax(item: Pick<Item, 'grade' | 'itemLevel'>, a: Affix): number | null {
@@ -129,7 +132,7 @@ export function affixMax(item: Pick<Item, 'grade' | 'itemLevel'>, a: Affix): num
   if (d.fixed !== undefined) return null;
   const weights = item.grade === 'unique' ? AFFIX_TIERS.uniqueDropWeights : AFFIX_TIERS.dropWeights;
   const tier = item.grade === 'set' ? SET_AFFIX_TIER : Math.max(...Object.keys(weights).map(Number).filter((t) => weights[t] > 0));
-  const roll = rollOf(d, item.itemLevel, d.max) * (item.grade === 'unique' && qualityApplies(d) ? UNIQUE_QUALITY.max : 1);
+  const roll = rollOf(d, item.itemLevel, d.max) * (hasQuality(item.grade) && qualityApplies(d) ? UNIQUE_QUALITY.max : 1);
   // 효과가 멈추는 곳(cap)보다 크게 붙어도 소용없으니 거기까지. 예전 아이템이 지금 최고보다 크면 그 값이 최고
   return Math.max(affixValue(a), Math.min(d.cap ?? Infinity, affixValue({ id: a.id, tier, roll })));
 }
@@ -268,11 +271,11 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
     affixes.push(rollAffix(d, itemLevel, rng, grade === 'unique' ? Number(weightedPick(rng, AFFIX_TIERS.uniqueDropWeights as Record<string, number>)) : undefined, favorCls));
   }
 
-  // 품질: 유니크 = 수치 옵션 전체에 같은 배율, 장신구(모든 등급) = 기본 옵션 값
+  // 품질: 유니크·세트 = 수치 옵션 전체에 같은 배율, 장신구(모든 등급) = 기본 옵션 값
   let quality: number | undefined;
   const jewel = JEWEL_SLOTS.includes(base.slot);
-  if (grade === 'unique' || jewel) quality = Math.pow(rng.next(), UNIQUE_QUALITY.curve);
-  if (grade === 'unique' && quality !== undefined) {
+  if (hasQuality(grade) || jewel) quality = Math.pow(rng.next(), UNIQUE_QUALITY.curve);
+  if (hasQuality(grade) && quality !== undefined) {
     const Q = UNIQUE_QUALITY;
     const mul = Q.min + (Q.max - Q.min) * quality;
     for (const a of affixes) if (qualityApplies(affixDef(a.id))) a.roll *= mul;

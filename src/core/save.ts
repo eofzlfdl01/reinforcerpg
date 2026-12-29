@@ -8,15 +8,16 @@ import { AFFIX_LEVEL_SCALE, AFFIXES, LOW_ATTACK_V9, LOW_STATS_V9, OLD_ATTACK_V7,
 import { RIFT_KEY } from '../data/riftKey';
 import { SKILLS, isToggleSkill } from '../data/skills';
 import { createCharacter, respecSkills, type Character } from './character';
-import { savedJewelBase, type Item } from './items';
+import { affixDef, jewelBase, jewelRange, qualityApplies, savedJewelBase, type Item } from './items';
+import { SeededRng } from './rng';
 import { fixCharacter, fixItem, within } from './saveCheck';
 import { checkSeal } from './saveSeal';
 import { SAVE_CHECK } from '../data/saveCheck';
 import type { WeeklyDone } from './weeklyBoss';
-import { ARMOR_BASE_MUL, CLASS_GEAR, ITEM_BASES, JEWEL_SLOTS, LEGACY_TO, MACE_DAMAGE_MUL, UNIQUE_QUALITY, baseKind } from '../data/items';
+import { ARMOR_BASE_MUL, CLASS_GEAR, ITEM_BASES, JEWEL_SLOTS, LEGACY_TO, MACE_DAMAGE_MUL, OLD_SET_BASE_MUL, GRADE_BASE_MUL, UNIQUE_QUALITY, baseKind } from '../data/items';
 
-/** 예전 저장은 불러올 때 한 번만 고침. 2 = 둔기 피해 1.35배, 3 = 유니크 품질 0.7~1.3배 → 1.0~1.3배, 4 = 고정 방어·체력 옵션 줄임 + 방어구 본체 1.35배, 5 = 처음 안내를 캐릭터마다 기억, 6 = 저장 도장(saveSeal), 7 = 개인창고가 생김 (그전부터 하던 저장은 계정창고 100칸 그대로), 8 = 공격 옵션 줄임, 9 = 스탯 옵션 줄임, 10 = 줄인 옵션을 조금 올림 */
-export const SAVE_VERSION = 10;
+/** 예전 저장은 불러올 때 한 번만 고침. 2 = 둔기 피해 1.35배, 3 = 유니크 품질 0.7~1.3배 → 1.0~1.3배, 4 = 고정 방어·체력 옵션 줄임 + 방어구 본체 1.35배, 5 = 처음 안내를 캐릭터마다 기억, 6 = 저장 도장(saveSeal), 7 = 개인창고가 생김 (그전부터 하던 저장은 계정창고 100칸 그대로), 8 = 공격 옵션 줄임, 9 = 스탯 옵션 줄임, 10 = 줄인 옵션을 조금 올림, 11 = 세트를 유니크만큼 (옵션 품질·방어력·장신구 기본 옵션) */
+export const SAVE_VERSION = 11;
 export const CHARACTER_SLOTS = 3;
 
 export interface SaveData {
@@ -77,6 +78,7 @@ export function normalizeSave(raw: unknown): SaveData {
   }
   const ver = r.version ?? 1;
   if (ver < 10) moveToNewRange(r, { ...(ver < 8 ? OLD_ATTACK_V7 : LOW_ATTACK_V9), ...(ver < 9 ? OLD_STATS_V8 : LOW_STATS_V9) });
+  if (ver < 11) raiseSets(r);
   const chars = Array.isArray(r.characters) ? r.characters : [];
   base.characters = base.characters.map((_, i) => (chars[i] ? fixCharacter(normalizeCharacter(chars[i] as Character)) : null));
   // 계정창고 칸 수: 나뉘기 전 저장은 100칸, 그 뒤로는 저장된 만큼 (탭 단위) // [ONLINE] 산 칸 수는 결제 기록으로 확인
@@ -114,6 +116,27 @@ function raiseOldUniques(r: Partial<SaveData>): void {
       const st = AFFIXES.find((d) => d.id === a.id)?.stat;
       if (st && st !== 'skillLevel' && st !== 'classSkills' && st !== 'skillMod') a.roll *= k;
     }
+  }
+}
+
+/**
+ * 가지고 있던 세트도 새로 나오는 세트처럼 (한 번만): 품질을 굴려 옵션에 곱하고, 방어력과 장신구 기본 옵션을 유니크 범위로.
+ * 품질은 아이템 고유 번호로 정해서, 저장하기 전에 몇 번을 불러와도 (다른 기기에서도) 같은 값
+ */
+function raiseSets(r: Partial<SaveData>): void {
+  const Q = UNIQUE_QUALITY;
+  for (const it of allItems(r)) {
+    if (!it || it.grade !== 'set' || !Array.isArray(it.affixes)) continue;
+    if (typeof it.quality !== 'number') {
+      let h = 0;
+      for (const ch of String(it.uid)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+      it.quality = Math.pow(new SeededRng(h).next(), Q.curve);
+    }
+    const q = within(it.quality, 0, 1);
+    for (const a of it.affixes) if (AFFIX_IDS.has(a.id) && qualityApplies(affixDef(a.id))) a.roll *= Q.min + (Q.max - Q.min) * q;
+    if (it.defense) it.defense = Math.round((it.defense * GRADE_BASE_MUL.set) / OLD_SET_BASE_MUL);
+    // 장신구: 12-29에 생긴 기본 옵션만 (그 전 것은 예전 값 그대로)
+    if (jewelRange(it)) it.implicit = jewelBase(it.slot, 'set', q) ?? it.implicit;
   }
 }
 
