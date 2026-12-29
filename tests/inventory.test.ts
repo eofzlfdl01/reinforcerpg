@@ -118,7 +118,7 @@ describe('유니크 귀하게 + 품질', () => {
       if (it.quality! >= 0.95) perfect++;
     }
     expect(perfect / 2000).toBeLessThan(0.06);
-    expect(generateItem(30, 'rare', rng).quality).toBeUndefined();
+    expect(generateItem(30, 'rare', rng, 'helm').quality).toBeUndefined();
   });
 });
 
@@ -183,10 +183,10 @@ describe('장신구·요구 활력', () => {
         const d = affixDef(a.id);
         if (d.slots) expect(d.slots).toContain(it.slot);
       }
-      // 장비 개편: 반지 = 모든 저항, 목걸이 = 체력·마나 회복, 허리띠 = 물약 회복량
-      if (it.slot === 'amulet') expect(it.implicit?.stat).toBe('regenBoth');
-      if (it.slot === 'ring') expect(it.implicit?.stat).toBe('allRes');
-      if (it.slot === 'belt') expect(it.implicit?.stat).toBe('potionBoost');
+      // 12-29: 반지 = 피해, 목걸이 = 보스·정예 피해, 허리띠 = 모든 저항
+      if (it.slot === 'amulet') expect(it.implicit?.stat).toBe('bossDmg');
+      if (it.slot === 'ring') expect(it.implicit?.stat).toBe('dmgPct');
+      if (it.slot === 'belt') expect(it.implicit?.stat).toBe('allRes');
     }
   });
   it('방어구 요구 활력은 아이템마다 다르고, 높을수록 방어력도 높다', () => {

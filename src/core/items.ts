@@ -3,7 +3,7 @@
 
 import { AFFIXES, AFFIX_TIERS, AFFIX_VALUE_MUL, CLASS_AFFIX_FAVOR, SKILL_AFFIX_STATS, SKILL_AFFIX_TIER2_CHANCE, type AffixDef, type StatKey, AFFIX_LEVEL_SCALE, SLOT_DROP_WEIGHTS } from '../data/affixes';
 import { ARMOR_COLOR_COUNT, isLookPart, randomDesignCount } from '../data/armorLooks';
-import { ITEM_LEVEL_BASE_PCT, GRADE_BASE_MUL, REQUIREMENTS, GRADE_RULES, ITEM_BASES, ITEM_LOOKS, UNIQUE_QUALITY, RARE_PREFIXES, UNIQUE_NAMES, type EquipSlot, type ItemBase, type ItemGrade, CLASS_GEAR, CLASS_GEAR_DROP_FAVOR, baseKind, JEWEL_SLOTS, TWO_HAND_EXTRA_OPTIONS } from '../data/items';
+import { ITEM_LEVEL_BASE_PCT, GRADE_BASE_MUL, REQUIREMENTS, GRADE_RULES, ITEM_BASES, ITEM_LOOKS, UNIQUE_QUALITY, RARE_PREFIXES, UNIQUE_NAMES, type EquipSlot, type ItemBase, type ItemGrade, CLASS_GEAR, CLASS_GEAR_DROP_FAVOR, baseKind, JEWEL_SLOTS, TWO_HAND_EXTRA_OPTIONS, JEWEL_BASE, OLD_JEWEL_BASE, SKILL_OPTION_SLOTS } from '../data/items';
 import { SET_AFFIX_TIER, SETS, setById } from '../data/sets';
 import type { ClassId } from '../data/classes';
 import { LEARNABLE_SKILLS, SKILLS, type LearnableSkillId } from '../data/skills';
@@ -169,6 +169,35 @@ function affixClass(d: AffixDef): ClassId | null {
   return null;
 }
 
+type Implicit = NonNullable<Item['implicit']>;
+const implicitOf = (d: { stat: StatKey; text: string }, value: number): Implicit => ({ stat: d.stat, value, text: d.text.replace('{v}', String(value)) });
+
+/** 장신구 기본 옵션: 등급이 범위를, 품질(0~1)이 그 안의 값을 정한다. 장신구가 아니면 null */
+export function jewelBase(slot: EquipSlot, grade: ItemGrade, quality: number): Implicit | null {
+  const d = JEWEL_BASE[slot as keyof typeof JEWEL_BASE];
+  if (!d) return null;
+  const [lo, hi] = d.range[grade];
+  return implicitOf(d, Math.round(lo + (hi - lo) * quality));
+}
+
+/** 이 장신구의 기본 옵션이 나올 수 있는 범위 (예전 기본 옵션이면 null) */
+export function jewelRange(item: Item): [number, number] | null {
+  const d = JEWEL_BASE[item.slot as keyof typeof JEWEL_BASE];
+  return d && item.implicit?.stat === d.stat ? d.range[item.grade] : null;
+}
+
+/** 불러온 장신구: 새 기본 옵션은 범위 안으로만 맞추고, 예전 것은 그 단계의 예전 값 그대로 */
+export function savedJewelBase(item: Item): Implicit | undefined {
+  const range = jewelRange(item);
+  if (range && item.implicit) {
+    const v = item.implicit.value;
+    return implicitOf(JEWEL_BASE[item.slot as keyof typeof JEWEL_BASE], typeof v === 'number' && v === v ? Math.max(range[0], Math.min(range[1], Math.round(v))) : range[0]);
+  }
+  const old = OLD_JEWEL_BASE[item.slot as keyof typeof OLD_JEWEL_BASE];
+  const tier = Number(/(\d)$/.exec(item.baseId)?.[1] ?? 0);
+  return old && old.values[tier - 1] !== undefined ? implicitOf(old, old.values[tier - 1]) : undefined;
+}
+
 /** favorCls: 줍는 캐릭터 직업 (직업 전용 옵션이 그쪽으로 조금 더 붙음) */
 /** favorSkills: 줍는 캐릭터가 배운 스킬 (유니크 스킬 옵션이 이쪽으로 조금 더) */
 export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot?: EquipSlot, favorCls?: ClassId, favorSkills?: string[]): Item {
@@ -188,14 +217,15 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
   }
   const base = pickBase(itemLevel, rng, setPiece?.slot ?? slot, favorCls);
   const rules = GRADE_RULES[grade];
-  const count = randInt(rng, rules.options.min, rules.options.max) + (base.twoHanded && grade !== 'normal' ? TWO_HAND_EXTRA_OPTIONS : 0);
+  // 유니크 무기·갑옷은 추가 옵션 말고 스킬 옵션 1개가 더 (보조무기·장신구는 추가 옵션만)
+  const skillSlot = grade === 'unique' && SKILL_OPTION_SLOTS.includes(base.slot);
+  const count = randInt(rng, rules.options.min, rules.options.max) + (skillSlot ? 1 : 0) + (base.twoHanded && grade !== 'normal' ? TWO_HAND_EXTRA_OPTIONS : 0);
   const pools = poolsForGrade(grade);
   const melee = base.slot === 'weapon' && !base.implicit && !base.id.startsWith('bow');
   const candidates = AFFIXES.filter((d) => !d.legacy && pools.has(d.pool) && (!d.slots || d.slots.includes(base.slot)) && (!d.meleeOnly || melee));
   const affixes: Affix[] = [];
   const used = new Set<string>();
-  // 유니크는 전용 옵션을 최소 1개 보장
-  if (grade === 'unique') {
+  if (skillSlot) {
     const uniq = candidates.filter((d) => d.pool === 'unique');
     const d = favor(pickWeighted(uniq, rng), used, uniq);
     // 유니크 전용 옵션은 최소 Ⅱ단계
@@ -204,7 +234,7 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
   }
   // 스킬 관련 옵션(스킬 레벨·직업 스킬·스킬 강화·변형)은 아이템당 1개까지 (유저 결정)
   const isSkillAff = (d: AffixDef) => d.stat === 'skillLevel' || d.stat === 'classSkills' || d.stat === 'skillMod';
-  let skillTaken = affixes.some((a) => isSkillAff(affixDef(a.id)));
+  let skillTaken = !skillSlot || affixes.some((a) => isSkillAff(affixDef(a.id)));
   // 세트: 부위마다 정해진 옵션 (수치·단계만 무작위)
   const fixed = setPiece ? setById(setPiece.setId)?.pieces.find((p) => p.name === setPiece!.name)?.affixes : undefined;
   if (fixed) {
@@ -221,11 +251,12 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
     affixes.push(rollAffix(d, itemLevel, rng, grade === 'unique' ? Number(weightedPick(rng, AFFIX_TIERS.uniqueDropWeights as Record<string, number>)) : undefined, favorCls));
   }
 
-  // 유니크 품질: 수치 옵션 전체에 같은 배율
+  // 품질: 유니크 = 수치 옵션 전체에 같은 배율, 장신구(모든 등급) = 기본 옵션 값
   let quality: number | undefined;
-  if (grade === 'unique') {
+  const jewel = JEWEL_SLOTS.includes(base.slot);
+  if (grade === 'unique' || jewel) quality = Math.pow(rng.next(), UNIQUE_QUALITY.curve);
+  if (grade === 'unique' && quality !== undefined) {
     const Q = UNIQUE_QUALITY;
-    quality = Math.pow(rng.next(), Q.curve);
     const mul = Q.min + (Q.max - Q.min) * quality;
     for (const a of affixes) {
       const st = affixDef(a.id).stat;
@@ -275,7 +306,7 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
     defense: base.defense !== undefined ? Math.round(base.defense * gm * defRoll * ilvMul) : undefined,
     reqVit,
     twoHanded: base.twoHanded,
-    implicit: base.implicit ? { ...base.implicit } : undefined,
+    implicit: jewelBase(base.slot, grade, quality ?? 0) ?? (base.implicit ? { ...base.implicit } : undefined),
     enhance: 0,
     affixes,
     setId: setPiece?.setId,
@@ -287,6 +318,7 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
 export function makeBaseItem(baseId: string, rng: Rng): Item {
   const base = ITEM_BASES.find((b) => b.id === baseId);
   if (!base) throw new Error('unknown base ' + baseId);
+  const quality = JEWEL_SLOTS.includes(base.slot) ? Math.pow(rng.next(), UNIQUE_QUALITY.curve) : undefined;
   return {
     uid: newUid(rng),
     baseId: base.id,
@@ -299,9 +331,10 @@ export function makeBaseItem(baseId: string, rng: Rng): Item {
     damage: base.damage ? { ...base.damage } : undefined,
     defense: base.defense,
     twoHanded: base.twoHanded,
-    implicit: base.implicit ? { ...base.implicit } : undefined,
+    implicit: jewelBase(base.slot, 'normal', quality ?? 0) ?? (base.implicit ? { ...base.implicit } : undefined),
     enhance: 0,
     affixes: [],
+    ...(quality !== undefined ? { quality } : {}),
   };
 }
 

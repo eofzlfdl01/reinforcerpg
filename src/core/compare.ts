@@ -31,6 +31,7 @@ export function summaryLines(s: DerivedStats): StatLine[] {
     { label: '공격 속도', value: s.atkSpdPct, decimals: 0, suffix: '%' },
     { label: '이동 속도', value: s.moveSpeed, decimals: 2, suffix: '' },
     { label: '강타 확률', value: s.crushing * 100, decimals: 0, suffix: '%' },
+    { label: '보스·정예 피해', value: s.bossDmgPct, decimals: 0, suffix: '%' },
     { label: '체력 흡수', value: s.lifeStealPct, decimals: 0, suffix: '%' },
     { label: '마나 흡수', value: s.manaStealPct, decimals: 0, suffix: '%' },
     { label: '체력 회복', value: s.hpRegen, decimals: 1, suffix: '/초' },
@@ -53,7 +54,7 @@ function offence(s: DerivedStats, c: Character): number {
   const hit = ((s.weaponMin + s.weaponMax) / 2 + (magic ? s.magFlat : s.atkFlat)) * (1 + stat / 100) * (1 + s.finalDmgPct / 100);
   const used = c.slots.filter((id): id is NonNullable<typeof id> => !!id);
   const lv = s.classSkills + (used.length ? used.reduce((a, id) => a + (s.skillBonus[id] ?? 0), 0) / used.length : 0);
-  return hit * s.attacksPerSec * (1 + s.crushing * 0.5) * (1 + lv * COMPARE.perSkillLevel);
+  return hit * s.attacksPerSec * (1 + s.crushing * 0.5) * (1 + lv * COMPARE.perSkillLevel) * (1 + (s.bossDmgPct / 100) * COMPARE.bossWeight);
 }
 
 /** 버티는 힘: 최대 체력 ÷ (내 레벨 몹에게 받는 비율 × 받는 최종 피해), 저항은 평균만큼 조금 */
@@ -89,9 +90,11 @@ export function upgradeMark(c: Character, item: Item): 'up' | 'mixed' | null {
 /** 인벤토리 아이템을 착용했을 때의 변화 (바뀌는 것만) */
 export function compareEquip(c: Character, item: Item, slotKey?: EquipSlotKey): StatDiff[] {
   const key = slotKey ?? slotKeyFor(c, item);
-  const before = summaryLines(deriveStats(c));
+  const now = deriveStats(c);
+  const before = summaryLines(now);
   const trial: Character = { ...c, equipment: { ...c.equipment, [key]: item, ...(item.twoHanded ? { offhand: null } : {}) } };
-  const after = summaryLines(deriveStats(trial));
+  const next = deriveStats(trial);
+  const after = summaryLines(next);
   const out: StatDiff[] = [];
   for (let i = 0; i < before.length; i++) {
     const b = before[i];
@@ -100,6 +103,13 @@ export function compareEquip(c: Character, item: Item, slotKey?: EquipSlotKey): 
     if (Math.round(a.value * p) !== Math.round(b.value * p)) {
       out.push({ label: b.label, before: b.value, after: a.value, decimals: b.decimals, suffix: b.suffix });
     }
+  }
+  // 저항: 네 가지가 똑같이 바뀌면 한 줄로 (능력치 창에는 따로 있어서 summaryLines 에는 없음)
+  const names = { fire: '화염 저항', cold: '냉기 저항', light: '번개 저항', poison: '독 저항' } as const;
+  const keys = Object.keys(names) as (keyof typeof names)[];
+  const same = keys.every((k) => next.resist[k] - now.resist[k] === next.resist.fire - now.resist.fire);
+  for (const k of same ? keys.slice(0, 1) : keys) {
+    if (next.resist[k] !== now.resist[k]) out.push({ label: same ? '모든 저항' : names[k], before: now.resist[k], after: next.resist[k], decimals: 0, suffix: '%' });
   }
   return out;
 }

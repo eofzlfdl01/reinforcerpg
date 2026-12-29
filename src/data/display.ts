@@ -68,8 +68,9 @@ export const COMPARE = {
   minGain: 0.003,
   /** 하나는 이만큼 넘게 오르고 하나는 이만큼 넘게 내리면 ↕ */
   clash: 0.12,
-  /** 스킬 레벨 1 = 공격력 몇 배로 칠지, 저항을 얼마나 칠지 */
+  /** 스킬 레벨 1 = 공격력 몇 배로 칠지, 보스·정예 피해와 저항을 얼마나 칠지 */
   perSkillLevel: 0.06,
+  bossWeight: 0.5,
   resistWeight: 0.4,
 };
 

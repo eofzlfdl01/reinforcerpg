@@ -48,15 +48,17 @@ export const GRADES: Record<ItemGrade, { name: string; color: string; colorNum: 
 };
 
 /**
- * 등급별 추가 옵션 수 (유저 결정, 장비 개편): 노말 0 · 레어 3 · 유니크 3 + 스킬 옵션 1 · 세트 2(고정) + 세트 효과.
+ * 등급별 추가 옵션 수 (유저 결정 12-29, 모든 장비 똑같이): 노말 0 · 레어 2 · 유니크 3 (무기·갑옷은 스킬 옵션 1개 더) · 세트 3(고정) + 세트 효과, 스킬 옵션 없음.
  * 옵션 수가 줄어든 만큼 옵션 하나하나의 수치는 1.5배 (data/affixes AFFIX_VALUE_MUL)
  */
 export const GRADE_RULES: Record<ItemGrade, { options: { min: number; max: number } }> = {
   normal: { options: { min: 0, max: 0 } },
-  rare: { options: { min: 3, max: 3 } },
-  unique: { options: { min: 4, max: 4 } },
-  set: { options: { min: 2, max: 2 } },
+  rare: { options: { min: 2, max: 2 } },
+  unique: { options: { min: 3, max: 3 } },
+  set: { options: { min: 3, max: 3 } },
 };
+/** 유니크에 스킬 옵션이 1개 더 붙는 부위 (유저 결정 12-28: 갑옷 5종 + 무기만. 보조무기·장신구·세트는 없음) */
+export const SKILL_OPTION_SLOTS: EquipSlot[] = ['weapon', 'helm', 'armor', 'pants', 'gloves', 'boots'];
 /** 광전사 양손 무기 보정 (유저: 보조 칸이 없어서 손해) → 레어 이상이면 옵션 +1개 (기본 옵션도 따로 붙음) */
 export const TWO_HAND_EXTRA_OPTIONS = 1;
 
@@ -261,7 +263,7 @@ export const ITEM_BASES: ItemBase[] = [
   // 예전 저장 호환용 (새로 드랍되지 않음)
   { id: 'amulet', name: '목걸이', slot: 'amulet', levelReq: 999, strReq: 0 },
   { id: 'ring', name: '반지', slot: 'ring', levelReq: 999, strReq: 0 },
-  // 장신구 5단계: 기본 옵션은 아래 KIND_IMPLICITS (반지 = 모든 저항, 목걸이 = 체력·마나 회복)
+  // 장신구 5단계: 기본 옵션은 단계가 아니라 등급·품질로 (아래 JEWEL_BASE)
   { id: 'amulet1', name: '구리 목걸이', slot: 'amulet', levelReq: 1, strReq: 0 },
   { id: 'amulet2', name: '은 목걸이', slot: 'amulet', levelReq: 10, strReq: 0 },
   { id: 'amulet3', name: '금 목걸이', slot: 'amulet', levelReq: 20, strReq: 0 },
@@ -281,6 +283,20 @@ export const ITEM_BASES: ItemBase[] = [
 export const KIND_IMPLICITS: Record<string, { stat: StatKey; values: number[]; text: string }> = {
   shield: { stat: 'dmgReduce', values: [2, 3, 4, 5, 6], text: '받는 피해 -{v}%' },
   greataxe: { stat: 'atkPct', values: [6, 10, 15, 20, 26], text: '공격력 +{v}%' },
+};
+
+type JewelSlot = 'belt' | 'amulet' | 'ring';
+/**
+ * 장신구 기본 옵션 (유저 결정 12-29: 레벨 1부터 좋은 것을 주울 수 있는 득템의 맛). 단계와 상관없이 등급이 범위를, 품질이 그 안의 값을 정한다.
+ * range = [최하, 최고] %. 보스·정예 피해는 목걸이에서만 나온다.
+ */
+export const JEWEL_BASE: Record<JewelSlot, { stat: StatKey; text: string; range: Record<ItemGrade, [number, number]> }> = {
+  belt: { stat: 'allRes', text: '모든 저항 +{v}%', range: { normal: [5, 10], rare: [5, 20], set: [5, 20], unique: [10, 30] } },
+  amulet: { stat: 'bossDmg', text: '보스·정예에게 주는 피해 +{v}%', range: { normal: [5, 10], rare: [5, 20], set: [5, 20], unique: [10, 50] } },
+  ring: { stat: 'dmgPct', text: '피해 +{v}%', range: { normal: [3, 6], rare: [3, 13], set: [3, 13], unique: [7, 20] } },
+};
+/** 12-29 전에 얻은 장신구의 기본 옵션 (단계 1~5). 이미 가진 것은 그대로 둔다 */
+export const OLD_JEWEL_BASE: Record<JewelSlot, { stat: StatKey; values: number[]; text: string }> = {
   belt: { stat: 'potionBoost', values: [8, 12, 16, 20, 25], text: '물약 회복량 +{v}%' },
   ring: { stat: 'allRes', values: [2, 4, 6, 8, 10], text: '모든 저항 +{v}%' },
   amulet: { stat: 'regenBoth', values: [0.5, 1, 1.5, 2, 2.5], text: '체력·마나 회복 +{v}/초' },

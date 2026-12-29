@@ -36,7 +36,7 @@ describe('스킬 옮기기', () => {
   });
 
   it('40 → 60 → 80 → 100%, 실패해도 내 아이템은 그대로. 성공하면 처음부터', () => {
-    const [t, d] = pair('ring');
+    const [t, d] = pair('pants');
     const before = copy(t.affixes);
     const seen: number[] = [];
     for (let i = 0; i < 3; i++) {
@@ -71,12 +71,14 @@ describe('스킬 옮기기', () => {
     expect(donorAffix(t, same)).toBeNull();
   });
 
-  it('유니크에는 옮길 수 있는 스킬 옵션이 언제나 하나', () => {
+  it('유니크 무기·갑옷에는 옮길 수 있는 스킬 옵션이 언제나 하나, 보조무기·장신구에는 없음', () => {
     for (let i = 0; i < 400; i++) {
       const it = uni((['weapon', 'offhand', 'helm', 'armor', 'pants', 'gloves', 'boots', 'belt', 'amulet', 'ring'] as const)[i % 10]);
       const skills = it.affixes.filter((a) => ['skillLevel', 'skillMod', 'classSkills'].includes(affixDef(a.id).stat));
-      expect(skills.length).toBe(1);
-      expect(affixValue(skills[0])).toBeGreaterThan(0);
+      const has = !['offhand', 'belt', 'amulet', 'ring'].includes(it.slot);
+      expect(skills.length).toBe(has ? 1 : 0);
+      if (has) expect(affixValue(skills[0])).toBeGreaterThan(0);
+      else expect(receiveBlock(it)).toBeTruthy();
     }
   });
 });

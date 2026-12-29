@@ -6,7 +6,7 @@ import { ENHANCE_ARMOR_PEN } from '../data/enhance';
 import { GRADES, SLOT_NAMES, UNIQUE_QUALITY } from '../data/items';
 import { SET_MARK, setById, setPiecesWorn, SET_TIERS, setTierFor } from '../data/sets';
 import type { StatKey } from '../data/affixes';
-import { affixDef, hasClassSkillAffix } from '../core/items';
+import { affixDef, hasClassSkillAffix, jewelRange } from '../core/items';
 import type { ClassId } from '../data/classes';
 import type { Character } from '../core/character';
 import { compareEquip } from '../core/compare';
@@ -117,8 +117,9 @@ export function tooltip(item: Item, c: Character, s: DerivedStats, title = ''): 
       lines.push(`<div class="small dim">내 캐릭터가 입으면 → <b style="color:${eff * soft >= 1 ? '#8fd08f' : '#e0a070'}">${Math.round(own * eff * soft)}</b> (${why})</div>`);
     }
   }
-  // 기본 옵션 (방패 = 받는 피해, 반지 = 모든 저항, 목걸이 = 체력·마나 회복 등. 방어구는 없음). 지팡이 마법공격력은 위 '마법 공격력' 줄과 같은 뜻이라 뺌
-  if (item.implicit && item.implicit.stat !== 'magFlat') lines.push(`<div style="color:#9fc4e6">기본 · ${esc(item.implicit.text)}</div>`);
+  // 기본 옵션 (방패 = 받는 피해, 장신구 = data/items JEWEL_BASE + 나올 수 있는 범위. 방어구는 없음). 지팡이 마법공격력은 위 '마법 공격력' 줄과 같은 뜻이라 뺌
+  const range = jewelRange(item);
+  if (item.implicit && item.implicit.stat !== 'magFlat') lines.push(`<div style="color:#9fc4e6">기본 · ${esc(item.implicit.text)}${range ? ` <span class="dim small">(${range[0]}~${range[1]})</span>` : ''}</div>`);
   const eb = enhanceBonus(item);
   if (eb) lines.push(`<div class="${eb.full ? 'enh-full' : 'enh-taste'}">${eb.full ? '★ ' : ''}강화 · ${eb.label} ${eb.amount}</div>`);
   const req: string[] = [`<span class="${c.level < item.reqLevel ? 'bad' : 'dim'}">요구 레벨 ${item.reqLevel}</span>`];

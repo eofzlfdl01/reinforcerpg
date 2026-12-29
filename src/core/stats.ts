@@ -72,6 +72,8 @@ export interface DerivedStats {
   armorPen: number;
   /** 받는 피해 감소 % (목걸이 전용, 최대 30) */
   dmgReducePct: number;
+  /** 정예 우두머리·준보스·보스에게 주는 피해 +% (목걸이) */
+  bossDmgPct: number;
   /** 처치 시 마나·체력 (반지 전용) */
   manaOnKill: number;
   lifeOnKill: number;
@@ -236,6 +238,7 @@ export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats
     manaStealPct: g('manaSteal'),
     resist: { fire: g('resFire') + g('allRes'), cold: g('resCold') + g('allRes'), light: g('resLight') + g('allRes'), poison: g('resPoison') + g('allRes') },
     dmgReducePct: Math.min(30, g('dmgReduce')),
+    bossDmgPct: g('bossDmg'),
     manaOnKill: g('manaOnKill'),
     lifeOnKill: g('lifeOnKill'),
     potionBoostPct: g('potionBoost'),

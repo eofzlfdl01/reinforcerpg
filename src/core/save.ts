@@ -8,11 +8,11 @@ import { AFFIX_LEVEL_SCALE, AFFIXES, OLD_FLAT_V3 } from '../data/affixes';
 import { RIFT_KEY } from '../data/riftKey';
 import { SKILLS, isToggleSkill } from '../data/skills';
 import { createCharacter, respecSkills, type Character } from './character';
-import type { Item } from './items';
+import { savedJewelBase, type Item } from './items';
 import { fixCharacter, fixItem, within } from './saveCheck';
 import { checkSeal } from './saveSeal';
 import { SAVE_CHECK } from '../data/saveCheck';
-import { ARMOR_BASE_MUL, CLASS_GEAR, ITEM_BASES, LEGACY_TO, MACE_DAMAGE_MUL, UNIQUE_QUALITY, baseKind } from '../data/items';
+import { ARMOR_BASE_MUL, CLASS_GEAR, ITEM_BASES, JEWEL_SLOTS, LEGACY_TO, MACE_DAMAGE_MUL, UNIQUE_QUALITY, baseKind } from '../data/items';
 
 /** 예전 저장은 불러올 때 한 번만 고침. 2 = 둔기 피해 1.35배, 3 = 유니크 품질 0.7~1.3배 → 1.0~1.3배, 4 = 고정 방어·체력 옵션 줄임 + 방어구 본체 1.35배, 5 = 처음 안내를 캐릭터마다 기억, 6 = 저장 도장(saveSeal), 7 = 개인창고가 생김 (그전부터 하던 저장은 계정창고 100칸 그대로) */
 export const SAVE_VERSION = 7;
@@ -144,7 +144,8 @@ function cleanItem(it: Item | null): Item | null {
   const base = ITEM_BASES.find((b) => b.id === it.baseId);
   if (base && base.slot === 'weapon') it.twoHanded = base.twoHanded;
   // 장비 개편: 기본 옵션(부위별)은 언제나 지금 기본 아이템 것 / 허리띠는 장신구 (방어력·요구 활력 없음)
-  if (base) it.implicit = base.implicit ? { ...base.implicit } : undefined;
+  // 장신구는 아이템마다 값이 달라서 저장된 것을 지킨다 (범위를 벗어난 값만 고침)
+  if (base) it.implicit = JEWEL_SLOTS.includes(base.slot) ? savedJewelBase({ ...it, slot: base.slot }) : base.implicit ? { ...base.implicit } : undefined;
   if (it.slot === 'belt') {
     delete it.defense;
     delete it.reqVit;

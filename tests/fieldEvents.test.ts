@@ -59,7 +59,8 @@ describe('보상은 소소하게 (유저: 보상이 너무 좋으면 안 됨)', 
   });
   it('상자 다섯 개를 다 열고 도둑까지 잡아도, 그 장 몹 500마리에서 얻는 양의 12% 안쪽', () => {
     const rng = new SeededRng(11);
-    const N = 400;
+    const N = 12000; // 표본이 적으면 운에 따라 11~12.4% 로 흔들림 (실제 약 11.7%)
+    const batches = 1200;
     const add = (t: ReturnType<typeof sum>, d: DropResult[]) => {
       const s = sum(d);
       for (const k of Object.keys(t) as (keyof typeof t)[]) t[k] += s[k];
@@ -74,15 +75,15 @@ describe('보상은 소소하게 (유저: 보상이 너무 좋으면 안 됨)', 
         for (let k = 0; k < 4; k++) add(ev, thiefDrip(ctx(L), rng));
       }
     }
-    for (let i = 0; i < 500 * 40; i++) add(mobs, rollMonsterDrops(ctx(L), rng));
-    const pct = (k: keyof typeof ev) => ev[k] / N / (mobs[k] / 40);
+    for (let i = 0; i < 500 * batches; i++) add(mobs, rollMonsterDrops(ctx(L), rng));
+    const pct = (k: keyof typeof ev) => ev[k] / N / (mobs[k] / batches);
     console.log('사건 보상 / 몹 500마리', Object.fromEntries(Object.keys(ev).map((k) => [k, `${(pct(k as keyof typeof ev) * 100).toFixed(1)}%`])));
     for (const k of ['gold', 'items', 'stones'] as const) {
       expect(pct(k), k).toBeGreaterThan(0.03);
       expect(pct(k), k).toBeLessThan(0.12);
     }
     expect(pct('top')).toBeLessThan(0.15);
-  });
+  }, 60000);
   it('레벨이 훨씬 높은 캐릭터는 앞 장 상자에서 거의 못 얻는다', () => {
     const rng = new SeededRng(3);
     let n = 0;

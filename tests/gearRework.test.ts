@@ -8,17 +8,17 @@ import { SETS } from '../src/data/sets';
 
 // 장비 개편 (바지 칸 · 허리띠 장신구 · 부위별 기본 옵션 · 세트 3/5)
 describe('장비 개편', () => {
-  it('바지는 방어력만 (방어구 기본 옵션 없음), 허리띠는 방어력·요구치 없이 물약 회복량', () => {
+  it('바지는 방어력만 (방어구 기본 옵션 없음), 허리띠는 방어력·요구치 없이 모든 저항', () => {
     const rng = new SeededRng(3);
     const pants = generateItem(30, 'rare', rng, 'pants');
     expect(pants.defense).toBeGreaterThan(0);
     expect(pants.implicit).toBeUndefined();
     const belt = generateItem(30, 'rare', rng, 'belt');
     expect(belt.defense).toBeUndefined();
-    expect(belt.implicit?.stat).toBe('potionBoost');
+    expect(belt.implicit?.stat).toBe('allRes');
   });
 
-  it('예전 허리띠(방어력 있음)는 불러올 때 장신구로 바뀌고, 기본 옵션은 지금 것으로', () => {
+  it('예전 허리띠(방어력 있음)는 불러올 때 장신구로 바뀌고, 이상한 기본 옵션은 그 단계의 예전 것으로', () => {
     const c = createCharacter('t');
     const old = generateItem(10, 'normal', new SeededRng(1), 'belt');
     old.defense = 7;

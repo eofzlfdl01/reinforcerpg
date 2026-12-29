@@ -1551,6 +1551,8 @@ export class WorldScene extends Phaser.Scene {
     if (m.gone) return 0; // 땅속·하늘에 있는 보스
     // 무기 +8·+9 완성 옵션: 최종 피해
     if (this.stats.finalDmgPct) amount = Math.round(amount * (1 + this.stats.finalDmgPct / 100));
+    // 목걸이: 정예 우두머리·준보스·보스에게 더 아프게 (소환수도)
+    if (this.stats.bossDmgPct && this.isStrong(m)) amount = Math.round(amount * (1 + this.stats.bossDmgPct / 100));
     // 공포의 외침: 달아나는 적은 피해를 더 받는다
     if (m.isFeared) {
       const t = this.skill('terror');

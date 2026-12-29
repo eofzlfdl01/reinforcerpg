@@ -25,6 +25,8 @@ export type StatKey =
   | 'finalDmg'
   // 투구·갑옷·바지 강화: 받는 최종 피해 감소 (모든 계산 끝에 곱함)
   | 'finalTaken'
+  // 목걸이 기본 옵션: 정예 우두머리·준보스·보스에게 주는 피해 % (따로 곱함)
+  | 'bossDmg'
   // 세트 효과 (역병 의사): 스킬 쿨타임 감소 %
   | 'cdr';
 
@@ -140,7 +142,7 @@ const JEWEL_AFFIXES: AffixDef[] = [
   { ...A('jLifeOnKill', 'lifeOnKill', 'rare', '처치 시 체력 +{v}', 4, 9, 0.3, 0, 7), slots: ['ring'] },
   { ...A('jPotion', 'potionBoost', 'common', '물약 회복량 +{v}%', 10, 25, 0, 0, 6), slots: ['ring', 'amulet', 'belt'] },
   { ...A('jAllRes', 'allRes', 'common', '모든 저항 +{v}%', 4, 9, 0.08, 0, 8), slots: ['amulet', 'belt'] },
-  { ...A('jDmgReduce', 'dmgReduce', 'rare', '받는 피해 -{v}%', 2, 5, 0.04, 0, 5), slots: ['amulet', 'belt'] },
+  { ...A('jDmgReduce', 'dmgReduce', 'rare', '받는 피해 -{v}%', 2, 5, 0.04, 0, 5), slots: ['amulet', 'belt'], legacy: true }, // 방어구 강화로만 (유저 결정 12-29). 예전 아이템 것은 효과 유지
 ];
 
 export const AFFIXES: AffixDef[] = [
@@ -162,7 +164,7 @@ export const AFFIXES: AffixDef[] = [
   // 반지 마나 회복이 두 종류라 너무 자주 붙음 → 장신구 쪽(jMpRegen) 하나로 합침 (유저 결정). 예전 아이템 것은 그대로 효과
   { ...A('mpRegen', 'mpRegen', 'common', '초당 마나 회복 +{v}', 0.3, 0.7, 0.03, 1), slots: ['ring'], legacy: true },
   // 속도 %도 모든 부위에 쌓이면 너무 빨라짐 → 부위 제한 (유저 결정)
-  { ...A('moveSpd', 'moveSpd', 'common', '이동 속도 +{v}%', 3, 7, 0.05, 0, 6), slots: ['boots', 'pants', 'amulet'] },
+  { ...A('moveSpd', 'moveSpd', 'common', '이동 속도 +{v}%', 3, 7, 0.05, 0, 6), slots: ['boots', 'pants', 'amulet'], legacy: true }, // 신발 강화로만 (유저 결정 12-29). 예전 아이템 것은 효과 유지
   { ...A('atkSpd', 'atkSpd', 'common', '공격 속도 +{v}%', 4, 9, 0.08, 0, 7), slots: ['weapon', 'gloves', 'ring', 'amulet'] },
   A('resFire', 'resFire', 'common', '화염 저항 +{v}%', 5, 12, 0.25, 0, 5),
   A('resCold', 'resCold', 'common', '냉기 저항 +{v}%', 5, 12, 0.25, 0, 5),

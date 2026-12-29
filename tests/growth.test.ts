@@ -4,7 +4,7 @@ import { affixDef, affixValue, generateItem, type Item } from '../src/core/items
 import { SeededRng } from '../src/core/rng';
 import { skillValues } from '../src/core/skillcalc';
 import { deriveStats } from '../src/core/stats';
-import { GRADE_RULES } from '../src/data/items';
+import { GRADE_RULES, SKILL_OPTION_SLOTS } from '../src/data/items';
 
 describe('아이템 생성', () => {
   it('등급별 옵션 수를 지킨다', () => {
@@ -14,10 +14,11 @@ describe('아이템 생성', () => {
         const it = generateItem(10, grade, rng);
         const r = GRADE_RULES[grade];
         expect(it.affixes.length).toBeGreaterThanOrEqual(r.options.min);
-        // 광전사 양손 무기는 레어 이상이면 옵션 +1 (보조 칸 보정)
-        expect(it.affixes.length).toBeLessThanOrEqual(r.options.max + (it.twoHanded && grade !== 'normal' ? 1 : 0));
+        // 광전사 양손 무기는 레어 이상이면 옵션 +1 (보조 칸 보정), 유니크 무기·갑옷은 스킬 옵션 +1
+        const skill = grade === 'unique' && SKILL_OPTION_SLOTS.includes(it.slot);
+        expect(it.affixes.length).toBe(r.options.max + (skill ? 1 : 0) + (it.twoHanded && grade !== 'normal' ? 1 : 0));
         expect(new Set(it.affixes.map((a) => a.id)).size).toBe(it.affixes.length);
-        if (grade === 'unique') expect(it.affixes.some((a) => affixDef(a.id).pool === 'unique')).toBe(true);
+        expect(it.affixes.filter((a) => affixDef(a.id).pool === 'unique').length).toBe(skill ? 1 : 0);
         if (grade === 'normal') expect(it.affixes.every((a) => affixDef(a.id).pool === 'common')).toBe(true);
       }
     }
