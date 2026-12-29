@@ -309,6 +309,11 @@ export const MENU_CSS = `
 .overlay .av-info { flex: 1; min-width: 0; }
 .overlay .av-step { font-size: 17px; color: #c8b898; }
 .overlay .av-step b { color: #ffd070; font-size: 20px; }
+.overlay .enh-intro { line-height: 1.45; }
+.overlay .enh-intro p { margin: 8px 0; }
+.overlay .enh-intro button { display: block; margin: 8px 0; }
+.overlay .enh-guard { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.overlay .enh-guard img { width: 26px; height: 26px; object-fit: contain; flex: none; }
 .overlay .av-gain .h2 { display: none; }
 .overlay .av-gain .kv { padding: 1px 0; border: 0; font-size: 14px; gap: 6px; }
 .overlay .av-odds { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 6px; }

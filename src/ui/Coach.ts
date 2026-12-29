@@ -99,7 +99,7 @@ function findStep(w: WorldScene, hud: CoachHud): Step | null {
     return id ? { rect: inside(menu, `[data-a="skill"][data-v="${id}"]`), text: '<b>첫 스킬</b>을 눌러요' } : null;
   }
 
-  // +9 미리 보기: 무기를 고르고 단추를 누르면 창이 닫히고 캐릭터가 빛남
+  // +10 미리 보기: 강화 첫 화면(아이템을 고르기 전)의 단추를 누르면 창이 닫히고 캐릭터가 빛남
   if (g.id === 'preview9') {
     if (w.previewingNine) return null;
     if (menu) return close(menu);
@@ -108,8 +108,9 @@ function findStep(w: WorldScene, hud: CoachHud): Step | null {
       if (go) return { rect: go, text: '<b>+10까지 강화하면</b> 어떤 모습일까요?' };
       const menuBtn = inside(panel, ENHANCE_OPT);
       if (menuBtn) return { rect: menuBtn, text: '<b>강화</b>를 눌러요' };
-      const cell = inside(panel, '[data-a="eq"][data-v="weapon"]');
-      return cell ? { rect: cell, text: '<b>내 무기</b>를 눌러요' } : close(panel);
+      // 이미 아이템을 골라 둔 화면이면 선택창으로 돌아가기
+      const back = panel.querySelector('.smith') ? inside(panel, '[data-a="backTalk"]') : null;
+      return back ? { rect: back, text: '<b>뒤로</b>를 눌러요' } : close(panel);
     }
     if (w.player.isWalkingTo) return null;
     const smith = hud.npcRect('smith');

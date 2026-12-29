@@ -301,6 +301,11 @@ export class TownPanel {
       this.kind = 'smith';
       this.smithMode = v;
       this.donor = null;
+      // 강화는 늘 첫 화면(설명·미리 보기)부터
+      if (v === 'enhance') {
+        this.pickWork(null);
+        this.lastResult = '';
+      }
     } else {
       this.kind = v as PanelKind;
       if (v === 'weapon' || v === 'armor') Game.shopStock(this.w.area.act);
@@ -572,10 +577,16 @@ export class TownPanel {
 
   private renderEnhance(): string {
     const item = this.itemAt(this.work);
-    const body = !item
-      ? '<div class="hint">오른쪽 가방·장비에서 아이템을 고르세요.<br><br><b>강화</b>: 강화석과 골드로 무기와 방어구를 세게 만들어요. 높을수록 크게 올라요.<br><br>+4부터는 실패하면 한 단계 내려가고, +8부터는 깨져서 사라질 수도 있어요. <b>보호 주문서</b>는 깨지는 것을, <b>황금 강화석</b>은 내려가는 것을 막아요. 둘 다 어려움 균열의 보스가 가끔 줘요.</div>'
-      : this.enhanceView(item, this.lastResult);
-    return item ? body : `${body}${this.lastResult}`;
+    if (item) return this.enhanceView(item, this.lastResult);
+    // 아직 아무것도 안 고름: 설명과 +10 미리 보기 (유저: 강화하려고 고른 뒤에는 미리 보기가 필요 없음)
+    const guard = (icon: MiscIcon, it: { name: string; color: string }, text: string) =>
+      `<div class="enh-guard"><img src="${miscIconUrl(icon)}" alt=""><span><b style="color:${it.color}">${it.name}</b> ${text}</span></div>`;
+    return `${this.lastResult}<div class="hint enh-intro">오른쪽 가방·장비에서 아이템을 고르세요.
+      <button data-a="preview9">✨ +10 미리 보기</button>
+      <p>강화석과 골드로 무기와 방어구를 세게 만들어요. 높을수록 크게 올라요.</p>
+      <p>+4부터는 실패하면 한 단계 내려가고, +8부터는 깨져서 사라질 수도 있어요.</p>
+      ${guard('goldstone', GOLD_STONE, '내려가는 것을 막아요. 어려움 균열 보스가 가끔 줘요.')}
+      ${guard('protect', PROTECT_SCROLL, '깨지는 것을 막아요. 어려움 균열에 갑자기 쳐들어오는 보스가 가끔 줘요.')}</div>`;
   }
 
   private enhanceView(item: Item, result: string): string {
@@ -624,7 +635,7 @@ export class TownPanel {
         <div class="forge" id="forge"><img class="bigicon ${enhanceClass(item)}" src="${itemIconUrl(item)}"><div class="bigenh">+${item.enhance}</div></div>
         <div class="av-info">
           <div class="tt-name" style="color:${g2.color}">${esc(item.name)}</div>
-          <div class="av-step">+${item.enhance} → <b>+${item.enhance + 1}</b> <button class="mini" data-a="preview9">✨ +10 미리 보기</button></div>
+          <div class="av-step">+${item.enhance} → <b>+${item.enhance + 1}</b></div>
           <div class="av-gain">${this.enhanceGain(item)}</div>
         </div>
       </div>
