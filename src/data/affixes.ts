@@ -139,28 +139,32 @@ const VARIANTS: AffixDef[] = [
 const JEWEL_AFFIXES: AffixDef[] = [
   { ...A('jMpRegen', 'mpRegen', 'common', '마나 회복 +{v}/초', 0.6, 1.5, 0.04, 1, 10), slots: ['ring'] },
   { ...A('jManaOnKill', 'manaOnKill', 'rare', '처치 시 마나 +{v}', 2, 5, 0.12, 0, 7), slots: ['ring'] },
-  { ...A('jLifeOnKill', 'lifeOnKill', 'rare', '처치 시 체력 +{v}', 4, 9, 0.3, 0, 7), slots: ['ring'] },
+  { ...A('jLifeOnKill', 'lifeOnKill', 'rare', '처치 시 체력 +{v}', 2, 4.4, 0.14, 0, 7), slots: ['ring'] },
   { ...A('jPotion', 'potionBoost', 'common', '물약 회복량 +{v}%', 10, 25, 0, 0, 6), slots: ['ring', 'amulet', 'belt'] },
-  { ...A('jAllRes', 'allRes', 'common', '모든 저항 +{v}%', 4, 9, 0.08, 0, 8), slots: ['amulet', 'belt'] },
+  { ...A('jAllRes', 'allRes', 'common', '모든 저항 +{v}%', 2.4, 5, 0.071, 0, 8), slots: ['amulet', 'belt'] },
   { ...A('jDmgReduce', 'dmgReduce', 'rare', '받는 피해 -{v}%', 2, 5, 0.04, 0, 5), slots: ['amulet', 'belt'], legacy: true }, // 방어구 강화로만 (유저 결정 12-29). 예전 아이템 것은 효과 유지
 ];
 
 export const AFFIXES: AffixDef[] = [
   // ── 공통 ──
+  // ── 옵션 크기 규칙 (유저 결정 12-30) ──
+  //   레어 < 세트 < 유니크: 레어 Ⅰ·Ⅱ, 세트는 언제나 Ⅱ, 유니크 Ⅱ·Ⅲ (아래 AFFIX_TIERS, sets.ts SET_AFFIX_TIER)
+  //   50레벨 유니크 최고: 스탯·공격력 %·마법공격력 %·피해 % 20, 공격 속도 10, 강타 12, 숫자 공격력 15 → 한 줄에 피해 +6~9%
+  //   체력 140·체력 % 20·방어력 % 50 → 한 줄에 버팀 +16~18%, 모든 저항 30 (허리띠 기본 옵션과 같게), 저항 하나 70, 숫자 방어력 80 (장갑 한 개 반)
+  //   낮은 레벨 아이템은 아래 AFFIX_LEVEL_SCALE 만큼 작게 (전에는 % 옵션과 스탯이 레벨과 상관없이 같은 값)
   // 공격 옵션 줄임 (유저 결정 12-29: 추가 옵션이 장신구 기본 옵션보다 크면 안 됨. 공격 옵션 세 개가 다 붙는 것은 그대로 나옴)
-  //   50레벨 유니크 최저~최고: 공격력·마법공격력·피해 % 6~18 / 공격 속도 4~14 / 강타 3~10 / 숫자 공격력 5~15 (최고 15·12·8·12 로 줄였더니 흔한 숫자가 너무 초라해서 아래쪽을 올림). % 는 레벨과 상관없이 같은 값
   //   가지고 있던 아이템도 같은 운 그대로 새 범위로 (core/save.ts moveToNewRange, 예전 범위는 아래 OLD_ATTACK_V7)
   // 고정 공격력은 무기·장갑·장신구만, 작게 (유저 결정: 무기가 약하면 옵션으로 메우지 못하게)
   { ...A('atkFlat', 'atkFlat', 'common', '공격력 +{v}', 1.6, 3.4, 0.06), slots: ['weapon', 'gloves', 'ring', 'amulet'], noValueMul: true },
   // 전체에 곱해지는 % 옵션 (유저 결정): 붙는 부위를 제한하고 1.5배에서 뺌 — 여러 부위에 쌓이면 무기 강화보다 세져서
-  { ...A('atkPct', 'atkPct', 'common', '공격력 +{v}%', 5.5, 7.7, 0), slots: ['weapon', 'offhand', 'gloves', 'ring', 'amulet'], noValueMul: true },
+  { ...A('atkPct', 'atkPct', 'common', '공격력 +{v}%', 6.1, 8.55, 0), slots: ['weapon', 'offhand', 'gloves', 'ring', 'amulet'], noValueMul: true },
   { ...A('magFlat', 'magFlat', 'common', '마법공격력 +{v}', 1.6, 3.4, 0.06, 0, 6), slots: ['weapon', 'offhand', 'ring', 'amulet'], noValueMul: true },
-  { ...A('magPct', 'magPct', 'common', '마법공격력 +{v}%', 5.5, 7.7, 0, 0, 6), slots: ['weapon', 'offhand', 'gloves', 'ring', 'amulet'], noValueMul: true },
+  { ...A('magPct', 'magPct', 'common', '마법공격력 +{v}%', 6.1, 8.55, 0, 0, 6), slots: ['weapon', 'offhand', 'gloves', 'ring', 'amulet'], noValueMul: true },
   // 고정 방어·체력 (유저 결정: 방어 +87 은 너무 높음 — 장갑 세 개 값) → 방어 약 1/3, 체력 약 0.6배. 대신 갑옷 본체 방어(items.ts ARMOR_BASE_MUL)와 레벨당 체력(classes.ts)을 올려 전체 튼튼함은 그대로
-  A('defFlat', 'defFlat', 'common', '방어력 +{v}', 2, 5, 0.25),
-  { ...A('defPct', 'defPct', 'common', '방어력 +{v}%', 5, 12, 0.2), slots: ['helm', 'armor', 'pants', 'gloves', 'boots', 'offhand'], noValueMul: true },
-  A('hpFlat', 'hpFlat', 'common', '체력 +{v}', 4, 9, 0.65),
-  { ...A('hpPct', 'hpPct', 'common', '체력 +{v}%', 3, 6, 0.08), slots: ['helm', 'armor', 'pants', 'belt', 'amulet'], noValueMul: true },
+  A('defFlat', 'defFlat', 'common', '방어력 +{v}', 3, 6.5, 0.326),
+  { ...A('defPct', 'defPct', 'common', '방어력 +{v}%', 5, 11.4, 0.2), slots: ['helm', 'armor', 'pants', 'gloves', 'boots', 'offhand'], noValueMul: true },
+  A('hpFlat', 'hpFlat', 'common', '체력 +{v}', 3.8, 8.4, 0.63),
+  { ...A('hpPct', 'hpPct', 'common', '체력 +{v}%', 2.6, 5.05, 0.07), slots: ['helm', 'armor', 'pants', 'belt', 'amulet'], noValueMul: true },
   A('mpFlat', 'mpFlat', 'common', '마나 +{v}', 5, 10, 0.8),
   { ...A('mpPct', 'mpPct', 'common', '마나 +{v}%', 3, 6, 0.08), slots: ['helm', 'offhand', 'ring', 'amulet'], noValueMul: true },
   A('hpRegen', 'hpRegen', 'common', '초당 체력 회복 +{v}', 0.4, 1.0, 0.05, 1),
@@ -168,16 +172,16 @@ export const AFFIXES: AffixDef[] = [
   { ...A('mpRegen', 'mpRegen', 'common', '초당 마나 회복 +{v}', 0.3, 0.7, 0.03, 1), slots: ['ring'], legacy: true },
   // 속도 %도 모든 부위에 쌓이면 너무 빨라짐 → 부위 제한 (유저 결정)
   { ...A('moveSpd', 'moveSpd', 'common', '이동 속도 +{v}%', 3, 7, 0.05, 0, 6), slots: ['boots', 'pants', 'amulet'], legacy: true }, // 신발 강화로만 (유저 결정 12-29). 예전 아이템 것은 효과 유지
-  { ...A('atkSpd', 'atkSpd', 'common', '공격 속도 +{v}%', 4, 6, 0, 0, 7), slots: ['weapon', 'gloves', 'ring', 'amulet'], noValueMul: true },
-  A('resFire', 'resFire', 'common', '화염 저항 +{v}%', 5, 12, 0.25, 0, 5),
-  A('resCold', 'resCold', 'common', '냉기 저항 +{v}%', 5, 12, 0.25, 0, 5),
-  A('resLight', 'resLight', 'common', '번개 저항 +{v}%', 5, 12, 0.25, 0, 5),
-  A('resPoison', 'resPoison', 'common', '독 저항 +{v}%', 5, 12, 0.25, 0, 5),
-  // 스탯 옵션도 줄임 (유저 결정 12-29): 스탯 1 = 피해 1% 라서 공격력 % 와 같은 크기 (최고 44 → 18), 레벨과 상관없이 같은 범위
-  { ...A('str', 'str', 'common', '힘 +{v}', 5.5, 7.7, 0), noValueMul: true },
-  { ...A('dex', 'dex', 'common', '민첩 +{v}', 5.5, 7.7, 0), noValueMul: true },
-  { ...A('int', 'int', 'common', '지능 +{v}', 5.5, 7.7, 0), noValueMul: true },
-  { ...A('vit', 'vit', 'common', '활력 +{v}', 5.5, 7.7, 0), noValueMul: true },
+  { ...A('atkSpd', 'atkSpd', 'common', '공격 속도 +{v}%', 2.9, 4.28, 0, 0, 7), slots: ['weapon', 'gloves', 'ring', 'amulet'], noValueMul: true },
+  A('resFire', 'resFire', 'common', '화염 저항 +{v}%', 4.2, 9.7, 0.205, 0, 5),
+  A('resCold', 'resCold', 'common', '냉기 저항 +{v}%', 4.2, 9.7, 0.205, 0, 5),
+  A('resLight', 'resLight', 'common', '번개 저항 +{v}%', 4.2, 9.7, 0.205, 0, 5),
+  A('resPoison', 'resPoison', 'common', '독 저항 +{v}%', 4.2, 9.7, 0.205, 0, 5),
+  // 스탯 옵션 (유저 결정 12-29): 스탯 1 = 피해 1% 라서 공격력 % 와 같은 크기 (최고 44 → 18 → 12-30부터 20)
+  { ...A('str', 'str', 'common', '힘 +{v}', 6.1, 8.55, 0), noValueMul: true },
+  { ...A('dex', 'dex', 'common', '민첩 +{v}', 6.1, 8.55, 0), noValueMul: true },
+  { ...A('int', 'int', 'common', '지능 +{v}', 6.1, 8.55, 0), noValueMul: true },
+  { ...A('vit', 'vit', 'common', '활력 +{v}', 6.1, 8.55, 0), noValueMul: true },
   A('goldFind', 'goldFind', 'common', '골드 획득량 +{v}%', 10, 25, 0.3, 0, 6),
   // 편의 옵션 (유저 결정: 옵션 종류를 늘리되 쓸모없지는 않게, 가끔만)
   A('expPct', 'expPct', 'common', '경험치 획득 +{v}%', 3, 6, 0.04, 0, 3),
@@ -190,8 +194,8 @@ export const AFFIXES: AffixDef[] = [
   { ...A('manaSteal', 'manaSteal', 'rare', '피해의 {v}% 마나 흡수', 1, 3, 0.03, 0, 6), slots: ['ring', 'amulet'] },
   // 근접 무기 전용 체력 흡수 (유저 결정: 붙어서 싸우는 근접이 버티게. 일반 흡수보다 자주·크게, 일반 등급에도)
   { ...A('mLifeSteal', 'lifeSteal', 'common', '피해의 {v}% 체력 흡수', 3, 5, 0.04, 0, 14), slots: ['weapon'], meleeOnly: true },
-  { ...A('crushing', 'crushing', 'rare', '강타 확률 +{v}%', 2.6, 4.3, 0, 0, 7), noValueMul: true },
-  { ...A('dmgPct', 'dmgPct', 'rare', '피해 +{v}%', 5.5, 7.7, 0, 0, 8), slots: ['weapon', 'ring', 'amulet'], noValueMul: true },
+  { ...A('crushing', 'crushing', 'rare', '강타 확률 +{v}%', 3.1, 5.14, 0, 0, 7), noValueMul: true },
+  { ...A('dmgPct', 'dmgPct', 'rare', '피해 +{v}%', 6.1, 8.55, 0, 0, 8), slots: ['weapon', 'ring', 'amulet'], noValueMul: true },
   A('magicFind', 'magicFind', 'rare', '상위 등급 확률 +{v}%', 5, 15, 0.2, 0, 5),
   // ── 유니크 이상 전용 ──
   // 직업 스킬 전부 +1 은 세트 효과로만 (유저 결정: 유니크에 붙으면 너무 셈). 예전 아이템에 붙은 건 그대로 효과
@@ -256,9 +260,11 @@ export const CLASS_AFFIX_FAVOR = 0.33;
 /**
  * 아이템 레벨에 따른 옵션 세기 (유저 결정: 5레벨·50레벨 아이템 옵션이 같으면 초반이 너무 쉬움)
  * 옵션 값 = 기본 무작위값 × (floor + (1-floor) × min(1, 아이템레벨/fullAt)) + 레벨당 증가 × 아이템레벨
- * → 레벨당 증가가 있는 옵션만 적용 (스킬 레벨·스킬 강화 옵션은 그대로)
+ * → 레벨당 증가가 있는 옵션(숫자 공격력·방어·체력·저항…)에 적용.
+ * 레벨당 증가가 없는 옵션(스탯·공격력 %·피해 %·공격 속도·강타…)은 mild 로 조금만 (유저 12-30: 저렙템이랑 고렙템 차이가 너무 적다)
+ *   → 최고가 10레벨 14, 20레벨 15, 30레벨 17, 40레벨 18, 50레벨 20. 스킬 레벨·스킬 강화 옵션은 레벨과 상관없이 그대로 (core/affixLevel.ts)
  */
-export const AFFIX_LEVEL_SCALE = { floor: 0.25, fullAt: 45 };
+export const AFFIX_LEVEL_SCALE = { floor: 0.25, fullAt: 45, mild: { floor: 0.6, fullAt: 50 } };
 
 /** 무작위 부위 드랍 비중 (유저 결정: 반지·목걸이가 너무 자주 나옴) */
 export const SLOT_DROP_WEIGHTS = { weapon: 14, offhand: 8, helm: 10, armor: 10, pants: 10, gloves: 10, belt: 4, boots: 10, amulet: 3, ring: 4 } as Record<string, number>;
@@ -289,6 +295,24 @@ export const LOW_ATTACK_V9: Record<string, OldRange> = {
   crushing: { min: 1.6, max: 3.4, perLevel: 0, mul: 1 },
 };
 export const LOW_STATS_V9: Record<string, OldRange> = { str: LOW, dex: LOW, int: LOW, vit: LOW };
+/** 규칙을 새로 정하기 전 범위 (저장 버전 10~11). 레벨당 증가가 없는 옵션은 레벨과 상관없이 같은 값이었음 */
+const PCT_V11: OldRange = { min: 5.5, max: 7.7, perLevel: 0, mul: 1 };
+const FLAT_V11: OldRange = { min: 1.6, max: 3.4, perLevel: 0.06, mul: 1 };
+const RES_V11: OldRange = { min: 5, max: 12, perLevel: 0.25, mul: 1.5 };
+export const RANGES_V11: Record<string, OldRange> = {
+  atkFlat: FLAT_V11, magFlat: FLAT_V11, atkPct: PCT_V11, magPct: PCT_V11, dmgPct: PCT_V11, str: PCT_V11, dex: PCT_V11, int: PCT_V11, vit: PCT_V11,
+  atkSpd: { min: 4, max: 6, perLevel: 0, mul: 1 },
+  crushing: { min: 2.6, max: 4.3, perLevel: 0, mul: 1 },
+  defFlat: { min: 2, max: 5, perLevel: 0.25, mul: 1.5 },
+  defPct: { min: 5, max: 12, perLevel: 0.2, mul: 1 },
+  hpFlat: { min: 4, max: 9, perLevel: 0.65, mul: 1.5 },
+  hpPct: { min: 3, max: 6, perLevel: 0.08, mul: 1 },
+  resFire: RES_V11, resCold: RES_V11, resLight: RES_V11, resPoison: RES_V11,
+  jAllRes: { min: 4, max: 9, perLevel: 0.08, mul: 1.5 },
+  jLifeOnKill: { min: 4, max: 9, perLevel: 0.3, mul: 1.5 },
+  potionCd: { min: 4, max: 8, perLevel: 0, mul: 1.5 },
+  jPotion: { min: 10, max: 25, perLevel: 0, mul: 1.5 },
+};
 
 /** 옵션 수치 배율 (유저 결정, 장비 개편: 옵션 수가 줄어든 만큼 하나하나를 1.5배). 스킬 레벨·스킬 강화 옵션은 그대로 */
 export const AFFIX_VALUE_MUL = 1.5;
@@ -304,10 +328,11 @@ export const AFFIX_TIERS = {
   max: 5,
   /** 단계가 1 오를 때마다 기본값 대비 +40% (Ⅲ = 1.8배) */
   perTierBonus: 0.4,
-  /** 드랍 시 단계 확률 (대부분 I~II, 드물게 III) */
-  dropWeights: { 1: 70, 2: 25, 3: 5 } as Record<number, number>,
+  /** 레어 옵션 단계 확률. Ⅲ 은 유니크만 (유저 결정 12-30) → 5% 였던 Ⅲ 은 Ⅱ 로. 확률은 다시 얘기하기로 함 */
+  dropWeights: { 1: 70, 2: 30 } as Record<number, number>,
   /** 유니크 옵션 단계 확률 (유저 결정: Ⅲ·Ⅲ·Ⅲ 이 8000개 중 1개라 너무 힘듦 → 약 125개 중 1개) */
-  uniqueDropWeights: { 1: 30, 2: 50, 3: 20 } as Record<number, number>,
+  // 12-30: 유니크에 Ⅰ 은 안 붙음 → 30% 였던 Ⅰ 은 Ⅱ 로. 확률은 다시 얘기하기로 함
+  uniqueDropWeights: { 2: 80, 3: 20 } as Record<number, number>,
   names: ['', 'Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ'],
 };
 

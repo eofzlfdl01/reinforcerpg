@@ -7,10 +7,11 @@ import type { ItemGrade } from '../src/data/items';
 const best = (grade: ItemGrade, lv: number, id: string) => affixMax({ grade, itemLevel: lv }, { id, tier: 1, roll: 0.01 });
 
 describe('옵션 최고 값 표시', () => {
-  it('유니크 50레벨: 스탯·공격력 %·피해 % 18, 공격 속도 14, 강타 10', () => {
-    for (const id of ['str', 'dex', 'int', 'vit', 'atkPct', 'magPct', 'dmgPct']) expect(best('unique', 50, id), id).toBe(18);
-    expect(best('unique', 50, 'atkSpd')).toBe(14);
-    expect(best('unique', 50, 'crushing')).toBe(10);
+  it('유니크 50레벨: 스탯·공격력 %·피해 %·체력 % 20, 공격 속도 10, 강타 12', () => {
+    for (const id of ['str', 'dex', 'int', 'vit', 'atkPct', 'magPct', 'dmgPct', 'hpPct']) expect(best('unique', 50, id), id).toBe(20);
+    expect(best('unique', 50, 'atkSpd')).toBe(10);
+    expect(best('unique', 50, 'crushing')).toBe(12);
+    expect([1, 10, 20, 30, 40].map((lv) => best('unique', lv, 'str'))).toEqual([12, 14, 15, 17, 18]);
   });
 
   it('나온 아이템이 표시된 최고를 넘지 않고, 최고 가까이까지 나온다', () => {

@@ -1,23 +1,23 @@
 // 저장 데이터 구조 (설계서 16장): 캐릭터 3슬롯(저마다 개인창고) + 계정창고.
 // [ONLINE] SaveStore 인터페이스 구현을 서버 API로 바꾸면 온라인 저장이 된다.
 
-import { SET_MERGE } from '../data/sets';
+import { SET_AFFIX_TIER, SET_MERGE } from '../data/sets';
 import { ACCOUNT_STASH, STASH_TAB_SIZE } from '../data/economy';
 import { INVENTORY } from '../data/player';
-import { AFFIX_LEVEL_SCALE, AFFIXES, LOW_ATTACK_V9, LOW_STATS_V9, OLD_ATTACK_V7, OLD_FLAT_V3, OLD_STATS_V8, type OldRange } from '../data/affixes';
+import { AFFIX_LEVEL_SCALE, AFFIXES, LOW_ATTACK_V9, LOW_STATS_V9, OLD_ATTACK_V7, OLD_FLAT_V3, OLD_STATS_V8, RANGES_V11, SKILL_AFFIX_STATS, type OldRange } from '../data/affixes';
 import { RIFT_KEY } from '../data/riftKey';
 import { SKILLS, isToggleSkill } from '../data/skills';
 import { createCharacter, respecSkills, type Character } from './character';
-import { affixDef, jewelBase, jewelRange, qualityApplies, savedJewelBase, type Item } from './items';
+import { affixDef, hasQuality, jewelBase, jewelRange, qualityApplies, rollOf, savedJewelBase, type Item } from './items';
 import { SeededRng } from './rng';
 import { fixCharacter, fixItem, within } from './saveCheck';
 import { checkSeal } from './saveSeal';
 import { SAVE_CHECK } from '../data/saveCheck';
 import type { WeeklyDone } from './weeklyBoss';
-import { ARMOR_BASE_MUL, CLASS_GEAR, ITEM_BASES, JEWEL_SLOTS, LEGACY_TO, MACE_DAMAGE_MUL, OLD_SET_BASE_MUL, GRADE_BASE_MUL, UNIQUE_QUALITY, baseKind } from '../data/items';
+import { ARMOR_BASE_MUL, CLASS_GEAR, ITEM_BASES, JEWEL_SLOTS, LEGACY_TO, MACE_DAMAGE_MUL, SET_BASE_MUL_V11, GRADE_BASE_MUL, UNIQUE_QUALITY, baseKind } from '../data/items';
 
-/** 예전 저장은 불러올 때 한 번만 고침. 2 = 둔기 피해 1.35배, 3 = 유니크 품질 0.7~1.3배 → 1.0~1.3배, 4 = 고정 방어·체력 옵션 줄임 + 방어구 본체 1.35배, 5 = 처음 안내를 캐릭터마다 기억, 6 = 저장 도장(saveSeal), 7 = 개인창고가 생김 (그전부터 하던 저장은 계정창고 100칸 그대로), 8 = 공격 옵션 줄임, 9 = 스탯 옵션 줄임, 10 = 줄인 옵션을 조금 올림, 11 = 세트를 유니크만큼 (옵션 품질·방어력·장신구 기본 옵션) */
-export const SAVE_VERSION = 11;
+/** 예전 저장은 불러올 때 한 번만 고침. 2 = 둔기 피해 1.35배, 3 = 유니크 품질 0.7~1.3배 → 1.0~1.3배, 4 = 고정 방어·체력 옵션 줄임 + 방어구 본체 1.35배, 5 = 처음 안내를 캐릭터마다 기억, 6 = 저장 도장(saveSeal), 7 = 개인창고가 생김 (그전부터 하던 저장은 계정창고 100칸 그대로), 8 = 공격 옵션 줄임, 9 = 스탯 옵션 줄임, 10 = 줄인 옵션을 조금 올림, 11 = 세트 옵션에도 품질, 12 = 레어 < 세트 < 유니크 규칙 (단계·옵션 범위·세트 방어력과 장신구 기본 옵션) */
+export const SAVE_VERSION = 12;
 export const CHARACTER_SLOTS = 3;
 
 export interface SaveData {
@@ -77,8 +77,9 @@ export function normalizeSave(raw: unknown): SaveData {
     for (const c of Array.isArray(r.characters) ? r.characters : []) if (c && (c.level > 1 || c.guide?.length)) c.tutorialDone = c.coachOff = true;
   }
   const ver = r.version ?? 1;
-  if (ver < 10) moveToNewRange(r, { ...(ver < 8 ? OLD_ATTACK_V7 : LOW_ATTACK_V9), ...(ver < 9 ? OLD_STATS_V8 : LOW_STATS_V9) });
-  if (ver < 11) raiseSets(r);
+  if (ver < 10) moveToV11(r, { ...(ver < 8 ? OLD_ATTACK_V7 : LOW_ATTACK_V9), ...(ver < 9 ? OLD_STATS_V8 : LOW_STATS_V9) });
+  if (ver < 11) addSetQuality(r);
+  if (ver < 12) applyGradeRule(r, ver === 11);
   const chars = Array.isArray(r.characters) ? r.characters : [];
   base.characters = base.characters.map((_, i) => (chars[i] ? fixCharacter(normalizeCharacter(chars[i] as Character)) : null));
   // 계정창고 칸 수: 나뉘기 전 저장은 100칸, 그 뒤로는 저장된 만큼 (탭 단위) // [ONLINE] 산 칸 수는 결제 기록으로 확인
@@ -120,10 +121,10 @@ function raiseOldUniques(r: Partial<SaveData>): void {
 }
 
 /**
- * 가지고 있던 세트도 새로 나오는 세트처럼 (한 번만): 품질을 굴려 옵션에 곱하고, 방어력과 장신구 기본 옵션을 유니크 범위로.
+ * 가지고 있던 세트에도 품질을 (한 번만): 굴려서 옵션에 곱한다.
  * 품질은 아이템 고유 번호로 정해서, 저장하기 전에 몇 번을 불러와도 (다른 기기에서도) 같은 값
  */
-function raiseSets(r: Partial<SaveData>): void {
+function addSetQuality(r: Partial<SaveData>): void {
   const Q = UNIQUE_QUALITY;
   for (const it of allItems(r)) {
     if (!it || it.grade !== 'set' || !Array.isArray(it.affixes)) continue;
@@ -134,9 +135,6 @@ function raiseSets(r: Partial<SaveData>): void {
     }
     const q = within(it.quality, 0, 1);
     for (const a of it.affixes) if (AFFIX_IDS.has(a.id) && qualityApplies(affixDef(a.id))) a.roll *= Q.min + (Q.max - Q.min) * q;
-    if (it.defense) it.defense = Math.round((it.defense * GRADE_BASE_MUL.set) / OLD_SET_BASE_MUL);
-    // 장신구: 12-29에 생긴 기본 옵션만 (그 전 것은 예전 값 그대로)
-    if (jewelRange(it)) it.implicit = jewelBase(it.slot, 'set', q) ?? it.implicit;
   }
 }
 
@@ -145,38 +143,64 @@ function rebalanceArmor(r: Partial<SaveData>): void {
   for (const it of allItems(r)) {
     if (!it || !Array.isArray(it.affixes)) continue;
     if (it.defense) it.defense = Math.round(it.defense * ARMOR_BASE_MUL);
-    const S = AFFIX_LEVEL_SCALE;
-    const L = it.itemLevel ?? 1;
-    const mid = (d: { min: number; max: number; perLevel: number }) => ((d.min + d.max) / 2) * (S.floor + (1 - S.floor) * Math.min(1, L / S.fullAt)) + d.perLevel * L;
+    const mid = (d: Omit<OldRange, 'mul'>) => oldSpan(d, it.itemLevel ?? 1).reduce((x, y) => x + y) / 2;
     for (const a of it.affixes) {
       const old = OLD_FLAT_V3[a.id];
-      const now = AFFIXES.find((d) => d.id === a.id);
-      if (old && now) a.roll *= mid(now) / mid(old);
+      if (old) a.roll *= mid(RANGES_V11[a.id]) / mid(old);
     }
   }
 }
 
-/** 가지고 있던 아이템의 옵션도 새 범위로: 예전 범위에서 어디쯤 나왔는지(운)를 새 범위에 그대로 옮김 (한 번만) */
-function moveToNewRange(r: Partial<SaveData>, olds: Record<string, OldRange>): void {
+/** 저장 버전 11까지의 굴림 범위 (배율 곱하기 전): 레벨당 증가가 있는 옵션만 레벨을 탔다 */
+function oldSpan(d: Omit<OldRange, 'mul'>, L: number): [number, number] {
   const S = AFFIX_LEVEL_SCALE;
-  const range = (d: { min: number; max: number; perLevel: number }, L: number): [number, number] => {
-    const lv = d.perLevel > 0 ? S.floor + (1 - S.floor) * Math.min(1, L / S.fullAt) : 1;
-    return [d.min * lv + d.perLevel * L, d.max * lv + d.perLevel * L];
-  };
-  const Q = UNIQUE_QUALITY;
+  const lv = d.perLevel > 0 ? S.floor + (1 - S.floor) * Math.min(1, L / S.fullAt) : 1;
+  return [d.min * lv + d.perLevel * L, d.max * lv + d.perLevel * L];
+}
+/** 예전 범위에서 어디쯤 나왔는지 (운, 0~1) */
+const luckIn = (roll: number, d: OldRange, L: number): number => {
+  const [lo, hi] = oldSpan(d, L);
+  return within((roll / d.mul - lo) / (hi - lo), 0, 1);
+};
+const qualityMul = (it: Item): number => UNIQUE_QUALITY.min + (UNIQUE_QUALITY.max - UNIQUE_QUALITY.min) * within(it.quality, 0, 1);
+
+/** 가지고 있던 아이템의 공격 옵션·스탯을 같은 운 그대로 버전 11 범위로 (한 번만) */
+function moveToV11(r: Partial<SaveData>, olds: Record<string, OldRange>): void {
   for (const it of allItems(r)) {
     if (!it || !Array.isArray(it.affixes)) continue;
     const L = it.itemLevel ?? 1;
-    const q = it.grade === 'unique' ? Q.min + (Q.max - Q.min) * (it.quality ?? 0) : 1;
+    const q = it.grade === 'unique' ? qualityMul(it) : 1;
     for (const a of it.affixes) {
-      const old = olds[a.id];
-      const now = AFFIXES.find((d) => d.id === a.id);
-      if (!old || !now) continue;
-      const [lo, hi] = range(old, L);
-      const [lo2, hi2] = range(now, L);
-      const luck = within((a.roll / q / old.mul - lo) / (hi - lo), 0, 1);
-      a.roll = (lo2 + (hi2 - lo2) * luck) * q;
+      if (!olds[a.id]) continue;
+      const [lo, hi] = oldSpan(RANGES_V11[a.id], L);
+      a.roll = (lo + (hi - lo) * luckIn(a.roll / q, olds[a.id], L)) * RANGES_V11[a.id].mul * q;
     }
+  }
+}
+
+/**
+ * 가지고 있던 아이템도 새 규칙으로 (한 번만, 유저 결정 12-30): 옵션은 같은 운 그대로 새 범위로,
+ * 단계는 레어 Ⅰ·Ⅱ / 세트 Ⅱ / 유니크 Ⅱ·Ⅲ 로, 세트의 방어력과 장신구 기본 옵션은 레어와 유니크 가운데로
+ */
+function applyGradeRule(r: Partial<SaveData>, setsWereHigh: boolean): void {
+  for (const it of allItems(r)) {
+    if (!it || !Array.isArray(it.affixes)) continue;
+    const L = it.itemLevel ?? 1;
+    const q = hasQuality(it.grade) ? qualityMul(it) : 1;
+    for (const a of it.affixes) {
+      if (!AFFIX_IDS.has(a.id)) continue;
+      const d = affixDef(a.id);
+      const old = RANGES_V11[a.id];
+      if (old) a.roll = rollOf(d, L, d.min + (d.max - d.min) * luckIn(a.roll / q, old, L)) * q;
+      // 스킬 레벨 옵션의 단계는 다른 뜻 (Ⅰ = +1, Ⅱ = +2). 재련하던 때의 Ⅳ·Ⅴ 는 그대로
+      if (d.fixed !== undefined || SKILL_AFFIX_STATS.includes(d.stat) || a.tier > 3) continue;
+      if (it.grade === 'unique') a.tier = Math.max(2, a.tier);
+      else a.tier = it.grade === 'set' ? SET_AFFIX_TIER : Math.min(2, a.tier);
+    }
+    if (it.grade !== 'set') continue;
+    if (it.defense && setsWereHigh) it.defense = Math.round((it.defense * GRADE_BASE_MUL.set) / SET_BASE_MUL_V11);
+    // 장신구: 12-29에 생긴 기본 옵션만 (그 전 것은 예전 값 그대로)
+    if (jewelRange(it)) it.implicit = jewelBase(it.slot, 'set', within(it.quality, 0, 1)) ?? it.implicit;
   }
 }
 

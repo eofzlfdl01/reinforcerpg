@@ -1,7 +1,8 @@
 // 아이템 생성과 옵션 계산 (설계서 9장). 순수 로직.
 // [ONLINE] 아이템 생성은 서버에서 해야 한다 (복제·조작 방지). uid도 서버가 발급.
 
-import { AFFIXES, AFFIX_TIERS, AFFIX_VALUE_MUL, CLASS_AFFIX_FAVOR, SKILL_AFFIX_STATS, SKILL_AFFIX_TIER2_CHANCE, type AffixDef, type StatKey, AFFIX_LEVEL_SCALE, SLOT_DROP_WEIGHTS } from '../data/affixes';
+import { AFFIXES, AFFIX_TIERS, AFFIX_VALUE_MUL, CLASS_AFFIX_FAVOR, SKILL_AFFIX_STATS, SKILL_AFFIX_TIER2_CHANCE, type AffixDef, type StatKey, SLOT_DROP_WEIGHTS } from '../data/affixes';
+import { affixLevelMul } from './affixLevel';
 import { ARMOR_COLOR_COUNT, isLookPart, randomDesignCount } from '../data/armorLooks';
 import { ITEM_LEVEL_BASE_PCT, GRADE_BASE_MUL, REQUIREMENTS, GRADE_RULES, ITEM_BASES, ITEM_LOOKS, UNIQUE_QUALITY, RARE_PREFIXES, UNIQUE_NAMES, type EquipSlot, type ItemBase, type ItemGrade, CLASS_GEAR, CLASS_GEAR_DROP_FAVOR, baseKind, JEWEL_SLOTS, TWO_HAND_EXTRA_OPTIONS, JEWEL_BASE, OLD_JEWEL_BASE, SKILL_OPTION_SLOTS } from '../data/items';
 import { SET_AFFIX_TIER, SETS, setById } from '../data/sets';
@@ -112,16 +113,14 @@ export function affixValue(a: Affix): number {
 }
 
 /** 굴림의 바탕: 레벨이 낮으면 작은 배율, 옵션 수치 배율 */
-function rollOf(def: AffixDef, itemLevel: number, base: number): number {
-  const S = AFFIX_LEVEL_SCALE;
-  const lvMul = def.perLevel > 0 ? S.floor + (1 - S.floor) * Math.min(1, itemLevel / S.fullAt) : 1;
+export function rollOf(def: AffixDef, itemLevel: number, base: number): number {
   // 스킬 레벨·스킬 강화 옵션은 수치 배율 없음
   const vMul = SKILL_AFFIX_STATS.includes(def.stat) || def.stat === 'skillMod' || def.noValueMul ? 1 : AFFIX_VALUE_MUL;
-  return (base * lvMul + def.perLevel * itemLevel) * vMul;
+  return (base * affixLevelMul(def, itemLevel) + def.perLevel * itemLevel) * vMul;
 }
 
-/** 옵션에 품질 배율이 곱해지는 등급 (유저 12-29: 세트와 유니크는 비슷하게) */
-const hasQuality = (g: ItemGrade): boolean => g === 'unique' || g === 'set';
+/** 옵션에 품질 배율이 곱해지는 등급 */
+export const hasQuality = (g: ItemGrade): boolean => g === 'unique' || g === 'set';
 
 /** 품질 배율이 곱해지는 옵션인지 (스킬 옵션은 빼고) */
 export const qualityApplies = (d: AffixDef): boolean => d.stat !== 'skillLevel' && d.stat !== 'classSkills' && d.stat !== 'skillMod';
@@ -267,7 +266,7 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
     const d = favor(pickWeighted(left, rng), used, left);
     used.add(d.id);
     if (isSkillAff(d)) skillTaken = true;
-    // 유니크는 좋은 단계가 더 잘 나옴 (AFFIX_TIERS.uniqueDropWeights)
+    // 유니크는 Ⅱ·Ⅲ 만 (AFFIX_TIERS.uniqueDropWeights)
     affixes.push(rollAffix(d, itemLevel, rng, grade === 'unique' ? Number(weightedPick(rng, AFFIX_TIERS.uniqueDropWeights as Record<string, number>)) : undefined, favorCls));
   }
 

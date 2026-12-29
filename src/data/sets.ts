@@ -120,8 +120,8 @@ export const SETS: SetData[] = [
 /** 없어진 세트 → 합쳐진 세트 (세트 개편: 9종 → 6종). 불러올 때 바꿈 */
 export const SET_MERGE: Record<string, string> = { bear: 'bloodlord', storm: 'knight', pilgrim: 'hunter' };
 
-/** 세트 고정 옵션의 단계 (Ⅲ) */
-export const SET_AFFIX_TIER = 3;
+/** 세트 고정 옵션의 단계: 언제나 Ⅱ (유저 12-30: 레어 < 세트 < 유니크. Ⅲ 은 유니크만) */
+export const SET_AFFIX_TIER = 2;
 
 export function setById(id: string): SetData | undefined {
   return SETS.find((s) => s.id === id);

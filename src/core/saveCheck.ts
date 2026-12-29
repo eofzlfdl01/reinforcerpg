@@ -1,6 +1,6 @@
 // 불러온 저장에서 '있을 수 없는 값'을 고친다 (지우지 않고 가능한 최고로 깎음). 기준은 data/saveCheck.ts
 
-import { AFFIXES, AFFIX_LEVEL_SCALE, AFFIX_VALUE_MUL } from '../data/affixes';
+import { AFFIXES, AFFIX_VALUE_MUL } from '../data/affixes';
 import { CLASSES } from '../data/classes';
 import { ENHANCE_MAX } from '../data/enhance';
 import { GRADE_BASE_MUL, ITEM_BASES, ITEM_LEVEL_BASE_PCT, UNIQUE_QUALITY } from '../data/items';
@@ -8,6 +8,7 @@ import { PROGRESSION } from '../data/player';
 import { SAVE_CHECK as K } from '../data/saveCheck';
 import { SKILL_MOVE } from '../data/skillMove';
 import { SKILL_MAX_LEVEL } from '../data/skills';
+import { affixLevelMul } from './affixLevel';
 import { expToNext, respecSkills, respecStats, type Character } from './character';
 import type { Item } from './items';
 
@@ -22,9 +23,7 @@ const whole = (v: unknown, lo: number, hi: number): number => Math.floor(within(
 export function maxRoll(id: string, itemLevel: number): number {
   const d = AFFIX_BY_ID.get(id);
   if (!d) return 0;
-  const S = AFFIX_LEVEL_SCALE;
-  const lv = d.perLevel > 0 ? S.floor + (1 - S.floor) * Math.min(1, itemLevel / S.fullAt) : 1;
-  return (Math.max(Math.abs(d.min), Math.abs(d.max)) * lv + d.perLevel * itemLevel) * AFFIX_VALUE_MUL * UNIQUE_QUALITY.max;
+  return (Math.max(Math.abs(d.min), Math.abs(d.max)) * affixLevelMul(d, itemLevel) + d.perLevel * itemLevel) * AFFIX_VALUE_MUL * UNIQUE_QUALITY.max;
 }
 
 export function fixItem(it: Item | null): Item | null {

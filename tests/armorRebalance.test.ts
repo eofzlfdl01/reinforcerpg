@@ -17,18 +17,18 @@ describe('방어·체력 옵션 줄이기', () => {
     expect(max).toBeGreaterThan(30);
     expect(max).toBeLessThan(50);
   });
-  it('가지고 있던 +87 은 약 +30 으로, 본체는 1.35배로 — 한 번만', () => {
+  it('가지고 있던 +87 은 절반 아래로, 본체는 1.35배로 — 한 번만', () => {
     const old = item('defFlat', 62, 2);
     expect(affixValue(old.affixes[0])).toBe(87);
     const now = load(old, 3);
-    expect(affixValue(now.affixes[0])).toBeGreaterThan(26);
-    expect(affixValue(now.affixes[0])).toBeLessThan(33);
+    expect(affixValue(now.affixes[0])).toBeGreaterThan(33);
+    expect(affixValue(now.affixes[0])).toBeLessThan(43);
     expect(now.defense).toBe(Math.round(30 * ARMOR_BASE_MUL));
     const again = load(now, SAVE_VERSION);
     expect([again.defense, again.affixes[0].roll]).toEqual([now.defense, now.affixes[0].roll]);
   });
   it('다른 옵션은 그대로', () => {
-    expect(load(item('resFire', 9, 1), 3).affixes[0].roll).toBe(9);
+    expect(load(item('mpFlat', 9, 1), 3).affixes[0].roll).toBe(9);
   });
   it('+9 미리 보기 안내는 새 캐릭터만', () => {
     const c = createCharacter('x', 'x', 'mage');
