@@ -11,7 +11,7 @@ import type { ClassId } from '../data/classes';
 import type { Character } from '../core/character';
 import { compareEquip } from '../core/compare';
 import { armorEnhanceMul, enhanceMul, enhanceBonus } from '../core/enhance';
-import { affixText, itemRequirement, reqStatName, softDefenseMul, type Item } from '../core/items';
+import { affixMax, affixText, affixValue, itemRequirement, reqStatName, softDefenseMul, type Item } from '../core/items';
 import type { DerivedStats } from '../core/stats';
 import { itemIconUrl } from '../render/icons';
 import { bulkCounts, bulkIndexes } from '../core/inventory';
@@ -130,7 +130,13 @@ export function tooltip(item: Item, c: Character, s: DerivedStats, title = ''): 
   }
   if (req.length) lines.push(`<div>${req.join(' · ')}</div>`);
   if (item.affixes.length) lines.push('<div class="sep"></div>');
-  for (const a of item.affixes) lines.push(`<div class="aff ${affixClass(affixDef(a.id).stat)}">${esc(affixText(a))} <span class="tier">${affixDef(a.id).fixed !== undefined ? '' : AFFIX_TIERS.names[a.tier]}</span></div>`);
+  for (const a of item.affixes) {
+    // 옆에 나올 수 있는 최고 값 (유저 12-29). 최고가 붙었으면 금색으로 빛남
+    const max = affixMax(item, a);
+    const best = max !== null && affixValue(a) >= max;
+    const side = max === null ? '' : ` <span class="tier">${AFFIX_TIERS.names[a.tier]}</span> <span class="amax">${best ? '★ 최고' : `(최고 ${max})`}</span>`;
+    lines.push(`<div class="aff ${affixClass(affixDef(a.id).stat)}${best ? ' a-best' : ''}">${esc(affixText(a))}${side}</div>`);
+  }
   const set = item.setId ? setById(item.setId) : undefined;
   if (set) {
     const worn = Object.values(c.equipment).filter((e) => e?.setId === set.id);

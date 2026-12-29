@@ -106,9 +106,32 @@ export function affixValue(a: Affix): number {
   if (d.fixed !== undefined) return d.fixed;
   // 스킬 레벨 옵션: Ⅰ = +1, Ⅱ 이상 = +2 (유저 결정)
   if (SKILL_AFFIX_STATS.includes(d.stat)) return a.tier >= 2 ? 2 : 1;
-  const v = a.roll * (1 + (d.tierBonus ?? AFFIX_TIERS.perTierBonus) * (a.tier - 1));
+  const v = a.roll * (1 + AFFIX_TIERS.perTierBonus * (a.tier - 1));
   const p = Math.pow(10, d.decimals);
   return Math.max(d.decimals ? 1 / p : 1, Math.round(v * p) / p);
+}
+
+/** 굴림의 바탕: 레벨이 낮으면 작은 배율, 옵션 수치 배율 */
+function rollOf(def: AffixDef, itemLevel: number, base: number): number {
+  const S = AFFIX_LEVEL_SCALE;
+  const lvMul = def.perLevel > 0 ? S.floor + (1 - S.floor) * Math.min(1, itemLevel / S.fullAt) : 1;
+  // 스킬 레벨·스킬 강화 옵션은 수치 배율 없음
+  const vMul = SKILL_AFFIX_STATS.includes(def.stat) || def.stat === 'skillMod' || def.noValueMul ? 1 : AFFIX_VALUE_MUL;
+  return (base * lvMul + def.perLevel * itemLevel) * vMul;
+}
+
+/** 품질 배율이 곱해지는 옵션인지 (스킬 옵션은 빼고) */
+const qualityApplies = (d: AffixDef): boolean => d.stat !== 'skillLevel' && d.stat !== 'classSkills' && d.stat !== 'skillMod';
+
+/** 이 옵션이 같은 등급·같은 레벨 아이템에서 나올 수 있는 최고 값 (유저 12-29: 최고가 몇인지 몰라 헷갈림). 늘 같은 값인 옵션은 null */
+export function affixMax(item: Pick<Item, 'grade' | 'itemLevel'>, a: Affix): number | null {
+  const d = affixDef(a.id);
+  if (d.fixed !== undefined) return null;
+  const weights = item.grade === 'unique' ? AFFIX_TIERS.uniqueDropWeights : AFFIX_TIERS.dropWeights;
+  const tier = item.grade === 'set' ? SET_AFFIX_TIER : Math.max(...Object.keys(weights).map(Number).filter((t) => weights[t] > 0));
+  const roll = rollOf(d, item.itemLevel, d.max) * (item.grade === 'unique' && qualityApplies(d) ? UNIQUE_QUALITY.max : 1);
+  // 효과가 멈추는 곳(cap)보다 크게 붙어도 소용없으니 거기까지. 예전 아이템이 지금 최고보다 크면 그 값이 최고
+  return Math.max(affixValue(a), Math.min(d.cap ?? Infinity, affixValue({ id: a.id, tier, roll })));
 }
 
 export function affixText(a: Affix): string {
@@ -126,11 +149,7 @@ function poolsForGrade(grade: ItemGrade): Set<string> {
 export function rollAffix(def: AffixDef, itemLevel: number, rng: Rng, tier?: number, favorCls?: ClassId): Affix {
   // 스킬 레벨 옵션은 단계를 따로 굴린다 (유니크 최소 Ⅱ단계 규칙과 상관없이 Ⅱ = +2는 드물게)
   const t = SKILL_AFFIX_STATS.includes(def.stat) ? (rng.next() < SKILL_AFFIX_TIER2_CHANCE ? 2 : 1) : (tier ?? Number(weightedPick(rng, AFFIX_TIERS.dropWeights as Record<string, number>)));
-  const S = AFFIX_LEVEL_SCALE;
-  const lvMul = def.perLevel > 0 ? S.floor + (1 - S.floor) * Math.min(1, itemLevel / S.fullAt) : 1;
-  // 스킬 레벨·스킬 강화 옵션은 수치 배율 없음
-  const vMul = SKILL_AFFIX_STATS.includes(def.stat) || def.stat === 'skillMod' || def.noValueMul ? 1 : AFFIX_VALUE_MUL;
-  const roll = (randRange(rng, def.min, def.max) * lvMul + def.perLevel * itemLevel) * vMul;
+  const roll = rollOf(def, itemLevel, randRange(rng, def.min, def.max));
   const a: Affix = { id: def.id, tier: t, roll };
   if (def.stat === 'skillLevel') {
     const own = favorCls && rng.next() < CLASS_AFFIX_FAVOR ? LEARNABLE_SKILLS.filter((id) => (SKILLS[id].cls ?? 'berserker') === favorCls) : [];
@@ -256,10 +275,7 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
   if (grade === 'unique' && quality !== undefined) {
     const Q = UNIQUE_QUALITY;
     const mul = Q.min + (Q.max - Q.min) * quality;
-    for (const a of affixes) {
-      const st = affixDef(a.id).stat;
-      if (st !== 'skillLevel' && st !== 'classSkills' && st !== 'skillMod') a.roll *= mul;
-    }
+    for (const a of affixes) if (qualityApplies(affixDef(a.id))) a.roll *= mul;
   }
 
   let name = base.name;

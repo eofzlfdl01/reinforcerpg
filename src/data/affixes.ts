@@ -50,8 +50,6 @@ export interface AffixDef {
   cls?: ClassId;
   /** 같은 옵션을 여러 부위에 껴도 합계는 여기까지 (스킬 변형 옵션) */
   cap?: number;
-  /** 단계가 1 오를 때마다 더해지는 배수 (없으면 AFFIX_TIERS.perTierBonus) */
-  tierBonus?: number;
   /** 단계(Ⅰ~Ⅲ) 없이 언제나 이 값 (스킬 개수 옵션) */
   fixed?: number;
   /** 이 부위에만 붙는 옵션 (장신구 전용 등) */
@@ -147,12 +145,6 @@ const JEWEL_AFFIXES: AffixDef[] = [
   { ...A('jDmgReduce', 'dmgReduce', 'rare', '받는 피해 -{v}%', 2, 5, 0.04, 0, 5), slots: ['amulet', 'belt'], legacy: true }, // 방어구 강화로만 (유저 결정 12-29). 예전 아이템 것은 효과 유지
 ];
 
-/**
- * 힘·민첩·지능·활력은 단계 차이를 더 크게: Ⅰ 1배, Ⅱ 2배, Ⅲ 3배 (유저 12-29: Ⅲ단계인데 11밖에 안 붙어 너무 쫌생이 같음).
- * 직업에 안 맞는 스탯이 붙는 일이 많아서, 맞는 것이 높은 단계로 붙으면 다른 옵션보다 커도 됨. 뽑힌 값은 그대로라 가지고 있던 아이템도 바로 오름
- */
-export const STAT_TIER_BONUS = 1;
-
 export const AFFIXES: AffixDef[] = [
   // ── 공통 ──
   // 공격 옵션 줄임 (유저 결정 12-29: 추가 옵션이 장신구 기본 옵션보다 크면 안 됨. 공격 옵션 세 개가 다 붙는 것은 그대로 나옴)
@@ -181,11 +173,11 @@ export const AFFIXES: AffixDef[] = [
   A('resCold', 'resCold', 'common', '냉기 저항 +{v}%', 5, 12, 0.25, 0, 5),
   A('resLight', 'resLight', 'common', '번개 저항 +{v}%', 5, 12, 0.25, 0, 5),
   A('resPoison', 'resPoison', 'common', '독 저항 +{v}%', 5, 12, 0.25, 0, 5),
-  // 스탯 옵션도 줄임 (유저 결정 12-29): 스탯 1 = 피해 1% 라서 공격력 % 와 같은 크기 (최고 44 → 18), 레벨과 상관없이 같은 범위. 단계 차이는 더 크게 (STAT_TIER_BONUS)
-  { ...A('str', 'str', 'common', '힘 +{v}', 5.5, 7.7, 0), noValueMul: true, tierBonus: STAT_TIER_BONUS },
-  { ...A('dex', 'dex', 'common', '민첩 +{v}', 5.5, 7.7, 0), noValueMul: true, tierBonus: STAT_TIER_BONUS },
-  { ...A('int', 'int', 'common', '지능 +{v}', 5.5, 7.7, 0), noValueMul: true, tierBonus: STAT_TIER_BONUS },
-  { ...A('vit', 'vit', 'common', '활력 +{v}', 5.5, 7.7, 0), noValueMul: true, tierBonus: STAT_TIER_BONUS },
+  // 스탯 옵션도 줄임 (유저 결정 12-29): 스탯 1 = 피해 1% 라서 공격력 % 와 같은 크기 (최고 44 → 18), 레벨과 상관없이 같은 범위
+  { ...A('str', 'str', 'common', '힘 +{v}', 5.5, 7.7, 0), noValueMul: true },
+  { ...A('dex', 'dex', 'common', '민첩 +{v}', 5.5, 7.7, 0), noValueMul: true },
+  { ...A('int', 'int', 'common', '지능 +{v}', 5.5, 7.7, 0), noValueMul: true },
+  { ...A('vit', 'vit', 'common', '활력 +{v}', 5.5, 7.7, 0), noValueMul: true },
   A('goldFind', 'goldFind', 'common', '골드 획득량 +{v}%', 10, 25, 0.3, 0, 6),
   // 편의 옵션 (유저 결정: 옵션 종류를 늘리되 쓸모없지는 않게, 가끔만)
   A('expPct', 'expPct', 'common', '경험치 획득 +{v}%', 3, 6, 0.04, 0, 3),

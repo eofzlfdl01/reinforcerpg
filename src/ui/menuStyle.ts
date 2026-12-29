@@ -160,6 +160,8 @@ export const MENU_CSS = `
 .overlay .a-stat { color: #f2c464; }
 .overlay .a-util { color: #cf9cff; }
 .overlay .tier { color: #f0c070; font-size: 13px; }
+.overlay .amax { color: var(--dim); font-size: 12px; white-space: nowrap; }
+.overlay .a-best, .overlay .a-best .tier, .overlay .a-best .amax { color: #ffdf6e; text-shadow: 0 0 6px rgba(255, 190, 60, 0.75); }
 .overlay .setname { color: #5fe87a; }
 .overlay .set-on { color: #8ff0a0; }
 .overlay .diff { margin: 4px 0 8px; }

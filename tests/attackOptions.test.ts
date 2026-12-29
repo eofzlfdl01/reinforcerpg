@@ -23,13 +23,9 @@ const tops = (lv: number, grade: 'rare' | 'unique'): Record<string, number> => {
 };
 
 describe('공격 옵션', () => {
-  it('50레벨 유니크 최고: % 18, 공격 속도 14, 강타 10, 숫자 공격력 15 (반지 기본 옵션 20%보다 작음). 스탯만 30', () => {
+  it('50레벨 유니크 최고: % 18, 공격 속도 14, 강타 10, 숫자 공격력 15, 스탯 18 (반지 기본 옵션 20%보다 작음)', () => {
     const t = tops(50, 'unique');
-    for (const id of ['atkPct', 'magPct', 'dmgPct']) expect(t[id], id).toBeLessThanOrEqual(18);
-    for (const id of STATS) {
-      expect(t[id], id).toBeLessThanOrEqual(30);
-      expect(t[id], id).toBeGreaterThanOrEqual(26);
-    }
+    for (const id of ['atkPct', 'magPct', 'dmgPct', ...STATS]) expect(t[id], id).toBeLessThanOrEqual(18);
     expect(t.dmgPct).toBeGreaterThanOrEqual(16);
     expect(t.dmgPct).toBeLessThan(JEWEL_BASE.ring.range.unique[1]);
     expect(t.atkSpd).toBeLessThanOrEqual(14);
@@ -37,16 +33,10 @@ describe('공격 옵션', () => {
     expect(Math.max(t.atkFlat, t.magFlat)).toBeLessThanOrEqual(15);
   });
 
-  // 유저 12-29: Ⅲ단계 스탯이 11이라 너무 쫌생이 같음
-  it('스탯은 단계마다 1배·2배·3배, 다른 옵션은 1배·1.4배·1.8배', () => {
-    for (const id of STATS) expect([1, 2, 3].map((tier) => affixValue({ id, tier, roll: 6 })), id).toEqual([6, 12, 18]);
-    expect([1, 2, 3].map((tier) => affixValue({ id: 'dmgPct', tier, roll: 10 }))).toEqual([10, 14, 18]);
-  });
-
   it('% 옵션과 스탯은 레벨이 낮아도 같은 값이 나온다', () => {
     const lo = tops(5, 'unique');
     const hi = tops(50, 'unique');
-    for (const id of ['atkPct', 'dmgPct', 'atkSpd', 'crushing', ...STATS]) expect(Math.abs(lo[id] - hi[id]), id).toBeLessThanOrEqual(STATS.includes(id) ? 2 : 1);
+    for (const id of ['atkPct', 'dmgPct', 'atkSpd', 'crushing', ...STATS]) expect(Math.abs(lo[id] - hi[id]), id).toBeLessThanOrEqual(1);
   }, 20000);
 
   it('가지고 있던 아이템: 최고였던 것은 새 최고로, 최저는 새 최저로, 한 번만. 다른 옵션은 그대로', () => {
@@ -56,7 +46,7 @@ describe('공격 옵션', () => {
       const roll = (o.min + (o.max - o.min) * luck + o.perLevel * 50) * o.mul * (1 + 0.3 * quality);
       return { ...it, quality, affixes: [{ id, tier: 3, roll }, { id: 'hpFlat', tier: 3, roll: 18 }, { id: 'resFire', tier: 3, roll: 40 }] };
     };
-    const best = { atkPct: 18, magPct: 18, dmgPct: 18, atkSpd: 14, crushing: 10, atkFlat: 15, magFlat: 15, str: 30, dex: 30, int: 30, vit: 30 } as Record<string, number>;
+    const best = { atkPct: 18, magPct: 18, dmgPct: 18, atkSpd: 14, crushing: 10, atkFlat: 15, magFlat: 15, str: 18, dex: 18, int: 18, vit: 18 } as Record<string, number>;
     for (const id of IDS) {
       const [top, low] = load([mk(id, 1, 1), mk(id, 0, 0)], 7);
       expect(affixValue(top.affixes[0]), id).toBe(best[id]);
