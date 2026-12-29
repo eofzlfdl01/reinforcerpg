@@ -56,6 +56,18 @@ function pushOut(g: Grid, pos: Vec2, r: number): void {
   }
 }
 
+/**
+ * 몸이 부딪혀 밀려날 때: 벽 속으로는 안 들어가고 벽을 따라 미끄러진다 (pos를 직접 수정).
+ * 벽 속에 끼면 때릴 수도 나올 수도 없어서, 균열에서 다 잡아도 보스가 안 나왔다
+ */
+export function shove(g: Grid, pos: Vec2, dx: number, dy: number): void {
+  if (isWalkable(g, pos.x + dx, pos.y + dy)) {
+    pos.x += dx;
+    pos.y += dy;
+  } else if (isWalkable(g, pos.x + dx, pos.y)) pos.x += dx;
+  else if (isWalkable(g, pos.x, pos.y + dy)) pos.y += dy;
+}
+
 /** 원을 (dx, dy)만큼 이동하면서 벽에 미끄러지게 처리 */
 export function moveWithCollision(g: Grid, pos: Vec2, dx: number, dy: number, r: number): void {
   // 큰 이동은 나눠서 (벽 통과 방지)
@@ -63,9 +75,18 @@ export function moveWithCollision(g: Grid, pos: Vec2, dx: number, dy: number, r:
   const sx = dx / steps;
   const sy = dy / steps;
   for (let i = 0; i < steps; i++) {
+    const ox = pos.x;
+    const oy = pos.y;
+    const onGround = isWalkable(g, ox, oy);
     pos.x += sx;
     pushOut(g, pos, r);
     pos.y += sy;
     pushOut(g, pos, r);
+    // 좁은 틈에서는 여러 벽이 서로 밀어내다가 벽 속으로 들어갈 수 있다 → 되돌리고 벽을 따라 미끄러지기만
+    if (onGround && !isWalkable(g, pos.x, pos.y)) {
+      pos.x = ox;
+      pos.y = oy;
+      shove(g, pos, sx, sy);
+    }
   }
 }

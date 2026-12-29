@@ -53,7 +53,7 @@ import { BLADE_SWINGS, TRAIL_LOOK, type SwingAnim, type TrailId } from '../data/
 import { CASTER_CLASSES, CLASSES, RANGED_BASIC } from '../data/classes';
 import { SPAWN } from '../data/spawn';
 import { actProgress, tickActTime, addExp, addToInventory, expPenaltyMul, levelUp, wpKey, type Character } from '../core/character';
-import { isWalkable } from '../core/collision';
+import { isWalkable, shove } from '../core/collision';
 import { computeDamage, computeSimpleDamage, type AttackInput } from '../core/combat';
 import { rollMonsterDrops, type DropContext, type DropResult } from '../core/drops';
 import { chestDrops, pickHiddenSpots, thiefDrip, thiefDrops } from '../core/fieldEvents';
@@ -3985,7 +3985,10 @@ export class WorldScene extends Phaser.Scene {
       m.release();
       for (let k = 0; k < n; k++) {
         const s = this.getMonster();
-        s.spawn(MONSTERS[into], hx + randRange(this.rng, -0.6, 0.6), hy + randRange(this.rng, -0.6, 0.6), -1, lvl, this.diffMods());
+        // 벽 옆에서 나오면 벽 속에 생길 수 있어서: 땅이 아니면 나온 자리 그대로
+        const q = { x: hx + randRange(this.rng, -0.6, 0.6), y: hy + randRange(this.rng, -0.6, 0.6) };
+        const at = isWalkable(this.map, q.x, q.y) ? q : { x: hx, y: hy };
+        s.spawn(MONSTERS[into], at.x, at.y, -1, lvl, this.diffMods());
         s.summoner = parent;
         s.alert();
       }
@@ -4068,7 +4071,7 @@ export class WorldScene extends Phaser.Scene {
     if (left <= RIFT.huntAt.packs) {
       for (const m of this.monsters) {
         if (!m.alive || m.pointIndex < 0) continue;
-        m.fixPlace();
+        m.fixPlace(this.map);
         if (!m.asleep && Math.hypot(m.x - this.player.x, m.y - this.player.y) < RIFT.huntAt.range) m.alert();
       }
     }
@@ -4275,7 +4278,7 @@ export class WorldScene extends Phaser.Scene {
       if (!a.alive || a.asleep || a.gone || a.data.prop === 'wall') continue;
       for (let j = i + 1; j < ms.length; j++) {
         const b = ms[j];
-        if (b.alive && !b.asleep) a.separate(b);
+        if (b.alive && !b.asleep) a.separate(b, this.map);
       }
       if (p.alive && !passThrough) {
         const dx = a.x - p.x;
@@ -4286,10 +4289,10 @@ export class WorldScene extends Phaser.Scene {
           const d = Math.sqrt(d2);
           const push = min - d;
           const heavy = a.data.knockbackResist >= 0.8;
-          a.x += (dx / d) * push * (heavy ? 0.1 : 0.8);
-          a.y += (dy / d) * push * (heavy ? 0.1 : 0.8);
-          p.x -= (dx / d) * push * (heavy ? 0.9 : 0.2);
-          p.y -= (dy / d) * push * (heavy ? 0.9 : 0.2);
+          const ma = push * (heavy ? 0.1 : 0.8);
+          const mp = push * (heavy ? 0.9 : 0.2);
+          shove(this.map, a, (dx / d) * ma, (dy / d) * ma);
+          shove(this.map, p, (-dx / d) * mp, (-dy / d) * mp);
         }
       }
     }

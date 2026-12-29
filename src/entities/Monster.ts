@@ -11,7 +11,7 @@ import { MOB_ANIM, MOB_SHEETS, mobSheetKey, type MobSheet } from '../data/mobArt
 import { FEEL } from '../data/feel';
 import { BOSS_ENGAGE_SEC, BOSS_MOVE, type BossMovement, MONSTER_SCALING, monsterDefense, RANGED_RETREAT, BOSS_PATTERNS, type BossPatternId, type Element, type MonsterData, type MonsterId } from '../data/monsters';
 import type { EliteAffix } from '../data/elites';
-import { isWalkable, moveWithCollision, type Grid } from '../core/collision';
+import { isWalkable, moveWithCollision, shove, type Grid } from '../core/collision';
 import { fleeDir } from '../core/fieldEvents';
 import { THIEF } from '../data/fieldEvents';
 import { MOB_RETURN } from '../data/spawn';
@@ -522,9 +522,9 @@ export class Monster implements Targetable {
     this.stateT = duration;
   }
 
-  /** 자리가 깨졌으면 (숫자가 아님) 집으로 되돌린다 */
-  fixPlace(): void {
-    if (Number.isFinite(this.x) && Number.isFinite(this.y)) return;
+  /** 자리가 깨졌거나 (숫자가 아님) 벽 속에 끼었으면 집으로 되돌린다. 뛰거나 땅속에 있는 동안은 그대로 */
+  fixPlace(g: Grid): void {
+    if (Number.isFinite(this.x) && Number.isFinite(this.y) && (this.motion || this.gone || isWalkable(g, this.x, this.y))) return;
     this.x = this.homeX;
     this.y = this.homeY;
     this.kbx = this.kby = 0;
@@ -1007,7 +1007,7 @@ export class Monster implements Targetable {
     }
   }
 
-  separate(other: Monster): void {
+  separate(other: Monster, g: Grid): void {
     if (this.gone || other.gone || this.data.prop === 'wall' || other.data.prop === 'wall') return;
     const dx = other.x - this.x;
     const dy = other.y - this.y;
@@ -1021,10 +1021,8 @@ export class Monster implements Targetable {
     // 무거운 쪽은 덜 밀린다
     const wa = this.data.knockbackResist >= 0.8 ? 0.15 : 1;
     const wb = other.data.knockbackResist >= 0.8 ? 0.15 : 1;
-    this.x -= nx * push * wa;
-    this.y -= ny * push * wa;
-    other.x += nx * push * wb;
-    other.y += ny * push * wb;
+    shove(g, this, -nx * push * wa, -ny * push * wa);
+    shove(g, other, nx * push * wb, ny * push * wb);
   }
 
   /** 준보스·보스 몸짓 (부드럽게 따라감) */

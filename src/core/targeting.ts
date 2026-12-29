@@ -44,6 +44,22 @@ export function pickSoftTarget(
   return best;
 }
 
+/** 이 비율만큼 사거리 안에 들어와야 휘두른다 (끝에서 헛치지 않게) */
+export const STRIKE_REACH = 0.85;
+
+/**
+ * 근접 공격을 누르고 있을 때 할 일.
+ * 닿는 적이 있으면 때리고(strike), 없으면 조이스틱대로 걷는다(walk).
+ * 조이스틱을 놓고 있으면 적에게 스스로 다가가고(approach), 둘레에 적이 없으면 허공에 휘두른다(swing).
+ * @param gap 고른 적과의 틈 (몸 크기를 뺀 거리), 고른 적이 없으면 null
+ * @param tapped 방금 톡 눌렀는지. 둘레에 적이 없으면 걷는 중에도 한 번은 휘두른다 (눌러도 반응이 없으면 고장처럼 보인다)
+ */
+export function meleeIntent(hasMove: boolean, gap: number | null, reach: number, tapped = false): 'strike' | 'walk' | 'approach' | 'swing' {
+  if (gap !== null && gap <= reach * STRIKE_REACH) return 'strike';
+  if (hasMove) return gap === null && tapped ? 'swing' : 'walk';
+  return gap !== null ? 'approach' : 'swing';
+}
+
 /** 부채꼴(arcDeg) 안, 사거리(reach) 안의 대상 인덱스 목록 */
 export function targetsInArc(
   from: Vec2,

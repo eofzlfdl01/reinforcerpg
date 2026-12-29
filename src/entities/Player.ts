@@ -17,7 +17,7 @@ import { BodySweep, type SweepPart } from '../render/bodySweep';
 import { armorShineOf, armorSweepAt, weaponGlowOf } from '../core/enhance';
 import { moveWithCollision, isWalkable, type Grid } from '../core/collision';
 import type { SkillValues } from '../core/skillcalc';
-import { pickSoftTarget, type Targetable } from '../core/targeting';
+import { meleeIntent, pickSoftTarget, STRIKE_REACH, type Targetable } from '../core/targeting';
 import { normalize, type Vec2 } from '../core/vec';
 import type { InputState } from '../input/inputState';
 import { depthOf, isoX, isoY, screenDirToWorld, worldDirToScreen } from '../render/iso';
@@ -556,6 +556,7 @@ export class Player {
     // ── 새 행동 ──
     let want: MeleeSpec | null = null;
     let wantCost = 0;
+    let tapped = false;
     for (let i = 0; i < w.slots.length; i++) {
       const id = w.slots[i];
       if (!id) continue;
@@ -566,6 +567,7 @@ export class Player {
       if (def.kind === 'melee' && (input.skillHeld[i] || input.skillPressed[i])) {
         want = this.meleeSpec(id as MeleeId, w);
         wantCost = v.mana;
+        tapped = input.skillPressed[i];
         break;
       }
       const spd = Math.sqrt(w.attacksPerSec / w.baseAttacksPerSec);
@@ -668,38 +670,36 @@ export class Player {
       this.render();
       return;
     }
-    if (!want && (input.attackHeld || input.attackPressed)) want = this.meleeSpec('basicAttack', w);
+    if (!want && (input.attackHeld || input.attackPressed)) {
+      want = this.meleeSpec('basicAttack', w);
+      tapped = input.attackPressed;
+    }
 
     if (want) {
       this.walkTo = null;
       const ti = pickSoftTarget(this, w.targets, BASIC_ATTACK.acquireRange, hasMove ? mv : null);
       const target = ti >= 0 ? w.targets[ti] : null;
-      if (target) {
-        const d = Math.hypot(target.x - this.x, target.y - this.y) - target.radius - this.radius;
-        if (d > want.reach * 0.85) this.approach = { spec: want, target };
-        else this.startAction(want, target, wantCost, w);
-      } else {
-        if (hasMove) this.facing = normalize(mv.x, mv.y);
-        this.startAction(want, null, wantCost, w);
-      }
+      const gap = target ? Math.hypot(target.x - this.x, target.y - this.y) - target.radius - this.radius : null;
+      const todo = meleeIntent(hasMove, gap, want.reach, tapped);
+      if (todo === 'swing' && hasMove) this.facing = normalize(mv.x, mv.y);
+      if (todo === 'strike' || todo === 'swing') this.startAction(want, target, wantCost, w);
+      else if (todo === 'approach') this.approach = { spec: want, target: target! };
     }
 
     if (this.state === 'normal') {
+      // 스스로 다가가다가도 조이스틱을 밀면 바로 조이스틱대로 걷는다 (예전엔 공격을 누른 채 밀면 제자리에 멈췄다)
+      if (this.approach && (!this.approach.target.alive || hasMove || !want)) this.approach = null;
       if (this.approach) {
         const t = this.approach.target;
-        if (!t.alive || hasMove || !want) {
+        const d = Math.hypot(t.x - this.x, t.y - this.y) - t.radius - this.radius;
+        if (d <= this.approach.spec.reach * STRIKE_REACH) {
+          const spec = this.approach.spec;
           this.approach = null;
+          this.startAction(spec, t, wantCost, w);
         } else {
-          const d = Math.hypot(t.x - this.x, t.y - this.y) - t.radius - this.radius;
-          if (d <= this.approach.spec.reach * 0.85) {
-            const spec = this.approach.spec;
-            this.approach = null;
-            this.startAction(spec, t, wantCost, w);
-          } else {
-            const dir = normalize(t.x - this.x, t.y - this.y);
-            this.facing = dir;
-            this.move(w.grid, dir, w.moveSpeed, dt);
-          }
+          const dir = normalize(t.x - this.x, t.y - this.y);
+          this.facing = dir;
+          this.move(w.grid, dir, w.moveSpeed, dt);
         }
       } else if (this.walkTo) {
         const dx = this.walkTo.x - this.x;
