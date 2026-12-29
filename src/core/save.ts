@@ -146,6 +146,7 @@ function cleanItem(it: Item | null): Item | null {
   // 장비 개편: 기본 옵션(부위별)은 언제나 지금 기본 아이템 것 / 허리띠는 장신구 (방어력·요구 활력 없음)
   // 장신구는 아이템마다 값이 달라서 저장된 것을 지킨다 (범위를 벗어난 값만 고침)
   if (base) it.implicit = JEWEL_SLOTS.includes(base.slot) ? savedJewelBase({ ...it, slot: base.slot }) : base.implicit ? { ...base.implicit } : undefined;
+  if (JEWEL_SLOTS.includes(it.slot)) it.reqLevel = 1; // 장신구는 요구 레벨 없음 (12-29)
   if (it.slot === 'belt') {
     delete it.defense;
     delete it.reqVit;

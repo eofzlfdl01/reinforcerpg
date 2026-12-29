@@ -3,7 +3,7 @@
 import { AFFIX_TIERS } from '../data/affixes';
 import { CLASSES } from '../data/classes';
 import { ENHANCE_ARMOR_PEN } from '../data/enhance';
-import { GRADES, SLOT_NAMES, UNIQUE_QUALITY } from '../data/items';
+import { GRADES, JEWEL_SLOTS, SLOT_NAMES, UNIQUE_QUALITY } from '../data/items';
 import { SET_MARK, setById, setPiecesWorn, SET_TIERS, setTierFor } from '../data/sets';
 import type { StatKey } from '../data/affixes';
 import { affixDef, hasClassSkillAffix, jewelRange } from '../core/items';
@@ -122,13 +122,13 @@ export function tooltip(item: Item, c: Character, s: DerivedStats, title = ''): 
   if (item.implicit && item.implicit.stat !== 'magFlat') lines.push(`<div style="color:#9fc4e6">기본 · ${esc(item.implicit.text)}${range ? ` <span class="dim small">(${range[0]}~${range[1]})</span>` : ''}</div>`);
   const eb = enhanceBonus(item);
   if (eb) lines.push(`<div class="${eb.full ? 'enh-full' : 'enh-taste'}">${eb.full ? '★ ' : ''}강화 · ${eb.label} ${eb.amount}</div>`);
-  const req: string[] = [`<span class="${c.level < item.reqLevel ? 'bad' : 'dim'}">요구 레벨 ${item.reqLevel}</span>`];
+  const req: string[] = JEWEL_SLOTS.includes(item.slot) ? [] : [`<span class="${c.level < item.reqLevel ? 'bad' : 'dim'}">요구 레벨 ${item.reqLevel}</span>`];
   const rq = itemRequirement(item);
   if (rq) {
     const short = s[rq.stat] < rq.value;
     req.push(`<span class="${short ? 'bad' : 'dim'}">요구 ${reqStatName(rq.stat)} ${rq.value}${rq.soft ? ' (부족하면 방어력 감소)' : ''}</span>`);
   }
-  lines.push(`<div>${req.join(' · ')}</div>`);
+  if (req.length) lines.push(`<div>${req.join(' · ')}</div>`);
   if (item.affixes.length) lines.push('<div class="sep"></div>');
   for (const a of item.affixes) lines.push(`<div class="aff ${affixClass(affixDef(a.id).stat)}">${esc(affixText(a))} <span class="tier">${affixDef(a.id).fixed !== undefined ? '' : AFFIX_TIERS.names[a.tier]}</span></div>`);
   const set = item.setId ? setById(item.setId) : undefined;

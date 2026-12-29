@@ -270,7 +270,8 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
   else if (grade === 'set' && setPiece) name = setPiece.name;
 
   // 레어 이상은 아이템 레벨에 따라 요구 레벨이 조금 오른다
-  const reqLevel = grade === 'normal' ? base.levelReq : Math.max(base.levelReq, Math.floor(itemLevel * 0.8));
+  // 장신구는 요구 레벨이 없다 (유저 결정 12-29: 누구나 바로 낄 수 있게)
+  const reqLevel = jewel ? 1 : grade === 'normal' ? base.levelReq : Math.max(base.levelReq, Math.floor(itemLevel * 0.8));
 
   // 방어구(투구·갑옷·장갑·신발)는 디자인 × 색이 무작위 (액트와 상관없이, 유저 결정)
   const looks = isLookPart(base.slot) ? randomDesignCount(base.slot) * ARMOR_COLOR_COUNT : JEWEL_SLOTS.includes(base.slot) ? ITEM_LOOKS.jewel : ITEM_LOOKS.gear;
@@ -326,7 +327,7 @@ export function makeBaseItem(baseId: string, rng: Rng): Item {
     grade: 'normal',
     slot: base.slot,
     itemLevel: 1,
-    reqLevel: base.levelReq,
+    reqLevel: JEWEL_SLOTS.includes(base.slot) ? 1 : base.levelReq,
     reqStr: base.strReq,
     damage: base.damage ? { ...base.damage } : undefined,
     defense: base.defense,

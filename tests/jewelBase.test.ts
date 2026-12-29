@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { compareEquip } from '../src/core/compare';
-import { createCharacter } from '../src/core/character';
+import { canEquip, createCharacter } from '../src/core/character';
 import { affixDef, generateItem, jewelRange, makeBaseItem, type Item } from '../src/core/items';
 import { SeededRng } from '../src/core/rng';
 import { createEmptySave, normalizeSave } from '../src/core/save';
@@ -58,6 +58,19 @@ describe('장신구 기본 옵션 (12-29)', () => {
     const bad = generateItem(20, 'unique', rng, 'amulet');
     bad.implicit!.value = 9000;
     expect(reload([bad])[0]!.implicit!.value).toBe(50);
+  });
+
+  it('장신구는 요구 레벨이 없다: 50레벨짜리도 1레벨이 끼고, 예전 것도 풀린다. 다른 장비는 그대로 있다', () => {
+    const c = createCharacter('a');
+    const rng = new SeededRng(3);
+    for (const slot of JEWELS) for (const g of ['normal', 'rare', 'set', 'unique'] as const) {
+      const it = generateItem(50, g, rng, slot);
+      expect(canEquip(c, it, deriveStats(c)).ok).toBe(true);
+      expect(reload([{ ...it, reqLevel: 44 }])[0]!.reqLevel).toBe(1);
+    }
+    const helm = generateItem(50, 'rare', rng, 'helm');
+    expect(helm.reqLevel).toBeGreaterThanOrEqual(40);
+    expect(reload([helm])[0]!.reqLevel).toBe(helm.reqLevel);
   });
 
   it('예전에 얻은 장신구는 예전 기본 옵션 그대로', () => {
