@@ -149,7 +149,7 @@ export const AFFIXES: AffixDef[] = [
   // ── 공통 ──
   // 공격 옵션 줄임 (유저 결정 12-29: 추가 옵션이 장신구 기본 옵션보다 크면 안 됨. 공격 옵션 세 개가 다 붙는 것은 그대로 나옴)
   //   50레벨 유니크 최고: 공격력·마법공격력·피해 % 15 / 공격 속도 12 / 강타 8 / 숫자 공격력 12. % 는 레벨과 상관없이 같은 값
-  //   가지고 있던 아이템도 같은 운 그대로 새 범위로 (core/save.ts shrinkAttack, 예전 범위는 아래 OLD_ATTACK_V7)
+  //   가지고 있던 아이템도 같은 운 그대로 새 범위로 (core/save.ts moveToNewRange, 예전 범위는 아래 OLD_ATTACK_V7)
   // 고정 공격력은 무기·장갑·장신구만, 작게 (유저 결정: 무기가 약하면 옵션으로 메우지 못하게)
   { ...A('atkFlat', 'atkFlat', 'common', '공격력 +{v}', 1, 2.1, 0.06), slots: ['weapon', 'gloves', 'ring', 'amulet'], noValueMul: true },
   // 전체에 곱해지는 % 옵션 (유저 결정): 붙는 부위를 제한하고 1.5배에서 뺌 — 여러 부위에 쌓이면 무기 강화보다 세져서
@@ -173,10 +173,11 @@ export const AFFIXES: AffixDef[] = [
   A('resCold', 'resCold', 'common', '냉기 저항 +{v}%', 5, 12, 0.25, 0, 5),
   A('resLight', 'resLight', 'common', '번개 저항 +{v}%', 5, 12, 0.25, 0, 5),
   A('resPoison', 'resPoison', 'common', '독 저항 +{v}%', 5, 12, 0.25, 0, 5),
-  A('str', 'str', 'common', '힘 +{v}', 2, 5, 0.15),
-  A('dex', 'dex', 'common', '민첩 +{v}', 2, 5, 0.15),
-  A('int', 'int', 'common', '지능 +{v}', 2, 5, 0.15),
-  A('vit', 'vit', 'common', '활력 +{v}', 2, 5, 0.15),
+  // 스탯 옵션도 줄임 (유저 결정 12-29): 스탯 1 = 피해 1% 라서 공격력 % 와 같은 크기 (최고 44 → 15), 레벨과 상관없이 같은 범위
+  { ...A('str', 'str', 'common', '힘 +{v}', 3, 6.4, 0), noValueMul: true },
+  { ...A('dex', 'dex', 'common', '민첩 +{v}', 3, 6.4, 0), noValueMul: true },
+  { ...A('int', 'int', 'common', '지능 +{v}', 3, 6.4, 0), noValueMul: true },
+  { ...A('vit', 'vit', 'common', '활력 +{v}', 3, 6.4, 0), noValueMul: true },
   A('goldFind', 'goldFind', 'common', '골드 획득량 +{v}%', 10, 25, 0.3, 0, 6),
   // 편의 옵션 (유저 결정: 옵션 종류를 늘리되 쓸모없지는 않게, 가끔만)
   A('expPct', 'expPct', 'common', '경험치 획득 +{v}%', 3, 6, 0.04, 0, 3),
@@ -266,7 +267,8 @@ export const SLOT_DROP_WEIGHTS = { weapon: 14, offhand: 8, helm: 10, armor: 10, 
 export const OLD_FLAT_V3: Record<string, { min: number; max: number; perLevel: number }> = { defFlat: { min: 3, max: 8, perLevel: 0.8 }, hpFlat: { min: 6, max: 12, perLevel: 1.2 } };
 
 /** 줄이기 전 공격 옵션 범위 (저장 버전 7까지, mul = 그때 곱하던 배율) — 가지고 있던 아이템을 새 범위로 바꿀 때만 씀 */
-export const OLD_ATTACK_V7: Record<string, { min: number; max: number; perLevel: number; mul: number }> = {
+export type OldRange = { min: number; max: number; perLevel: number; mul: number };
+export const OLD_ATTACK_V7: Record<string, OldRange> = {
   atkFlat: { min: 1, max: 3, perLevel: 0.15, mul: 1.5 },
   magFlat: { min: 1, max: 3, perLevel: 0.15, mul: 1.5 },
   atkPct: { min: 5, max: 10, perLevel: 0.2, mul: 1 },
@@ -275,6 +277,9 @@ export const OLD_ATTACK_V7: Record<string, { min: number; max: number; perLevel:
   atkSpd: { min: 4, max: 9, perLevel: 0.08, mul: 1.5 },
   crushing: { min: 3, max: 6, perLevel: 0.05, mul: 1.5 },
 };
+/** 줄이기 전 스탯 옵션 범위 (저장 버전 8까지) */
+const OLD_STAT: OldRange = { min: 2, max: 5, perLevel: 0.15, mul: 1.5 };
+export const OLD_STATS_V8: Record<string, OldRange> = { str: OLD_STAT, dex: OLD_STAT, int: OLD_STAT, vit: OLD_STAT };
 
 /** 옵션 수치 배율 (유저 결정, 장비 개편: 옵션 수가 줄어든 만큼 하나하나를 1.5배). 스킬 레벨·스킬 강화 옵션은 그대로 */
 export const AFFIX_VALUE_MUL = 1.5;

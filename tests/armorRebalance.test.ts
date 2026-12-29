@@ -28,7 +28,7 @@ describe('방어·체력 옵션 줄이기', () => {
     expect([again.defense, again.affixes[0].roll]).toEqual([now.defense, now.affixes[0].roll]);
   });
   it('다른 옵션은 그대로', () => {
-    expect(load(item('str', 9, 1), 3).affixes[0].roll).toBe(9);
+    expect(load(item('resFire', 9, 1), 3).affixes[0].roll).toBe(9);
   });
   it('+9 미리 보기 안내는 새 캐릭터만', () => {
     const c = createCharacter('x', 'x', 'mage');

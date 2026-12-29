@@ -4,7 +4,7 @@
 import { SET_MERGE } from '../data/sets';
 import { ACCOUNT_STASH, STASH_TAB_SIZE } from '../data/economy';
 import { INVENTORY } from '../data/player';
-import { AFFIX_LEVEL_SCALE, AFFIXES, OLD_ATTACK_V7, OLD_FLAT_V3 } from '../data/affixes';
+import { AFFIX_LEVEL_SCALE, AFFIXES, OLD_ATTACK_V7, OLD_FLAT_V3, OLD_STATS_V8, type OldRange } from '../data/affixes';
 import { RIFT_KEY } from '../data/riftKey';
 import { SKILLS, isToggleSkill } from '../data/skills';
 import { createCharacter, respecSkills, type Character } from './character';
@@ -14,8 +14,8 @@ import { checkSeal } from './saveSeal';
 import { SAVE_CHECK } from '../data/saveCheck';
 import { ARMOR_BASE_MUL, CLASS_GEAR, ITEM_BASES, JEWEL_SLOTS, LEGACY_TO, MACE_DAMAGE_MUL, UNIQUE_QUALITY, baseKind } from '../data/items';
 
-/** 예전 저장은 불러올 때 한 번만 고침. 2 = 둔기 피해 1.35배, 3 = 유니크 품질 0.7~1.3배 → 1.0~1.3배, 4 = 고정 방어·체력 옵션 줄임 + 방어구 본체 1.35배, 5 = 처음 안내를 캐릭터마다 기억, 6 = 저장 도장(saveSeal), 7 = 개인창고가 생김 (그전부터 하던 저장은 계정창고 100칸 그대로), 8 = 공격 옵션 줄임 */
-export const SAVE_VERSION = 8;
+/** 예전 저장은 불러올 때 한 번만 고침. 2 = 둔기 피해 1.35배, 3 = 유니크 품질 0.7~1.3배 → 1.0~1.3배, 4 = 고정 방어·체력 옵션 줄임 + 방어구 본체 1.35배, 5 = 처음 안내를 캐릭터마다 기억, 6 = 저장 도장(saveSeal), 7 = 개인창고가 생김 (그전부터 하던 저장은 계정창고 100칸 그대로), 8 = 공격 옵션 줄임, 9 = 스탯 옵션 줄임 */
+export const SAVE_VERSION = 9;
 export const CHARACTER_SLOTS = 3;
 
 export interface SaveData {
@@ -72,7 +72,8 @@ export function normalizeSave(raw: unknown): SaveData {
     // 이미 키우던 캐릭터에게는 처음 안내를 다시 띄우지 않음 (갓 만든 1레벨은 새로 보여 줌)
     for (const c of Array.isArray(r.characters) ? r.characters : []) if (c && (c.level > 1 || c.guide?.length)) c.tutorialDone = c.coachOff = true;
   }
-  if ((r.version ?? 1) < 8) shrinkAttack(r);
+  if ((r.version ?? 1) < 8) moveToNewRange(r, OLD_ATTACK_V7);
+  if ((r.version ?? 1) < 9) moveToNewRange(r, OLD_STATS_V8);
   const chars = Array.isArray(r.characters) ? r.characters : [];
   base.characters = base.characters.map((_, i) => (chars[i] ? fixCharacter(normalizeCharacter(chars[i] as Character)) : null));
   // 계정창고 칸 수: 나뉘기 전 저장은 100칸, 그 뒤로는 저장된 만큼 (탭 단위) // [ONLINE] 산 칸 수는 결제 기록으로 확인
@@ -126,8 +127,8 @@ function rebalanceArmor(r: Partial<SaveData>): void {
   }
 }
 
-/** 가지고 있던 아이템의 공격 옵션도 새 범위로: 예전 범위에서 어디쯤 나왔는지(운)를 새 범위에 그대로 옮김 (한 번만) */
-function shrinkAttack(r: Partial<SaveData>): void {
+/** 가지고 있던 아이템의 옵션도 새 범위로: 예전 범위에서 어디쯤 나왔는지(운)를 새 범위에 그대로 옮김 (한 번만) */
+function moveToNewRange(r: Partial<SaveData>, olds: Record<string, OldRange>): void {
   const S = AFFIX_LEVEL_SCALE;
   const range = (d: { min: number; max: number; perLevel: number }, L: number): [number, number] => {
     const lv = d.perLevel > 0 ? S.floor + (1 - S.floor) * Math.min(1, L / S.fullAt) : 1;
@@ -139,7 +140,7 @@ function shrinkAttack(r: Partial<SaveData>): void {
     const L = it.itemLevel ?? 1;
     const q = it.grade === 'unique' ? Q.min + (Q.max - Q.min) * (it.quality ?? 0) : 1;
     for (const a of it.affixes) {
-      const old = OLD_ATTACK_V7[a.id];
+      const old = olds[a.id];
       const now = AFFIXES.find((d) => d.id === a.id);
       if (!old || !now) continue;
       const [lo, hi] = range(old, L);
