@@ -832,6 +832,17 @@ export class Player {
     this.sweep?.update(null, 0, 0, 1, 0, () => {});
   }
 
+  /** 게임이 멈춘 연출에서: 그 자리에 서서 화면의 한 점을 바라본다 */
+  standFacing(sx: number, sy: number): void {
+    const dx = sx - isoX(this.x, this.y);
+    const dy = (sy - isoY(this.x, this.y)) * 2; // 화면 → 땅
+    const n = Math.hypot(dx, dy) || 1;
+    this.facing = { x: (dx / n + dy / n) * Math.SQRT1_2, y: (dy / n - dx / n) * Math.SQRT1_2 };
+    this.state = 'normal';
+    this.moving = false;
+    this.render();
+  }
+
   bodyLayers(): BodyLayer[] {
     const out: BodyLayer[] = [];
     for (const o of [this.hero, this.heroHelm, this.heroWeapon, this.heroOff]) {

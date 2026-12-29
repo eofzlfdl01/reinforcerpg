@@ -117,5 +117,21 @@ export const PODIUM_SCALE = 0.85;
 
 /** 균열 문 크기, 안에서 도는 소용돌이: 가운데 높이, 가로·세로 배율 (구멍 모양), 1초에 도는 각도 */
 /** 균열 입장 연출 (밀리초): 열쇠가 날아가 꽂힘 → 깨짐 → 캐릭터가 끌려감 → 끝. zoom = 문 쪽으로 다가가는 정도, spin = 문이 도는 각도 */
-export const RIFT_ENTRY = { fly: 520, shatter: 900, pull: 1150, total: 2050, zoom: 1.18, spin: 1500, keySize: 46 };
+export const RIFT_ENTRY = {
+  /** 때 (ms): 열쇠 도착 → 깨짐 → 발이 떨어짐 → 앞쪽부터 흩어지기 시작 → 다 삼켜짐 → 균열로 */
+  fly: 520, shatter: 900, lift: 1360, melt: 1690, gone: 1980, total: 2100,
+  zoom: 1.18, spin: 1500, keySize: 46,
+  /** 버티며 끌려가는 거리 (px)·기우는 각도 (라디안)·문에 닿을 때 크기 */
+  drag: 17, lean: 0.2, shrink: 0.76,
+  /** 삼켜진 뒤 화면이 문 속으로 파고드는 배율 */
+  dive: 1.6,
+};
+/** 균열에 끌려갈 때 자세 (뒷모습 장면 번호): 움찔 → 발을 끌며 버팀 → 발이 떨어져 끌려감 */
+export const RIFT_POSE: Record<string, { flinch: string; drag: string; fly: string }> = {
+  berserker: { flinch: 'hit_1', drag: 'walk_4', fly: 'walk_3' },
+  paladin: { flinch: 'hit_1', drag: 'walk_4', fly: 'walk_3' },
+  necromancer: { flinch: 'hit_1', drag: 'walk_4', fly: 'walk_3' },
+  mage: { flinch: 'hit_1', drag: 'walk_4', fly: 'walk_3' },
+  archer: { flinch: 'hit_1', drag: 'walk_4', fly: 'walk_3' },
+};
 export const RIFT_GATE = { scale: 0.85, up: 79, scaleX: 0.4, scaleY: 0.475, spin: -28 };

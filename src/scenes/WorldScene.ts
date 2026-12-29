@@ -70,7 +70,7 @@ import { riftArea, rollRift, type RiftRoll } from '../core/riftRoll';
 import { riftItemsToKeep, riftVitals, riftOnStart, type RiftRun } from '../core/riftRun';
 import { packGear, usedTest, type RankRow } from '../core/rank';
 import { townArtOf, townBlocks } from '../core/town';
-import { GATE_FIRE, PODIUM_SCALE, RIFT_GATE, TOWN_ART } from '../data/townArt';
+import { GATE_FIRE, PODIUM_SCALE, RIFT_GATE, RIFT_POSE, TOWN_ART } from '../data/townArt';
 import { LivePool, townFire, type Live } from '../render/live';
 import { hitStuff } from '../data/hitLook';
 import { STATUES } from '../data/rank';
@@ -3683,7 +3683,8 @@ export class WorldScene extends Phaser.Scene {
     if (ui) this.tweens.add({ targets: ui, alpha: 0, duration: 250 }); // 다시 켜는 건 UIScene.onAreaReady
     const p = this.player;
     const { sx, sy } = p.screenPos();
-    playRiftEntry({ scene: this, gate: { x: hole.x, y: hole.y }, swirl, foot: { x: sx, y: sy }, body: p.bodyLayers(), hideBody: () => p.hide(), keyTex: GROUND_ART.essence!.key, done: enter });
+    p.standFacing(hole.x, hole.y);
+    playRiftEntry({ scene: this, gate: { x: hole.x, y: hole.y }, swirl, foot: { x: sx, y: sy }, body: p.bodyLayers(), pose: RIFT_POSE[this.character.className], hideBody: () => p.hide(), keyTex: GROUND_ART.essence!.key, done: enter });
     return true;
   }
 
