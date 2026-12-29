@@ -160,11 +160,10 @@ const BERSERKER_SKILLS: Record<string, SkillDef> = {
   whirlwind: {
     id: 'whirlwind', name: '회전베기', tree: 'combat', tier: 2, prereq: 'doubleStrike', reqLevel: 12,
     kind: 'channel', aim: false,
-    desc: '누르고 있는 동안 회전하며 주변 잡몹을 쓸어버린다. 오래 돌수록 마나를 더 먹고, 준보스·보스·정예에게는 피해가 줄어든다.',
+    desc: '누르고 있는 동안 회전하며 주변 적을 쓸어버린다. 오래 돌수록 마나를 더 먹는다.',
     mana: { base: 8, perLevel: 0.4 },
     params: {
       damage: { base: 0.48, perLevel: 0.045 },
-      bossMul: { base: 0.5 },
       /** 1초 돌 때마다 마나 소모 +25% (최대 2.5배) */
       manaRamp: { base: 0.25 },
       manaRampMax: { base: 2.5 },
@@ -359,13 +358,10 @@ export const SKILL_BALANCE = {
     holyFireAura: 3 } as Partial<Record<LearnableSkillId, number>>,
   /** 배우는 레벨 → 1레벨 피해가 10레벨 피해의 몇 배인지 (최소). 예전에는 전부 0.35~0.5 */
   lv1Share: { 5: 0.55, 10: 0.6, 15: 0.65, 20: 0.68, 25: 0.7 } as Record<number, number>,
-  /** 광역기가 준보스·보스·정예 대장에게 주는 피해 배율 (유저 결정: 일반 몹은 그대로, 보스 잡는 시간만 줄이게) */
-  aoeBossMul: 1.4,
   /** 메테오 추가 운석(유니크 옵션)의 피해 비율 (유저 결정: 1개 → 3개는 너무 큼) */
   extraMeteorMul: 0.5,
   /** 지진 여진(유니크 옵션): 피해 비율, 다시 터지기까지(초) */
   aftershock: { mul: 0.3, delay: 0.4 },
-  aoeSkills: ['whirlwind', 'warRoar', 'leapSlam', 'earthquake', 'shieldCharge', 'holyFireAura', 'judgmentHammer', 'divineWrath', 'fireball', 'fireWall', 'meteor', 'blizzard', 'chainLightning', 'thunderStorm', 'multishot', 'pierceShot', 'arrowRain', 'explosiveArrow', 'trap', 'corpseExplosion'] as LearnableSkillId[],
   /** 낙뢰 간격 (천벌·번개 폭풍) 빠르게 */
   stormInterval: 0.07,
   /** 폭풍(번개·뼈)은 쿨타임의 이 비율 안에 다 떨어진다 (발수가 많으면 간격이 좁아짐) */
@@ -395,10 +391,6 @@ for (const id of Object.keys(SKILLS) as LearnableSkillId[]) {
     mulScaled(d.params.magMax, SKILL_BALANCE.mageSpellMul);
   }
   const dm = SKILL_BALANCE.damageMul[id] ?? 1;
-  if (SKILL_BALANCE.aoeSkills.includes(id)) {
-    const bm = d.params.bossMul;
-    d.params.bossMul = bm ? { ...bm, base: bm.base * SKILL_BALANCE.aoeBossMul } : { base: SKILL_BALANCE.aoeBossMul };
-  }
   if (dm !== 1) {
     mulScaled(d.params.damage, dm);
     mulScaled(d.params.magMin, dm);

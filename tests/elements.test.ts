@@ -67,11 +67,16 @@ describe('속성 특성 (2026-12-25)', () => {
     for (const [id, t] of Object.entries(SKILL_TRAIT)) expect(want[SKILLS[id as keyof typeof SKILLS].element ?? ''], id).toBe(t);
     const total = (id: 'blizzard' | 'meteor' | 'fireWall') => {
       const p = skillValues(id, 10, {}).p;
-      return ((p.magMin + p.magMax) / 2) * p.bossMul * (p.tickRate ? p.tickRate * p.duration : 1);
+      return ((p.magMin + p.magMax) / 2) * (p.tickRate ? p.tickRate * p.duration : 1);
     };
     expect(total('blizzard')).toBeLessThan(total('meteor') + total('fireWall'));
-    expect(Math.round(total('meteor') / 10)).toBeCloseTo(457, -1);
-    expect(Math.round(total('blizzard') / 10)).toBeCloseTo(737, -1);
-    expect(Math.round(total('fireWall') / 10)).toBeCloseTo(715, -1);
+    expect(Math.round(total('meteor') / 10)).toBeCloseTo(326, -1);
+    expect(Math.round(total('blizzard') / 10)).toBeCloseTo(526, -1);
+    expect(Math.round(total('fireWall') / 10)).toBeCloseTo(511, -1);
+  });
+
+  it('스킬은 몹이든 보스든 같은 피해: 보스 배율은 응징의 오라(반사)에만 있다', () => {
+    const has = (Object.keys(SKILLS) as (keyof typeof SKILLS)[]).filter((id) => SKILLS[id].params.bossMul);
+    expect(has).toEqual(['thornsAura']);
   });
 });

@@ -1838,7 +1838,7 @@ export class WorldScene extends Phaser.Scene {
     let crit = false;
     for (const i of hit) {
       const m = this.monsters[i];
-      if (this.applyHit(m, v.p.damage * (this.isStrong(m) ? v.p.bossMul : 1), 'whirl', normalize(m.x - p.x, m.y - p.y))) crit = true;
+      if (this.applyHit(m, v.p.damage * (this.isStrong(m) ? v.p.bossMul ?? 1 : 1), 'whirl', normalize(m.x - p.x, m.y - p.y))) crit = true;
     }
     if (hit.length) sfx.whirlHit(crit || this.crowd);
     this.crowd = false;

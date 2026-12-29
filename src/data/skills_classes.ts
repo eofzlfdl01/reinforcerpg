@@ -96,7 +96,7 @@ export const PALADIN_SKILLS: Record<string, SkillDef> = {
   justiceStrike: {
     id: 'justiceStrike', cls: 'paladin', name: '정의의 일격', tree: 'pJudge', tier: 0, prereq: null, reqLevel: 6,
     kind: 'melee', aim: false,
-    desc: '빛을 실은 일격으로 한 적에게 큰 피해. 강한 적일수록 더 아프다.',
+    desc: '빛을 실은 일격으로 한 적에게 큰 피해.',
     mana: { base: 5, perLevel: 0.3 },
     params: {
       damage: { base: 2.8, perLevel: 0.2 },
@@ -105,7 +105,6 @@ export const PALADIN_SKILLS: Record<string, SkillDef> = {
       windup: { base: 0.18 },
       swingTime: { base: 0.45 },
       stun: { base: 0.2 },
-      bossMul: { base: 1.5 }, // 유저(12-28): 수호기사가 보스를 잡기 힘듦
     },
   },
   judgmentHammer: {
@@ -554,11 +553,10 @@ export const NECRO_SKILLS: Record<string, SkillDef> = {
     params: {
       magMin: { base: 8, perLevel: 4.5 },
       magMax: { base: 40, perLevel: 6 },
-      // 적 하나가 맞는 횟수. 보스가 맞는 합계는 예전(가시 40%)과 같게 맞춤
+      // 적 하나가 맞는 횟수
       count: { base: 6, perLevel: 0.25, at: { 10: 2, 20: 3 } },
       radius: { base: 4.2, perLevel: 0.03 },
       interval: { base: 0.24 },
-      bossMul: { base: 1.45 },
     },
     milestones: { 10: '베는 횟수 +2', 20: '베는 횟수 +3' },
   },
