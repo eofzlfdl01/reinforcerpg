@@ -80,8 +80,8 @@ export function itemRequirement(item: Pick<Item, 'baseId' | 'slot' | 'reqStr'> &
   const tier = Number(/(\d)$/.exec(item.baseId)?.[1] ?? 1);
   const R = REQUIREMENTS;
   if (JEWEL_SLOTS.includes(item.slot)) return null;
-  if (kind === 'bow') return { stat: 'dex', value: item.reqStr || R.casterByTier[tier], soft: false };
-  if (kind === 'quiver') return { stat: 'dex', value: R.casterByTier[tier], soft: false };
+  if (kind === 'bow') return { stat: 'str', value: item.reqStr || R.casterByTier[tier], soft: false };
+  if (kind === 'quiver') return { stat: 'str', value: R.casterByTier[tier], soft: false };
   if (kind === 'staff' || kind === 'orb' || kind === 'bonedagger' || kind === 'skull') return { stat: 'int', value: R.casterByTier[tier], soft: false };
   if (item.slot === 'weapon') return item.reqStr ? { stat: 'str', value: item.reqStr, soft: false } : null;
   const mul = R.armorSlotMul[item.slot] ?? 1;

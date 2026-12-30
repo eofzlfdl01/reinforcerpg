@@ -158,7 +158,7 @@ describe('착용 요구치', () => {
     c.level = 50;
     const rng = new SeededRng(1);
     const bow = makeBaseItem('bow5', rng);
-    expect(itemRequirement(bow)?.stat).toBe('dex');
+    expect(itemRequirement(bow)?.stat).toBe('str');
     expect(canEquip(c, bow, { str: 10, dex: 10, int: 99, vit: 10 }).ok).toBe(false);
     const armor = makeBaseItem('armor5', rng);
     const r = itemRequirement(armor)!;

@@ -26,16 +26,16 @@ export const PLAYER_BASE = {
   hurtFlash: 0.12,
 };
 
-/** 스탯 1포인트당 효과 */
+/** 스탯 1포인트당 효과 (유저 결정 12-30: 힘 = 물리 공격, 지능 = 마법 공격, 민첩 = 공속·이속, 활력 = 체력·방어) */
 export const STAT_EFFECTS = {
-  strPhysicalPct: 1, // 힘: 물리 피해 +1%
-  dexDefense: 1, // 민첩: 방어력 +1
-  dexRangedPct: 0.5, // 민첩: 원거리 물리 피해 +0.5%
-  dexAtkSpdPct: 0.1, // 민첩: 공격속도 소폭
+  strPhysicalPct: 1, // 힘: 물리 피해 +1% (활도)
+  dexAtkSpdPct: 0.4, // 민첩: 공격 속도 +0.4%
+  dexMoveSpdPct: 0.1, // 민첩: 이동 속도 +0.1%
   intMagicPct: 1, // 지능: 마법 피해 +1%
   intMana: 2, // 지능: 최대 마나 +2
   intManaRegen: 0.02, // 지능: 마나 회복 소폭
   vitHp: 3, // 활력: 최대 체력 +3
+  vitDefense: 1, // 활력: 방어력 +1
   vitHpRegen: 0.03, // 활력: 체력 회복 소폭
 };
 

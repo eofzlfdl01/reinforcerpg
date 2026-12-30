@@ -48,7 +48,7 @@ export const CLASSES: Record<ClassId, ClassData> = {
   },
   archer: {
     id: 'archer', name: '궁수', desc: '단일 딜 최강 · 원거리 물리',
-    stats: { str: 15, dex: 35, int: 15, vit: 18 },
+    stats: { str: 35, dex: 15, int: 15, vit: 18 },
     baseHp: 60, hpPerLevel: 3.5, baseMana: 34, manaPerLevel: 1.2, manaRegenPerSec: 1.4,
     basic: 'arrow', attacksPerSec: 1.9, shieldBlockPct: 5, defaultWeapon: 'bow1', armorEff: 0.85, vitHpMul: 1,
   },

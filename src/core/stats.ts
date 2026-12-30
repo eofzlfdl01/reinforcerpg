@@ -84,8 +84,6 @@ export interface DerivedStats {
   skillMods: SkillMods;
   /** 막기 확률 0~1 (방패) */
   block: number;
-  /** 원거리 물리 스탯 보너스 % (힘 + 민첩 절반) */
-  rangedStatPct: number;
   /** 세트 한 방: 강타가 터지면 최대 체력의 몇 % 회복 */
   healOnCrushPct: number;
   /** 세트 한 방: 스킬 마나 소모 감소 % (최대 50) */
@@ -199,7 +197,7 @@ export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats
   const body = c.equipment.armor;
   const bodyReq = body ? itemRequirement(body) : null;
   const heavyMovePct = bodyReq && bodyReq.soft && vit < bodyReq.value ? Math.min(REQUIREMENTS.softMoveMax, (bodyReq.value - vit) * REQUIREMENTS.softMovePerPoint) : 0;
-  const defense = Math.round((PLAYER_BASE.defense + dex * E.dexDefense + armorDef + g('defFlat')) * (1 + g('defPct') / 100));
+  const defense = Math.round((PLAYER_BASE.defense + vit * E.vitDefense + armorDef + g('defFlat')) * (1 + g('defPct') / 100));
 
   const weapon = c.equipment.weapon;
   const wd = weapon?.damage ?? FIST_DAMAGE;
@@ -229,7 +227,7 @@ export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats
     attacksPerSec: isPaced(c.className) ? Math.min(PACE.max, PACE.base * (1 + atkSpdPct / 100)) : C.attacksPerSec * (1 + atkSpdPct / 100),
     basicMul: basicPaceMul(c.className),
     atkSpdPct,
-    moveSpeed: PLAYER_BASE.moveSpeed * (1 + (g('moveSpd') + buffs.moveSpdPct - heavyMovePct) / 100),
+    moveSpeed: PLAYER_BASE.moveSpeed * (1 + (g('moveSpd') + dex * E.dexMoveSpdPct + buffs.moveSpdPct - heavyMovePct) / 100),
     hpRegen: PLAYER_BASE.hpRegenPerSec + vit * E.vitHpRegen + g('hpRegen') + g('regenBoth'),
     manaRegen: C.manaRegenPerSec + int * E.intManaRegen + g('mpRegen') + g('regenBoth'),
     crushing: Math.min(0.75, crushingPct / 100),
@@ -247,7 +245,6 @@ export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats
     skillBonus,
     skillMods,
     block: Math.min(0.75, (c.equipment.offhand?.defense ? C.shieldBlockPct : 0) / 100),
-    rangedStatPct: str * E.strPhysicalPct + dex * E.dexRangedPct,
     healOnCrushPct: g('healOnCrush'),
     manaCostCutPct: Math.min(50, g('manaCostCut')),
     cheatDeath: g('cheatDeath') > 0,

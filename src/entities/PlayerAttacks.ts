@@ -36,8 +36,6 @@ export interface HitSpec {
   slowPct?: number;
   slowDur?: number;
   stun?: number;
-  /** 원거리 물리인지 (민첩 보너스) */
-  ranged?: boolean;
   /** 넉백 세기 */
   knock?: 'basic' | 'heavy' | 'whirl';
   /** 속성 특성: 화상·얼리기·감전 */

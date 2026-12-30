@@ -344,7 +344,7 @@ export const SKILL_BALANCE = {
       // 방패가 손에 돌아와야 다시 던진다: 날아가 있는 동안의 어림값이고, 잡으면 바로 0 (WorldScene.throwShield)
       shieldThrow: 2 } as Partial<Record<LearnableSkillId, number>>,
     /** B. 같은 종류 바닥 장판 동시 최대 수 (넘으면 가장 오래된 것이 사라짐) */
-    zoneMax: { blizzard: 2, fire: 2, arrows: 2, burn: 4 } as Record<string, number>,
+    zoneMax: { blizzard: 1, /* 유저 12-30: 두 장이 겹쳐서 보스를 10초에 잡음 */ fire: 2, arrows: 2, burn: 4 } as Record<string, number>,
     /** D. 폭풍(번개·뼈)이 한 몹에게 떨어지는 최대 비율 (나머지는 다른 몹이나 빈 땅) */
     stormTargetShare: 0.4,
   },

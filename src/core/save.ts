@@ -16,8 +16,8 @@ import { SAVE_CHECK } from '../data/saveCheck';
 import type { WeeklyDone } from './weeklyBoss';
 import { ARMOR_BASE_MUL, CLASS_GEAR, ITEM_BASES, JEWEL_SLOTS, LEGACY_TO, MACE_DAMAGE_MUL, SET_BASE_MUL_V11, GRADE_BASE_MUL, UNIQUE_QUALITY, baseKind } from '../data/items';
 
-/** 예전 저장은 불러올 때 한 번만 고침. 2 = 둔기 피해 1.35배, 3 = 유니크 품질 0.7~1.3배 → 1.0~1.3배, 4 = 고정 방어·체력 옵션 줄임 + 방어구 본체 1.35배, 5 = 처음 안내를 캐릭터마다 기억, 6 = 저장 도장(saveSeal), 7 = 개인창고가 생김 (그전부터 하던 저장은 계정창고 100칸 그대로), 8 = 공격 옵션 줄임, 9 = 스탯 옵션 줄임, 10 = 줄인 옵션을 조금 올림, 11 = 세트 옵션에도 품질, 12 = 레어 < 세트 < 유니크 규칙 (단계·옵션 범위·세트 방어력과 장신구 기본 옵션), 13 = 기본 버프 7개가 없어짐 (아이템의 그 스킬 옵션은 다른 스킬 것으로) */
-export const SAVE_VERSION = 13;
+/** 예전 저장은 불러올 때 한 번만 고침. 2 = 둔기 피해 1.35배, 3 = 유니크 품질 0.7~1.3배 → 1.0~1.3배, 4 = 고정 방어·체력 옵션 줄임 + 방어구 본체 1.35배, 5 = 처음 안내를 캐릭터마다 기억, 6 = 저장 도장(saveSeal), 7 = 개인창고가 생김 (그전부터 하던 저장은 계정창고 100칸 그대로), 8 = 공격 옵션 줄임, 9 = 스탯 옵션 줄임, 10 = 줄인 옵션을 조금 올림, 11 = 세트 옵션에도 품질, 12 = 레어 < 세트 < 유니크 규칙 (단계·옵션 범위·세트 방어력과 장신구 기본 옵션), 13 = 기본 버프 7개가 없어짐 (아이템의 그 스킬 옵션은 다른 스킬 것으로), 14 = 활은 힘 (궁수의 민첩 → 힘) */
+export const SAVE_VERSION = 14;
 export const CHARACTER_SLOTS = 3;
 
 export interface SaveData {
@@ -81,6 +81,7 @@ export function normalizeSave(raw: unknown): SaveData {
   if (ver < 11) addSetQuality(r);
   if (ver < 12) applyGradeRule(r, ver === 11);
   if (ver < 13) moveRemovedSkills(r);
+  if (ver < 14) archerToStrength(r);
   const chars = Array.isArray(r.characters) ? r.characters : [];
   base.characters = base.characters.map((_, i) => (chars[i] ? fixCharacter(normalizeCharacter(chars[i] as Character)) : null));
   // 계정창고 칸 수: 나뉘기 전 저장은 100칸, 그 뒤로는 저장된 만큼 (탭 단위) // [ONLINE] 산 칸 수는 결제 기록으로 확인
@@ -223,6 +224,23 @@ function moveRemovedSkills(r: Partial<SaveData>): void {
       }
       if (a.skill && REMOVED_SKILLS[a.skill]) a.skill = REMOVED_SKILLS[a.skill];
     }
+  }
+}
+
+/**
+ * 활은 이제 힘 (유저 결정 12-30, 한 번만): 궁수가 찍은 민첩과 힘을 서로 바꾸고, 궁수가 가진 장비와
+ * 어디에 있든 활·화살통·사냥꾼 세트의 민첩 옵션은 힘으로. 힘 옵션이 이미 있으면 그대로 둔다 (민첩도 공속으로 쓸모 있음)
+ */
+function archerToStrength(r: Partial<SaveData>): void {
+  const swap = (it: Item | null | undefined) => {
+    if (!it || !Array.isArray(it.affixes) || it.affixes.some((a) => a.id === 'str')) return;
+    for (const a of it.affixes) if (a.id === 'dex') a.id = 'str';
+  };
+  for (const it of allItems(r)) if (it?.baseId && (['bow', 'quiver'].includes(baseKind(it.baseId)) || it.setId === 'hunter')) swap(it);
+  for (const c of Array.isArray(r.characters) ? r.characters : []) {
+    if (c?.className !== 'archer') continue;
+    if (c.stats) c.stats = { ...c.stats, str: c.stats.dex, dex: c.stats.str };
+    for (const it of [...(c.inventory ?? []), ...(c.stash ?? []), ...Object.values(c.equipment ?? {})]) swap(it);
   }
 }
 

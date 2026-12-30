@@ -8,7 +8,7 @@ export type ItemGrade = 'normal' | 'rare' | 'unique' | 'set';
  */
 /**
  * 착용 요구 스탯 (유저 결정)
- * - 무기는 종류별 스탯이 "꼭" 있어야 낀다: 도끼·검·철퇴·대도끼·대형 망치 = 힘, 활·화살통 = 민첩, 지팡이·오브 = 지능
+ * - 무기는 종류별 스탯이 "꼭" 있어야 낀다: 도끼·검·철퇴·대도끼·대형 망치·활·화살통 = 힘, 지팡이·오브 = 지능
  * - 방어구(투구·갑옷·바지·장갑·신발·방패)는 활력. 허리띠는 장신구라 요구치 없음. 모자라도 낄 수 있지만 모자란 만큼 방어력이 줄고, 갑옷은 이동속도도 조금 준다
  * - 레벨 요구치는 언제나 필수
  */
@@ -16,7 +16,7 @@ export const REQUIREMENTS = {
   /** 방어구 단계별 요구 활력 (부위 배율을 곱함) */
   armorVitByTier: [0, 10, 25, 45, 70, 95],
   armorSlotMul: { armor: 1, helm: 0.8, pants: 0.8, gloves: 0.7, boots: 0.7, offhand: 0.9 } as Partial<Record<EquipSlot, number>>,
-  /** 지팡이·오브(지능), 화살통(민첩) 단계별 요구치 */
+  /** 지팡이·오브(지능), 화살통(힘) 단계별 요구치 */
   casterByTier: [0, 8, 20, 34, 50, 66],
   /** 방어구 요구 활력은 아이템마다 무작위: 기본값 × (low~high). 요구치가 높게 나오면 방어력도 높다 (low → ×defLow, high → ×defHigh) */
   vitRoll: { low: 0.65, high: 1.35, defLow: 0.85, defHigh: 1.15 },

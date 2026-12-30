@@ -1969,7 +1969,6 @@ export class WorldScene extends Phaser.Scene {
     const crushingChance = crushing ? 1 : 0;
     if (spec.weaponMul) {
       const atk = { ...this.playerAttack(spec.weaponMul), crushingChance };
-      if (spec.ranged) atk.statBonusPct = s.rangedStatPct;
       amount += computeDamage(atk, { defense: m.defense }, this.rng).amount;
     }
     if (spec.magMax && spec.flat) {
@@ -2078,7 +2077,7 @@ export class WorldScene extends Phaser.Scene {
         const b = RANGED_BASIC.arrow;
         this.attacks.shoot({
           x: ox, y: oy, dir, speed: b.speed, range: b.range, radius: b.radius, pierce: 0,
-          look: SHOT_LOOK.arrow, spec: { weaponMul: b.damageMul * this.stats.basicMul, ranged: true },
+          look: SHOT_LOOK.arrow, spec: { weaponMul: b.damageMul * this.stats.basicMul },
         });
         sfx.swing();
       }
@@ -2103,7 +2102,7 @@ export class WorldScene extends Phaser.Scene {
     const el = def.element;
     const spec: HitSpec = {
       weaponMul: P.damage, magMin: P.magMin, magMax: P.magMax, element: el, bossMul: P.bossMul,
-      slowPct: P.slowPct, slowDur: P.slowDur, ranged: isArrow, trait: SKILL_TRAIT[id], traitHits: isPacedSkill(id) ? PACE.traitHits : 1,
+      slowPct: P.slowPct, slowDur: P.slowDur, trait: SKILL_TRAIT[id], traitHits: isPacedSkill(id) ? PACE.traitHits : 1,
       // 냉기 폭발은 밀어내지 않고 느리게만 (밀치는 건 불·폭발 쪽 특징)
       knock: P.explodeRadius && el !== 'cold' ? 'heavy' : 'basic',
     };
@@ -2452,7 +2451,7 @@ export class WorldScene extends Phaser.Scene {
         break;
       case 'arrowRain':
         sfx.swing();
-        this.attacks.zone({ x: dest.x, y: dest.y, r: P.radius, t: P.duration, tick: P.tickRate, kind: 'arrows', spec: { weaponMul: P.damage, ranged: true , bossMul: P.bossMul } });
+        this.attacks.zone({ x: dest.x, y: dest.y, r: P.radius, t: P.duration, tick: P.tickRate, kind: 'arrows', spec: { weaponMul: P.damage, bossMul: P.bossMul } });
         break;
       case 'fireWall': {
         sfx.cast('fire');
@@ -2466,7 +2465,7 @@ export class WorldScene extends Phaser.Scene {
       }
       case 'trap':
         sfx.pickup();
-        this.attacks.placeTrap(dest.x, dest.y, P.trigger, P.radius, { weaponMul: P.damage, ranged: true, knock: 'heavy' }, Math.round(P.max));
+        this.attacks.placeTrap(dest.x, dest.y, P.trigger, P.radius, { weaponMul: P.damage, knock: 'heavy' }, Math.round(P.max));
         break;
       case 'deathGrasp': {
         sfx.cast('dark');

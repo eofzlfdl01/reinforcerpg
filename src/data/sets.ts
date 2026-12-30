@@ -78,7 +78,7 @@ export const SETS: SetData[] = [
   {
     id: 'hunter', name: '사냥꾼의 유산 (속도)',
     pieces: pieces('사냥꾼의', ['두건', '가죽 조끼', '가죽 바지', '손길', '발자국', '송곳니 목걸이', '반지', '탄띠'],
-      [['dex', 'atkSpd', 'hpPct'], ['dex', 'hpPct', 'defPct'], ['dex', 'hpPct', 'vit'], ['atkPct', 'atkSpd', 'dex'], ['dex', 'defPct', 'vit'], ['atkSpd', 'dex', 'crushing'], ['atkSpd', 'hpPct', 'dex'], ['hpPct', 'dex', 'jPotion']]),
+      [['str', 'atkSpd', 'hpPct'], ['str', 'hpPct', 'defPct'], ['str', 'hpPct', 'vit'], ['atkPct', 'atkSpd', 'str'], ['str', 'defPct', 'vit'], ['atkSpd', 'str', 'crushing'], ['atkSpd', 'hpPct', 'str'], ['hpPct', 'str', 'jPotion']]),
     bonuses: bonuses(
       [B('atkSpd', 10, '공격 속도 +10%'), B('moveSpd', 8, '이동 속도 +8%')],
       [B('atkSpd', 16, '공격 속도 +16%'), B('moveSpd', 12, '이동 속도 +12%'), B('dmgPct', 25, '피해 +25%', true)],

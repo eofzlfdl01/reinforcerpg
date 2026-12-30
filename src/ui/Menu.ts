@@ -127,9 +127,9 @@ const ELEMENT_NAME: Record<string, string> = { fire: '화염', cold: '냉기', l
 
 const STAT_INFO: { id: BaseStat; name: string; desc: string }[] = [
   { id: 'str', name: '힘', desc: '물리 피해 +1%, 장비 착용 조건' },
-  { id: 'dex', name: '민첩', desc: '방어력 +1, 공격 속도 소폭' },
-  { id: 'int', name: '지능', desc: '마나 +2, 마나 회복 소폭' },
-  { id: 'vit', name: '활력', desc: '체력 +3, 체력 회복 소폭' },
+  { id: 'dex', name: '민첩', desc: `공격 속도 +${STAT_EFFECTS.dexAtkSpdPct}%, 이동 속도 +${STAT_EFFECTS.dexMoveSpdPct}%` },
+  { id: 'int', name: '지능', desc: '마법 피해 +1%, 마나 +2, 마나 회복 소폭' },
+  { id: 'vit', name: '활력', desc: '체력 +3, 방어력 +1, 체력 회복 소폭' },
 ];
 
 const TREE_ROWS = [1, 5, 10, 15, 20, 25];
@@ -293,7 +293,7 @@ export class Menu {
     const rows = STAT_INFO.map((st) => {
       const bonus = derived[st.id] - c.stats[st.id];
       return `<div class="statrow">
-        <div><b>${st.name}</b> ${derived[st.id]}${bonus ? ` <span class="up">(+${bonus})</span>` : ''}<div class="dim small">${st.id === 'vit' ? `체력 +${+(STAT_EFFECTS.vitHp * CLASSES[c.className].vitHpMul).toFixed(1)}, 체력 회복 소폭` : st.desc}</div></div>
+        <div><b>${st.name}</b> ${derived[st.id]}${bonus ? ` <span class="up">(+${bonus})</span>` : ''}<div class="dim small">${st.id === 'vit' ? `체력 +${+(STAT_EFFECTS.vitHp * CLASSES[c.className].vitHpMul).toFixed(1)}, 방어력 +${STAT_EFFECTS.vitDefense}, 체력 회복 소폭` : st.desc}</div></div>
         <div>${c.statPoints > 0 ? `<button class="plus" data-a="stat" data-v="${st.id}">+1</button><button class="plus" data-a="stat5" data-v="${st.id}">+5</button>` : ''}</div>
       </div>`;
     }).join('');
@@ -397,9 +397,9 @@ export class Menu {
           const mul = (1 + (sp.statPct + sp.optionPct) / 100) * fin;
           const real = (lo: number, hi: number) => `${Math.round(((s.weaponMin + sp.flat) * lo * mul) / 100)}~${Math.round(((s.weaponMax + sp.flat) * hi * mul) / 100)}`;
           if (k === 'dmgMin') return `소환수 피해 ${real(val, v.p.dmgMax ?? val)} <span class="dim">(무기의 ${Math.round(val)}~${Math.round(v.p.dmgMax ?? val)}%)</span>`;
-          // 물리 스킬: "무기의 %" 만 보이던 것 → 지금 무기·힘(궁수는 민첩)·공격력 옵션·강화를 넣은 실제 피해 (몹 방어 전)
+          // 물리 스킬: "무기의 %" 만 보이던 것 → 지금 무기·힘·공격력 옵션·강화를 넣은 실제 피해 (몹 방어 전)
           if (k === 'damage' && val > 0) {
-            const pm = (1 + ((def.cls === 'archer' ? s.rangedStatPct : s.physStatPct) + s.physOptionPct) / 100) * fin;
+            const pm = (1 + (s.physStatPct + s.physOptionPct) / 100) * fin;
             return `피해 ${Math.round((s.weaponMin + s.atkFlat) * val * pm)}~${Math.round((s.weaponMax + s.atkFlat) * val * pm)} <span class="dim">(무기의 ${Math.round(val * 100)}%)</span>`;
           }
           if (k === 'magMin') {
