@@ -285,7 +285,7 @@ export class Effects {
   }
 
 /** 번개 줄기 (지그재그) */
-  lightning(x1: number, y1: number, x2: number, y2: number, color: number): void {
+  lightning(x1: number, y1: number, x2: number, y2: number, color: number, sparks = 5): void {
     const pts: number[] = [x1, y1];
     const n = 7;
     for (let i = 1; i < n; i++) {
@@ -303,7 +303,7 @@ export class Effects {
       const len = 20 + Math.random() * 30;
       this.bolts.push({ pts: [bx, by, bx + Math.cos(ang) * len * 0.5 + (Math.random() - 0.5) * 8, by + Math.sin(ang) * len * 0.5, bx + Math.cos(ang) * len, by + Math.sin(ang) * len], life: 0.12, color });
     }
-    this.sparks.explode(5, x2, y2);
+    if (sparks) this.sparks.explode(sparks, x2, y2);
   }
 
   /** 하늘에서 떨어지는 벼락 */

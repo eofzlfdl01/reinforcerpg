@@ -14,6 +14,11 @@ import { fullSetLevel } from '../core/enhance';
 import { GOLD_STONE, NINE_PREVIEW_SEC, PROTECT_SCROLL } from '../data/enhance';
 import { QUESTS, QUEST_LOOT } from '../data/quests';
 import { MinionManager, type Minion } from '../entities/Minions';
+import { Spirit } from '../entities/Spirit';
+import { ECHO, FUSE, SPIRIT } from '../data/awakenings';
+import { awakeningOf, fusePartner, lastSkills } from '../core/awaken';
+import { awakenStart, graceTouch, mergeBurst, mergeGather, soulDrain, spiritBurst, spiritSplit, spiritSweep } from '../render/awakenFx';
+import { mobSheetKey } from '../data/mobArt';
 import { MINIONS, type MinionKind } from '../data/minions';
 import { armorLookOf } from '../data/armorLooks';
 import { GROUND_ART, heroHelmOf, heroLooksOf } from '../data/art';
@@ -40,8 +45,8 @@ import { ENHANCE_STONE, GRADES, type ItemGrade } from '../data/items';
 import { BOSS_PATTERNS, boltOf, MONSTERS, type BossPatternId, type Element, type MonsterId, DEATH_BURST_JITTER } from '../data/monsters';
 import { DEATH_PENALTY, PLAYER_BASE } from '../data/player';
 import { AUTO_POTION, POTIONS, POTION_COOLDOWN, type PotionKind } from '../data/potions';
-import { BASIC_ATTACK, SKILLS, classSkills, SKILL_BALANCE, SKILL_MAX_LEVEL, isPacedSkill, isToggleSkill, type LearnableSkillId } from '../data/skills';
-import { BUFF_LOOK, GRASP_LOOK, SHOT_LOOK, SMALL_BURST, WARD_LOOK } from '../data/skillFx';
+import { BASIC_ATTACK, SKILLS, classSkills, SKILL_BALANCE, SKILL_MAX_LEVEL, isPacedSkill, isToggleSkill, hasOwnButton, type LearnableSkillId } from '../data/skills';
+import { BUFF_LOOK, ECHO_LOOK, FROST_IMAGES, FROST_SHEETS, FX_SHEETS, GRASP_LOOK, SHOT_LOOK, SMALL_BURST, WARD_LOOK, type ShotLook } from '../data/skillFx';
 import { WARN, warnOf } from '../data/warnFx';
 import { GroundLayer } from '../render/groundLayer';
 import { SKILL_TRAIT, type Trait, TRAITS } from '../data/elements';
@@ -118,6 +123,8 @@ export type Entry = 'start' | 'gate' | 'waypoint' | 'portal' | 'death';
 interface ActiveBuff {
   t: number;
   values: Partial<Buffs>;
+  /** 주는 최종 피해 +% */
+  finalPct?: number;
 }
 
 interface Scheduled {
@@ -368,6 +375,7 @@ export class WorldScene extends Phaser.Scene {
     const riftIds = [...this.riftBosses.map((b) => b.id), ...(this.intruder ? [RIFT_INTRUDER.id] : [])];
     const bosses = A.kind !== 'field' ? [] : this.weekly ? [this.weekly.id] : A.rift ? riftIds : [...A.subbosses.map((s) => s.id), ...(A.boss ? [A.boss.id] : [])];
     queueMobSheets(this, A.kind === 'field' ? fieldMobs(A.spawn, bosses, this.inAct) : [], this.character.className === 'necromancer');
+    this.loadAwakening();
     // 보스·준보스: 이번에 싸울 것만
     queueBossSheets(this, bosses);
     // 그 보스들이 쓰는 기술 그림만 (훔친 기술까지)
@@ -433,6 +441,8 @@ export class WorldScene extends Phaser.Scene {
     readLabels(this, c.className);
     this.player = new Player(this, start, start, c.className);
     this.minions = new MinionManager(this);
+    this.spirit = null;
+    this.merged = null;
     this.time.delayedCall(400, () => this.restoreMinions());
     this.player.maxHp = this.stats.maxHp;
     this.player.maxMana = this.stats.maxMana;
@@ -1146,6 +1156,11 @@ export class WorldScene extends Phaser.Scene {
     const lv = this.skillLevel(id);
     if (lv <= 0) return null;
     const v = applySynergy(skillValues(id, lv, this.stats.skillMods), synergyPct(id, this.character.skills));
+    // 불멸의 광기: 회전베기는 마나 없이, 피의 칼날은 체력 없이
+    if ((id === 'whirlwind' || id === 'bloodBlade') && this.buffs.has('awBerserker')) {
+      v.mana = 0;
+      if (v.p.hpCostPct) v.p.hpCostPct = 0;
+    }
     return v;
   }
 
@@ -1656,6 +1671,9 @@ export class WorldScene extends Phaser.Scene {
     if (m.gone) return 0; // 땅속·하늘에 있는 보스
     // 무기 +8·+9 완성 옵션: 최종 피해
     if (this.stats.finalDmgPct) amount = Math.round(amount * (1 + this.stats.finalDmgPct / 100));
+    // 불멸의 광기
+    const rage = this.buffs.get('awBerserker')?.finalPct;
+    if (rage) amount = Math.round(amount * (1 + rage / 100));
     // 목걸이: 정예 우두머리·준보스·보스에게 더 아프게 (소환수도)
     if (this.stats.bossDmgPct && this.isStrong(m)) amount = Math.round(amount * (1 + this.stats.bossDmgPct / 100));
     // 공포의 외침: 달아나는 적은 피해를 더 받는다
@@ -1990,9 +2008,13 @@ export class WorldScene extends Phaser.Scene {
       amount += computeDamage({ ...this.spellAttack(randRange(this.rng, spec.magMin ?? 0, spec.magMax), spec.skill), crushingChance }, { defense: m.defense * (1 - (spec.defIgnorePct ?? 0) / 100) }, this.rng).amount;
     }
     if (spec.bossMul && this.isStrong(m)) amount *= spec.bossMul;
-    const dealt = this.dealDamage(m, Math.max(1, Math.round(amount)), crushing, spec.knock ?? 'basic', normalize(m.x - from.x, m.y - from.y), spec.stun ?? 0, spec.element, true);
+    // 원소 융합: 냉기를 두른 것은 얼지 않는 준보스·보스에게 그만큼 더
+    if (spec.fuse?.trait === 'freeze' && m.isBossLike) amount *= FUSE.coldBossMul;
+    const el = spec.fuse && Math.random() < 0.5 ? spec.fuse.element : spec.element;
+    const dealt = this.dealDamage(m, Math.max(1, Math.round(amount)), crushing, spec.knock ?? 'basic', normalize(m.x - from.x, m.y - from.y), spec.stun ?? 0, el, true);
     if (spec.slowPct && m.alive) m.slow(spec.slowPct, spec.slowDur ?? 2);
     if (spec.trait && dealt > 0 && !m.data.prop) this.applyTrait(m, spec.trait, dealt, spec.traitHits);
+    if (spec.fuse && dealt > 0 && !m.data.prop) this.applyTrait(m, spec.fuse.trait, dealt, spec.traitHits);
   }
 
   // ───────────── 속성 특성: 화상·얼리기·방전 (숫자 data/elements.ts) ─────────────
@@ -2069,10 +2091,27 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
-  private onShoot(id: LearnableSkillId | 'basicAttack', dir: Vec2, focus: Targetable | null): void {
+  /** echo = 메아리 화살이면 피해 배율 (0 = 내가 쏜 것) */
+  private onShoot(id: LearnableSkillId | 'basicAttack', dir: Vec2, focus: Targetable | null, echo = 0): void {
     if (this.isTown) return;
     const p = this.player;
     const c = this.character;
+    const again = echo ? 0 : this.echoMul;
+    if (again) {
+      this.scheduled.push({
+        t: ECHO.delay,
+        run: () => {
+          if (!p.alive) return;
+          // 한 걸음 옆의 분신이 뒤따라 쏜다
+          const side = this.echoSide = -this.echoSide;
+          const E = ECHO_LOOK;
+          this.skillFx.echo(p.bodyLayers(), E.body, E.life, E.alpha, true, side * E.side, side * 5);
+          this.onShoot(id, dir, focus, again);
+        },
+      });
+    }
+    const mul = echo || 1;
+    const lookOf = (L: ShotLook): ShotLook => (echo ? { ...L, tint: ECHO_LOOK.arrow, fill: true, add: true, behind: undefined, drip: undefined, light: 40, trail: { color: ECHO_LOOK.arrow, width: 7, len: 90, a: 0.55 } } : L);
     const ox = p.x + dir.x * 0.5;
     const oy = p.y + dir.y * 0.5;
     if (id === 'basicAttack') {
@@ -2088,9 +2127,9 @@ export class WorldScene extends Phaser.Scene {
         const b = RANGED_BASIC.arrow;
         this.attacks.shoot({
           x: ox, y: oy, dir, speed: b.speed, range: b.range, radius: b.radius, pierce: 0,
-          look: SHOT_LOOK.arrow, spec: { weaponMul: b.damageMul * this.stats.basicMul },
+          look: lookOf(SHOT_LOOK.arrow), spec: { weaponMul: b.damageMul * this.stats.basicMul * mul },
         });
-        sfx.swing();
+        if (!echo) sfx.swing();
       }
       return;
     }
@@ -2112,7 +2151,7 @@ export class WorldScene extends Phaser.Scene {
     const isArrow = def.cls === 'archer';
     const el = def.element;
     const spec: HitSpec = {
-      weaponMul: P.damage, magMin: P.magMin, magMax: P.magMax, element: el, bossMul: P.bossMul,
+      weaponMul: P.damage && P.damage * mul, magMin: P.magMin && P.magMin * mul, magMax: P.magMax && P.magMax * mul, element: el, bossMul: P.bossMul,
       slowPct: P.slowPct, slowDur: P.slowDur, trait: SKILL_TRAIT[id], traitHits: isPacedSkill(id) ? PACE.traitHits : 1,
       // 냉기 폭발은 밀어내지 않고 느리게만 (밀치는 건 불·폭발 쪽 특징)
       knock: P.explodeRadius && el !== 'cold' ? 'heavy' : 'basic',
@@ -2125,9 +2164,10 @@ export class WorldScene extends Phaser.Scene {
       this.attacks.shoot({
         x: ox, y: oy, dir: d, speed: P.speed ?? 14, range: P.range ?? 11, radius: isArrow ? 0.3 : 0.35,
         pierce: Math.round(P.pierce ?? 0), explode: P.explodeRadius ?? 0,
-        look: SHOT_LOOK[id] ?? SHOT_LOOK.arrow, spec, volley,
+        look: lookOf(SHOT_LOOK[id] ?? SHOT_LOOK.arrow), spec, volley,
       });
     }
+    if (echo) return;
     // 정조준: 노린 적에게 조준 고리가 조여듦
     if (id === 'aimedShot' && focus?.alive) this.skillFx.lockOn(isoX(focus.x, focus.y), isoY(focus.x, focus.y) - 34, 0xc8ff80);
     if (isArrow) {
@@ -2249,6 +2289,203 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  // ───────────── 각성기 (data/awakenings.ts) ─────────────
+
+  /** 배운 각성기 (없으면 null) */
+  get awakening(): LearnableSkillId | null {
+    const id = awakeningOf(this.character.className);
+    return this.skillLevel(id) > 0 ? id : null;
+  }
+
+  /** 각성기 그림은 배운 직업만 불러온다 (폰 메모리). now = 지금 막 배움 */
+  loadAwakening(now = false): void {
+    const id = this.character.skills[awakeningOf(this.character.className)] ? awakeningOf(this.character.className) : null;
+    const V = `?v=${__ASSET_V__}`;
+    const base = `${import.meta.env.BASE_URL}art/`;
+    const drop = (k: string) => this.textures.exists(k) && this.textures.remove(k);
+    const spirit = mobSheetKey(SPIRIT.art);
+    if (id === 'awMage') {
+      for (const [k, src] of Object.entries(FROST_SHEETS)) if (!this.textures.exists(k)) this.load.spritesheet(k, `${base}fx/${k}.webp${V}`, { frameWidth: FX_SHEETS[src].w, frameHeight: FX_SHEETS[src].h });
+      for (const k of FROST_IMAGES) if (!this.textures.exists(k)) this.load.image(k, `${base}fx/${k}.png${V}`);
+    } else [...Object.keys(FROST_SHEETS), ...FROST_IMAGES].forEach(drop);
+    if (id === 'awNecro') {
+      if (!this.textures.exists(spirit)) this.load.atlas(spirit, `${base}mobs/${spirit}.webp${V}`, `${base}mobs/${spirit}.json${V}`);
+    } else drop(spirit);
+    if (now) this.load.start();
+  }
+
+  /** 각성 버튼 */
+  useAwakening(): void {
+    const id = this.awakening;
+    const p = this.player;
+    const v = id ? this.skill(id) : null;
+    if (!id || !v || !p.alive || this.isTown || this.transitioning || this.cooldownLeft(id) > 0) {
+      sfx.denied();
+      return;
+    }
+    if (id === 'awNecro' && (!this.minions.list.some((m) => m.alive) || !Spirit.ready(this))) {
+      sfx.denied();
+      this.toast('합칠 소환수가 없다', '#a09080');
+      return;
+    }
+    if (!this.spendMana(v.mana)) return;
+    this.startCooldown(id);
+    this.buffs.set(id, { t: v.p.duration, values: { atkSpdPct: v.p.atkSpd ?? 0, moveSpdPct: v.p.moveSpd ?? 0 }, finalPct: v.p.awDmgPct });
+    const { sx, sy } = p.screenPos();
+    this.skillFx.orbs = lastSkills('mage').filter((x) => this.skillLevel(x) > 0).map((x) => SKILLS[x].element!);
+    awakenStart(this.skillFx, id, sx, sy, () => p.bodyLayers());
+    sfx.buffOn();
+    if (id === 'awBerserker') {
+      sfx.shout();
+      sfx.bossRoar();
+      this.thump(FEEL.thump.roar);
+    } else sfx.cast(id === 'awMage' ? 'fire' : id === 'awPaladin' ? 'light' : 'dark');
+    if (id === 'awPaladin') this.graceT = 0.35;
+    if (id === 'awNecro') this.mergeSummons(v);
+    this.refreshStats();
+  }
+
+  private graceT = 0;
+  private echoSide = 1;
+
+  /** 메아리 화살의 피해 배율 (켜져 있지 않으면 0) */
+  private get echoMul(): number {
+    return this.buffs.has('awArcher') ? (this.skill('awArcher')?.p.echoPct ?? 0) / 100 : 0;
+  }
+
+  private fuseTurn = 0;
+  /** 원소 융합: 지금 쓰는 마지막 스킬에 붙을 다른 속성과 피해 배율 */
+  private fusion(id: LearnableSkillId): { fuse: NonNullable<HitSpec['fuse']>; mul: number } | null {
+    const v = this.buffs.has('awMage') ? this.skill('awMage') : null;
+    const to = v && fusePartner(id, (x) => this.skillLevel(x), this.fuseTurn++);
+    if (!v || !to) return null;
+    const fuse = { element: SKILLS[to].element!, trait: SKILL_TRAIT[to]! };
+    const { sx, sy } = this.player.screenPos();
+    this.skillFx.fuseCast(sx, sy - 64, SKILLS[id].element!, fuse.element);
+    return { fuse, mul: 1 + v.p.fusePct / 100 };
+  }
+
+  /** 합쳐진 소환수들 (끝나면 이대로 돌아온다), 검령, 검령의 칼질 한 번 피해 (무기의 %) */
+  private merged: { kind: MinionKind; hp: number }[] | null = null;
+  private spirit: Spirit | null = null;
+  private spiritHit = { min: 0, max: 0 };
+
+  /** 소환수를 모두 하나로: 1초에 주던 피해를 더해 검령의 피해로 */
+  private mergeSummons(v: SkillValues): void {
+    const list = this.minions.list.filter((m) => m.alive);
+    const p = this.player;
+    const S = SPIRIT;
+    let min = 0;
+    let max = 0;
+    let x = 0;
+    let y = 0;
+    for (const m of list) {
+      min += m.dmgMin / MINIONS[m.kind].interval;
+      max += m.dmgMax / MINIONS[m.kind].interval;
+      x += m.x / list.length;
+      y += m.y / list.length;
+    }
+    // 휩쓸기 몇 번 + 혼불 한 번이 한 바퀴
+    const unit = ((S.burst.every * S.sweep.sec + S.burst.sec) / (S.burst.every + S.burst.mul)) * (v.p.mergePct / 100);
+    this.spiritHit = { min: min * unit, max: max * unit };
+    this.merged = list.map((m) => ({ kind: m.kind, hp: m.hp / m.maxHp }));
+    // 내게서 너무 먼 곳에서는 합쳐지지 않게
+    const d = Math.hypot(x - p.x, y - p.y);
+    if (d > 3 || !isWalkable(this.map, x, y)) {
+      const k = d > 0.1 && d <= 3 ? 0 : Math.min(1, 1.5 / Math.max(d, 0.1));
+      x = p.x + (x - p.x) * k;
+      y = p.y + (y - p.y) * k;
+      if (!isWalkable(this.map, x, y)) ({ x, y } = p);
+    }
+    const cx = isoX(x, y);
+    const cy = isoY(x, y);
+    for (const m of list) soulDrain(this.skillFx, isoX(m.x, m.y), isoY(m.x, m.y), cx, cy, S.merge);
+    this.minions.dismissAll();
+    mergeGather(this.skillFx, cx, cy, S.merge);
+    this.scheduled.push({
+      t: S.merge,
+      run: () => {
+        if (!this.merged || !this.buffs.has('awNecro')) return;
+        this.spirit = new Spirit(this, x, y);
+        mergeBurst(this.skillFx, cx, cy);
+        this.thump(FEEL.thump.roar);
+        sfx.bossRoar();
+        sfx.gore();
+      },
+    });
+  }
+
+  /** 도로 여럿으로 */
+  private splitSummons(): void {
+    const list = this.merged ?? [];
+    const at = this.spirit ?? this.player;
+    this.merged = null;
+    this.spirit?.end();
+    this.spirit = null;
+    const skillOf: Record<MinionKind, LearnableSkillId> = { skeleton: 'raiseSkeleton', skeletonMage: 'skeletonMage', boneGolem: 'boneGolem' };
+    const to: { sx: number; sy: number }[] = [];
+    list.forEach((m, i) => {
+      const v = this.skill(skillOf[m.kind]);
+      if (!v) return;
+      const a = (i / list.length) * Math.PI * 2;
+      let x = at.x + Math.cos(a) * 1.5;
+      let y = at.y + Math.sin(a) * 1.5;
+      if (!isWalkable(this.map, x, y)) ({ x, y } = at);
+      const mi = this.minions.spawn(m.kind, x, y, this.minionStats(m.kind, v));
+      mi.hp = Math.max(1, mi.maxHp * m.hp);
+      to.push({ sx: isoX(x, y), sy: isoY(x, y) });
+    });
+    spiritSplit(this.skillFx, isoX(at.x, at.y), isoY(at.x, at.y), to);
+  }
+
+  private updateAwakening(dt: number): void {
+    const p = this.player;
+    if (this.merged && !this.buffs.has('awNecro')) this.splitSummons();
+    if (this.spirit) {
+      const S = SPIRIT;
+      const h = this.spiritHit;
+      // 노린 적(보스가 있으면 보스)은 온전히, 둘레는 덜
+      const strike = (from: Vec2, r: number, at: Vec2, mul: number, element: 'physical' | 'poison') => {
+        const near = (m: Monster) => (m.isBossLike ? -99 : Math.hypot(m.x - at.x, m.y - at.y));
+        targetsInRadius(from, this.monsters, r)
+          .map((i) => this.monsters[i])
+          .sort((a, b) => near(a) - near(b))
+          .forEach((m, i) => {
+            const k = mul * (i ? S.splash : 1);
+            this.applySkillHit(m, { magMin: h.min * k, magMax: h.max * k, element, knock: 'heavy' }, from);
+          });
+      };
+      this.lighting.addLight(isoX(this.spirit.x, this.spirit.y), isoY(this.spirit.x, this.spirit.y) - 40, 260, 0.9);
+      this.spirit.update(dt, this.map, p, this.monsters, {
+        sweep: (x, y, face, at) => {
+          spiritSweep(this.skillFx, x, y, face, S.sweep.radius);
+          sfx.whirlTick();
+          sfx.swing();
+          strike({ x, y }, S.sweep.radius, at, 1, 'physical');
+        },
+        burst: (fx, fy, x, y) => spiritBurst(this.skillFx, fx, fy, x, y, S.burst.radius, 0.16, () => {
+          sfx.cast('dark');
+          sfx.heavyHit();
+          this.punch(FEEL.shake.mySkill);
+          strike({ x, y }, S.burst.radius, { x, y }, S.burst.mul, 'poison');
+        }),
+      });
+    }
+    const g = this.buffs.has('awPaladin') ? this.skill('awPaladin') : null;
+    if (g && p.alive && dt > 0) {
+      p.hp = Math.min(p.maxHp, p.hp + (p.maxHp * g.p.healPct * dt) / 100);
+      this.graceT -= dt;
+      if (this.graceT <= 0) {
+        this.graceT += 1 / g.p.tickRate;
+        targetsInRadius(p, this.monsters, g.p.radius).forEach((i, k) => {
+          const m = this.monsters[i];
+          if (k < (Settings.quality === 'low' ? 5 : 10)) graceTouch(this.skillFx, isoX(m.x, m.y), isoY(m.x, m.y), Math.min(130, m.bodyHeight()));
+          this.applySkillHit(m, { magMin: g.p.magMin, magMax: g.p.magMax, skill: 'awPaladin', knock: 'whirl', element: 'light' }, p);
+        });
+      }
+    }
+  }
+
   // ───────────── 강령술사 소환수 ─────────────
 
   private minionStats(kind: MinionKind, v: SkillValues) {
@@ -2266,6 +2503,11 @@ export class WorldScene extends Phaser.Scene {
 
   /** 소환: 한 번에 해골 2·마법사 2·골렘 1. 최대 수를 넘으면 오래된 것부터 바꾼다 */
   private summon(kind: MinionKind, v: SkillValues): void {
+    if (this.merged) {
+      this.toast('소환수가 합쳐져 있다', '#a09080');
+      this.player.mana = Math.min(this.player.maxMana, this.player.mana + v.mana);
+      return;
+    }
     const max = Math.max(1, Math.round(v.p.count ?? 1));
     const n = kind === 'boneGolem' ? 1 : 2;
     const p = this.player;
@@ -2327,7 +2569,7 @@ export class WorldScene extends Phaser.Scene {
       },
     }, () => this.rng.next());
     // 근접 몹은 가까운 소환수를 대신 노린다 (원거리 몹·준보스·보스는 계속 나를 노림)
-    const list = this.minions.list;
+    const list: (Minion | Spirit)[] = this.spirit ? [...this.minions.list, this.spirit] : this.minions.list;
     const p = this.player;
     for (const m of this.monsters) {
       if (!m.alive) continue;
@@ -2336,7 +2578,7 @@ export class WorldScene extends Phaser.Scene {
         continue;
       }
       const dp = Math.hypot(m.x - p.x, m.y - p.y);
-      let best: Minion | null = null;
+      let best: Minion | Spirit | null = null;
       let bd = Infinity;
       for (const mi of list) {
         if (!mi.alive) continue;
@@ -2387,8 +2629,10 @@ export class WorldScene extends Phaser.Scene {
       this.attacks.spawnWhirl(() => p, P.radius, n, gap, { magMin: P.magMin, magMax: P.magMax, element: 'physical', knock: 'whirl', bossMul: P.bossMul, trait: SKILL_TRAIT[id] });
       return;
     }
-    const color = 0xa0c8ff;
-    const spec: HitSpec = { magMin: P.magMin, magMax: P.magMax, element: 'light', bossMul: P.bossMul, trait: SKILL_TRAIT[id] };
+    const F = this.fusion(id);
+    const el = F?.fuse.element;
+    const color = el === 'fire' ? 0xff8a40 : el === 'cold' ? 0x9fe4ff : 0xa0c8ff;
+    const spec: HitSpec = { magMin: P.magMin * (F?.mul ?? 1), magMax: P.magMax * (F?.mul ?? 1), element: 'light', bossMul: P.bossMul, trait: SKILL_TRAIT[id], fuse: F?.fuse };
     // 한 몹에게 떨어지는 수 상한 (보스 하나에 전부 몰리지 않게)
     const cap = Math.max(1, Math.ceil(Math.round(P.count) * SKILL_BALANCE.limits.stormTargetShare));
     const got = new Map<Monster, number>();
@@ -2411,6 +2655,10 @@ export class WorldScene extends Phaser.Scene {
             y = p.y + Math.sin(a) * d;
           }
           this.effects.strike(isoX(x, y), isoY(x, y), color);
+          if (el === 'fire') {
+            this.skillFx.boom(isoX(x, y), isoY(x, y), 0.8);
+            this.skillFx.flamePop(isoX(x, y), isoY(x, y), 0.95, 0.7);
+          } else if (el === 'cold') this.skillFx.iceBurst(isoX(x, y), isoY(x, y), 0.95);
           this.lighting.addLight(isoX(x, y), isoY(x, y) - 40, 160, 1);
           sfx.cast('light');
           for (const i of targetsInRadius({ x, y }, this.monsters, 0.9)) {
@@ -2440,29 +2688,37 @@ export class WorldScene extends Phaser.Scene {
           const extra = { x: dest.x + Math.cos(a) * d2, y: dest.y + Math.sin(a) * d2 };
           this.scheduled.push({ t: 0.25 * k, run: () => this.onAimCast(id, extra, from, true) });
         }
-        this.skillFx.meteor(sx, sy, P.delay, 1 + (P.radius - 2) * 0.16);
-        sfx.cast('fire');
+        const F = this.fusion(id);
+        const el = F?.fuse.element;
+        this.skillFx.meteor(sx, sy, P.delay, 1 + (P.radius - 2) * 0.16, el);
+        sfx.cast(el === 'cold' ? 'cold' : 'fire');
         // 바닥 안내는 적의 공격에만 (유저: 캐릭터 것은 없는 게 낫다). 떨어지는 바위가 보이니 충분
         this.scheduled.push({ t: P.delay, run: () => {
-          this.skillFx.boom(sx, sy, P.radius);
+          if (el) this.skillFx.fuseImpact(dest.x, dest.y, P.radius, el);
+          else this.skillFx.boom(sx, sy, P.radius);
           this.punch(FEEL.shake.myBig);
           sfx.heavyHit();
           sfx.bossRoar();
-          const mm = extraMeteor ? SKILL_BALANCE.extraMeteorMul : 1;
-          const spec: HitSpec = { magMin: P.magMin * mm, magMax: P.magMax * mm, element: 'fire', knock: 'heavy', bossMul: P.bossMul, trait: SKILL_TRAIT.meteor };
+          if (el) sfx.cast(el);
+          const mm = (extraMeteor ? SKILL_BALANCE.extraMeteorMul : 1) * (F?.mul ?? 1);
+          const spec: HitSpec = { magMin: P.magMin * mm, magMax: P.magMax * mm, element: 'fire', knock: 'heavy', bossMul: P.bossMul, trait: SKILL_TRAIT.meteor, fuse: F?.fuse };
           for (const i of targetsInRadius(dest, this.monsters, P.radius)) this.applySkillHit(this.monsters[i], spec, dest);
           // 불타는 땅
-          this.attacks.zone({ x: dest.x, y: dest.y, r: P.radius * 0.8, t: P.burnDuration, tick: 2, kind: 'burn', spec: { magMin: P.magMin * mm * (P.burnMul ?? 0.08), magMax: P.magMax * mm * (P.burnMul ?? 0.08), element: 'fire', bossMul: P.bossMul, trait: SKILL_TRAIT.meteor } });
+          this.attacks.zone({ x: dest.x, y: dest.y, r: P.radius * 0.8, t: P.burnDuration, tick: 2, kind: 'burn', spec: { magMin: P.magMin * mm * (P.burnMul ?? 0.08), magMax: P.magMax * mm * (P.burnMul ?? 0.08), element: 'fire', bossMul: P.bossMul, trait: SKILL_TRAIT.meteor, fuse: F?.fuse } });
         } });
         break;
       }
-      case 'blizzard':
+      case 'blizzard': {
+        const F = this.fusion(id);
+        const k = F?.mul ?? 1;
         sfx.cast('cold');
-        this.attacks.zone({ x: dest.x, y: dest.y, r: P.radius, t: P.duration, tick: P.tickRate, kind: 'blizzard', spec: { magMin: P.magMin, magMax: P.magMax, element: 'cold', slowPct: P.slowPct, slowDur: 1, bossMul: P.bossMul, trait: SKILL_TRAIT.blizzard } });
+        if (F) sfx.cast(F.fuse.element);
+        this.attacks.zone({ x: dest.x, y: dest.y, r: P.radius, t: P.duration, tick: P.tickRate, kind: 'blizzard', spec: { magMin: P.magMin * k, magMax: P.magMax * k, element: 'cold', slowPct: P.slowPct, slowDur: 1, bossMul: P.bossMul, trait: SKILL_TRAIT.blizzard, fuse: F?.fuse } });
         break;
+      }
       case 'arrowRain':
         sfx.swing();
-        this.attacks.zone({ x: dest.x, y: dest.y, r: P.radius, t: P.duration, tick: P.tickRate, kind: 'arrows', spec: { weaponMul: P.damage, bossMul: P.bossMul } });
+        this.attacks.zone({ x: dest.x, y: dest.y, r: P.radius, t: P.duration, tick: P.tickRate, kind: 'arrows', echo: this.echoMul > 0, spec: { weaponMul: P.damage * (1 + this.echoMul), bossMul: P.bossMul } });
         break;
       case 'fireWall': {
         sfx.cast('fire');
@@ -2712,7 +2968,8 @@ export class WorldScene extends Phaser.Scene {
     const ids: string[] = p.alive ? [...this.buffs.keys()] : [];
     if (p.alive && this.aura) ids.push(this.aura);
     const hf = this.aura === 'holyFireAura' ? this.skill('holyFireAura') : null;
-    this.skillFx.syncBuffs(ids, dt, sx, sy, isoY(p.x, p.y), hf ? { holyFireAura: hf.p.radius } : {}, () => p.bodyLayers());
+    const gr = this.buffs.has('awPaladin') ? this.skill('awPaladin') : null;
+    this.skillFx.syncBuffs(ids, dt, sx, sy, isoY(p.x, p.y), { ...(hf && { holyFireAura: hf.p.radius }), ...(gr && { awPaladin: gr.p.radius }) }, () => p.bodyLayers());
     this.skillFx.syncMarks(this.monsters);
     const rush = p.rushing;
     this.rushT -= dt;
@@ -2805,6 +3062,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.player.alive) {
       if (this.stats.manaOnKill) this.player.mana = Math.min(this.player.maxMana, this.player.mana + this.stats.manaOnKill);
       if (this.stats.lifeOnKill) this.player.hp = Math.min(this.player.maxHp, this.player.hp + this.stats.lifeOnKill);
+      if (this.buffs.has('awBerserker')) this.player.hp = Math.min(this.player.maxHp, this.player.hp + (this.player.maxHp * (this.skill('awBerserker')?.p.killHealPct ?? 0)) / 100);
     }
     // 편의 옵션: 처치 시 골드 // [ONLINE] 골드 지급은 서버가 확정
     if (this.stats.goldOnKill && !this.weekly) c.gold += Math.round(this.stats.goldOnKill);
@@ -3081,6 +3339,8 @@ export class WorldScene extends Phaser.Scene {
     if (this.stats.finalTakenPct) dmg *= 1 - this.stats.finalTakenPct / 100;
     // 냉기 피해는 잠깐 느리게 (4장 특색)
     if (element === 'cold' && dmg > 0) this.chillPlayer(25, 1.2);
+    // 불멸의 광기: 죽지 않는다
+    if (this.buffs.has('awBerserker')) dmg = Math.min(dmg, Math.max(0, p.hp - 1));
     // 세트 한 방: 죽을 피해를 한 번 버팀 (체력 1 남김, 재사용 대기)
     if (this.stats.cheatDeath && dmg >= p.hp && this.time.now >= this.cheatDeathReadyAt) {
       dmg = Math.max(0, p.hp - 1);
@@ -3140,9 +3400,10 @@ export class WorldScene extends Phaser.Scene {
 
   private onMonsterAttack(m: Monster): void {
     const weak = 1 - m.curse.weakPct / 100;
-    const mt = m.target as Minion | null;
+    const mt = m.target as Minion | Spirit | null;
     if (mt && mt.alive) {
       sfx.monsterAttack(m.isBossLike);
+      if (mt instanceof Spirit) return; // 검령은 쓰러지지 않는다
       this.minions.damage(mt, randRange(this.rng, m.damageMin, m.damageMax) * weak);
       return;
     }
@@ -3623,7 +3884,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** 처음 안내: 버튼 칸에 넣을 수 있는(켜두기가 아닌) 첫 스킬 */
   coachSkill(ok: (id: LearnableSkillId) => boolean): LearnableSkillId | null {
-    return classSkills(this.character.className).find((id) => !isToggleSkill(id) && ok(id)) ?? null;
+    return classSkills(this.character.className).find((id) => !hasOwnButton(id) && ok(id)) ?? null;
   }
 
   private useInteractable(it: Interactable): void {
@@ -3854,7 +4115,8 @@ export class WorldScene extends Phaser.Scene {
     if (this.transitioning) return;
     if (this.areaId === 'rift') this.character.riftRun = null; // 나가면 균열이 닫힘
     const keep: Partial<Record<MinionKind, number>> = {};
-    if (entry !== 'death' && this.minions) for (const k of Object.keys(MINIONS) as MinionKind[]) keep[k] = this.minions.count(k);
+    if (entry !== 'death' && this.minions) for (const k of Object.keys(MINIONS) as MinionKind[]) keep[k] = this.minions.count(k) + (this.merged?.filter((m) => m.kind === k).length ?? 0);
+    this.buffs.delete('awNecro'); // 합체는 풀리고, 옮긴 곳에서 도로 여럿으로
     this.registry.set('minionCounts', keep);
     this.registry.set('fromArena', this.isArena);
     this.transitioning = true;
@@ -4070,6 +4332,7 @@ export class WorldScene extends Phaser.Scene {
 
     this.attacks.update(simDt, this.monsters, this.map, (m, spec, from) => this.applySkillHit(m, spec, from), this.lighting);
     this.updateMinions(simDt);
+    this.updateAwakening(simDt);
     this.tickAura(simDt);
     if (this.chillT > 0) this.chillT -= simDt;
     this.tickLeech(simDt);

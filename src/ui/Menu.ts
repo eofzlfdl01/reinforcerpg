@@ -12,6 +12,8 @@ import { showTutorial } from './Tutorial';
 import { GRADES, type EquipSlotKey, type ItemGrade } from '../data/items';
 import { SKILL_TRAIT, TRAIT_TEXT } from '../data/elements';
 import { SKILL_BALANCE, SKILL_MAX_LEVEL, SKILL_TREES, SKILLS, SYNERGIES, isToggleSkill, LEARNABLE_SKILLS, type LearnableSkillId } from '../data/skills';
+import { awakeningOf, isAwakening, lastSkills } from '../core/awaken';
+import { AWAKEN } from '../data/awakenings';
 import {
   actTimeText, allocateStat, canEquip, canLearn, discardFromInventory, equipFromInventory, expToNext,
   learnSkill, setSlot, slotKeyFor, unequip, type BaseStat,
@@ -103,6 +105,11 @@ const PARAM_LABELS: Record<string, (v: number) => string> = {
   delay: (v) => `${v.toFixed(1)}초 뒤 떨어짐`,
   burnDuration: (v) => `불타는 땅 ${v.toFixed(1)}초`,
   max: (v) => `최대 ${Math.round(v)}개 설치`,
+  awDmgPct: (v) => `주는 피해 +${Math.round(v)}%`,
+  killHealPct: (v) => `적을 처치할 때마다 체력 ${v.toFixed(1)}% 회복`,
+  fusePct: (v) => `합쳐진 스킬의 피해 +${Math.round(v)}%`,
+  echoPct: (v) => `메아리 화살 피해: 원래 화살의 ${Math.round(v)}%`,
+  mergePct: (v) => `검령 피해: 합친 소환수 피해를 더한 것의 ${Math.round(v)}%`,
 };
 
 /** 스킬마다 '개수'가 뜻하는 것 */
@@ -336,26 +343,23 @@ export class Menu {
   private renderSkills(): string {
     const c = this.c;
     const s = this.w.stats;
+    const node = (id: LearnableSkillId, row: number, extra = '') => {
+      const learned = c.skills[id] ?? 0;
+      const eff = skillLevelOf(c, s, id);
+      const can = canLearn(c, id);
+      const locked = learned === 0 && !can.ok;
+      const slot = c.slots.indexOf(id);
+      const cls = ['node', extra, learned ? 'learned' : '', locked ? 'locked' : '', can.ok ? 'can' : '', this.skillSel === id ? 'sel' : ''].join(' ');
+      return `<button class="${cls}" ${row ? `style="grid-row:${row}"` : ''} data-a="skill" data-v="${id}">
+        <img src="${skillIconUrl(id)}" alt="">
+        <span class="lv">${eff || ''}</span>
+        ${slot >= 0 ? `<span class="slotno">${slot + 1}</span>` : ''}
+        ${can.ok ? `<span class="pluscorner" data-a="learn" data-v="${id}">+</span>` : ''}
+      </button>`;
+    };
     const cols = SKILL_TREES[c.className].map((tree) => {
       const ids = LEARNABLE_SKILLS.filter((id) => SKILLS[id].tree === tree.id);
-      const nodes = ids
-        .map((id) => {
-          const def = SKILLS[id];
-          const row = TREE_ROWS.indexOf(def.reqLevel) + 1;
-          const learned = c.skills[id] ?? 0;
-          const eff = skillLevelOf(c, s, id);
-          const can = canLearn(c, id);
-          const locked = learned === 0 && !can.ok;
-          const slot = c.slots.indexOf(id);
-          const cls = ['node', learned ? 'learned' : '', locked ? 'locked' : '', can.ok ? 'can' : '', this.skillSel === id ? 'sel' : ''].join(' ');
-          return `<button class="${cls}" style="grid-row:${row}" data-a="skill" data-v="${id}">
-            <img src="${skillIconUrl(id)}" alt="">
-            <span class="lv">${eff || ''}</span>
-            ${slot >= 0 ? `<span class="slotno">${slot + 1}</span>` : ''}
-            ${can.ok ? `<span class="pluscorner" data-a="learn" data-v="${id}">+</span>` : ''}
-          </button>`;
-        })
-        .join('');
+      const nodes = ids.map((id) => node(id, TREE_ROWS.indexOf(SKILLS[id].reqLevel) + 1)).join('');
       const links = ids
         .filter((id) => SKILLS[id].prereq)
         .map((id) => {
@@ -368,10 +372,13 @@ export class Menu {
       return `<div class="tree"><div class="h">${tree.name}</div><div class="treegrid">${links}${nodes}</div></div>`;
     }).join('');
     const rowLabels = TREE_ROWS.map((lv, i) => `<div class="rowlabel ${c.level >= lv ? 'reached' : ''}" style="grid-row:${i + 1}">Lv ${lv}</div>`).join('');
+    // 각성기: 세 갈래 아래 가운데에 하나
+    const aw = awakeningOf(c.className);
     return `<div class="skills">
       <div class="techtree">
         <div class="h2" style="margin-top:0">남은 스킬 포인트: <b class="${c.skillPoints ? 'up' : ''}">${c.skillPoints}</b></div>
         <div class="trees"><div class="rowlabels"><div class="h">&nbsp;</div><div class="treegrid">${rowLabels}</div></div>${cols}</div>
+        <div class="awrow"><span class="rowlabel ${c.level >= AWAKEN.reqLevel ? 'reached' : ''}">Lv ${AWAKEN.reqLevel}</span>${node(aw, 0, 'aw')}<span class="awname">각성<b>${SKILLS[aw].name}</b></span></div>
       </div>
       <div class="col">${this.renderSkillDetail()}</div>
     </div>`;
@@ -413,6 +420,7 @@ export class Menu {
         })
         .filter(Boolean);
       const mana = def.kind === 'channel' ? `마나 초당 ${v.mana.toFixed(1)}부터` : def.kind === 'aura' ? `마나 초당 ${this.w.auraManaPerSec(v.mana).toFixed(1)}` : v.mana ? `마나 ${v.mana.toFixed(1)}` : '';
+      if (isAwakening(id)) parts.push(`재사용 대기 ${Math.round(this.w.cooldownTotal(id) * (1 - s.cdrPct / 100))}초`);
       return [mana, ...parts].filter(Boolean);
     };
     // 현재 | 다음 레벨을 나란히: 다음 레벨에서 바뀌는 줄은 초록 굵게
@@ -429,7 +437,7 @@ export class Menu {
     const synHtml = syn.length
       ? `<div class="h2">시너지 <span class="dim small">(직접 찍은 레벨만)</span></div>${syn.map((x) => `<div>${SKILLS[x.from].name} 1레벨당 피해 +${x.pct}% <span class="dim">(지금 ${c.skills[x.from] ?? 0}레벨)</span></div>`).join('')}<div class="up">현재 시너지 피해 +${synPct}%</div>`
       : '';
-    const slotBtns = isToggleSkill(id)
+    const slotBtns = isAwakening(id) ? '' : isToggleSkill(id)
       ? (learned ? '<div class="dim small" style="margin-top:8px">오라는 체력·마나 구슬 사이의 <b>오라 버튼</b>에 자동으로 나와요.</div>' : '')
       : learned
       ? // 유저: 등록 버튼이 맨 아래에 작게 있어 스크롤해야 보임 → 스킬 이름 바로 아래 큰 칸 4개 (칸에 든 스킬 그림 + 번호)
@@ -440,7 +448,7 @@ export class Menu {
           })
           .join('')}</div>`
       : '';
-    const kindText = def.aim
+    const kindText = isAwakening(id) ? '각성 버튼으로 발동' : def.aim
       ? '버튼을 길게 누르고 끌어서 조준'
       : def.kind === 'channel'
         ? '누르고 있는 동안 지속'
@@ -464,9 +472,9 @@ export class Menu {
       ${slotBtns}
       <div class="dim small">남은 스킬 포인트 ${c.skillPoints}</div>
       <div>${def.desc}${SKILL_TRAIT[id] ? ` ${TRAIT_TEXT[SKILL_TRAIT[id]!]}` : ''}</div>
-      <div class="dim small">요구: 캐릭터 Lv ${def.reqLevel} · 선행 스킬 ${prereq}</div>
+      <div class="dim small">요구: 캐릭터 Lv ${def.reqLevel} · ${isAwakening(id) ? `${lastSkills(c.className).map((x) => SKILLS[x].name).join('·')} 중 하나를 직접 ${AWAKEN.lastSkillPoints}까지 찍기${id === 'awMage' ? ', 다른 하나도 배우기' : ''}` : `선행 스킬 ${prereq}`}</div>
       ${cmp}
-      <div class="dim small">앞의 숫자는 지금 무기·스탯·강화·옵션을 <b>모두 넣은 피해</b>예요 (몹 방어로 줄기 전). 괄호는 무기 피해의 몇 %인지예요.</div>
+      ${isAwakening(id) && !def.params.magMin ? '' : '<div class="dim small">앞의 숫자는 지금 무기·스탯·강화·옵션을 <b>모두 넣은 피해</b>예요 (몹 방어로 줄기 전). 괄호는 무기 피해의 몇 %인지예요.</div>'}
       ${ms ? `<div class="milestone">★ ${ms.at}레벨: ${ms.text}</div>` : ''}
       ${learned >= SKILL_MAX_LEVEL ? '<div class="dim">최대 레벨 (장비로 더 올릴 수 있음)</div>' : ''}
     </div>
@@ -629,7 +637,10 @@ export class Menu {
         this.skillSel = v as LearnableSkillId;
         break;
       case 'learn':
-        if (learnSkill(c, v as LearnableSkillId)) sfx.learn();
+        if (learnSkill(c, v as LearnableSkillId)) {
+          sfx.learn();
+          if (isAwakening(v as LearnableSkillId)) this.w.loadAwakening(true);
+        }
         this.skillSel = v as LearnableSkillId;
         break;
       case 'slot':

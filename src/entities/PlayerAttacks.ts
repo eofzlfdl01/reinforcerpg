@@ -42,6 +42,8 @@ export interface HitSpec {
   trait?: Trait;
   /** 얼리기·감전에서 한 번을 몇 번으로 셀지 */
   traitHits?: number;
+  /** 원소 융합 (마법사 각성기): 함께 붙는 다른 속성과 그 특성 */
+  fuse?: { element: Element; trait: Trait };
 }
 
 export type HitFn = (m: Monster, spec: HitSpec, from: Vec2) => void;
@@ -117,6 +119,8 @@ interface Zone {
   tickT: number;
   spec: HitSpec;
   kind: 'blizzard' | 'arrows' | 'fire' | 'burn';
+  /** 화살비에 메아리 화살이 섞임 (궁수 각성기) */
+  echo?: boolean;
   fxT: number;
   look: ZoneLook;
 }
@@ -219,7 +223,7 @@ export class PlayerAttacks {
       dir0 = Math.round((Math.atan2(sd.y, Math.abs(sd.x)) / Math.PI + 0.5) * (L.dirs.n - 1)) * L.dirs.frames;
       img.setRotation(0).setFlipX(left).setFrame(dir0);
     }
-    if (L.tint) img.setTint(L.tint);
+    if (L.tint) L.fill ? img.setTintFill(L.tint) : img.setTint(L.tint);
     if (L.add) img.setBlendMode(Phaser.BlendModes.ADD);
     const behind = L.behind ? this.img(L.behind.tex).setScale(L.behind.scale).setRotation(rot).setOrigin(0.82, 0.5).setBlendMode(L.behind.tex === 'fx_firecomet' ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.ADD).setAlpha(L.behind.alpha ?? 1) : null;
     if (behind && L.behind!.tint) behind.setTint(L.behind!.tint);
@@ -262,7 +266,7 @@ export class PlayerAttacks {
     const same = this.zones.filter((o) => o.kind === z.kind && o.t > 0);
     for (let i = 0; i <= same.length - max; i++) same[i].t = 0;
     const F = this.skillFx;
-    const look = z.kind === 'fire' && z.x2 !== undefined ? F.fireWall(z.x, z.y, z.x2, z.y2!) : z.kind === 'blizzard' ? F.blizzard(z.x, z.y, z.r) : z.kind === 'arrows' ? F.arrowRain(z.x, z.y, z.r) : F.burning(z.x, z.y, z.r);
+    const look = z.kind === 'fire' && z.x2 !== undefined ? F.fireWall(z.x, z.y, z.x2, z.y2!) : z.kind === 'blizzard' ? F.blizzard(z.x, z.y, z.r, z.spec.fuse?.element) : z.kind === 'arrows' ? F.arrowRain(z.x, z.y, z.r, z.echo) : F.burning(z.x, z.y, z.r, z.spec.fuse?.element);
     this.zones.push({ ...z, tickT: 0, fxT: 0, look });
   }
 
@@ -433,7 +437,7 @@ export class PlayerAttacks {
       if (z.fxT <= 0) {
         z.fxT = 0.12;
         const p = this.randomPoint(z);
-        if (z.kind === 'fire' || z.kind === 'burn') this.fx.spark(p.x, p.y);
+        if (z.kind === 'fire' || (z.kind === 'burn' && z.spec.fuse?.element !== 'cold')) this.fx.spark(p.x, p.y);
       }
       const cx = z.x2 !== undefined ? (z.x + z.x2) / 2 : z.x;
       const cy = z.y2 !== undefined ? (z.y + z.y2!) / 2 : z.y;

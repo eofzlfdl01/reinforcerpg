@@ -23,7 +23,7 @@ export interface Buffs {
 export const NO_BUFFS: Buffs = { dmgPct: 0, atkSpdPct: 0, moveSpdPct: 0, crushingPct: 0 };
 
 /** 힘과 지능 중 높은 쪽으로 강해지는 마법 (성기사는 힘을 찍는데 화염 오라는 지능만 봐서 초반에 약했음) */
-export const STR_OR_INT_SPELLS: ReadonlySet<string> = new Set(['holyFireAura', 'judgmentHammer', 'divineWrath']);
+export const STR_OR_INT_SPELLS: ReadonlySet<string> = new Set(['holyFireAura', 'judgmentHammer', 'divineWrath', 'awPaladin']);
 
 /** 마법 피해에 곱할 스탯·옵션 % 와 고정 추가 피해 */
 export function spellPower(s: DerivedStats, skill?: string): { statPct: number; optionPct: number; flat: number } {

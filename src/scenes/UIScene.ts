@@ -89,6 +89,9 @@ const MARKER_STYLE: Record<MarkerKind, { color: number; r: number }> = {
 /** 오라 켜고 끄는 버튼 (유저: 너무 작음 → 반지름 25 → 33) */
 const BUFF_BTN = { r: 33, icon: 53, gap: 74, hit: 37, bottom: 162 };
 
+/** 각성 버튼: 공격 버튼 가운데에서 오른쪽 위로 (스킬 네 칸과 따로) */
+const AWAKEN_BTN = { r: 37, dx: 125, dy: -84 };
+
 export class UIScene extends Phaser.Scene {
   private g!: Phaser.GameObjects.Graphics;
   private hud!: Phaser.GameObjects.RenderTexture;
@@ -97,6 +100,9 @@ export class UIScene extends Phaser.Scene {
   private buttons: Button[] = [];
   private belt: BeltSlot[] = [];
   private buffBtns: { x: number; y: number; id: LearnableSkillId | null; icon: Phaser.GameObjects.Image }[] = [];
+  private awBtn!: { x: number; y: number; id: LearnableSkillId | null; icon: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text };
+  /** 각성 버튼의 빛 (준비됨·켜져 있음). 매 프레임 */
+  private awGlow!: Phaser.GameObjects.Graphics;
   private joyPointer: number | null = null;
   /** 이동 키를 댄 자리에 이름표가 있었으면: 톡 떼었을 때 할 일 */
   private joyTap: { run: () => void; x: number; y: number; at: number } | null = null;
@@ -121,6 +127,7 @@ export class UIScene extends Phaser.Scene {
   private slotImgs: Phaser.GameObjects.Image[] = [];
   private menuIcon: Phaser.GameObjects.Image | null = null;
   private menuRing: Phaser.GameObjects.Image | null = null;
+  private awRing: Phaser.GameObjects.Image | null = null;
   /** 돌·뼈 UI (유저 결정 "나"): 아래 띠 한 덩어리, 바로가기 해골 액자 */
   private barImg: Phaser.GameObjects.NineSlice | null = null;
   private tablets = new Map<object, Phaser.GameObjects.Image>();
@@ -207,6 +214,8 @@ export class UIScene extends Phaser.Scene {
       this.buttons.push({ x: 0, y: 0, r: SKILL_R, slot: i, pointerId: null, label: txt(22, '#5a4a3a'), sub: txt(13, '#9fb8ff'), icon });
     }
     for (let i = 0; i < 4; i++) this.buffBtns.push({ x: 0, y: 0, id: null, icon: this.add.image(0, 0, 'skillicon_smash').setDepth(1).setVisible(false) });
+    this.awBtn = { x: 0, y: 0, id: null, icon: this.add.image(0, 0, 'skillicon_smash').setDepth(1).setVisible(false), label: txt(20, '#ffe6b0') };
+    this.awGlow = this.add.graphics().setDepth(1.6);
     const kinds: BeltSlot['kind'][] = ['hp', 'mp', 'town', null];
     for (const k of kinds) {
       // 물약·귀환 주문서는 AI 그림 (유저 13·20번)
@@ -321,6 +330,10 @@ export class UIScene extends Phaser.Scene {
       b.y = atk.y + Math.sin(a) * SKILL_ARC;
       b.icon?.setPosition(b.x, b.y).setDisplaySize(b.r * 1.75, b.r * 1.75);
     }
+    this.awBtn.x = atk.x + AWAKEN_BTN.dx;
+    this.awBtn.y = atk.y + AWAKEN_BTN.dy;
+    this.awBtn.icon.setPosition(this.awBtn.x, this.awBtn.y).setDisplaySize(AWAKEN_BTN.r * 1.75, AWAKEN_BTN.r * 1.75);
+    this.awBtn.label.setPosition(this.awBtn.x, this.awBtn.y);
     const orbY = H - ORB_RADIUS - 30;
     const gap = Math.min(255, W * 0.17);
     this.hpOrb = { x: W / 2 - gap, y: orbY };
@@ -416,6 +429,12 @@ export class UIScene extends Phaser.Scene {
     const bb = this.buffBtns.find((x) => x.id && (p.x - x.x) ** 2 + (p.y - x.y) ** 2 <= BUFF_BTN.hit ** 2);
     if (bb?.id) {
       w.toggleAura(bb.id);
+      this.lastDrawKey = '';
+      return;
+    }
+    const aw = this.awBtn;
+    if (aw.id && !w.isTown && (p.x - aw.x) ** 2 + (p.y - aw.y) ** 2 <= (AWAKEN_BTN.r + 8) ** 2) {
+      w.useAwakening();
       this.lastDrawKey = '';
       return;
     }
@@ -566,6 +585,7 @@ export class UIScene extends Phaser.Scene {
     if (code === 'Digit1') w.usePotion('hp');
     if (code === 'Digit2') w.usePotion('mp');
     if (code === 'Digit3') w.useTownScroll();
+    if (code === 'KeyO' && w.awakening) w.useAwakening();
     const i = UIScene.SKILL_KEYS.indexOf(code);
     if (i >= 0) w.input2.skillPressed[i] = true;
   }
@@ -701,6 +721,7 @@ export class UIScene extends Phaser.Scene {
     }
     const boss = w.engagedBoss();
     this.drawPotionFeedback(w);
+    this.drawAwakenGlow(w);
     const key = this.drawKey(w, boss ? Math.round((boss.hp / boss.maxHp) * 200) : -1);
     if (key === this.lastDrawKey) return;
     this.lastDrawKey = key;
@@ -750,7 +771,8 @@ export class UIScene extends Phaser.Scene {
     } else this.bossText.setVisible(false);
 
     this.infoText.setText(`골드 ${c.gold}   강화석 ${c.stones}`);
-    this.buffText.setText([...w.buffs.entries()].map(([id, b]) => `${SKILLS[id].name} ${Math.ceil(b.t)}초`).join('   '));
+    // 각성기는 버튼에 남은 시간이 보인다
+    this.buffText.setText([...w.buffs.entries()].filter(([id]) => SKILLS[id].kind !== 'awaken').map(([id, b]) => `${SKILLS[id].name} ${Math.ceil(b.t)}초`).join('   '));
 
     const mb = this.menuBtn;
     if (!this.menuTablet) {
@@ -783,6 +805,7 @@ export class UIScene extends Phaser.Scene {
       g.lineStyle(on ? 4 : 2, on ? 0xffd060 : 0x5a4430, 1).strokeCircle(bb.x, bb.y, BUFF_BTN.r);
       bb.icon.setTexture(`skillicon_${id}`).setDisplaySize(BUFF_BTN.icon, BUFF_BTN.icon).setVisible(true).setAlpha(on ? 1 : 0.55);
     }
+    this.drawAwakenButton(w, g);
     for (const b of this.buttons) {
       // 마을에서는 싸울 일이 없으니 숨김 (이동 지점·문을 가리던 것)
       this.rings.get(b)?.setVisible(!w.isTown);
@@ -850,6 +873,49 @@ export class UIScene extends Phaser.Scene {
     this.hud.draw(g);
   }
 
+  /** 각성 버튼 (배웠을 때만): 쓰는 동안과 기다리는 동안 남은 초 */
+  private drawAwakenButton(w: WorldScene, g: Phaser.GameObjects.Graphics): void {
+    const aw = this.awBtn;
+    const id = w.isTown ? null : w.awakening;
+    aw.id = id;
+    aw.icon.setVisible(!!id);
+    this.awRing?.setVisible(!!id);
+    aw.label.setText('');
+    if (!id) return;
+    const R = AWAKEN_BTN.r;
+    const buff = w.buffs.get(id);
+    const cd = w.cooldownLeft(id);
+    const off = !buff && (cd > 0 || w.player.mana < (w.skill(id)?.mana ?? 0));
+    g.fillStyle(0x1a1210, 0.8).fillCircle(aw.x, aw.y, R);
+    if (!this.awRing) g.lineStyle(3, 0xc89a5a, 1).strokeCircle(aw.x, aw.y, R);
+    else this.awRing.setTint(off ? 0x9a8a78 : 0xffe0a0);
+    aw.icon.setTexture(`skillicon_${id}`).setDisplaySize(R * 1.75, R * 1.75).setAlpha(off ? SKILL_BTN_OFF.alpha : 1);
+    this.setIconGray(aw.icon, off ? SKILL_BTN_OFF.gray : 0);
+    if (buff) aw.label.setText(String(Math.ceil(buff.t))).setColor('#fff0c0');
+    else if (cd > 0) aw.label.setText(String(Math.ceil(cd))).setColor('#e8dcc0');
+  }
+
+  /** 각성 버튼의 테: 켜져 있으면 남은 만큼 금빛, 기다리는 동안은 어두운 부채꼴, 준비되면 은은히 숨쉼 */
+  private drawAwakenGlow(w: WorldScene): void {
+    const g = this.awGlow.clear();
+    const aw = this.awBtn;
+    if (!aw.id || w.isTown) return;
+    const R = AWAKEN_BTN.r;
+    const buff = w.buffs.get(aw.id);
+    const cd = w.cooldownLeft(aw.id);
+    const top = -Math.PI / 2;
+    if (buff) {
+      const k = Math.min(1, buff.t / Math.max(0.1, w.skill(aw.id)?.p.duration ?? 10));
+      g.fillStyle(0x000000, 0.35).fillCircle(aw.x, aw.y, R * 0.86);
+      g.lineStyle(6, 0xffd060, 1).beginPath().arc(aw.x, aw.y, R + 3, top, top + k * Math.PI * 2, false).strokePath();
+    } else if (cd > 0) {
+      g.fillStyle(0x000000, 0.55).slice(aw.x, aw.y, R * 0.88, top, top + (cd / Math.max(0.01, w.cooldownTotal(aw.id))) * Math.PI * 2, false).fillPath();
+    } else {
+      const b = 0.5 + 0.5 * Math.sin(this.time.now / 420);
+      g.lineStyle(3, 0xffc850, 0.25 + 0.5 * b).strokeCircle(aw.x, aw.y, R + 5 + b * 2);
+    }
+  }
+
   /** 이 캐릭터가 배운 오라 (최대 4개) */
   private toggleList(_w: WorldScene): LearnableSkillId[] {
     const c = Game.char;
@@ -882,6 +948,7 @@ export class UIScene extends Phaser.Scene {
       c.gold, c.stones, c.statPoints > 0 || c.skillPoints > 0, c.slots.join(), c.equipment.weapon?.baseId ?? '', w.isTown, bossHp, c.name,
       [...w.buffs.entries()].map(([id, b]) => id + Math.ceil(b.t)).join(),
       this.toggleList(w).join(), w.activeAura ?? '',
+      w.awakening ? `${w.awakening}${Math.ceil(w.cooldownLeft(w.awakening))}${p.mana < (w.skill(w.awakening)?.mana ?? 0)}` : '',
       this.joyPointer === null ? '-' : `${Math.round(this.joyKnob.x)},${Math.round(this.joyKnob.y)},${Math.round(this.joyBase.x)},${Math.round(this.joyBase.y)}`,
     ];
     for (const b of this.buttons) {
@@ -947,6 +1014,7 @@ export class UIScene extends Phaser.Scene {
     }
     if (has('ui_ring')) {
       for (const b of this.buttons) this.rings.set(b, this.add.image(0, 0, 'ui_ring').setDepth(1.5));
+      this.awRing = this.add.image(0, 0, 'ui_ring').setDepth(1.5).setVisible(false);
       if (!this.menuTablet) {
         this.menuRing = this.add.image(0, 0, 'ui_ring').setDepth(1.5);
         for (const q of this.quick) this.rings.set(q, this.add.image(0, 0, 'ui_ring').setDepth(1.5));
@@ -968,6 +1036,7 @@ export class UIScene extends Phaser.Scene {
       this.orbImgs.mpFrame.setPosition(this.mpOrb.x, this.mpOrb.y).setDisplaySize(frame, frame);
     }
     for (const b of this.buttons) this.rings.get(b)?.setPosition(b.x, b.y).setDisplaySize((b.r + 3) * A.ringDiv, (b.r + 3) * A.ringDiv);
+    this.awRing?.setPosition(this.awBtn.x, this.awBtn.y).setDisplaySize((AWAKEN_BTN.r + 3) * A.ringDiv, (AWAKEN_BTN.r + 3) * A.ringDiv);
     // 메뉴 버튼은 배치할 때마다 새 객체라 고리를 따로 둔다
     this.menuRing?.setPosition(this.menuBtn.x, this.menuBtn.y).setDisplaySize((this.menuBtn.r + 3) * A.ringDiv, (this.menuBtn.r + 3) * A.ringDiv);
     this.menuIcon?.setPosition(this.menuBtn.x, this.menuBtn.y).setDisplaySize(this.menuBtn.r * 1.5, this.menuBtn.r * 1.5);

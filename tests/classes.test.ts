@@ -14,7 +14,7 @@ describe('직업', () => {
       expect(ids.length).toBeGreaterThanOrEqual(9);
       for (const id of ids) {
         const def = SKILLS[id];
-        expect(SKILL_TREES[cls].some((t) => t.id === def.tree)).toBe(true);
+        if (def.kind !== 'awaken') expect(SKILL_TREES[cls].some((t) => t.id === def.tree)).toBe(true);
         if (def.prereq) expect(SKILLS[def.prereq as LearnableSkillId].cls ?? 'berserker').toBe(cls);
       }
     }

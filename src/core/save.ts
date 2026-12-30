@@ -6,7 +6,7 @@ import { ACCOUNT_STASH, STASH_TAB_SIZE } from '../data/economy';
 import { INVENTORY } from '../data/player';
 import { AFFIX_LEVEL_SCALE, AFFIX_TIERS, AFFIXES, HP_REGEN_MUL, LOW_ATTACK_V9, LOW_STATS_V9, OLD_ATTACK_V7, OLD_FLAT_V3, OLD_STATS_V8, RANGES_V11, SKILL_AFFIX_STATS, type OldRange } from '../data/affixes';
 import { RIFT_KEY } from '../data/riftKey';
-import { REMOVED_SKILLS, SKILLS, isToggleSkill, type LearnableSkillId } from '../data/skills';
+import { REMOVED_SKILLS, SKILLS, hasOwnButton, type LearnableSkillId } from '../data/skills';
 import { createCharacter, respecSkills, type Character } from './character';
 import { affixDef, hasQuality, jewelBase, jewelRange, qualityApplies, rollOf, savedJewelBase, stepAt, type Item } from './items';
 import { SeededRng } from './rng';
@@ -392,7 +392,7 @@ function normalizeCharacter(c: Character): Character {
     delete merged.skills[id];
   }
   // 켜두기 스킬(오라)은 스킬 칸 대신 오라 버튼에 나온다
-  merged.slots = (merged.slots ?? [null, null, null, null]).map((id) => (id && SKILLS[id] && !isToggleSkill(id) ? id : null));
+  merged.slots = (merged.slots ?? [null, null, null, null]).map((id) => (id && SKILLS[id] && !hasOwnButton(id) ? id : null));
   for (const k of Object.keys(merged.equipment) as (keyof Character['equipment'])[]) merged.equipment[k] = cleanItem(merged.equipment[k]);
   unequipForeignGear(merged);
   return merged;

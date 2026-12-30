@@ -259,6 +259,13 @@ export const MENU_CSS = `
 .overlay .node .pluscorner { position: absolute; right: -11px; top: -9px; width: 22px; height: 22px; border-radius: 50%; background: #ffc060; color: #1a0a00; font-weight: bold; line-height: 22px; font-size: 16px; }
 .overlay .link { position: absolute; left: 50%; width: 4px; margin-left: -2px; background: #3a2a20; z-index: 0; }
 .overlay .link.on { background: #c89a5a; box-shadow: 0 0 4px #c89a5a; }
+/* 각성기: 세 갈래 아래 가운데 */
+.overlay .awrow { position: relative; display: flex; align-items: center; gap: 14px; margin: 18px 0 0; padding: 16px 0 18px calc(88px + var(--node) * 0.925); border-top: 1px solid #3a2a1c; }
+.overlay .awrow .rowlabel { position: absolute; left: 0; }
+.overlay .node.aw { width: calc(var(--node) * 1.15); height: calc(var(--node) * 1.15); border-width: 3px; }
+.overlay .node.aw.learned { border-color: #ffc850; box-shadow: 0 0 12px #c8801880; }
+.overlay .awname { display: flex; flex-direction: column; color: #8a7a60; font-size: 13px; line-height: 1.35; text-align: left; }
+.overlay .awname b { color: #e8cf98; font-size: 16px; }
 /* 스킬 설명 위쪽 버튼 칸 4개: 칸에 든 스킬 그림 + 번호 (지금 스킬이 든 칸은 금빛) */
 .overlay .slotrow { display: flex; align-items: center; gap: 6px; margin: 8px 0 6px; flex-wrap: nowrap; }
 .overlay .slotrow .slotbtn { position: relative; flex: 0 1 44px; min-width: 30px; width: auto; height: auto; aspect-ratio: 1; min-height: 0; padding: 0; border-radius: 50%; border: 2px solid #4a3424; background: #0e0a08; overflow: visible; }

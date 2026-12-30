@@ -56,7 +56,7 @@ describe('없어진 버프', () => {
       expect(SKILLS[id as LearnableSkillId], id).toBeTruthy();
       for (const s of list ?? []) expect(SKILLS[s.from], `${id} ← ${s.from}`).toBeTruthy();
     }
-    for (const id of LEARNABLE_SKILLS) expect(['aura', 'area', 'melee', 'blink', 'line', 'projectile', 'leap', 'trap', 'shout', 'chain', 'storm', 'hammers', 'dash', 'channel'], id).toContain(SKILLS[id].kind);
+    for (const id of LEARNABLE_SKILLS) expect(['aura', 'area', 'melee', 'blink', 'line', 'projectile', 'leap', 'trap', 'shout', 'chain', 'storm', 'hammers', 'dash', 'channel', 'awaken'], id).toContain(SKILLS[id].kind);
   });
 
   const old = (skills: Record<string, number>, affixes: Affix[]) => {

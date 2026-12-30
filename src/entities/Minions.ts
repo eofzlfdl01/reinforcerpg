@@ -93,6 +93,11 @@ export class MinionManager {
     if (i >= 0) this.kill(this.list[i], false);
   }
 
+  /** 모두 돌려보낸다 (합체) */
+  dismissAll(): void {
+    for (const mi of this.list) if (mi.alive) this.kill(mi, false);
+  }
+
   damage(mi: Minion, amount: number): void {
     if (!mi.alive) return;
     mi.hp -= amount * (1 - MINIONS[mi.kind].armor);

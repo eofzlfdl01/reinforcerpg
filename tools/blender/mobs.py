@@ -27,6 +27,7 @@ import mobs_boss4  # noqa: E402
 import mobs_boss5  # noqa: E402
 import mobs_boss6  # noqa: E402
 import mobs_minion  # noqa: E402
+import mobs_fourblade  # noqa: E402
 import mobs_rift  # noqa: E402
 import mobs_sub1  # noqa: E402
 import mobs_sub_moves  # noqa: E402
@@ -533,7 +534,7 @@ MOBS = {
     'troll_forest': dict(make=troll, pose=troll_pose, tall=80, frame=(230, 190, 60), pal=dict(flesh=(0.19, 0.2, 0.13), belly=(0.3, 0.27, 0.18), back=(0.09, 0.105, 0.06), bone=(0.55, 0.48, 0.33), hide=(0.12, 0.08, 0.05), moss=(0.09, 0.14, 0.04), eye=(1.0, 0.45, 0.05))),
     'skeleton_forest': dict(make=skeleton, pose=skeleton_pose, tall=61, pal=dict(bone=(0.47, 0.375, 0.225), rust=(0.2, 0.135, 0.1), cloth=(0.16, 0.05, 0.035), eye=(1.0, 0.25, 0.04))),
 }
-for m in (mobs_act1, mobs_act2, mobs_act3, mobs_act4, mobs_act5, mobs_rift, mobs_boss1, mobs_boss2, mobs_boss3, mobs_boss4, mobs_boss5, mobs_boss6, mobs_minion, mobs_sub1, mobs_sub2, mobs_sub3, mobs_sub4, mobs_sub5, mobs_sub5x, mobs_sub_moves):
+for m in (mobs_act1, mobs_act2, mobs_act3, mobs_act4, mobs_act5, mobs_rift, mobs_boss1, mobs_boss2, mobs_boss3, mobs_boss4, mobs_boss5, mobs_boss6, mobs_minion, mobs_fourblade, mobs_sub1, mobs_sub2, mobs_sub3, mobs_sub4, mobs_sub5, mobs_sub5x, mobs_sub_moves):
     MOBS.update(m.MOBS)
 ANIMS = [('idle', 1), ('walk', 8), ('a1', 5), ('death', 4)]
 TIMES = {'a1': (0.22, 0.45, 0.6, 0.78, 0.92), 'a2': (0.22, 0.45, 0.6, 0.78, 0.92)}  # 때리기: 앞 두 장이 준비, 넷째 장이 맞는 순간
@@ -721,7 +722,7 @@ def main():
     D = MOBS[name]
     res = float(opt.get('res', D.get('out', 2) * 2))
     if 'packonly' not in opt:
-        stage(res, 14)
+        stage(res, int(opt.get("n", 14)))
         B = D['make'](D['pal'])
         face = D.get('face')
         K.apply(B, D['pose'](B, 'idle', 0), face)

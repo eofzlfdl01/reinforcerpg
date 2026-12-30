@@ -170,8 +170,10 @@ export function rollAffix(def: AffixDef, itemLevel: number, rng: Rng, grade: Ite
   const roll = rollOf(def, itemLevel, randRange(rng, def.min, def.max));
   const a: Affix = { id: def.id, tier: t, roll };
   if (def.stat === 'skillLevel') {
-    const own = favorCls && rng.next() < CLASS_AFFIX_FAVOR ? LEARNABLE_SKILLS.filter((id) => (SKILLS[id].cls ?? 'berserker') === favorCls) : [];
-    a.skill = pick(rng, own.length ? own : LEARNABLE_SKILLS);
+    // 각성기 레벨은 장비로 따로 오르지 않는다
+    const all = LEARNABLE_SKILLS.filter((id) => SKILLS[id].kind !== 'awaken');
+    const own = favorCls && rng.next() < CLASS_AFFIX_FAVOR ? all.filter((id) => (SKILLS[id].cls ?? 'berserker') === favorCls) : [];
+    a.skill = pick(rng, own.length ? own : all);
   }
   return a;
 }

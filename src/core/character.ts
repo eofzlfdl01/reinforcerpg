@@ -5,7 +5,8 @@ import { josa } from './josa';
 import { CLASS_GEAR, EQUIP_SLOT_KEYS, baseKind, type EquipSlotKey } from '../data/items';
 import { PERSONAL_STASH_SIZE } from '../data/economy';
 import { INVENTORY, PROGRESSION } from '../data/player';
-import { SKILL_MAX_LEVEL, SKILLS, isToggleSkill, skillClass, type LearnableSkillId } from '../data/skills';
+import { SKILL_MAX_LEVEL, SKILLS, hasOwnButton, skillClass, type LearnableSkillId } from '../data/skills';
+import { awakenBlock, isAwakening } from './awaken';
 import type { Difficulty } from '../data/difficulty';
 import { CLASSES, type ClassId } from '../data/classes';
 import { itemRequirement, makeBaseItem, reqStatName, type Item } from './items';
@@ -246,6 +247,8 @@ export function canLearn(c: Character, id: LearnableSkillId): LearnCheck {
   if (skillClass(id) !== c.className) return { ok: false, reason: '다른 직업의 스킬' };
   if (cur >= SKILL_MAX_LEVEL) return { ok: false, reason: '최대 레벨' };
   if (cur + 1 > c.level - SKILLS[id].reqLevel + 1) return { ok: false, reason: `캐릭터 Lv ${SKILLS[id].reqLevel + cur} 필요` };
+  const block = isAwakening(id) ? awakenBlock(c.className, c.skills) : null;
+  if (block) return { ok: false, reason: block };
   if (c.skillPoints <= 0) return { ok: false, reason: '스킬 포인트 부족' };
   if (c.level < def.reqLevel) return { ok: false, reason: `캐릭터 Lv ${def.reqLevel} 필요` };
   if (def.prereq && (c.skills[def.prereq] ?? 0) < 1) return { ok: false, reason: `${SKILLS[def.prereq].name} 먼저 배우기` };
@@ -257,8 +260,8 @@ export function learnSkill(c: Character, id: LearnableSkillId): boolean {
   const first = !c.skills[id];
   c.skills[id] = (c.skills[id] ?? 0) + 1;
   c.skillPoints--;
-  // 처음 배우면 빈 버튼 칸에 자동 등록 (오라는 오라 버튼에 따로 나옴)
-  if (first && !c.slots.includes(id) && !isToggleSkill(id)) {
+  // 처음 배우면 빈 버튼 칸에 자동 등록 (오라·각성기는 버튼이 따로 나옴)
+  if (first && !c.slots.includes(id) && !hasOwnButton(id)) {
     const empty = c.slots.indexOf(null);
     if (empty >= 0) c.slots[empty] = id;
   }
@@ -266,7 +269,7 @@ export function learnSkill(c: Character, id: LearnableSkillId): boolean {
 }
 
 export function setSlot(c: Character, slot: number, id: LearnableSkillId | null): void {
-  if (id && isToggleSkill(id)) return;
+  if (id && hasOwnButton(id)) return;
   if (id) {
     const existing = c.slots.indexOf(id);
     if (existing >= 0) c.slots[existing] = c.slots[slot]; // 자리 바꾸기

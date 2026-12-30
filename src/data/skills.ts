@@ -6,6 +6,7 @@
 
 import { isPaced, PACE, type ClassId } from './classes';
 import type { Element } from './monsters';
+import { AWAKEN, AWAKEN_SKILLS } from './awakenings';
 import { ARCHER_SKILLS, MAGE_SKILLS, NECRO_SKILLS, PALADIN_SKILLS } from './skills_classes';
 
 export type SkillId =
@@ -29,7 +30,9 @@ export type SkillId =
   // 강령술사
   | 'raiseSkeleton' | 'skeletonMage' | 'boneGolem'
   | 'boneSpear' | 'deathGrasp' | 'boneStorm'
-  | 'weaken' | 'corpseExplosion' | 'lifeSiphon';
+  | 'weaken' | 'corpseExplosion' | 'lifeSiphon'
+  // 각성기
+  | 'awBerserker' | 'awPaladin' | 'awMage' | 'awArcher' | 'awNecro';
 
 export type SkillTree = string;
 
@@ -47,7 +50,8 @@ export type SkillKind =
   | 'blink' // 순간이동
   | 'dash' // 돌진·구르기
   | 'trap' // 덫 설치
-  | 'aura'; // 오라 (하나만, 켜두면 마나가 초당 줄어듦)
+  | 'aura' // 오라 (하나만, 켜두면 마나가 초당 줄어듦)
+  | 'awaken'; // 각성기 (따로 있는 버튼)
 
 export interface Scaled {
   base: number;
@@ -271,7 +275,7 @@ const BERSERKER_SKILLS: Record<string, SkillDef> = {
 
 export type LearnableSkillId = Exclude<SkillId, 'basicAttack'>;
 
-export const SKILLS = { ...BERSERKER_SKILLS, ...PALADIN_SKILLS, ...MAGE_SKILLS, ...ARCHER_SKILLS, ...NECRO_SKILLS } as Record<LearnableSkillId, SkillDef>;
+export const SKILLS = { ...BERSERKER_SKILLS, ...PALADIN_SKILLS, ...MAGE_SKILLS, ...ARCHER_SKILLS, ...NECRO_SKILLS, ...AWAKEN_SKILLS } as Record<LearnableSkillId, SkillDef>;
 export const LEARNABLE_SKILLS = Object.keys(SKILLS) as LearnableSkillId[];
 
 export function skillClass(id: LearnableSkillId): ClassId {
@@ -393,6 +397,11 @@ function mulScaled(s: Scaled | undefined, m: number): void {
 
 for (const id of Object.keys(SKILLS) as LearnableSkillId[]) {
   const d = SKILLS[id];
+  if (d.kind === 'awaken') {
+    // 각성기 수치는 awakenings.ts 에 적힌 그대로 (아래 배율을 곱하지 않음)
+    SKILL_BALANCE.limits.cooldown[id] = AWAKEN.cooldown;
+    continue;
+  }
   if (d.cls === 'mage' || d.cls === 'necromancer') {
     mulScaled(d.params.magMin, SKILL_BALANCE.mageSpellMul);
     mulScaled(d.params.magMax, SKILL_BALANCE.mageSpellMul);
@@ -484,6 +493,11 @@ if (isPacedSkill('justiceStrike')) SKILLS.justiceStrike.params.stun = { base: PA
 /** 켜두기 스킬(오라)은 스킬 칸이 아니라 켜고 끄는 버튼에 나온다 */
 export function isToggleSkill(id: LearnableSkillId): boolean {
   return SKILLS[id].kind === 'aura';
+}
+
+/** 스킬 칸에 넣지 않는 스킬: 오라와 각성기는 저마다 버튼이 있다 */
+export function hasOwnButton(id: LearnableSkillId): boolean {
+  return isToggleSkill(id) || SKILLS[id].kind === 'awaken';
 }
 
 /**

@@ -111,6 +111,8 @@ export interface ShotLook {
   tint?: number;
   /** 빛나게 겹치기 */
   add?: boolean;
+  /** 그림을 tint 한 빛깔로 채움 (메아리 화살) */
+  fill?: boolean;
   /** 촉에 붙어 뒤로 흐르는 불·서리. at = 그림 가운데에서 촉까지 (px) */
   behind?: { tex: string; scale: number; at: number; tint?: number; alpha?: number };
   /** 지나온 길에 남는 빛줄기 (a = 진하기, smoke = 빛이 아니라 연기) */
@@ -171,12 +173,35 @@ export interface BuffLook {
   trail?: { every: number; color: number; alpha: number; life: number };
   /** 이따금 퍼지는 고리 */
   pulse?: { color: number; every: number; r: number };
+  /** 하늘에서 비껴 드는 빛과 내려앉는 빛 알갱이 (수호의 빛) */
+  grace?: boolean;
+  /** 둘레를 도는 원소 구슬 (원소 융합) */
+  orbs?: boolean;
 }
 export const BUFF_LOOK: Record<string, BuffLook> = {
   thornsAura: { color: 0xffcc66, motes: { colors: [0xffd880, 0xffbc50], every: 0.4, rx: 26 } },
   holyFireAura: { color: 0xffd060, fire: { every: 0.15, life: [0.8, 1.3], scale: [0.6, 0.95], alpha: 0.82, glow: 0.1 } },
   blessingAura: { color: 0xc8ffb0, ray: { color: 0xffeeb8, w: 78, h: 190, alpha: 0.26 }, motes: { colors: [0xffeeb0, 0xc8f0a0], every: 0.22, rx: 30 } },
+  // 각성기 (몸 모습은 바뀌지 않고 둘레만)
+  awBerserker: {
+    color: 0xff3a20, beat: { every: 0.62, color: 0xff2408, alpha: 0.62, swell: 0.07 }, trail: { every: 0.05, color: 0xff2a10, alpha: 0.36, life: 0.3 },
+    motes: { colors: [0xff5a30, 0xc01a0a], every: 0.1, rx: 26 },
+  },
+  awPaladin: { color: 0xffe2a0, grace: true },
+  awMage: { color: 0xb090ff, orbs: true },
+  awArcher: { color: 0x70e0a8, trail: { every: 0.07, color: 0x58d8a0, alpha: 0.34, life: 0.34 }, motes: { colors: [0x9ff0c4, 0x50c890], every: 0.16, rx: 26 } },
+  awNecro: { color: 0x50e090, motes: { colors: [0x60f0a0, 0x2a9a60], every: 0.14, rx: 28 } },
 };
+
+/** 원소 융합: 속성마다 빛깔 */
+export const FUSE_COLOR: Record<string, number> = { fire: 0xff7a2a, cold: 0x7ccfff, light: 0xa8a4ff };
+
+/** 메아리 화살: 화살과 뒤따르는 분신의 빛깔 */
+export const ECHO_LOOK = { arrow: 0x74e8b4, body: 0x4cc890, alpha: 0.5, life: 0.26, side: 26 };
+
+/** 얼음 운석의 그림 (불 그림의 빛깔만 바꾼 것: tools/blender/fx_frostfire.py). 원소 융합을 배운 마법사만 불러온다 */
+export const FROST_SHEETS: Record<string, string> = { fx_frostburn: 'fx_burn', fx_frostblast: 'fx_blast', fx_frostcomet: 'fx_firecomet' };
+export const FROST_IMAGES = ['fx_icemeteor'];
 
 /** 저주·공포에 걸린 몹 머리 위 표시 (폰이 버겁지 않게 한 번에 이만큼만) */
 export const MARKS = { size: 26, max: 26, maxLow: 12 };
