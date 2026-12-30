@@ -44,6 +44,7 @@ import { itemIconUrl, miscIconUrl, portraitHtml, type MiscIcon } from '../render
 import { NPC_TALK, type TalkNpc } from '../data/npcTalk';
 import { bossCardUrl, npcFaceUrl, riftArtUrl, uiArtUrl } from './townStyle';
 import type { WorldScene } from '../scenes/WorldScene';
+import { FORGE_SHOW } from '../data/forgeShow';
 import { playForge, warmForge, type ForgePlay } from './forgeStage';
 import { setCellClass, compareHtml, compareSummaryHtml, sideBySide, enhanceClass, esc, itemCell, makeOverlay, tooltip, bagTools, bulkBar, newBulkState, renderKeepScroll } from './common';
 
@@ -871,7 +872,7 @@ export class TownPanel {
       this.setButtonsDisabled();
       await Game.persist();
       const look = this.outcomeLook('success', item, 0);
-      await this.showOutcome(item, { from: 0, to: item.enhance, result: 'success', text: look.text, textColor: look.color }, look, `<div class="result up">${look.text}</div>`, false);
+      await this.showOutcome(item, { from: 0, to: item.enhance, result: 'success', text: look.text, textColor: look.color }, look, `<div class="result up">${look.text}</div>`, 'big');
       this.busy = false;
       return;
     }
@@ -909,24 +910,24 @@ export class TownPanel {
     // 이 강화로 풀세트 효과가 새로 켜지거나 올랐으면 알림
     const full = fullSetOf(fullSetLevel(Object.values(c.equipment)));
     if (full && full.from > (fullBefore?.from ?? 0)) msg += `<div class="result" style="color:${full.color}">★ 풀세트 +${full.from}! 최종 피해 +${full.finalDmg}% · 받는 최종 피해 -${full.finalTaken}%</div>`;
-    await this.showOutcome(item, { from: before, to: item.enhance, result: outcome, text: look.text, textColor: look.color }, look, msg, quick);
+    await this.showOutcome(item, { from: before, to: item.enhance, result: outcome, text: look.text, textColor: look.color }, look, msg, quick ? 'quick' : before + 1 >= FORGE_SHOW.bigFrom ? 'big' : 'small');
     this.busy = false;
   }
 
-  /** 결과를 보여 주고 창을 새로 그림. 큰 연출은 화면 전체에, 안전 구간(+1~+3)이나 그림을 못 불러왔을 때는 작은 모루 칸에서 */
-  private async showOutcome(item: Item, play: ForgePlay, look: OutcomeLook, msg: string, quick: boolean): Promise<void> {
+  /** 결과를 보여 주고 창을 새로 그림. big = 화면 전체 연출 (그림을 못 불러오면 small), small = 작은 모루 칸에서 망치질, quick = 바로 결과 (안전 구간) */
+  private async showOutcome(item: Item, play: ForgePlay, look: OutcomeLook, msg: string, size: 'big' | 'small' | 'quick'): Promise<void> {
     const reveal = () => {
       this.lastResult = msg;
       this.render();
     };
-    if (!quick && (await playForge(item, play, reveal))) return;
-    if (quick) sfx.hammer();
+    if (size === 'big' && (await playForge(item, play, reveal))) return;
+    if (size === 'quick') sfx.hammer();
     else await this.animateForge(ENHANCE_FX.hammerHits);
     look.sound();
     const forge = this.root.querySelector<HTMLElement>('#forge');
     forge?.style.setProperty('--g', look.color);
     forge?.classList.add(look.box);
-    await wait(quick ? 250 : look.box === 'golden' ? 2200 : 900);
+    await wait(size === 'quick' ? 250 : look.box === 'golden' ? 2200 : 900);
     reveal();
   }
 

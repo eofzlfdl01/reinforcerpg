@@ -13,6 +13,8 @@ export interface ForgeTier {
 }
 
 export const FORGE_SHOW = {
+  /** 이 단계 도전부터 큰 연출 (유저 12-30: +4 부터는 너무 자주 나와 과함 → 깨질 수 있는 단계부터만). 공짜 첫 강화는 한 번뿐이라 늘 큰 연출 */
+  bigFrom: 8,
   tiers: [
     { from: 4, hits: [360, 760], hush: 620, dark: 0.94 },
     { from: 7, hits: [430, 890, 1370], hush: 1150, dark: 0.97 },
