@@ -31,7 +31,7 @@ export const AWAKEN_SKILLS: Record<string, SkillDef> = {
   awBerserker: base('berserker', {
     id: 'awBerserker', name: '불멸의 광기',
     desc: '피에 미쳐 날뛴다. 그동안 죽지 않고, 회전베기와 피의 칼날을 거저 쓴다. 체력은 차지 않다가 끝나는 순간 한꺼번에 차오른다.',
-    params: { atkSpd: { base: 70 }, moveSpd: { base: 30 }, awDmgPct: grow(3, 27), endHealPct: grow(50, 100) },
+    params: { atkSpd: { base: 70 }, moveSpd: { base: 30 }, awDmgPct: grow(3, 27), endHealPct: grow(30, 50) },
   }),
   awPaladin: base('paladin', {
     id: 'awPaladin', name: '수호의 빛',

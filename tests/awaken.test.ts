@@ -103,8 +103,8 @@ describe('각성기', () => {
     // 최대를 넘게 모은 것은 각성 중에도 버려진다
     expect(at(160, over).attacksPerSec).toBeCloseTo(2.7);
     expect(at(160).attacksPerSec).toBe(2);
-    expect(skillValues('awBerserker', 1).p.endHealPct).toBeCloseTo(50);
-    expect(skillValues('awBerserker', 10).p.endHealPct).toBeCloseTo(100);
+    expect(skillValues('awBerserker', 1).p.endHealPct).toBeCloseTo(30);
+    expect(skillValues('awBerserker', 10).p.endHealPct).toBeCloseTo(50);
   });
 
   it('레벨이 오르면 세진다', () => {
