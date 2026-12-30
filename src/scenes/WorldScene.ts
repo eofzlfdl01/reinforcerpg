@@ -38,7 +38,7 @@ import { DROPS } from '../data/drops';
 import { FEEL } from '../data/feel';
 import { ENHANCE_STONE, GRADES, type ItemGrade } from '../data/items';
 import { BOSS_PATTERNS, boltOf, MONSTERS, type BossPatternId, type Element, type MonsterId, DEATH_BURST_JITTER } from '../data/monsters';
-import { DEATH_PENALTY, INVENTORY, PLAYER_BASE } from '../data/player';
+import { DEATH_PENALTY, PLAYER_BASE } from '../data/player';
 import { AUTO_POTION, POTIONS, POTION_COOLDOWN, type PotionKind } from '../data/potions';
 import { BASIC_ATTACK, SKILLS, classSkills, SKILL_BALANCE, SKILL_MAX_LEVEL, isPacedSkill, isToggleSkill, type LearnableSkillId } from '../data/skills';
 import { BUFF_LOOK, GRASP_LOOK, SHOT_LOOK, SMALL_BURST, WARD_LOOK } from '../data/skillFx';
@@ -429,6 +429,7 @@ export class WorldScene extends Phaser.Scene {
 
     const start = this.entryPosition();
     this.stats = deriveStats(c);
+    this.trimPotions();
     readLabels(this, c.className);
     this.player = new Player(this, start, start, c.className);
     this.minions = new MinionManager(this);
@@ -1073,8 +1074,17 @@ export class WorldScene extends Phaser.Scene {
     return b;
   }
 
+  /** 소지량 허리띠로 채우고 다른 허리띠로 바꿔 나가면 넘치는 물약은 두고 간다 (마을에서 갈아끼워 보는 동안은 그대로) */
+  private trimPotions(): void {
+    if (this.area.kind === 'town') return;
+    const b = this.character.belt;
+    b.hp = Math.min(b.hp, this.stats.potionMax);
+    b.mp = Math.min(b.mp, this.stats.potionMax);
+  }
+
   refreshStats(): void {
     this.stats = deriveStats(this.character, this.currentBuffs());
+    this.trimPotions();
     const p = this.player;
     p.maxHp = this.stats.maxHp;
     p.maxMana = this.stats.maxMana;
@@ -1336,7 +1346,7 @@ export class WorldScene extends Phaser.Scene {
         void Game.persist();
       },
       onPotion: (kind) => {
-        if (c.belt[kind] >= INVENTORY.beltMax) {
+        if (c.belt[kind] >= this.stats.potionMax) {
           sfx.denied();
           this.toast('벨트가 가득 찼습니다', '#c0a080');
           return false;
@@ -2882,7 +2892,7 @@ export class WorldScene extends Phaser.Scene {
         uniqueMul: DIFFICULTY[c.difficulty].uniqueMul * (this.area.kind === 'field' && this.area.rift ? DIFFICULTY[c.difficulty].riftUniqueMul : 1),
         itemRateMul: (this.area.kind === 'field' && this.area.rift ? this.area.rift.itemRateMul : 1) * (m.elite ? (m.elite.leader ? ELITE.leader.itemRateMul : ELITE.minion.itemRateMul) : 1),
         stoneRateMul: this.area.kind === 'field' && this.area.rift ? this.area.rift.stoneRateMul : 1,
-        potionMul: c.difficulty === 'hard' || (this.area.kind === 'field' && this.area.rift) ? DROPS.potionHardMul : 1,
+        potionMul: this.area.kind === 'field' && this.area.rift ? 0 : c.difficulty === 'hard' ? DROPS.potionHardMul : 1,
         guaranteedRare: !!m.elite?.leader,
       },
       this.rng,
@@ -3960,7 +3970,7 @@ export class WorldScene extends Phaser.Scene {
   debugFill(): void {
     const c = this.character;
     c.tested = true;
-    c.belt.hp = c.belt.mp = INVENTORY.beltMax;
+    c.belt.hp = c.belt.mp = this.stats.potionMax;
     c.belt.town = Math.max(c.belt.town, 5);
     c.stones += 20;
     c.protectScrolls += 3;

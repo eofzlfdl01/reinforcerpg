@@ -2,7 +2,7 @@
 
 import type { StatKey } from '../data/affixes';
 import { FIST_DAMAGE, EQUIP_SLOT_KEYS } from '../data/items';
-import { PLAYER_BASE, STAT_EFFECTS } from '../data/player';
+import { INVENTORY, PLAYER_BASE, STAT_EFFECTS } from '../data/player';
 import type { LearnableSkillId } from '../data/skills';
 import { SETS, setPiecesWorn, setTierFor } from '../data/sets';
 import { basicPaceMul, CLASSES, isPaced, PACE, type ClassId } from '../data/classes';
@@ -78,6 +78,8 @@ export interface DerivedStats {
   lifeOnKill: number;
   /** 물약 회복량 % */
   potionBoostPct: number;
+  /** 들고 다닐 수 있는 체력·마나 물약 수 (종류마다) */
+  potionMax: number;
   goldFindPct: number;
   magicFindPct: number;
   classSkills: number;
@@ -240,6 +242,7 @@ export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats
     manaOnKill: g('manaOnKill'),
     lifeOnKill: g('lifeOnKill'),
     potionBoostPct: g('potionBoost'),
+    potionMax: INVENTORY.beltMax + g('potionCarry'),
     goldFindPct: g('goldFind'),
     magicFindPct: g('magicFind'),
     classSkills: g('classSkills'),

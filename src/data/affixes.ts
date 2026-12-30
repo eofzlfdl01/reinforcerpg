@@ -20,7 +20,7 @@ export type StatKey =
   // 장비 개편: 목걸이 기본 옵션(체력·마나 회복 둘 다) + 세트 5세트 한 방 효과
   | 'regenBoth' | 'healOnCrush' | 'manaCostCut' | 'cheatDeath'
   // 가끔 나오는 편의 옵션 (유저 결정)
-  | 'expPct' | 'goldOnKill' | 'potionCdCut'
+  | 'expPct' | 'goldOnKill' | 'potionCdCut' | 'potionCarry'
   // 무기 +8·+9 완성 옵션: 최종 피해 (다른 % 와 따로, 마지막에 곱함)
   | 'finalDmg'
   // 투구·갑옷·바지 강화: 받는 최종 피해 감소 (모든 계산 끝에 곱함)
@@ -145,8 +145,16 @@ const KILL_STEPS: AffixDef['steps'] = {
   set: [[2, 1, 2], [3, 1, 2], [4, 1, 2], [5, 1, 2], [6, 1, 2]],
   unique: [[3, 1, 2], [4, 1, 2], [5, 1, 2], [6, 1, 3], [7, 1, 3], [8, 1, 3]],
 };
+/** 물약 소지량 (유저 결정 12-30): 체력·마나 물약을 이만큼씩 더 들고 다님 */
+const CARRY_STEPS: AffixDef['steps'] = {
+  rare: [[1, 60, 1], [2, 40, 2]],
+  set: [[2, 60, 2], [3, 40, 2]],
+  unique: [[3, 50, 2], [4, 30, 2], [5, 20, 3]],
+};
 /** 유니크 반지·목걸이에 종류마다 20% (유저 결정 12-30. 반지 4종류, 목걸이 2종류) */
 const RECOVER_WEIGHT = 18;
+/** 허리띠의 물약 옵션도 종류마다 유니크 허리띠에 20%쯤 */
+const POTION_WEIGHT = 12;
 
 /**
  * 장신구 전용 옵션 (유저 결정): 반지·목걸이에서만 나와서 장신구가 귀하고 거래 가치가 생긴다.
@@ -156,10 +164,16 @@ const JEWEL_AFFIXES: AffixDef[] = [
   { ...A('jMpRegen', 'mpRegen', 'common', '마나 회복 +{v}/초', 0.6, 1.5, 0.04, 1, 10), slots: ['ring'] },
   { ...A('jManaOnKill', 'manaOnKill', 'rare', '처치 시 마나 +{v}', 2, 5, 0.12, 0, RECOVER_WEIGHT), slots: ['ring'], steps: KILL_STEPS },
   { ...A('jLifeOnKill', 'lifeOnKill', 'rare', '처치 시 체력 +{v}', 2, 4.4, 0.14, 0, RECOVER_WEIGHT), slots: ['ring'], steps: KILL_STEPS },
-  { ...A('jPotion', 'potionBoost', 'common', '물약 회복량 +{v}%', 10, 25, 0, 0, 6), slots: ['ring', 'amulet', 'belt'] },
+  // 물약 옵션 셋은 허리띠에서만 (유저 결정 12-28·12-30: 반지·목걸이 = 흡혈, 허리띠 = 물약). 예전에 다른 부위에 붙은 것은 효과 유지
+  { ...A('jPotion', 'potionBoost', 'common', '물약 회복량 +{v}%', 10, 25, 0, 0, POTION_WEIGHT), slots: ['belt'] },
+  { ...A('potionCd', 'potionCdCut', 'common', '물약 재사용 대기 -{v}%', 4, 8, 0, 0, POTION_WEIGHT), slots: ['belt'] },
+  { ...A('potionCarry', 'potionCarry', 'rare', '물약 소지량 +{v}개', 1, 5, 0, 0, POTION_WEIGHT), slots: ['belt'], steps: CARRY_STEPS },
   { ...A('jAllRes', 'allRes', 'common', '모든 저항 +{v}%', 2.4, 5, 0.071, 0, 8), slots: ['amulet', 'belt'] },
   { ...A('jDmgReduce', 'dmgReduce', 'rare', '받는 피해 -{v}%', 2, 5, 0.04, 0, 5), slots: ['amulet', 'belt'], legacy: true }, // 방어구 강화로만 (유저 결정 12-29). 예전 아이템 것은 효과 유지
 ];
+
+/** 초당 체력 회복 옵션을 1/3로 (유저 결정 12-30: 방어구에 흔한 한 줄이 귀한 "타격 시 체력 1%"만큼 찼고, 안 때려도 늘 찼다) */
+export const HP_REGEN_MUL = 1 / 3;
 
 export const AFFIXES: AffixDef[] = [
   // ── 공통 ──
@@ -183,7 +197,7 @@ export const AFFIXES: AffixDef[] = [
   { ...A('hpPct', 'hpPct', 'common', '체력 +{v}%', 2.6, 5.05, 0.07), slots: ['helm', 'armor', 'pants', 'belt', 'amulet'], noValueMul: true },
   A('mpFlat', 'mpFlat', 'common', '마나 +{v}', 5, 10, 0.8),
   { ...A('mpPct', 'mpPct', 'common', '마나 +{v}%', 3, 6, 0.08), slots: ['helm', 'offhand', 'ring', 'amulet'], noValueMul: true },
-  A('hpRegen', 'hpRegen', 'common', '초당 체력 회복 +{v}', 0.4, 1.0, 0.05, 1),
+  A('hpRegen', 'hpRegen', 'common', '초당 체력 회복 +{v}', 0.4 * HP_REGEN_MUL, 1.0 * HP_REGEN_MUL, 0.05 * HP_REGEN_MUL, 1),
   // 반지 마나 회복이 두 종류라 너무 자주 붙음 → 장신구 쪽(jMpRegen) 하나로 합침 (유저 결정). 예전 아이템 것은 그대로 효과
   { ...A('mpRegen', 'mpRegen', 'common', '초당 마나 회복 +{v}', 0.3, 0.7, 0.03, 1), slots: ['ring'], legacy: true },
   // 속도 %도 모든 부위에 쌓이면 너무 빨라짐 → 부위 제한 (유저 결정)
@@ -202,7 +216,6 @@ export const AFFIXES: AffixDef[] = [
   // 편의 옵션 (유저 결정: 옵션 종류를 늘리되 쓸모없지는 않게, 가끔만)
   A('expPct', 'expPct', 'common', '경험치 획득 +{v}%', 3, 6, 0.04, 0, 3),
   A('goldOnKill', 'goldOnKill', 'common', '처치 시 골드 +{v}', 1, 2, 0.1, 0, 3),
-  A('potionCd', 'potionCdCut', 'common', '물약 재사용 대기 -{v}%', 4, 8, 0, 0, 3),
   // ── 레어 이상 ──
   // 타격 시 회복은 반지·목걸이만 (유저 결정 12-30: 무기에서 빼고 장신구를 귀하게)
   { ...A('lifeSteal', 'lifeSteal', 'rare', '타격 시 초당 체력 {v}% 회복', 2, 4, 0.03, 1, RECOVER_WEIGHT), slots: ['ring', 'amulet'], steps: HIT_STEPS },

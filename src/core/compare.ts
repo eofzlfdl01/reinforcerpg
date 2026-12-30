@@ -116,5 +116,8 @@ export function compareEquip(c: Character, item: Item, slotKey?: EquipSlotKey): 
   for (const k of same ? keys.slice(0, 1) : keys) {
     if (next.resist[k] !== now.resist[k]) out.push({ label: same ? '모든 저항' : names[k], before: now.resist[k], after: next.resist[k], decimals: 0, suffix: '%' });
   }
+  // 허리띠의 물약 옵션 (이것도 능력치 창 목록에는 없음)
+  const potion: [string, number, number, string][] = [['물약 소지량', now.potionMax, next.potionMax, '개'], ['물약 회복량', now.potionBoostPct, next.potionBoostPct, '%'], ['물약 대기 감소', now.potionCdCutPct, next.potionCdCutPct, '%']];
+  for (const [label, b, a, suffix] of potion) if (Math.round(a) !== Math.round(b)) out.push({ label, before: b, after: a, decimals: 0, suffix });
   return out;
 }

@@ -6,6 +6,7 @@ import { rollMonsterDrops } from '../src/core/drops';
 import { affixDef, affixMax, affixText, affixValue, generateItem, rollOf, type Item } from '../src/core/items';
 import { SeededRng } from '../src/core/rng';
 import { createEmptySave, normalizeSave, SAVE_VERSION } from '../src/core/save';
+import { compareEquip } from '../src/core/compare';
 import { deriveStats } from '../src/core/stats';
 import { SETS } from '../src/data/sets';
 
@@ -105,6 +106,27 @@ describe('가지고 있던 아이템', () => {
   });
 });
 
+describe('초당 체력 회복 (방어구의 흔한 옵션)', () => {
+  it('귀한 타격 시 체력 1%보다 훨씬 작다', () => {
+    const rng = new SeededRng(21);
+    const got: number[] = [];
+    for (let i = 0; i < 6000; i++) for (const a of generateItem(50, 'unique', rng, 'helm').affixes) if (a.id === 'hpRegen') got.push(affixValue(a));
+    // 50레벨 최대 체력은 700~1100 → 1% = 7~11
+    expect(got.reduce((x, y) => x + y, 0) / got.length).toBeLessThan(3.2);
+    expect(Math.max(...got)).toBeLessThan(4.5);
+  });
+
+  it('가지고 있던 것도 한 번만 1/3로', () => {
+    const c = createCharacter('t');
+    c.inventory.fill(null);
+    c.inventory[0] = { ...generateItem(50, 'rare', new SeededRng(2), 'helm'), affixes: [{ id: 'hpRegen', tier: 1, roll: 4.8 }] };
+    const load = (v: number, x = c) => normalizeSave(JSON.parse(JSON.stringify({ ...createEmptySave(), version: v, characters: [x, null, null] }))).characters[0]!;
+    const once = load(15);
+    expect(once.inventory[0]!.affixes[0].roll).toBeCloseTo(1.6, 6);
+    expect(load(SAVE_VERSION, once).inventory[0]!.affixes[0].roll).toBeCloseTo(1.6, 6);
+  });
+});
+
 describe('물약', () => {
   it('어려움·균열에서는 거의 안 떨어진다', () => {
     const count = (potionMul?: number) => {
@@ -115,5 +137,35 @@ describe('물약', () => {
     };
     expect(count()).toBeCloseTo(0.05, 2);
     expect(count(0.1)).toBeLessThan(0.008);
+  });
+
+  it('균열에서는 준보스·보스도 물약을 안 준다', () => {
+    const rng = new SeededRng(9);
+    for (const rank of ['normal', 'subboss', 'boss'] as const) for (let i = 0; i < 300; i++) expect(rollMonsterDrops({ monsterLevel: 50, playerLevel: 50, potionMul: 0, rank }, rng).some((d) => d.kind === 'potion')).toBe(false);
+  });
+
+  it('물약 옵션 셋은 허리띠에서만, 소지량은 레어 1~2 · 세트 2~3 · 유니크 3~5', () => {
+    const rng = new SeededRng(10);
+    const POTION = ['jPotion', 'potionCd', 'potionCarry'];
+    for (const slot of ['weapon', 'helm', 'armor', 'boots', 'ring', 'amulet'] as const) for (let i = 0; i < 500; i++) expect(generateItem(50, 'unique', rng, slot).affixes.some((a) => POTION.includes(a.id)), slot).toBe(false);
+    const want = { rare: [1, 2], unique: [3, 4, 5] };
+    for (const grade of ['rare', 'unique'] as const) {
+      const seen = new Set<number>();
+      for (let i = 0; i < 4000; i++) for (const a of generateItem(i % 2 ? 50 : 1, grade, rng, 'belt').affixes) if (a.id === 'potionCarry') seen.add(affixValue(a));
+      expect([...seen].sort(), grade).toEqual(want[grade]);
+    }
+  });
+
+  it('소지량 허리띠를 끼면 그만큼 더 들고, 저장해도 그대로', () => {
+    const c = createCharacter('t');
+    const rng = new SeededRng(3);
+    c.equipment.belt = { ...generateItem(50, 'unique', rng, 'belt'), affixes: [{ id: 'potionCarry', tier: 3, roll: 5 }] };
+    expect(deriveStats(c).potionMax).toBe(15);
+    const other = { ...generateItem(50, 'rare', rng, 'belt'), affixes: [{ id: 'potionCarry', tier: 2, roll: 2 }] };
+    expect(compareEquip(c, other).find((d) => d.label === '물약 소지량')).toMatchObject({ before: 15, after: 12 });
+    c.belt.hp = c.belt.mp = 15;
+    const load = (x: typeof c) => normalizeSave(JSON.parse(JSON.stringify({ ...createEmptySave(), version: SAVE_VERSION, characters: [x, null, null] }))).characters[0]!;
+    expect(load(c).belt).toMatchObject({ hp: 15, mp: 15 });
+    expect(load({ ...c, equipment: { ...c.equipment, belt: null } }).belt).toMatchObject({ hp: 10, mp: 10 });
   });
 });

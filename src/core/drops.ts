@@ -51,7 +51,7 @@ export interface DropContext {
   /** 드랍률 배율 (균열 2배 등) */
   itemRateMul?: number;
   stoneRateMul?: number;
-  /** 물약 드랍 배율 (어려움·균열은 거의 안 나옴) */
+  /** 물약 드랍 배율 (어려움은 거의 안 나오고, 균열은 0 = 준보스·보스도 안 줌) */
   potionMul?: number;
   /** 난이도 보너스 */
   rareMul?: number;
@@ -97,6 +97,6 @@ function rollRankDrops(ctx: DropContext, rank: Exclude<MonsterRank, 'normal'>, r
   }
   const stones = Math.max(rank === 'boss' ? 1 : 0, Math.round(randInt(rng, r.stones.min, r.stones.max) * penalty * (ctx.stoneRateMul ?? 1)));
   for (let i = 0; i < stones; i++) out.push({ kind: 'stone', count: 1 });
-  out.push({ kind: 'potion', potion: 'hp' }, { kind: 'potion', potion: 'mp' });
+  if (ctx.potionMul !== 0) out.push({ kind: 'potion', potion: 'hp' }, { kind: 'potion', potion: 'mp' });
   return out;
 }

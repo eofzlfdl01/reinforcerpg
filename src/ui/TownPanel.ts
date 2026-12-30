@@ -380,12 +380,18 @@ export class TownPanel {
 
   // ───────── 잡화점 ─────────
 
+  /** 들고 다닐 수 있는 수: 물약은 허리띠의 소지량 옵션만큼 늘어남 */
+  private goodMax(id: 'hp' | 'mp' | 'town'): number {
+    return id === 'town' ? INVENTORY.beltMax : this.w.stats.potionMax;
+  }
+
   private renderGeneral(): string {
     const c = this.c;
     const goods = GENERAL_GOODS.map((g) => {
       const have = c.belt[g.id];
-      return `<div class="goods"><img src="${miscIconUrl(g.icon)}"><div><b>${g.name}</b><div class="dim small">${g.price} 골드 · 보유 ${have}/${INVENTORY.beltMax}</div></div>
-        <button data-a="buyGood" data-v="${g.id}:1">1개</button><button data-a="buyGood" data-v="${g.id}:5">5개</button>${g.id === 'town' ? '' : `<button data-a="buyGood" data-v="${g.id}:${INVENTORY.beltMax}">가득</button>`}</div>`;
+      const max = this.goodMax(g.id);
+      return `<div class="goods"><img src="${miscIconUrl(g.icon)}"><div><b>${g.name}</b><div class="dim small">${g.price} 골드 · 보유 ${have}/${max}</div></div>
+        <button data-a="buyGood" data-v="${g.id}:1">1개</button><button data-a="buyGood" data-v="${g.id}:5">5개</button>${g.id === 'town' ? '' : `<button data-a="buyGood" data-v="${g.id}:${max}">가득</button>`}</div>`;
     }).join('');
     return `<div class="col">${goods}
       <div class="goods"><img src="${miscIconUrl('stone')}"><div><b>강화석</b><div class="dim small">${stonePrice(c.level).toLocaleString()} 골드 · 보유 ${c.stones}</div></div>
@@ -1114,7 +1120,7 @@ export class TownPanel {
         const good = GENERAL_GOODS.find((g) => g.id === id)!;
         let bought = 0;
         for (let i = 0; i < Number(n); i++) {
-          if (c.gold < good.price || c.belt[good.id] >= INVENTORY.beltMax) break;
+          if (c.gold < good.price || c.belt[good.id] >= this.goodMax(good.id)) break;
           c.gold -= good.price;
           c.belt[good.id]++;
           bought++;

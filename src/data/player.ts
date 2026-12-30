@@ -55,7 +55,7 @@ export const PROGRESSION = {
 /** 인벤토리·벨트 */
 export const INVENTORY = {
   size: 40,
-  /** 벨트 물약 최대 개수 */
+  /** 벨트 물약 최대 개수 (허리띠의 물약 소지량 옵션만큼 늘어남: core/stats.ts potionMax) */
   beltMax: 10,
   startingPotions: { hp: 5, mp: 5, town: 1 }, // 유저: 시작할 때 포탈 1개
   /** 장비 세트 저장 칸 수 */

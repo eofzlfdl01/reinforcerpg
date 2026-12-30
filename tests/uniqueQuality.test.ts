@@ -3,11 +3,14 @@ import { affixDef, generateItem, type Item } from '../src/core/items';
 import { SeededRng } from '../src/core/rng';
 import { normalizeSave } from '../src/core/save';
 import { createCharacter } from '../src/core/character';
-import { RANGES_V11 } from '../src/data/affixes';
+import { HP_REGEN_MUL, RANGES_V11 } from '../src/data/affixes';
 import { UNIQUE_QUALITY } from '../src/data/items';
 
 const MOVED = Object.keys(RANGES_V11);
 const isSkill = (id: string) => ['skillLevel', 'classSkills', 'skillMod'].includes(affixDef(id).stat);
+
+// 초당 체력 회복은 저장 버전 16에서 1/3이 됨
+const cut = (id: string) => (id === 'hpRegen' ? HP_REGEN_MUL : 1);
 
 describe('유니크 품질 1.0~1.3배', () => {
   it('예전 유니크는 같은 품질의 새 배율로 한 번만 올라가고, 스킬 옵션과 레어는 그대로', () => {
@@ -26,8 +29,8 @@ describe('유니크 품질 1.0~1.3배', () => {
     const raw = { version: 2, characters: [c, null, null], stash: [rare], stashGold: 0, lastSlot: 0 };
     const s = normalizeSave(JSON.parse(JSON.stringify(raw)));
     const m = s.characters[0]!;
-    low.affixes.forEach((a, i) => expect(m.equipment.helm!.affixes[i].roll).toBeCloseTo(isSkill(a.id) ? a.roll : a.roll / 0.7, 5));
-    top.affixes.forEach((a, i) => expect(m.inventory[0]!.affixes[i].roll).toBeCloseTo(a.roll, 5));
+    low.affixes.forEach((a, i) => expect(m.equipment.helm!.affixes[i].roll).toBeCloseTo(isSkill(a.id) ? a.roll : (a.roll / 0.7) * cut(a.id), 5));
+    top.affixes.forEach((a, i) => expect(m.inventory[0]!.affixes[i].roll).toBeCloseTo(a.roll * cut(a.id), 5));
     expect(s.stash[0]!.affixes).toEqual(rare.affixes);
     const again = normalizeSave(JSON.parse(JSON.stringify(s)));
     expect(again.characters[0]!.equipment.helm!.affixes).toEqual(m.equipment.helm!.affixes);
