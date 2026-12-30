@@ -301,6 +301,8 @@ export const MENU_CSS = `
 .overlay .wplist { max-width: 460px; margin: 0 auto; display: flex; flex-direction: column; height: 100%; overflow-y: auto; padding-bottom: 20px; }
 .overlay .wp { font-size: 17px; padding: 12px; text-align: left; }
 
+/* 강화 연출: 화면 전체를 덮음 (forgeStage.ts) */
+#forgeshow { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 8; touch-action: none; }
 /* 대장간 연출 */
 /* 강화 화면 (모루 카드): 위 아이템 | 가운데 성공·실패·비용 | 보호 | 결과 | 꽉 찬 버튼 */
 .overlay .anvil { display: flex; flex-direction: column; gap: 6px; max-width: 440px; margin: 0 auto; }

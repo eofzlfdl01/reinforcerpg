@@ -44,6 +44,7 @@ import { itemIconUrl, miscIconUrl, portraitHtml, type MiscIcon } from '../render
 import { NPC_TALK, type TalkNpc } from '../data/npcTalk';
 import { bossCardUrl, npcFaceUrl, riftArtUrl, uiArtUrl } from './townStyle';
 import type { WorldScene } from '../scenes/WorldScene';
+import { playForge, warmForge, type ForgePlay } from './forgeStage';
 import { setCellClass, compareHtml, compareSummaryHtml, sideBySide, enhanceClass, esc, itemCell, makeOverlay, tooltip, bagTools, bulkBar, newBulkState, renderKeepScroll } from './common';
 
 export type PanelKind = 'talk' | 'box' | 'general' | 'weapon' | 'armor' | 'stash' | 'smith' | 'waypoint' | 'rift' | 'weekly' | 'rank' | 'hero';
@@ -66,6 +67,14 @@ interface Npc {
   kind: TalkNpc;
   x: number;
   y: number;
+}
+/** 강화 결과 한 줄 (글·색·CSS) 과 작은 모루 칸에서 보여 줄 때의 모양·소리 */
+interface OutcomeLook {
+  text: string;
+  color: string;
+  cls: string;
+  box: string;
+  sound: () => void;
 }
 /** 선택창 안의 쪽: 메뉴 / 의뢰 / 초기화 */
 type TalkPage = 'menu' | 'quest' | 'respec';
@@ -663,6 +672,7 @@ export class TownPanel {
   /** 작업대에 올리기. 막아 주는 물건은 꺼진 채로 */
   private pickWork(s: Sel): void {
     this.work = s;
+    if (this.kind === 'smith' && this.smithMode === 'enhance') warmForge(this.itemAt(s));
     this.guard = {};
     this.protectOff = false;
   }
@@ -860,13 +870,9 @@ export class TownPanel {
       this.busy = true;
       this.setButtonsDisabled();
       await Game.persist();
-      await this.animateForge(ENHANCE_FX.hammerHits);
-      sfx.enhanceSuccess();
-      this.root.querySelector('#forge')?.classList.add('success');
-      this.lastResult = `<div class="result up">강화 성공! +0 → +${item.enhance}</div>`;
-      await wait(900);
+      const look = this.outcomeLook('success', item, 0);
+      await this.showOutcome(item, { from: 0, to: item.enhance, result: 'success', text: look.text, textColor: look.color }, look, `<div class="result up">${look.text}</div>`, false);
       this.busy = false;
-      this.render();
       return;
     }
     const cost = enhanceCost(item);
@@ -897,60 +903,52 @@ export class TownPanel {
     const sent = before >= CLOUD.enhanceFrom ? Cloud.push() : null;
     if (golden) await sent;
 
-    if (!quick) await this.animateForge(ENHANCE_FX.hammerHits);
-    else sfx.hammer();
-    const forge = this.root.querySelector('#forge');
-    let msg = '';
+    if (outcome === 'destroy') this.work = null;
+    const look = this.outcomeLook(outcome, item, before);
+    let msg = `<div class="result ${look.cls}" style="${look.cls ? '' : `color:${look.color}`}">${esc(look.text)}</div>`;
+    // 이 강화로 풀세트 효과가 새로 켜지거나 올랐으면 알림
+    const full = fullSetOf(fullSetLevel(Object.values(c.equipment)));
+    if (full && full.from > (fullBefore?.from ?? 0)) msg += `<div class="result" style="color:${full.color}">★ 풀세트 +${full.from}! 최종 피해 +${full.finalDmg}% · 받는 최종 피해 -${full.finalTaken}%</div>`;
+    await this.showOutcome(item, { from: before, to: item.enhance, result: outcome, text: look.text, textColor: look.color }, look, msg, quick);
+    this.busy = false;
+  }
+
+  /** 결과를 보여 주고 창을 새로 그림. 큰 연출은 화면 전체에, 안전 구간(+1~+3)이나 그림을 못 불러왔을 때는 작은 모루 칸에서 */
+  private async showOutcome(item: Item, play: ForgePlay, look: OutcomeLook, msg: string, quick: boolean): Promise<void> {
+    const reveal = () => {
+      this.lastResult = msg;
+      this.render();
+    };
+    if (!quick && (await playForge(item, play, reveal))) return;
+    if (quick) sfx.hammer();
+    else await this.animateForge(ENHANCE_FX.hammerHits);
+    look.sound();
+    const forge = this.root.querySelector<HTMLElement>('#forge');
+    forge?.style.setProperty('--g', look.color);
+    forge?.classList.add(look.box);
+    await wait(quick ? 250 : look.box === 'golden' ? 2200 : 900);
+    reveal();
+  }
+
+  private outcomeLook(outcome: EnhanceOutcome, item: Item, before: number): OutcomeLook {
+    const now = item.enhance;
     switch (outcome) {
       case 'success':
-        sfx.enhanceSuccess();
-        if (golden) {
-          // +10: 황금빛이 크게 터짐
-          sfx.rareDrop(true);
-          forge?.classList.add('golden');
-          const num = forge?.querySelector('.bigenh');
-          if (num) num.textContent = `+${item.enhance}`;
-          this.root.querySelector('.anvil .result')?.remove(); // 지난번 '아깝다' 글
-          msg = `<div class="result gold10">★ 황금 강화 성공! +${item.enhance} ★</div>`;
-          break;
-        }
-        forge?.classList.add('success');
-        msg = `<div class="result up">강화 성공! +${before} → +${item.enhance}</div>`;
-        break;
+        if (now >= ENHANCE_MAX) return { text: `★ 황금 강화 성공! +${now} ★`, color: '#ffd860', cls: 'gold10', box: 'golden', sound: () => { sfx.enhanceSuccess(); sfx.rareDrop(true); } };
+        return { text: `강화 성공! +${before} → +${now}`, color: '#9ff0a0', cls: 'up', box: 'success', sound: () => sfx.enhanceSuccess() };
       case 'fail':
-        sfx.enhanceFail();
-        forge?.classList.add('fail');
-        msg = '<div class="result bad">강화 실패 (변화 없음)</div>';
-        break;
+        return { text: '강화 실패 (변화 없음)', color: '#ff9a88', cls: 'bad', box: 'fail', sound: () => sfx.enhanceFail() };
       case 'drop':
-        sfx.enhanceDrop();
-        forge?.classList.add('fail');
-        msg = `<div class="result bad">강화 실패… +${before} → +${item.enhance}</div>`;
-        break;
+        return { text: `강화 실패… +${before} → +${now}`, color: '#ff9a88', cls: 'bad', box: 'fail', sound: () => sfx.enhanceDrop() };
+      case 'destroy':
+        return { text: josa(`${item.name}이(가) 산산조각 났다…`), color: '#ff8070', cls: 'bad', box: 'destroy', sound: () => sfx.enhanceDestroy() };
       case 'protected':
       case 'held': {
         // 막음: 그 물건의 빛이 감쌌다가 사라진다
         const by = outcome === 'protected' ? PROTECT_SCROLL : GOLD_STONE;
-        sfx.enhanceProtected();
-        (forge as HTMLElement | null)?.style.setProperty('--g', by.color);
-        forge?.classList.add('guard');
-        msg = josa(`<div class="result" style="color:${by.color}">${outcome === 'protected' ? '깨질' : '떨어질'} 뻔했지만 ${by.name}이(가) 막았다! +${item.enhance} 그대로</div>`);
-        break;
+        return { text: josa(`${outcome === 'protected' ? '깨질' : '떨어질'} 뻔했지만 ${by.name}이(가) 막았다! +${now} 그대로`), color: by.color, cls: '', box: 'guard', sound: () => sfx.enhanceProtected() };
       }
-      case 'destroy':
-        sfx.enhanceDestroy();
-        forge?.classList.add('destroy');
-        msg = josa(`<div class="result bad">${esc(item.name)}이(가) 산산조각 났다…</div>`);
-        this.work = null;
-        break;
     }
-    // 이 강화로 풀세트 효과가 새로 켜지거나 올랐으면 알림
-    const full = fullSetOf(fullSetLevel(Object.values(c.equipment)));
-    if (full && full.from > (fullBefore?.from ?? 0)) msg += `<div class="result" style="color:${full.color}">★ 풀세트 +${full.from}! 최종 피해 +${full.finalDmg}% · 받는 최종 피해 -${full.finalTaken}%</div>`;
-    await wait(quick ? 250 : golden && outcome === 'success' ? 2200 : 900);
-    this.busy = false;
-    this.lastResult = msg;
-    this.render();
   }
 
   /** +10 도전 전: 로그인돼 있고 서버에 닿아야 함 (되돌리기 막기, 유저 결정). 안 되면 이유를 보여 주고 아무것도 안 씀 */

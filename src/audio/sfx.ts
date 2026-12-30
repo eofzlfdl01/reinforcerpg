@@ -434,6 +434,36 @@ class Sfx {
     }, 150);
   }
 
+  /** 숨 멎는 순간의 심장 소리: 낮게 두 번 */
+  forgeBeat(): void {
+    const v = this.vol('enhance');
+    this.tone('sine', 62, 34, v * 0.75, 0.008, 0.2);
+    this.tone('sine', 54, 30, v * 0.5, 0.008, 0.24, 0.17);
+  }
+
+  /** 금이 가는 소리 (k = 몇 번째, 뒤로 갈수록 크게) */
+  forgeCrack(k: number): void {
+    const v = this.vol('enhance') * (0.35 + k * 0.2);
+    if (!this.file('enhanceDestroy', v * 0.5, 1.5 - k * 0.12, 2600)) this.noiseBurst('bandpass', 1500, 2, v * 0.5, 0.001, 0.07, 500);
+    this.noiseBurst('bandpass', 900 - k * 120, 3, v * 0.45, 0.001, 0.05, 300);
+  }
+
+  /** 깨지는 순간 (뒤에 다시 붙는 경우: 울림 없이 뚝) */
+  forgeBreak(): void {
+    const v = this.vol('enhance');
+    this.file('enhanceDestroy', v * 0.6, 1, FORGE_LOWPASS);
+    this.file('heavyHit', v * 0.5, 0.5, FORGE_LOWPASS);
+  }
+
+  /** 조각이 다시 붙음: 쇠가 맞물리는 소리 + 낮은 화음 */
+  forgeMend(): void {
+    const v = this.vol('enhance');
+    this.file('hammer', v * 0.6, 0.8, FORGE_LOWPASS);
+    this.file('anvilRing', v * 0.5, 0.9, FORGE_LOWPASS);
+    this.file('buff', v * 0.4, 1, FORGE_LOWPASS);
+    [98, 147, 196].forEach((f) => this.tone('sine', f, f, v * 0.24, 0.03, 1.3));
+  }
+
   /** 강화 파괴: 낮게 깨지는 소리 + 묵직한 충격 + 길게 깔리는 어두운 울림 */
   enhanceDestroy(): void {
     const v = this.vol('enhance');

@@ -677,6 +677,11 @@ export function itemArtFile(item: { baseId: string }): string | null {
   return ITEM_ART_KINDS.has(item.baseId.replace(/\d$/, '')) && /\d$/.test(item.baseId) ? `${import.meta.env.BASE_URL}art/items/${item.baseId}.png?v=${__ASSET_V__}` : null;
 }
 
+/** 강화 연출에 크게 뜨는 그림 (강화할 수 있는 것만, 필요할 때 한 장씩 불러옴) */
+export function itemBigUrl(item: { baseId: string }): string | null {
+  return itemArtFile(item) ? `${import.meta.env.BASE_URL}art/forge/items/${item.baseId}.webp?v=${__ASSET_V__}` : null;
+}
+
 export function itemIconUrl(item: IconItem): string {
   const file = itemArtFile(item);
   if (file) return file;
