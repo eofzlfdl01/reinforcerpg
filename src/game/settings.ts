@@ -1,5 +1,7 @@
 // 설정 (설계서 Phase 7: 사운드·진동). 이 기기에만 저장된다.
 
+import type { HideGrade } from '../core/inventory';
+
 export interface GameSettings {
   /** 효과음 크기 0~1 */
   sfx: number;
@@ -12,8 +14,9 @@ export interface GameSettings {
   /** 그래픽: high = 기본, low = 가벼움 (어둠 해상도↓, 파티클·안개↓) */
   quality: 'high' | 'low';
   showFps: boolean;
-  /** 드랍 필터: 이 등급 이하 아이템은 바닥에 떨어지지 않는다 ('none' = 모두 보임) */
-  lootHide: 'none' | 'normal' | 'rare';
+  /** 드랍 필터: 이 등급 이하 아이템은 바닥에 떨어지지 않는다 ('none' = 모두 보임). 무기·방어구와 장신구(반지·목걸이·허리띠)를 따로 (유저 요청 12-30) */
+  lootHide: HideGrade;
+  lootHideJewel: HideGrade;
   /** 자동 물약: 체력·마나가 일정 비율 아래로 떨어지면 알아서 마신다 (기준은 data/potions.ts) */
   autoPotion: boolean;
   /** 화면 속도 (유저: 폰 발열 — 고르게): 0 = 최대 (화면 주사율 그대로), 60, 30 */
@@ -24,7 +27,7 @@ export interface GameSettings {
 
 const KEY = 'darkreinforce_settings';
 
-const DEFAULTS: GameSettings = { sfx: 1, music: 0.8, vibration: true, shake: true, quality: 'high', showFps: false, lootHide: 'none', autoPotion: true, fpsCap: 60, v: 3 };
+const DEFAULTS: GameSettings = { sfx: 1, music: 0.8, vibration: true, shake: true, quality: 'high', showFps: false, lootHide: 'none', lootHideJewel: 'none', autoPotion: true, fpsCap: 60, v: 3 };
 
 function load(): GameSettings {
   try {
@@ -37,6 +40,8 @@ function load(): GameSettings {
       if ((old.v ?? 1) < 2 && !old.fpsCap) old.fpsCap = 60;
       if ((old.v ?? 1) < 3) old.showFps = false;
       old.v = 3;
+      // 하나로 묶여 있던 때: 레어까지 숨겼어도 장신구는 노말만 (유저: 장신구는 레어도 계속 주워야 함)
+      if (old.lootHide && !old.lootHideJewel) old.lootHideJewel = old.lootHide === 'none' ? 'none' : 'normal';
       return { ...DEFAULTS, ...old };
     }
     // 예전 음악 끄기 설정 이어받기

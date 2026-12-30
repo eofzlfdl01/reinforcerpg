@@ -12,6 +12,7 @@ import { GOLD_STONE, PROTECT_SCROLL } from '../data/enhance';
 import { ENHANCE_STONE, GRADES } from '../data/items';
 import type { DropResult } from '../core/drops';
 import type { Item } from '../core/items';
+import { isHidden } from '../core/inventory';
 import { POTIONS, type PotionKind } from '../data/potions';
 import { randRange, type Rng } from '../core/rng';
 import { isoX, isoY } from '../render/iso';
@@ -94,10 +95,10 @@ export class GroundItems {
 
   constructor(private scene: Phaser.Scene, private rng: Rng) {}
 
-  spawnDrops(drops: DropResult[], x: number, y: number): void {
+  spawnDrops(drops: DropResult[], x: number, y: number, mine = false): void {
     // 드랍 필터 (설정): 숨긴 등급 아이템은 아예 안 떨어진 것처럼
-    const hide = Settings.lootHide;
-    drops = drops.filter((d) => d.kind !== 'item' || hide === 'none' || !(d.item.grade === 'normal' || (hide === 'rare' && d.item.grade === 'rare')));
+    // mine = 가방에서 직접 버린 것 → 숨긴 등급이어도 그대로 (안 그러면 버리는 순간 사라짐)
+    if (!mine) drops = drops.filter((d) => d.kind !== 'item' || !isHidden(d.item, Settings.lootHide, Settings.lootHideJewel));
     for (const d of drops) {
       const ox = x + randRange(this.rng, -0.7, 0.7);
       const oy = y + randRange(this.rng, -0.7, 0.7);

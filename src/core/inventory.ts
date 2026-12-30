@@ -1,7 +1,7 @@
 // 가방 정리: 정렬, 잠금, 등급별 일괄 처리. 순수 로직.
 // [ONLINE] 온라인에서는 일괄 판매·파괴를 서버가 확인하고 처리해야 한다.
 
-import type { EquipSlot, ItemGrade } from '../data/items';
+import { JEWEL_SLOTS, type EquipSlot, type ItemGrade } from '../data/items';
 import type { Character } from './character';
 import type { Item } from './items';
 
@@ -30,6 +30,14 @@ export function sortItems(slots: (Item | null)[]): void {
 /** 일괄 처리에서 빠지는 아이템: 잠금, 강화한 것, 스킬을 옮긴 것 */
 export function isBulkProtected(it: Item): boolean {
   return !!it.locked || it.enhance > 0 || !!it.skillMoves || !!it.skillFails;
+}
+
+/** 드랍 필터: 이 등급까지 숨김 */
+export type HideGrade = 'none' | 'normal' | 'rare';
+/** 설정에서 숨긴 아이템인지: 무기·방어구 = gear, 반지·목걸이·허리띠 = jewel */
+export function isHidden(it: Pick<Item, 'slot' | 'grade'>, gear: HideGrade, jewel: HideGrade): boolean {
+  const hide = JEWEL_SLOTS.includes(it.slot) ? jewel : gear;
+  return hide !== 'none' && (it.grade === 'normal' || (hide === 'rare' && it.grade === 'rare'));
 }
 
 /** 고른 등급 중 일괄 처리 대상 칸 번호 */

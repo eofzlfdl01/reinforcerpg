@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addToInventory, createCharacter } from '../src/core/character';
-import { bulkCounts, bulkIndexes, sortInventory, takeItems } from '../src/core/inventory';
+import { bulkCounts, bulkIndexes, isHidden, sortInventory, takeItems } from '../src/core/inventory';
 import { generateItem } from '../src/core/items';
 import { SeededRng } from '../src/core/rng';
 
@@ -197,5 +197,22 @@ describe('장신구·요구 활력', () => {
     const lo = xs.reduce((a, b) => (a.reqVit! < b.reqVit! ? a : b));
     const hi = xs.reduce((a, b) => (a.reqVit! > b.reqVit! ? a : b));
     expect(hi.defense!).toBeGreaterThan(lo.defense!);
+  });
+});
+
+describe('드랍 숨기기', () => {
+  it('무기·방어구와 장신구를 따로 숨긴다, 유니크·세트는 늘 떨어진다', () => {
+    const at = (slot: 'weapon' | 'helm' | 'ring' | 'amulet' | 'belt', grade: 'normal' | 'rare' | 'unique' | 'set') => ({ slot, grade });
+    for (const s of ['ring', 'amulet', 'belt'] as const) {
+      expect(isHidden(at(s, 'normal'), 'rare', 'normal')).toBe(true);
+      expect(isHidden(at(s, 'rare'), 'rare', 'normal')).toBe(false);
+      expect(isHidden(at(s, 'rare'), 'none', 'rare')).toBe(true);
+    }
+    for (const s of ['weapon', 'helm'] as const) {
+      expect(isHidden(at(s, 'rare'), 'rare', 'none')).toBe(true);
+      expect(isHidden(at(s, 'rare'), 'normal', 'rare')).toBe(false);
+      expect(isHidden(at(s, 'normal'), 'none', 'rare')).toBe(false);
+    }
+    for (const g of ['unique', 'set'] as const) for (const s of ['weapon', 'ring'] as const) expect(isHidden(at(s, g), 'rare', 'rare')).toBe(false);
   });
 });

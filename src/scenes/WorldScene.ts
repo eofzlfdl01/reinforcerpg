@@ -3871,7 +3871,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** 가방에서 버린 아이템을 발밑에 떨어뜨린다 */
   dropOnGround(item: Item): void {
-    this.groundItems.spawnDrops([{ kind: 'item', item }], this.player.x, this.player.y);
+    this.groundItems.spawnDrops([{ kind: 'item', item }], this.player.x, this.player.y, true);
   }
 
   // ───────────── 미니맵·UI용 정보 ─────────────

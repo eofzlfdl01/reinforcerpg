@@ -482,6 +482,7 @@ export class Menu {
     const bar = (k: 'sfx' | 'music') => `<input type="range" min="0" max="100" value="${Math.round(Settings[k] * 100)}" data-set="${k}">`;
     const sw = (k: 'vibration' | 'shake' | 'showFps' | 'autoPotion') => `<button class="mini${Settings[k] ? ' main' : ''}" data-a="toggle" data-v="${k}">${Settings[k] ? '켜짐' : '꺼짐'}</button>`;
     const pick = (a: string, now: string | number, opts: [string | number, string][]) => opts.map(([v, t]) => `<button class="mini${now === v ? ' main' : ''}" data-a="${a}" data-v="${v}">${t}</button>`).join('');
+    const HIDE: [string, string][] = [['none', '없음'], ['normal', '노말'], ['rare', '레어까지']];
     const more = (k: 'help' | 'test', t: string) => `<button class="mini${this.setMore === k ? ' main' : ''}" data-a="setMore" data-v="${k}">${t} ${this.setMore === k ? '▴' : '▾'}</button>`;
     return `<div class="col single" style="height:100%">
       <div class="setgrid">
@@ -492,7 +493,8 @@ export class Menu {
           ${row('진동', sw('vibration'))}
           <div class="h2">사냥</div>
           ${row('자동 물약', sw('autoPotion'), `체력 ${Math.round(AUTO_POTION.hpPct * 100)}% · 마나 ${Math.round(AUTO_POTION.mpPct * 100)}% 아래`)}
-          ${row('장비 숨기기', pick('lootHide', Settings.lootHide, [['none', '없음'], ['normal', '노말'], ['rare', '레어까지']]), '숨긴 장비는 안 떨어져요')}
+          ${row('장비 숨기기', pick('lootHide', Settings.lootHide, HIDE), '무기 · 방어구')}
+          ${row('장신구 숨기기', pick('lootHideJewel', Settings.lootHideJewel, HIDE), '반지 · 목걸이 · 허리띠')}
         </div>
         <div>
           <div class="h2">화면</div>
@@ -657,7 +659,8 @@ export class Menu {
         showTutorial(this.w);
         break;
       case 'lootHide':
-        Settings.lootHide = v as typeof Settings.lootHide;
+      case 'lootHideJewel':
+        Settings[a] = v as typeof Settings.lootHide;
         saveSettings();
         break;
       case 'loSave':
