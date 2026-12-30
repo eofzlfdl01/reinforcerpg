@@ -93,11 +93,11 @@ describe('없어진 버프', () => {
 });
 
 describe('피의 칼날', () => {
-  it('마나 대신 체력을 쓰고, 많이 맞히면 쓴 것보다 더 돌아옴', () => {
-    const v = skillValues('bloodBlade', 1);
-    expect(v.mana).toBe(0);
-    expect(v.p.hpCostPct).toBeGreaterThan(0);
-    expect(v.p.hpBackPct).toBeLessThan(v.p.hpCostPct); // 한 마리로는 손해
-    expect(v.p.hpBackMax).toBeGreaterThan(v.p.hpCostPct);
+  it('마나 대신 체력을 쓰고, 아무리 많이 맞혀도 쓴 것보다 덜 돌아옴 (무한 회복 X)', () => {
+    for (const lv of [1, 3, 6, 8, 10, 15, 20]) {
+      const v = skillValues('bloodBlade', lv);
+      expect(v.mana).toBe(0);
+      expect(v.p.hpBackMax, `${lv}레벨`).toBeLessThan(v.p.hpCostPct);
+    }
   });
 });

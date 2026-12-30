@@ -177,15 +177,15 @@ const BERSERKER_SKILLS: Record<string, SkillDef> = {
   bloodBlade: {
     id: 'bloodBlade', name: '피의 칼날', tree: 'combat', tier: 3, prereq: 'whirlwind', reqLevel: 24,
     kind: 'projectile', aim: false,
-    desc: '마나 대신 내 체력을 조금 써서 핏빛 칼날을 날린다. 적을 모두 꿰뚫고, 맞은 적이 많을수록 체력이 돌아온다.',
+    desc: '마나 대신 내 체력을 조금 써서 핏빛 칼날을 날린다. 적을 모두 꿰뚫고, 맞은 적이 많을수록 쓴 체력을 많이 돌려받는다.',
     mana: { base: 0 },
     params: {
       damage: { base: 2.5, perLevel: 0.11 },
       /** 한 번 쓸 때 닳는 체력 (최대 체력의 %). 이만큼 남아 있지 않으면 못 쓴다 */
       hpCostPct: { base: 3 },
-      /** 맞은 적 하나마다 돌아오는 체력 (최대 체력의 %)과 한 번에 돌아오는 최대 */
-      hpBackPct: { base: 1 },
-      hpBackMax: { base: 5, at: { 10: 1, 20: 1 } },
+      /** 맞은 적 하나마다 돌아오는 체력 (최대 체력의 %)과 한 번에 돌아오는 최대. 최대는 쓴 것(3)보다 늘 적게 (유저 12-30: 계속 쏘면 무한 회복이 됨) */
+      hpBackPct: { base: 0.5 },
+      hpBackMax: { base: 2.5 },
       pierce: { base: 99 },
       /** 칼날의 반 너비 (칸) */
       width: { base: 0.8, at: { 10: 0.15, 20: 0.2 } },
