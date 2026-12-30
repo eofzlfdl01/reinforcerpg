@@ -63,7 +63,8 @@ describe('레어 < 세트 < 유니크', () => {
   };
   it('가지고 있던 아이템도 한 번만 새 규칙으로: 운은 그대로, 단계는 등급에 맞게', () => {
     const base = { unique: generateItem(30, 'unique', new SeededRng(1), 'helm'), set: generateItem(30, 'set', new SeededRng(1), 'helm'), rare: generateItem(30, 'rare', new SeededRng(1), 'helm') };
-    for (const id of Object.keys(RANGES_V11)) for (const luck of [0, 1]) {
+    // 정해진 숫자로만 나오는 회복 옵션은 tests/recovery.test.ts
+    for (const id of Object.keys(RANGES_V11).filter((k) => !affixDef(k).steps)) for (const luck of [0, 1]) {
       const d = affixDef(id);
       const mk = (g: 'rare' | 'set' | 'unique', tier: number): Item => ({ ...base[g], quality: g === 'rare' ? undefined : 1, defense: 20, affixes: [{ id, tier, roll: v11(id, 30, luck) * (g === 'rare' ? 1 : 1.3) }] }) as Item;
       const list = [mk('unique', 1), mk('unique', 3), mk('set', 3), mk('rare', 3), mk('rare', 1)];

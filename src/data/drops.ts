@@ -15,6 +15,8 @@ export const DROPS = {
   stoneChance: 0.03,
   /** 물약 드랍 확률 */
   potionChance: { hp: 0.025, mp: 0.025 },
+  /** 어려움·균열의 물약 드랍 배율 (유저 결정 12-30: 마을에서 챙긴 10개로 버티게. 한 판에 한두 개만 떨어짐) */
+  potionHardMul: 0.1,
   /** 레벨 차이 패널티: (캐릭터레벨 - 몹레벨)이 freeGap을 넘으면 1레벨당 perLevel 감소, 최저 floor */
   levelPenalty: { freeGap: 5, perLevel: 0.15, floor: 0.1 },
   /** 골드 자동 습득 반경 (칸) / 끌려오는 속도 (칸/초) */

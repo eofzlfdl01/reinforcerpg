@@ -51,6 +51,8 @@ export interface DropContext {
   /** 드랍률 배율 (균열 2배 등) */
   itemRateMul?: number;
   stoneRateMul?: number;
+  /** 물약 드랍 배율 (어려움·균열은 거의 안 나옴) */
+  potionMul?: number;
   /** 난이도 보너스 */
   rareMul?: number;
   uniqueMul?: number;
@@ -79,8 +81,8 @@ export function rollMonsterDrops(ctx: DropContext, rng: Rng): DropResult[] {
     out.push({ kind: 'item', item: generateItem(ctx.monsterLevel, g, rng, undefined, ctx.playerClass, ctx.playerSkills) });
   }
   if (chance(rng, DROPS.stoneChance * penalty * (ctx.stoneRateMul ?? 1))) out.push({ kind: 'stone', count: 1 });
-  if (chance(rng, DROPS.potionChance.hp)) out.push({ kind: 'potion', potion: 'hp' });
-  if (chance(rng, DROPS.potionChance.mp)) out.push({ kind: 'potion', potion: 'mp' });
+  if (chance(rng, DROPS.potionChance.hp * (ctx.potionMul ?? 1))) out.push({ kind: 'potion', potion: 'hp' });
+  if (chance(rng, DROPS.potionChance.mp * (ctx.potionMul ?? 1))) out.push({ kind: 'potion', potion: 'mp' });
   return out;
 }
 

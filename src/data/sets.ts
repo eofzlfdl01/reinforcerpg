@@ -82,7 +82,7 @@ export const SETS: SetData[] = [
     bonuses: bonuses(
       [B('atkSpd', 10, '공격 속도 +10%'), B('moveSpd', 8, '이동 속도 +8%')],
       [B('atkSpd', 16, '공격 속도 +16%'), B('moveSpd', 12, '이동 속도 +12%'), B('dmgPct', 25, '피해 +25%', true)],
-      [B('atkSpd', 25, '공격 속도 +25%'), B('moveSpd', 20, '이동 속도 +20%'), B('dmgPct', 40, '피해 +40%'), B('lifeOnKill', 30, '처치 시 체력 +30', true)],
+      [B('atkSpd', 25, '공격 속도 +25%'), B('moveSpd', 20, '이동 속도 +20%'), B('dmgPct', 40, '피해 +40%'), B('lifeOnKill', 10, '처치 시 체력 +10', true)],
     ),
   },
   {
@@ -98,11 +98,11 @@ export const SETS: SetData[] = [
   {
     id: 'shroud', name: '망자의 수의 (생명·흡수)',
     pieces: pieces('망자의', ['두건', '수의', '염포', '손', '맨발', '뼈 목걸이', '뼈 반지', '밧줄'],
-      [['hpFlat', 'vit', 'hpPct'], ['hpPct', 'vit', 'hpFlat'], ['hpFlat', 'hpRegen', 'vit'], ['hpFlat', 'lifeSteal', 'vit'], ['hpFlat', 'hpRegen', 'defPct'], ['hpPct', 'lifeSteal', 'vit'], ['hpPct', 'jLifeOnKill', 'vit'], ['hpPct', 'hpRegen', 'vit']]),
+      [['hpFlat', 'vit', 'hpPct'], ['hpPct', 'vit', 'hpFlat'], ['hpFlat', 'hpRegen', 'vit'], ['hpFlat', 'hpPct', 'vit'], ['hpFlat', 'hpRegen', 'defPct'], ['hpPct', 'lifeSteal', 'vit'], ['hpPct', 'jLifeOnKill', 'vit'], ['hpPct', 'hpRegen', 'vit']]),
     bonuses: bonuses(
       [B('hpPct', 7, '최대 체력 +7% (추가)'), B('hpRegen', 3, '체력 회복 +3/초')],
-      [B('hpPct', 10, '최대 체력 +10% (추가)'), B('hpRegen', 4, '체력 회복 +4/초'), B('lifeSteal', 3, '피해의 3% 체력 흡수', true)],
-      [B('hpPct', 20, '최대 체력 +20% (추가)'), B('lifeSteal', 5, '피해의 5% 체력 흡수'), B('dmgReduce', 10, '받는 피해 -10%', true)],
+      [B('hpPct', 10, '최대 체력 +10% (추가)'), B('hpRegen', 4, '체력 회복 +4/초'), B('lifeSteal', 1, '타격 시 초당 체력 1% 회복', true)],
+      [B('hpPct', 20, '최대 체력 +20% (추가)'), B('lifeSteal', 2, '타격 시 초당 체력 2% 회복'), B('dmgReduce', 10, '받는 피해 -10%', true)],
     ),
   },
   {

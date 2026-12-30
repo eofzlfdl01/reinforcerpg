@@ -63,8 +63,9 @@ export interface DerivedStats {
   manaRegen: number;
   /** 강타 확률 0~1 */
   crushing: number;
-  lifeStealPct: number;
-  manaStealPct: number;
+  /** 타격 시 회복: 때리는 동안 초마다 최대 체력·마나의 % (장신구) */
+  hitLifePct: number;
+  hitManaPct: number;
   resist: { fire: number; cold: number; light: number; poison: number };
   /** 몹 방어 무시 0~1 (무기 강화 단계) */
   armorPen: number;
@@ -231,8 +232,8 @@ export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats
     hpRegen: PLAYER_BASE.hpRegenPerSec + vit * E.vitHpRegen + g('hpRegen') + g('regenBoth'),
     manaRegen: C.manaRegenPerSec + int * E.intManaRegen + g('mpRegen') + g('regenBoth'),
     crushing: Math.min(0.75, crushingPct / 100),
-    lifeStealPct: g('lifeSteal'),
-    manaStealPct: g('manaSteal'),
+    hitLifePct: g('lifeSteal'),
+    hitManaPct: g('manaSteal'),
     resist: { fire: g('resFire') + g('allRes'), cold: g('resCold') + g('allRes'), light: g('resLight') + g('allRes'), poison: g('resPoison') + g('allRes') },
     dmgReducePct: Math.min(30, g('dmgReduce')),
     bossDmgPct: g('bossDmg'),

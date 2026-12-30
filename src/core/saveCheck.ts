@@ -23,6 +23,7 @@ const whole = (v: unknown, lo: number, hi: number): number => Math.floor(within(
 export function maxRoll(id: string, itemLevel: number): number {
   const d = AFFIX_BY_ID.get(id);
   if (!d) return 0;
+  if (d.steps) return Math.max(...Object.values(d.steps).flat().map((s) => s[0]));
   return (Math.max(Math.abs(d.min), Math.abs(d.max)) * affixLevelMul(d, itemLevel) + d.perLevel * itemLevel) * AFFIX_VALUE_MUL * UNIQUE_QUALITY.max;
 }
 

@@ -55,7 +55,7 @@ describe('장비 개편', () => {
       if (made === 3) expect(s.classSkills).toBe(1);
       if (made === 5) {
         expect(s.classSkills).toBe(2);
-        expect(s.lifeStealPct).toBeGreaterThanOrEqual(3);
+        expect(s.hitLifePct).toBeGreaterThanOrEqual(1);
       }
       if (made === 8) expect(s.classSkills).toBe(4);
     }

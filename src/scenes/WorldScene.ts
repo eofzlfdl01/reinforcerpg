@@ -188,7 +188,8 @@ export class WorldScene extends Phaser.Scene {
   private curseT = 0;
   /** 이번 프레임에 흡수한 양 (상한 적용 전) */
   private leechHp = 0;
-  private leechMp = 0;
+  /** 타격 시 회복이 이어지는 남은 시간 (초) */
+  private hitRecoverT = 0;
   /** 냉기에 맞으면 잠깐 느려짐 */
   chillT = 0;
   chillPct = 0;
@@ -1670,10 +1671,9 @@ export class WorldScene extends Phaser.Scene {
       this.hitstopT = Math.max(FEEL.hitstop[kind], killed ? FEEL.hitstop.kill : 0, res.crushing ? FEEL.hitstop.crush : 0) * (m.isBossLike && !killed ? FEEL.hitstopBossMul : 1);
       this.hitstopReadyAt = this.elapsed + this.hitstopT + FEEL.hitstopGap;
     }
-    // 흡수는 모아뒀다가 매 프레임 상한까지만 회복 (tickLeech)
-    if (this.stats.lifeStealPct > 0) this.leechHp += (res.amount * this.stats.lifeStealPct) / 100;
-    if (this.stats.manaStealPct > 0) this.leechMp += (res.amount * this.stats.manaStealPct) / 100;
-    // 세트 한 방: 강타가 터지면 최대 체력 % 회복 (흡수처럼 모아서 상한까지)
+    // 타격 시 회복 (장신구): 때리는 동안 이어진다. 통 같은 물건은 때려도 회복 안 됨
+    if (!m.data.prop) this.hitRecoverT = COMBAT.hitRecoverSec;
+    // 세트 한 방: 강타가 터지면 최대 체력 % 회복 (모아뒀다가 tickLeech 에서 상한까지)
     if (res.crushing && this.stats.healOnCrushPct > 0) this.leechHp += (this.player.maxHp * this.stats.healOnCrushPct) / 100;
     // 효과는 한 프레임에 몇 마리까지만 (피해·흡수는 모두 그대로)
     if (this.fxBudget <= 0) {
@@ -2575,11 +2575,13 @@ export class WorldScene extends Phaser.Scene {
 
   private tickLeech(dt: number): void {
     const p = this.player;
-    const cap = COMBAT.leechCapPctPerSec;
-    if (this.leechHp > 0 && p.alive) p.hp = Math.min(p.maxHp, p.hp + Math.min(this.leechHp, (p.maxHp * cap.hp * dt) / 100));
-    if (this.leechMp > 0 && p.alive) p.mana = Math.min(p.maxMana, p.mana + Math.min(this.leechMp, (p.maxMana * cap.mp * dt) / 100));
+    if (this.leechHp > 0 && p.alive) p.hp = Math.min(p.maxHp, p.hp + Math.min(this.leechHp, (p.maxHp * COMBAT.leechCapPctPerSec * dt) / 100));
     this.leechHp = 0;
-    this.leechMp = 0;
+    if (this.hitRecoverT <= 0) return;
+    this.hitRecoverT -= dt;
+    if (!p.alive) return;
+    p.hp = Math.min(p.maxHp, p.hp + (p.maxHp * this.stats.hitLifePct * dt) / 100);
+    p.mana = Math.min(p.maxMana, p.mana + (p.maxMana * this.stats.hitManaPct * dt) / 100);
   }
 
   /** 오라 버튼에서 켜고 끄기 (스킬 칸을 쓰지 않음) */
@@ -2880,6 +2882,7 @@ export class WorldScene extends Phaser.Scene {
         uniqueMul: DIFFICULTY[c.difficulty].uniqueMul * (this.area.kind === 'field' && this.area.rift ? DIFFICULTY[c.difficulty].riftUniqueMul : 1),
         itemRateMul: (this.area.kind === 'field' && this.area.rift ? this.area.rift.itemRateMul : 1) * (m.elite ? (m.elite.leader ? ELITE.leader.itemRateMul : ELITE.minion.itemRateMul) : 1),
         stoneRateMul: this.area.kind === 'field' && this.area.rift ? this.area.rift.stoneRateMul : 1,
+        potionMul: c.difficulty === 'hard' || (this.area.kind === 'field' && this.area.rift) ? DROPS.potionHardMul : 1,
         guaranteedRare: !!m.elite?.leader,
       },
       this.rng,
@@ -3479,7 +3482,7 @@ export class WorldScene extends Phaser.Scene {
     this.potionCooldown[kind] = POTION_COOLDOWN[kind] * (1 - this.stats.potionCdCutPct / 100);
     c.belt[kind]--;
     const def = POTIONS[kind];
-    const total = (def.restore + def.perLevel * c.level) * (1 + this.stats.potionBoostPct / 100);
+    const total = (((kind === 'hp' ? this.player.maxHp : this.player.maxMana) * def.pct) / 100 + def.restore + def.perLevel * c.level) * (1 + this.stats.potionBoostPct / 100);
     this.potionEffects.set(kind, { perSec: total / def.duration, t: def.duration });
     sfx.potion();
   }

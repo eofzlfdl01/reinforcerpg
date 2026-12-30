@@ -37,8 +37,8 @@ export function summaryLines(s: DerivedStats): StatLine[] {
     { label: '이동 속도', value: s.moveSpeed, decimals: 2, suffix: '' },
     { label: '강타 확률', value: s.crushing * 100, decimals: 0, suffix: '%' },
     { label: '보스·정예 피해', value: s.bossDmgPct, decimals: 0, suffix: '%' },
-    { label: '체력 흡수', value: s.lifeStealPct, decimals: 0, suffix: '%' },
-    { label: '마나 흡수', value: s.manaStealPct, decimals: 0, suffix: '%' },
+    { label: '타격 시 체력', value: s.hitLifePct, decimals: 1, suffix: '%/초' },
+    { label: '타격 시 마나', value: s.hitManaPct, decimals: 1, suffix: '%/초' },
     { label: '체력 회복', value: s.hpRegen, decimals: 1, suffix: '/초' },
     { label: '마나 회복', value: s.manaRegen, decimals: 1, suffix: '/초' },
   ];

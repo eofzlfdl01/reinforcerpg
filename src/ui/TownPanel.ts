@@ -385,7 +385,7 @@ export class TownPanel {
     const goods = GENERAL_GOODS.map((g) => {
       const have = c.belt[g.id];
       return `<div class="goods"><img src="${miscIconUrl(g.icon)}"><div><b>${g.name}</b><div class="dim small">${g.price} 골드 · 보유 ${have}/${INVENTORY.beltMax}</div></div>
-        <button data-a="buyGood" data-v="${g.id}:1">1개</button><button data-a="buyGood" data-v="${g.id}:5">5개</button></div>`;
+        <button data-a="buyGood" data-v="${g.id}:1">1개</button><button data-a="buyGood" data-v="${g.id}:5">5개</button>${g.id === 'town' ? '' : `<button data-a="buyGood" data-v="${g.id}:${INVENTORY.beltMax}">가득</button>`}</div>`;
     }).join('');
     return `<div class="col">${goods}
       <div class="goods"><img src="${miscIconUrl('stone')}"><div><b>강화석</b><div class="dim small">${stonePrice(c.level).toLocaleString()} 골드 · 보유 ${c.stones}</div></div>

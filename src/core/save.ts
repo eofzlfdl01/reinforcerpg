@@ -4,11 +4,11 @@
 import { SET_AFFIX_TIER, SET_MERGE } from '../data/sets';
 import { ACCOUNT_STASH, STASH_TAB_SIZE } from '../data/economy';
 import { INVENTORY } from '../data/player';
-import { AFFIX_LEVEL_SCALE, AFFIXES, LOW_ATTACK_V9, LOW_STATS_V9, OLD_ATTACK_V7, OLD_FLAT_V3, OLD_STATS_V8, RANGES_V11, SKILL_AFFIX_STATS, type OldRange } from '../data/affixes';
+import { AFFIX_LEVEL_SCALE, AFFIX_TIERS, AFFIXES, LOW_ATTACK_V9, LOW_STATS_V9, OLD_ATTACK_V7, OLD_FLAT_V3, OLD_STATS_V8, RANGES_V11, SKILL_AFFIX_STATS, type OldRange } from '../data/affixes';
 import { RIFT_KEY } from '../data/riftKey';
 import { REMOVED_SKILLS, SKILLS, isToggleSkill, type LearnableSkillId } from '../data/skills';
 import { createCharacter, respecSkills, type Character } from './character';
-import { affixDef, hasQuality, jewelBase, jewelRange, qualityApplies, rollOf, savedJewelBase, type Item } from './items';
+import { affixDef, hasQuality, jewelBase, jewelRange, qualityApplies, rollOf, savedJewelBase, stepAt, type Item } from './items';
 import { SeededRng } from './rng';
 import { fixCharacter, fixItem, within } from './saveCheck';
 import { checkSeal } from './saveSeal';
@@ -16,8 +16,8 @@ import { SAVE_CHECK } from '../data/saveCheck';
 import type { WeeklyDone } from './weeklyBoss';
 import { ARMOR_BASE_MUL, CLASS_GEAR, ITEM_BASES, JEWEL_SLOTS, LEGACY_TO, MACE_DAMAGE_MUL, SET_BASE_MUL_V11, GRADE_BASE_MUL, UNIQUE_QUALITY, baseKind } from '../data/items';
 
-/** 예전 저장은 불러올 때 한 번만 고침. 2 = 둔기 피해 1.35배, 3 = 유니크 품질 0.7~1.3배 → 1.0~1.3배, 4 = 고정 방어·체력 옵션 줄임 + 방어구 본체 1.35배, 5 = 처음 안내를 캐릭터마다 기억, 6 = 저장 도장(saveSeal), 7 = 개인창고가 생김 (그전부터 하던 저장은 계정창고 100칸 그대로), 8 = 공격 옵션 줄임, 9 = 스탯 옵션 줄임, 10 = 줄인 옵션을 조금 올림, 11 = 세트 옵션에도 품질, 12 = 레어 < 세트 < 유니크 규칙 (단계·옵션 범위·세트 방어력과 장신구 기본 옵션), 13 = 기본 버프 7개가 없어짐 (아이템의 그 스킬 옵션은 다른 스킬 것으로), 14 = 활은 힘 (궁수의 민첩 → 힘) */
-export const SAVE_VERSION = 14;
+/** 예전 저장은 불러올 때 한 번만 고침. 2 = 둔기 피해 1.35배, 3 = 유니크 품질 0.7~1.3배 → 1.0~1.3배, 4 = 고정 방어·체력 옵션 줄임 + 방어구 본체 1.35배, 5 = 처음 안내를 캐릭터마다 기억, 6 = 저장 도장(saveSeal), 7 = 개인창고가 생김 (그전부터 하던 저장은 계정창고 100칸 그대로), 8 = 공격 옵션 줄임, 9 = 스탯 옵션 줄임, 10 = 줄인 옵션을 조금 올림, 11 = 세트 옵션에도 품질, 12 = 레어 < 세트 < 유니크 규칙 (단계·옵션 범위·세트 방어력과 장신구 기본 옵션), 13 = 기본 버프 7개가 없어짐 (아이템의 그 스킬 옵션은 다른 스킬 것으로), 14 = 활은 힘 (궁수의 민첩 → 힘), 15 = 체력·마나 회복 옵션 정리 (흡수 % → 타격 시·처치 시, 반지·목걸이에만) */
+export const SAVE_VERSION = 15;
 export const CHARACTER_SLOTS = 3;
 
 export interface SaveData {
@@ -82,6 +82,7 @@ export function normalizeSave(raw: unknown): SaveData {
   if (ver < 12) applyGradeRule(r, ver === 11);
   if (ver < 13) moveRemovedSkills(r);
   if (ver < 14) archerToStrength(r);
+  if (ver < 15) moveRecovery(r);
   const chars = Array.isArray(r.characters) ? r.characters : [];
   base.characters = base.characters.map((_, i) => (chars[i] ? fixCharacter(normalizeCharacter(chars[i] as Character)) : null));
   // 계정창고 칸 수: 나뉘기 전 저장은 100칸, 그 뒤로는 저장된 만큼 (탭 단위) // [ONLINE] 산 칸 수는 결제 기록으로 확인
@@ -136,7 +137,7 @@ function addSetQuality(r: Partial<SaveData>): void {
       it.quality = Math.pow(new SeededRng(h).next(), Q.curve);
     }
     const q = within(it.quality, 0, 1);
-    for (const a of it.affixes) if (AFFIX_IDS.has(a.id) && qualityApplies(affixDef(a.id))) a.roll *= Q.min + (Q.max - Q.min) * q;
+    for (const a of it.affixes) if (AFFIX_IDS.has(a.id) && (qualityApplies(affixDef(a.id)) || affixDef(a.id).steps)) a.roll *= Q.min + (Q.max - Q.min) * q;
   }
 }
 
@@ -241,6 +242,43 @@ function archerToStrength(r: Partial<SaveData>): void {
     if (c?.className !== 'archer') continue;
     if (c.stats) c.stats = { ...c.stats, str: c.stats.dex, dex: c.stats.str };
     for (const it of [...(c.inventory ?? []), ...(c.stash ?? []), ...Object.values(c.equipment ?? {})]) swap(it);
+  }
+}
+
+/** 장신구가 아닌 곳에 붙어 있던 흡수가 바뀌는 옵션 (앞에서부터, 이미 붙어 있는 것은 건너뜀) */
+const STEAL_TO: Record<string, string[]> = {
+  weapon: ['dmgPct', 'crushing', 'atkPct', 'atkSpd'],
+  normal: ['atkPct', 'atkFlat', 'atkSpd'], // 일반 무기에는 레어 옵션이 안 붙음
+  gloves: ['hpPct', 'hpFlat', 'vit'],
+};
+/**
+ * 회복 옵션을 새 숫자로 (한 번만, 유저 결정 12-30): 장신구는 같은 운 그대로 정해진 숫자 중 하나로,
+ * 무기·장갑에 붙은 체력 흡수는 같은 운의 다른 옵션으로
+ */
+function moveRecovery(r: Partial<SaveData>): void {
+  for (const it of allItems(r)) {
+    if (!it || !Array.isArray(it.affixes)) continue;
+    const L = it.itemLevel ?? 1;
+    const q = hasQuality(it.grade) ? qualityMul(it) : 1;
+    for (const a of it.affixes) {
+      if (!AFFIX_IDS.has(a.id)) continue;
+      const d = affixDef(a.id);
+      if (!d.steps && a.id !== 'mLifeSteal') continue;
+      const lo = rollOf(d, L, d.min) * q;
+      const luck = within((a.roll - lo) / (rollOf(d, L, d.max) * q - lo), 0, 1);
+      if (JEWEL_SLOTS.includes(it.slot)) {
+        // 단계까지 합친 운: 높은 단계가 나올 확률만큼이 위쪽
+        const w = it.grade === 'unique' ? AFFIX_TIERS.uniqueDropWeights : AFFIX_TIERS.dropWeights;
+        const high = it.grade === 'set' ? 0 : w[it.grade === 'unique' ? 3 : 2] / 100;
+        const isHigh = high > 0 && a.tier >= (it.grade === 'unique' ? 3 : 2);
+        Object.assign(a, stepAt(d, it.grade, isHigh ? 1 - high + high * luck : (1 - high) * luck));
+        continue;
+      }
+      const list = STEAL_TO[it.slot === 'weapon' && it.grade === 'normal' ? 'normal' : it.slot] ?? STEAL_TO.gloves;
+      const to = affixDef(list.find((id) => !it.affixes.some((o) => o.id === id)) ?? list[0]);
+      a.id = to.id;
+      a.roll = rollOf(to, L, to.min + (to.max - to.min) * luck) * q;
+    }
   }
 }
 

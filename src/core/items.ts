@@ -1,7 +1,7 @@
 // 아이템 생성과 옵션 계산 (설계서 9장). 순수 로직.
 // [ONLINE] 아이템 생성은 서버에서 해야 한다 (복제·조작 방지). uid도 서버가 발급.
 
-import { AFFIXES, AFFIX_TIERS, AFFIX_VALUE_MUL, CLASS_AFFIX_FAVOR, SKILL_AFFIX_STATS, SKILL_AFFIX_TIER2_CHANCE, type AffixDef, type StatKey, SLOT_DROP_WEIGHTS } from '../data/affixes';
+import { AFFIXES, AFFIX_TIERS, AFFIX_VALUE_MUL, CLASS_AFFIX_FAVOR, SKILL_AFFIX_STATS, SKILL_AFFIX_TIER2_CHANCE, type AffixDef, type AffixStep, type StatKey, SLOT_DROP_WEIGHTS } from '../data/affixes';
 import { affixLevelMul } from './affixLevel';
 import { ARMOR_COLOR_COUNT, isLookPart, randomDesignCount } from '../data/armorLooks';
 import { ITEM_LEVEL_BASE_PCT, GRADE_BASE_MUL, REQUIREMENTS, GRADE_RULES, ITEM_BASES, ITEM_LOOKS, UNIQUE_QUALITY, RARE_PREFIXES, UNIQUE_NAMES, type EquipSlot, type ItemBase, type ItemGrade, CLASS_GEAR, CLASS_GEAR_DROP_FAVOR, baseKind, JEWEL_SLOTS, TWO_HAND_EXTRA_OPTIONS, JEWEL_BASE, OLD_JEWEL_BASE, SKILL_OPTION_SLOTS } from '../data/items';
@@ -107,6 +107,7 @@ export function affixValue(a: Affix): number {
   if (d.fixed !== undefined) return d.fixed;
   // 스킬 레벨 옵션: Ⅰ = +1, Ⅱ 이상 = +2 (유저 결정)
   if (SKILL_AFFIX_STATS.includes(d.stat)) return a.tier >= 2 ? 2 : 1;
+  if (d.steps) return a.roll;
   const v = a.roll * (1 + AFFIX_TIERS.perTierBonus * (a.tier - 1));
   const p = Math.pow(10, d.decimals);
   return Math.max(d.decimals ? 1 / p : 1, Math.round(v * p) / p);
@@ -123,12 +124,16 @@ export function rollOf(def: AffixDef, itemLevel: number, base: number): number {
 export const hasQuality = (g: ItemGrade): boolean => g === 'unique' || g === 'set';
 
 /** 품질 배율이 곱해지는 옵션인지 (스킬 옵션은 빼고) */
-export const qualityApplies = (d: AffixDef): boolean => d.stat !== 'skillLevel' && d.stat !== 'classSkills' && d.stat !== 'skillMod';
+export const qualityApplies = (d: AffixDef): boolean => !d.steps && d.stat !== 'skillLevel' && d.stat !== 'classSkills' && d.stat !== 'skillMod';
 
 /** 이 옵션이 같은 등급·같은 레벨 아이템에서 나올 수 있는 최고 값 (유저 12-29: 최고가 몇인지 몰라 헷갈림). 늘 같은 값인 옵션은 null */
 export function affixMax(item: Pick<Item, 'grade' | 'itemLevel'>, a: Affix): number | null {
   const d = affixDef(a.id);
   if (d.fixed !== undefined) return null;
+  if (d.steps) {
+    const s = stepsOf(d, item.grade);
+    return Math.max(a.roll, s[s.length - 1][0]);
+  }
   const weights = item.grade === 'unique' ? AFFIX_TIERS.uniqueDropWeights : AFFIX_TIERS.dropWeights;
   const tier = item.grade === 'set' ? SET_AFFIX_TIER : Math.max(...Object.keys(weights).map(Number).filter((t) => weights[t] > 0));
   const roll = rollOf(d, item.itemLevel, d.max) * (hasQuality(item.grade) && qualityApplies(d) ? UNIQUE_QUALITY.max : 1);
@@ -148,7 +153,18 @@ function poolsForGrade(grade: ItemGrade): Set<string> {
   return new Set(['common', 'rare', 'unique']);
 }
 
-export function rollAffix(def: AffixDef, itemLevel: number, rng: Rng, tier?: number, favorCls?: ClassId): Affix {
+const stepsOf = (d: AffixDef, grade: ItemGrade): AffixStep[] => d.steps![grade === 'normal' ? 'rare' : grade];
+
+/** 정해진 숫자로만 나오는 옵션: 운(0~1, 높을수록 좋음)에 맞는 숫자 */
+export function stepAt(def: AffixDef, grade: ItemGrade, luck: number): Pick<Affix, 'tier' | 'roll'> {
+  const steps = stepsOf(def, grade);
+  let left = luck * steps.reduce((sum, s) => sum + s[1], 0);
+  const s = steps.find((x) => (left -= x[1]) < 0) ?? steps[steps.length - 1];
+  return { tier: s[2], roll: s[0] };
+}
+
+export function rollAffix(def: AffixDef, itemLevel: number, rng: Rng, grade: ItemGrade, tier?: number, favorCls?: ClassId): Affix {
+  if (def.steps) return { id: def.id, ...stepAt(def, grade, rng.next()) };
   // 스킬 레벨 옵션은 단계를 따로 굴린다 (유니크 최소 Ⅱ단계 규칙과 상관없이 Ⅱ = +2는 드물게)
   const t = SKILL_AFFIX_STATS.includes(def.stat) ? (rng.next() < SKILL_AFFIX_TIER2_CHANCE ? 2 : 1) : (tier ?? Number(weightedPick(rng, AFFIX_TIERS.dropWeights as Record<string, number>)));
   const roll = rollOf(def, itemLevel, randRange(rng, def.min, def.max));
@@ -248,7 +264,7 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
     const uniq = candidates.filter((d) => d.pool === 'unique');
     const d = favor(pickWeighted(uniq, rng), used, uniq);
     // 유니크 전용 옵션은 최소 Ⅱ단계
-    affixes.push(rollAffix(d, itemLevel, rng, Math.max(2, Number(weightedPick(rng, AFFIX_TIERS.uniqueDropWeights as Record<string, number>))), favorCls));
+    affixes.push(rollAffix(d, itemLevel, rng, grade, Math.max(2, Number(weightedPick(rng, AFFIX_TIERS.uniqueDropWeights as Record<string, number>))), favorCls));
     used.add(d.id);
   }
   // 스킬 관련 옵션(스킬 레벨·직업 스킬·스킬 강화·변형)은 아이템당 1개까지 (유저 결정)
@@ -258,7 +274,7 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
   const fixed = setPiece ? setById(setPiece.setId)?.pieces.find((p) => p.name === setPiece!.name)?.affixes : undefined;
   if (fixed) {
     affixes.length = 0;
-    for (const id of fixed) affixes.push(rollAffix(affixDef(id), itemLevel, rng, SET_AFFIX_TIER, favorCls));
+    for (const id of fixed) affixes.push(rollAffix(affixDef(id), itemLevel, rng, grade, SET_AFFIX_TIER, favorCls));
   }
   while (!fixed && affixes.length < count) {
     const left = candidates.filter((d) => !used.has(d.id) && !(skillTaken && isSkillAff(d)));
@@ -267,7 +283,7 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
     used.add(d.id);
     if (isSkillAff(d)) skillTaken = true;
     // 유니크는 Ⅱ·Ⅲ 만 (AFFIX_TIERS.uniqueDropWeights)
-    affixes.push(rollAffix(d, itemLevel, rng, grade === 'unique' ? Number(weightedPick(rng, AFFIX_TIERS.uniqueDropWeights as Record<string, number>)) : undefined, favorCls));
+    affixes.push(rollAffix(d, itemLevel, rng, grade, grade === 'unique' ? Number(weightedPick(rng, AFFIX_TIERS.uniqueDropWeights as Record<string, number>)) : undefined, favorCls));
   }
 
   // 품질: 유니크·세트 = 수치 옵션 전체에 같은 배율, 장신구(모든 등급) = 기본 옵션 값

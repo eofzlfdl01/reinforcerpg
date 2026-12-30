@@ -30,6 +30,9 @@ export type StatKey =
   // 세트 효과 (역병 의사): 스킬 쿨타임 감소 %
   | 'cdr';
 
+/** 정해진 숫자로만 나오는 옵션: [값, 나올 비중, 단계 표시(Ⅰ~Ⅲ)] */
+export type AffixStep = [value: number, weight: number, tier: number];
+
 export interface AffixDef {
   id: string;
   stat: StatKey;
@@ -52,6 +55,8 @@ export interface AffixDef {
   cap?: number;
   /** 단계(Ⅰ~Ⅲ) 없이 언제나 이 값 (스킬 개수 옵션) */
   fixed?: number;
+  /** 등급마다 정해진 숫자 중 하나 (회복 옵션). 아이템 레벨·단계·품질과 상관없음. min·max·perLevel 은 예전 저장을 옮길 때만 씀 */
+  steps?: Record<'rare' | 'set' | 'unique', AffixStep[]>;
   /** 이 부위에만 붙는 옵션 (장신구 전용 등) */
   slots?: string[];
   /** 근접 무기(도끼·검·둔기·양손)에만 */
@@ -125,13 +130,32 @@ const VARIANTS: AffixDef[] = [
 ];
 
 /**
+ * 회복 옵션 (유저 결정 12-30): 장신구에서만 나오고, 셋을 맞추면 물약 없이 보스를 잡는다.
+ * 타격 시 = 때리는 동안 초마다 최대 체력·마나의 %. 0.5씩 끊어서 한 칸마다 확 다르게 (1.4 와 1.8 은 차이가 안 느껴짐)
+ *   세 군데가 1.0 이면 물약 5개, 1.5 는 3개, 2.0 은 1개, 2.5 는 0개로 보스 한 판
+ */
+const HIT_STEPS: AffixDef['steps'] = {
+  rare: [[0.5, 60, 1], [1, 40, 2]],
+  set: [[1, 60, 2], [1.5, 40, 2]],
+  unique: [[1, 55, 2], [1.5, 30, 2], [2, 12, 3], [2.5, 3, 3]],
+};
+/** 처치 시 = 고정 숫자 (유저: 레벨과 상관없이 1~8) */
+const KILL_STEPS: AffixDef['steps'] = {
+  rare: [[1, 1, 1], [2, 1, 1], [3, 1, 2], [4, 1, 2]],
+  set: [[2, 1, 2], [3, 1, 2], [4, 1, 2], [5, 1, 2], [6, 1, 2]],
+  unique: [[3, 1, 2], [4, 1, 2], [5, 1, 2], [6, 1, 3], [7, 1, 3], [8, 1, 3]],
+};
+/** 유니크 반지·목걸이에 종류마다 20% (유저 결정 12-30. 반지 4종류, 목걸이 2종류) */
+const RECOVER_WEIGHT = 18;
+
+/**
  * 장신구 전용 옵션 (유저 결정): 반지·목걸이에서만 나와서 장신구가 귀하고 거래 가치가 생긴다.
  * 반지: 마나 회복, 처치 시 마나·체력 회복, 물약 효과 / 목걸이: 모든 저항, 받는 피해 감소
  */
 const JEWEL_AFFIXES: AffixDef[] = [
   { ...A('jMpRegen', 'mpRegen', 'common', '마나 회복 +{v}/초', 0.6, 1.5, 0.04, 1, 10), slots: ['ring'] },
-  { ...A('jManaOnKill', 'manaOnKill', 'rare', '처치 시 마나 +{v}', 2, 5, 0.12, 0, 7), slots: ['ring'] },
-  { ...A('jLifeOnKill', 'lifeOnKill', 'rare', '처치 시 체력 +{v}', 2, 4.4, 0.14, 0, 7), slots: ['ring'] },
+  { ...A('jManaOnKill', 'manaOnKill', 'rare', '처치 시 마나 +{v}', 2, 5, 0.12, 0, RECOVER_WEIGHT), slots: ['ring'], steps: KILL_STEPS },
+  { ...A('jLifeOnKill', 'lifeOnKill', 'rare', '처치 시 체력 +{v}', 2, 4.4, 0.14, 0, RECOVER_WEIGHT), slots: ['ring'], steps: KILL_STEPS },
   { ...A('jPotion', 'potionBoost', 'common', '물약 회복량 +{v}%', 10, 25, 0, 0, 6), slots: ['ring', 'amulet', 'belt'] },
   { ...A('jAllRes', 'allRes', 'common', '모든 저항 +{v}%', 2.4, 5, 0.071, 0, 8), slots: ['amulet', 'belt'] },
   { ...A('jDmgReduce', 'dmgReduce', 'rare', '받는 피해 -{v}%', 2, 5, 0.04, 0, 5), slots: ['amulet', 'belt'], legacy: true }, // 방어구 강화로만 (유저 결정 12-29). 예전 아이템 것은 효과 유지
@@ -180,12 +204,11 @@ export const AFFIXES: AffixDef[] = [
   A('goldOnKill', 'goldOnKill', 'common', '처치 시 골드 +{v}', 1, 2, 0.1, 0, 3),
   A('potionCd', 'potionCdCut', 'common', '물약 재사용 대기 -{v}%', 4, 8, 0, 0, 3),
   // ── 레어 이상 ──
-  // 체력 흡수는 무기·반지·목걸이, 마나 흡수는 반지·목걸이만 (유저 결정)
-  { ...A('lifeSteal', 'lifeSteal', 'rare', '피해의 {v}% 체력 흡수', 2, 4, 0.03, 0, 6), slots: ['weapon', 'ring', 'amulet'] },
-  // 마나 흡수는 장신구만 (유저 결정: 마나 관련은 장신구로)
-  { ...A('manaSteal', 'manaSteal', 'rare', '피해의 {v}% 마나 흡수', 1, 3, 0.03, 0, 6), slots: ['ring', 'amulet'] },
-  // 근접 무기 전용 체력 흡수 (유저 결정: 붙어서 싸우는 근접이 버티게. 일반 흡수보다 자주·크게, 일반 등급에도)
-  { ...A('mLifeSteal', 'lifeSteal', 'common', '피해의 {v}% 체력 흡수', 3, 5, 0.04, 0, 14), slots: ['weapon'], meleeOnly: true },
+  // 타격 시 회복은 반지·목걸이만 (유저 결정 12-30: 무기에서 빼고 장신구를 귀하게)
+  { ...A('lifeSteal', 'lifeSteal', 'rare', '타격 시 초당 체력 {v}% 회복', 2, 4, 0.03, 1, RECOVER_WEIGHT), slots: ['ring', 'amulet'], steps: HIT_STEPS },
+  { ...A('manaSteal', 'manaSteal', 'rare', '타격 시 초당 마나 {v}% 회복', 1, 3, 0.03, 1, RECOVER_WEIGHT), slots: ['ring', 'amulet'], steps: HIT_STEPS },
+  // 예전 근접 무기 전용 흡수: 이제 안 나옴. 가지고 있던 것은 불러올 때 다른 옵션으로 (core/save.ts)
+  { ...A('mLifeSteal', 'lifeSteal', 'common', '타격 시 초당 체력 {v}% 회복', 3, 5, 0.04, 1, 0), slots: ['weapon'], legacy: true },
   { ...A('crushing', 'crushing', 'rare', '강타 확률 +{v}%', 3.1, 5.14, 0, 0, 7), noValueMul: true },
   { ...A('dmgPct', 'dmgPct', 'rare', '피해 +{v}%', 6.1, 8.55, 0, 0, 8), slots: ['weapon', 'ring', 'amulet'], noValueMul: true },
   A('magicFind', 'magicFind', 'rare', '상위 등급 확률 +{v}%', 5, 15, 0.2, 0, 5),
