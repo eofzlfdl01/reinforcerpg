@@ -106,7 +106,7 @@ const PARAM_LABELS: Record<string, (v: number) => string> = {
   burnDuration: (v) => `불타는 땅 ${v.toFixed(1)}초`,
   max: (v) => `최대 ${Math.round(v)}개 설치`,
   awDmgPct: (v) => `주는 피해 +${Math.round(v)}%`,
-  killHealPct: (v) => `적을 처치할 때마다 체력 ${v.toFixed(1)}% 회복`,
+  endHealPct: (v) => `끝나는 순간 체력 ${Math.round(v)}% 회복`,
   fusePct: (v) => `합쳐진 스킬의 피해 +${Math.round(v)}%`,
   echoPct: (v) => `메아리 화살 피해: 원래 화살의 ${Math.round(v)}%`,
   mergePct: (v) => `검령 피해: 합친 소환수 피해를 더한 것의 ${Math.round(v)}%`,

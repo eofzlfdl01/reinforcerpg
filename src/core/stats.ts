@@ -16,6 +16,8 @@ import { skillValues, type SkillMods } from './skillcalc';
 export interface Buffs {
   dmgPct: number;
   atkSpdPct: number;
+  /** 최대(PACE.max)를 넘겨서 더해지는 공격 속도 % (불멸의 광기) */
+  atkSpdOver?: number;
   moveSpdPct: number;
   crushingPct: number;
 }
@@ -58,6 +60,8 @@ export interface DerivedStats {
   /** 기본 공격 한 번의 피해 배율 (공격 박자가 느린 만큼) */
   basicMul: number;
   atkSpdPct: number;
+  /** 공격 속도가 더는 안 오르는 % (불멸의 광기 동안에는 그만큼 높다) */
+  atkSpdTop: number;
   moveSpeed: number;
   hpRegen: number;
   manaRegen: number;
@@ -206,7 +210,12 @@ export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats
   const wd = weapon?.damage ?? FIST_DAMAGE;
   const wMul = weapon ? enhanceMul(weapon.enhance) : 1;
 
-  const atkSpdPct = g('atkSpd') + dex * E.dexAtkSpdPct + buffs.atkSpdPct;
+  const paced = isPaced(c.className);
+  const over = buffs.atkSpdOver ?? 0;
+  // 불멸의 광기: 장비로 최대까지 모았어도 그 위에 더해진다 (유저 12-31)
+  const ownSpd = g('atkSpd') + dex * E.dexAtkSpdPct + buffs.atkSpdPct;
+  const atkSpdTop = (PACE.max / PACE.base - 1) * 100 + over;
+  const atkSpdPct = over && paced ? Math.min(atkSpdTop - over, ownSpd) + over : ownSpd + over;
 
   // 패시브: 이중타격 강타 확률
   const ds = effectiveSkillLevel(c, 'doubleStrike', skillBonus, g('classSkills'));
@@ -227,9 +236,10 @@ export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats
     physOptionPct: g('atkPct') + g('dmgPct') + buffs.dmgPct,
     magOptionPct: g('magPct') + g('dmgPct') + buffs.dmgPct + magEnhancePct(c),
     armorPen: weaponArmorPen(c),
-    attacksPerSec: isPaced(c.className) ? Math.min(PACE.max, PACE.base * (1 + atkSpdPct / 100)) : C.attacksPerSec * (1 + atkSpdPct / 100),
+    attacksPerSec: paced ? PACE.base * (1 + Math.min(atkSpdTop, atkSpdPct) / 100) : C.attacksPerSec * (1 + atkSpdPct / 100),
     basicMul: basicPaceMul(c.className),
     atkSpdPct,
+    atkSpdTop,
     moveSpeed: PLAYER_BASE.moveSpeed * (1 + (g('moveSpd') + dex * E.dexMoveSpdPct + buffs.moveSpdPct - heavyMovePct) / 100),
     hpRegen: PLAYER_BASE.hpRegenPerSec + vit * E.vitHpRegen + g('hpRegen') + g('regenBoth'),
     manaRegen: C.manaRegenPerSec + int * E.intManaRegen + g('mpRegen') + g('regenBoth'),

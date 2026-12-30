@@ -90,6 +90,23 @@ describe('각성기', () => {
     for (let i = 0; i < 3000; i++) expect(isAwakening(rollAffix(def, 50, rng as never, 'unique').skill!)).toBe(false);
   });
 
+  it('불멸의 광기: 공격 속도는 최대를 넘겨서 +70% 를 다 받고, 끝나는 순간 체력이 찬다', () => {
+    const over = skillValues('awBerserker', 1).p.atkSpd;
+    const at = (own: number, atkSpdOver = 0) => {
+      const c = hero('berserker');
+      const zero = deriveStats(c, { dmgPct: 0, atkSpdPct: 0, moveSpdPct: 0, crushingPct: 0 }).atkSpdPct;
+      return deriveStats(c, { dmgPct: 0, atkSpdPct: own - zero, atkSpdOver, moveSpdPct: 0, crushingPct: 0 });
+    };
+    expect(at(50).attacksPerSec).toBeCloseTo(1.5);
+    expect(at(50, over).attacksPerSec).toBeCloseTo(2.2);
+    expect(at(100, over).attacksPerSec).toBeCloseTo(2.7);
+    // 최대를 넘게 모은 것은 각성 중에도 버려진다
+    expect(at(160, over).attacksPerSec).toBeCloseTo(2.7);
+    expect(at(160).attacksPerSec).toBe(2);
+    expect(skillValues('awBerserker', 1).p.endHealPct).toBeCloseTo(50);
+    expect(skillValues('awBerserker', 10).p.endHealPct).toBeCloseTo(100);
+  });
+
   it('레벨이 오르면 세진다', () => {
     const key: Record<string, string> = { awBerserker: 'awDmgPct', awPaladin: 'magMin', awMage: 'fusePct', awArcher: 'echoPct', awNecro: 'mergePct' };
     for (const [id, k] of Object.entries(key)) expect(skillValues(id as LearnableSkillId, 10).p[k]).toBeGreaterThan(skillValues(id as LearnableSkillId, 1).p[k]);

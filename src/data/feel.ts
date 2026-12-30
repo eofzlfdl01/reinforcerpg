@@ -88,6 +88,8 @@ export const FEEL = {
     normalColor: '#f2ece0',
     crushingColor: '#ff8a1f',
     playerHurtColor: '#ff3b30',
+    /** 한꺼번에 차오른 체력 (불멸의 광기 끝) */
+    healColor: '#9fdc78',
     /** 처치 시 바로 들어온 골드 숫자 */
     goldColor: '#e0b850',
     /** 화상(작게)·방전 숫자 */

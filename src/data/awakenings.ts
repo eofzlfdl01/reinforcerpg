@@ -19,6 +19,9 @@ export const AWAKEN = {
   mana: 20,
 };
 
+/** 불멸의 광기가 끝나기 직전 (끝까지 남은 초): 피가 몸으로 빨려 들기 시작, 빨라지는 심장 소리 */
+export const RAGE_END = { gather: 0.8, beats: [1.6, 1.05, 0.62, 0.3] };
+
 const base = (cls: ClassId, o: Pick<SkillDef, 'id' | 'name' | 'desc' | 'params'> & Partial<SkillDef>): SkillDef => ({
   cls, tree: AWAKEN_TREE, tier: 0, prereq: null, reqLevel: AWAKEN.reqLevel, kind: 'awaken', aim: false, mana: { base: AWAKEN.mana }, ...o,
   params: { duration: { base: AWAKEN.duration }, ...o.params },
@@ -27,8 +30,8 @@ const base = (cls: ClassId, o: Pick<SkillDef, 'id' | 'name' | 'desc' | 'params'>
 export const AWAKEN_SKILLS: Record<string, SkillDef> = {
   awBerserker: base('berserker', {
     id: 'awBerserker', name: '불멸의 광기',
-    desc: '피에 미쳐 날뛴다. 그동안 죽지 않고, 회전베기와 피의 칼날을 거저 쓴다.',
-    params: { atkSpd: { base: 70 }, moveSpd: { base: 30 }, awDmgPct: grow(3, 27), killHealPct: grow(1, 2) },
+    desc: '피에 미쳐 날뛴다. 그동안 죽지 않고, 회전베기와 피의 칼날을 거저 쓴다. 체력은 차지 않다가 끝나는 순간 한꺼번에 차오른다.',
+    params: { atkSpd: { base: 70 }, moveSpd: { base: 30 }, awDmgPct: grow(3, 27), endHealPct: grow(50, 100) },
   }),
   awPaladin: base('paladin', {
     id: 'awPaladin', name: '수호의 빛',

@@ -1,6 +1,5 @@
 // 아이템 비교: 착용했을 때 능력치가 어떻게 바뀌는지 계산. 순수 로직.
 
-import { PACE } from '../data/classes';
 import { JEWEL_SLOTS, type EquipSlotKey } from '../data/items';
 import { COMPARE } from '../data/display';
 import { playerDefenseMultiplier } from './combat';
@@ -21,9 +20,6 @@ export function averageHit(s: DerivedStats): number {
   return ((s.weaponMin + s.weaponMax) / 2 + s.atkFlat) * (1 + (s.physStatPct + s.physOptionPct) / 100) * (1 + s.finalDmgPct / 100) * s.basicMul;
 }
 
-/** 공격 속도가 더는 안 오르는 % (data/classes.ts PACE) */
-const ATK_SPD_TOP = (PACE.max / PACE.base - 1) * 100;
-
 export function summaryLines(s: DerivedStats): StatLine[] {
   return [
     { label: '평균 피해', value: averageHit(s), decimals: 1, suffix: '' },
@@ -33,7 +29,7 @@ export function summaryLines(s: DerivedStats): StatLine[] {
     { label: '방어력', value: s.defense, decimals: 0, suffix: '' },
     { label: '최종 피해 감소', value: s.finalTakenPct, decimals: 1, suffix: '%' },
     // 1초에 2번이 끝이라 그 위로는 버려진다 → 더 올려도 소용없는 것이 보이게
-    { label: '공격 속도', value: Math.min(ATK_SPD_TOP, s.atkSpdPct), decimals: 0, suffix: s.atkSpdPct >= ATK_SPD_TOP ? '% (최대)' : '%' },
+    { label: '공격 속도', value: Math.min(s.atkSpdTop, s.atkSpdPct), decimals: 0, suffix: s.atkSpdPct >= s.atkSpdTop ? '% (최대)' : '%' },
     { label: '이동 속도', value: s.moveSpeed, decimals: 2, suffix: '' },
     { label: '강타 확률', value: s.crushing * 100, decimals: 0, suffix: '%' },
     { label: '보스·정예 피해', value: s.bossDmgPct, decimals: 0, suffix: '%' },

@@ -59,6 +59,60 @@ export function awakenStart(S: SkillFx, id: LearnableSkillId, sx: number, sy: nu
   }
 }
 
+/** 불멸의 광기가 끝나기 직전: 둘레의 피가 줄기줄기 몸으로 빨려 든다. 달리는 중이어도 몸을 따라간다 */
+export function rageGather(S: SkillFx, at: () => { sx: number; sy: number }, life: number): void {
+  const n = low() ? 16 : 38;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + rnd(-0.2, 0.2);
+    const R = rnd(95, 190);
+    const wait = rnd(0, 0.45);
+    const turn = rnd(0.5, 1.1);
+    // 어두운 핏줄기 사이로 몇 가닥만 달아오른다
+    const hot = i % 4 === 0;
+    const thick = hot ? rnd(5, 7) : rnd(7, 11);
+    const im = S.take('fx_glow').setTint(hot ? 0xff3412 : 0x8c0804).setBlendMode(hot ? ADD : Phaser.BlendModes.NORMAL).setDepth(LAYER.glowOverDark);
+    let px = NaN;
+    let py = NaN;
+    S.play(im, life, (k, g) => {
+      const q = Math.max(0, Math.min(1, (k - wait) / (1 - wait)));
+      const e = q * q;
+      const { sx, sy } = at();
+      const w = a + turn * e;
+      const d = R * (1 - e);
+      const x = sx + Math.cos(w) * d;
+      const y = sy - 34 * e - 4 + Math.sin(w) * d * 0.5;
+      const v = Number.isNaN(px) ? 0 : Math.hypot(x - px, y - py);
+      if (v > 0.2) g.setRotation(Math.atan2(y - py, x - px));
+      px = x;
+      py = y;
+      g.setPosition(x, y).setDisplaySize(thick * 1.6 + Math.min(84, v * 5.5), thick * (1 - 0.35 * e)).setAlpha(q > 0 ? Math.min(1, q * 5) * Math.min(1, (1 - q) * 7) * 0.95 : 0);
+    });
+  }
+}
+
+/** 불멸의 광기 끝: 모인 피가 터지며 체력이 찬다 */
+export function rageBurst(S: SkillFx, sx: number, sy: number): void {
+  S.heartbeat(0xff5030, 1, 0.3, sx, sy);
+  for (const [c, size, a, t] of [[0xb01006, 200, 0.75, 0.5], [0xff4420, 92, 0.8, 0.3]] as const) {
+    const im = S.take('fx_glow').setBlendMode(ADD).setTint(c).setPosition(sx, sy - 38).setDepth(LAYER.glowOverDark);
+    S.play(im, t, (k, i) => i.setDisplaySize(size * (0.4 + 0.8 * easeOut(k)), size * (0.4 + 0.8 * easeOut(k))).setAlpha(a * (1 - k)));
+  }
+  S.fx.shockwave(sx, sy, 2.2, 0xe02a14, 0.42);
+  S.groundGlow(sx, sy, 1.7, 0xb01408, 0.6);
+  S.ringPuffs(sx, sy, 1.9, 0x7a1c12, 12, 0.6);
+  S.fx.hitBurst(sx, sy - 36, 'blood', 12);
+  // 몸을 타고 피어오르는 핏빛
+  for (let i = 0; i < (low() ? 7 : 16); i++) {
+    const im = S.take('fx_ember').setBlendMode(ADD).setTint(i % 3 ? 0xff4a28 : 0xffb090).setDepth(LAYER.glowOverDark);
+    const x = sx + rnd(-26, 26);
+    const h = rnd(60, 130);
+    const s = rnd(0.28, 0.6);
+    const y0 = sy - rnd(0, 30);
+    S.play(im, rnd(0.5, 0.95), (k, g) => g.setPosition(x, y0 - h * easeOut(k)).setScale(s * (1 - 0.5 * k)).setAlpha(Math.min(1, k * 8) * (1 - k)));
+  }
+  S.light(sx, sy - 40, 260, 0.55);
+}
+
 /** 천천히 내려앉는 빛 알갱이 하나. h = 떨어지기 시작하는 높이 */
 export function lightFlake(S: SkillFx, sx: number, sy: number, h: number, life: number): void {
   const im = S.take('fx_ember').setBlendMode(ADD).setTint(Math.random() < 0.4 ? 0xffffff : 0xffdc96).setDepth(LAYER.glowOverDark);

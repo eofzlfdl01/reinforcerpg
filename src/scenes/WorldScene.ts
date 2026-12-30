@@ -15,9 +15,9 @@ import { GOLD_STONE, NINE_PREVIEW_SEC, PROTECT_SCROLL } from '../data/enhance';
 import { QUESTS, QUEST_LOOT } from '../data/quests';
 import { MinionManager, type Minion } from '../entities/Minions';
 import { Spirit } from '../entities/Spirit';
-import { ECHO, FUSE, SPIRIT } from '../data/awakenings';
+import { ECHO, FUSE, RAGE_END, SPIRIT } from '../data/awakenings';
 import { awakeningOf, fusePartner, lastSkills } from '../core/awaken';
-import { awakenStart, graceTouch, mergeBurst, mergeGather, soulDrain, spiritBurst, spiritSplit, spiritSweep } from '../render/awakenFx';
+import { awakenStart, graceTouch, mergeBurst, mergeGather, rageBurst, rageGather, soulDrain, spiritBurst, spiritSplit, spiritSweep } from '../render/awakenFx';
 import { mobSheetKey } from '../data/mobArt';
 import { MINIONS, type MinionKind } from '../data/minions';
 import { armorLookOf } from '../data/armorLooks';
@@ -1078,6 +1078,7 @@ export class WorldScene extends Phaser.Scene {
     for (const ab of this.buffs.values()) {
       b.dmgPct += ab.values.dmgPct ?? 0;
       b.atkSpdPct += ab.values.atkSpdPct ?? 0;
+      b.atkSpdOver = (b.atkSpdOver ?? 0) + (ab.values.atkSpdOver ?? 0);
       b.moveSpdPct += ab.values.moveSpdPct ?? 0;
       b.crushingPct += ab.values.crushingPct ?? 0;
     }
@@ -2197,7 +2198,7 @@ export class WorldScene extends Phaser.Scene {
           onHit: () => {
             const h = Math.min(back, P.hpBackPct);
             back -= h;
-            if (h > 0 && p.alive) p.hp = Math.min(p.maxHp, p.hp + (p.maxHp * h) / 100);
+            if (h > 0 && p.alive) this.heal((p.maxHp * h) / 100);
           },
         });
       },
@@ -2330,7 +2331,7 @@ export class WorldScene extends Phaser.Scene {
     }
     if (!this.spendMana(v.mana)) return;
     this.startCooldown(id);
-    this.buffs.set(id, { t: v.p.duration, values: { atkSpdPct: v.p.atkSpd ?? 0, moveSpdPct: v.p.moveSpd ?? 0 }, finalPct: v.p.awDmgPct });
+    this.buffs.set(id, { t: v.p.duration, values: { atkSpdOver: v.p.atkSpd ?? 0, moveSpdPct: v.p.moveSpd ?? 0 }, finalPct: v.p.awDmgPct });
     const { sx, sy } = p.screenPos();
     this.skillFx.orbs = lastSkills('mage').filter((x) => this.skillLevel(x) > 0).map((x) => SKILLS[x].element!);
     awakenStart(this.skillFx, id, sx, sy, () => p.bodyLayers());
@@ -2343,6 +2344,31 @@ export class WorldScene extends Phaser.Scene {
     if (id === 'awPaladin') this.graceT = 0.35;
     if (id === 'awNecro') this.mergeSummons(v);
     this.refreshStats();
+  }
+
+  /** 불멸의 광기가 끝나기 직전: 심장이 빨라지며 둘레의 피가 몸으로 빨려 든다. left = 남은 시간 */
+  private tickRage(left: number, dt: number): void {
+    const R = RAGE_END;
+    const passed = (t: number) => left <= t && left + dt > t;
+    if (passed(R.gather)) rageGather(this.skillFx, () => this.player.screenPos(), R.gather);
+    for (const t of R.beats) if (passed(t)) {
+      sfx.forgeBeat();
+      const { sx, sy } = this.player.screenPos();
+      this.skillFx.heartbeat(0xff3010, 0.8, 0.12, sx, sy);
+    }
+  }
+
+  /** 불멸의 광기 끝: 죽지 않는 것이 풀리는 바로 그 순간 체력이 한꺼번에 찬다 */
+  private endRage(): void {
+    const p = this.player;
+    if (!p.alive) return;
+    const before = p.hp;
+    this.heal((p.maxHp * (this.skill('awBerserker')?.p.endHealPct ?? 0)) / 100);
+    const { sx, sy } = p.screenPos();
+    rageBurst(this.skillFx, sx, sy);
+    if (p.hp - before >= 1) this.effects.damageNumber(sx, sy - 92, Math.round(p.hp - before), 'heal');
+    sfx.buffOn();
+    this.thump(FEEL.thump.roar);
   }
 
   private graceT = 0;
@@ -2840,14 +2866,25 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  /** 불멸의 광기: 켜져 있는 동안 체력은 무엇으로도 차지 않는다 (유저 12-31). 끝나는 순간 한꺼번에 (endRage) */
+  get raging(): boolean {
+    return this.buffs.has('awBerserker');
+  }
+
+  /** 체력을 채우는 것은 모두 여기로 (물약·흡혈·처치·자연 회복) */
+  private heal(amount: number): void {
+    const p = this.player;
+    if (!this.raging) p.hp = Math.min(p.maxHp, p.hp + amount);
+  }
+
   private tickLeech(dt: number): void {
     const p = this.player;
-    if (this.leechHp > 0 && p.alive) p.hp = Math.min(p.maxHp, p.hp + Math.min(this.leechHp, (p.maxHp * COMBAT.leechCapPctPerSec * dt) / 100));
+    if (this.leechHp > 0 && p.alive) this.heal(Math.min(this.leechHp, (p.maxHp * COMBAT.leechCapPctPerSec * dt) / 100));
     this.leechHp = 0;
     if (this.hitRecoverT <= 0) return;
     this.hitRecoverT -= dt;
     if (!p.alive) return;
-    p.hp = Math.min(p.maxHp, p.hp + (p.maxHp * this.stats.hitLifePct * dt) / 100);
+    this.heal((p.maxHp * this.stats.hitLifePct * dt) / 100);
     p.mana = Math.min(p.maxMana, p.mana + (p.maxMana * this.stats.hitManaPct * dt) / 100);
   }
 
@@ -3061,8 +3098,7 @@ export class WorldScene extends Phaser.Scene {
     // 반지 전용: 처치 시 회복
     if (this.player.alive) {
       if (this.stats.manaOnKill) this.player.mana = Math.min(this.player.maxMana, this.player.mana + this.stats.manaOnKill);
-      if (this.stats.lifeOnKill) this.player.hp = Math.min(this.player.maxHp, this.player.hp + this.stats.lifeOnKill);
-      if (this.buffs.has('awBerserker')) this.player.hp = Math.min(this.player.maxHp, this.player.hp + (this.player.maxHp * (this.skill('awBerserker')?.p.killHealPct ?? 0)) / 100);
+      if (this.stats.lifeOnKill) this.heal(this.stats.lifeOnKill);
     }
     // 편의 옵션: 처치 시 골드 // [ONLINE] 골드 지급은 서버가 확정
     if (this.stats.goldOnKill && !this.weekly) c.gold += Math.round(this.stats.goldOnKill);
@@ -3350,7 +3386,8 @@ export class WorldScene extends Phaser.Scene {
       this.effects.shockwave(sx, sy - 10, 1.2, 0xb0a8d8, 0.35);
     }
     const died = p.takeDamage(dmg);
-    if (showNumber) {
+    // 체력 1에서 버티는 동안 '0' 이 계속 뜨지 않게
+    if (showNumber && !(this.raging && dmg < 1)) {
       const { sx, sy } = p.screenPos();
       this.effects.damageNumber(sx, sy - 80, Math.round(dmg), 'playerHurt');
       this.effects.hitBurst(sx, sy - 40, 'blood', FEEL.blood.player);
@@ -3744,6 +3781,13 @@ export class WorldScene extends Phaser.Scene {
     const c = this.character;
     if (!this.player.alive || c.belt[kind] <= 0) {
       if (!auto) sfx.denied();
+      return;
+    }
+    if (kind === 'hp' && this.raging) {
+      if (!auto) {
+        sfx.denied();
+        this.toast('광기가 끝나면 체력이 차오른다', '#c08070');
+      }
       return;
     }
     if (this.potionCooldown[kind] > 0) {
@@ -4665,19 +4709,24 @@ export class WorldScene extends Phaser.Scene {
   private tickBuffsAndRegen(dt: number): void {
     for (const [id, b] of this.buffs) {
       b.t -= dt;
-      if (b.t <= 0) this.buffs.delete(id);
+      if (id === 'awBerserker') this.tickRage(b.t, dt);
+      if (b.t > 0) continue;
+      this.buffs.delete(id);
+      if (id === 'awBerserker') this.endRage();
     }
     const p = this.player;
     if (!p.alive) return;
     const mul = this.isTown ? TOWN.regenMul : 1;
-    p.hp = Math.min(p.maxHp, p.hp + this.stats.hpRegen * mul * dt);
+    this.heal(this.stats.hpRegen * mul * dt);
     p.mana = Math.min(p.maxMana, p.mana + this.stats.manaRegen * mul * dt);
     for (const k of ['hp', 'mp'] as PotionKind[]) if (this.potionCooldown[k] > 0) this.potionCooldown[k] = Math.max(0, this.potionCooldown[k] - dt);
     if (Settings.autoPotion && !this.isTown) this.autoPotion();
     for (const [kind, e] of this.potionEffects) {
+      // 마시던 체력 물약은 버려지지 않고 광기가 끝난 뒤에 이어진다
+      if (kind === 'hp' && this.raging) continue;
       const step = Math.min(dt, e.t);
       e.t -= dt;
-      if (kind === 'hp') p.hp = Math.min(p.maxHp, p.hp + e.perSec * step);
+      if (kind === 'hp') this.heal(e.perSec * step);
       else p.mana = Math.min(p.maxMana, p.mana + e.perSec * step);
       if (e.t <= 0) this.potionEffects.delete(kind);
     }

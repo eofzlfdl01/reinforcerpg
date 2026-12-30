@@ -746,7 +746,7 @@ export class UIScene extends Phaser.Scene {
       if (!this.slotImgs.length) g.lineStyle(2, 0x5a4430, 1).strokeRoundedRect(b.x - 32, b.y - 32, 64, 64, 8);
       if (b.kind) {
         const n = c.belt[b.kind];
-        b.icon?.setAlpha(n > 0 ? 1 : 0.3);
+        b.icon?.setAlpha(n > 0 && !(b.kind === 'hp' && w.raging) ? 1 : 0.3);
         b.count.setText(String(n));
       } else b.count.setText('');
     }
