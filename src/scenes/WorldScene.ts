@@ -65,7 +65,7 @@ import { generateFieldMap, generateTownMap, type FieldMap } from '../core/mapgen
 import { chance, mathRng, randInt, randRange, SeededRng } from '../core/rng';
 import { applySynergy, skillValues, stormGap, synergyPct, type SkillValues } from '../core/skillcalc';
 import { quakeSpots } from '../core/quake';
-import { Spawner, type PointSnapshot } from '../core/spawner';
+import { PackCount, Spawner, type PointSnapshot, type SpawnRequest } from '../core/spawner';
 import { riftArea, rollRift, type RiftRoll } from '../core/riftRoll';
 import { riftItemsToKeep, riftVitals, riftOnStart, type RiftRun } from '../core/riftRun';
 import { packGear, usedTest, type RankRow } from '../core/rank';
@@ -1453,7 +1453,8 @@ export class WorldScene extends Phaser.Scene {
     return Math.round(L.min + ((L.max - L.min) * z) / (FIELD_ZONES.count - 1));
   }
 
-  private spawnPack(pointIndex: number, id: MonsterId, positions: Vec2[]): void {
+  private spawnPack(pointIndex: number, id: MonsterId, positions: Vec2[], mix?: SpawnRequest['mix']): void {
+    const members = [...positions.map((pos) => ({ pos, id })), ...(mix?.positions.map((pos) => ({ pos, id: mix.monsterId })) ?? [])];
     const level = this.zoneLevel(this.spawner!.pointPos(pointIndex));
     const base = this.diffMods();
     // 정예 무리: 대장 1 + 졸개, 무작위 접두어
@@ -1465,10 +1466,10 @@ export class WorldScene extends Phaser.Scene {
       const hpAff = affixes.reduce((v, a) => v * (a.hpMul ?? 1), 1);
       const element = affixes.find((a) => a.element)?.element;
       const kb = affixes.find((a) => a.knockbackResist)?.knockbackResist;
-      positions.forEach((pos, i) => {
+      members.forEach(({ pos, id: mid }, i) => {
         const leader = i === 0;
         const r = leader ? ELITE.leader : ELITE.minion;
-        this.getMonster().spawn(MONSTERS[id], pos.x, pos.y, pointIndex, level, {
+        this.getMonster().spawn(MONSTERS[mid], pos.x, pos.y, pointIndex, level, {
           hpMul: (base.hpMul ?? 1) * r.hpMul * hpAff,
           damageMul: (base.damageMul ?? 1) * r.damageMul,
           speedMul,
@@ -1480,7 +1481,7 @@ export class WorldScene extends Phaser.Scene {
       });
       return;
     }
-    for (const pos of positions) this.getMonster().spawn(MONSTERS[id], pos.x, pos.y, pointIndex, level, base);
+    for (const { pos, id: mid } of members) this.getMonster().spawn(MONSTERS[mid], pos.x, pos.y, pointIndex, level, base);
   }
 
   /** hpPct = 남은 체력 비율 (포탈로 돌아왔을 때, 유저 결정: 떠날 때 자리·체력 그대로) */
@@ -3179,10 +3180,12 @@ export class WorldScene extends Phaser.Scene {
     const dir = normalize(p.x - m.x, p.y - m.y);
     const n = d.ranged.multi ?? 1;
     const base = Math.atan2(dir.y, dir.x);
+    // 한 번에 쏜 여러 발 중에는 하나만 맞음 (유저 12-30: 가까이서 3발을 다 맞고 즉사)
+    const once = n > 1 ? { hit: false } : undefined;
     for (let k = 0; k < n; k++) {
       const a = base + (n > 1 ? (k - (n - 1) / 2) * 0.22 : 0);
       const dd = { x: Math.cos(a), y: Math.sin(a) };
-      this.hazards.shoot(m.x + dd.x * 0.5, m.y + dd.y * 0.5, dd, d.ranged.projectile, d.ranged.speed * 0.9, randRange(this.rng, m.damageMin, m.damageMax) * (n > 1 ? 0.7 : 1) * RANGED_MONSTER_DAMAGE, m.element, m);
+      this.hazards.shoot(m.x + dd.x * 0.5, m.y + dd.y * 0.5, dd, d.ranged.projectile, d.ranged.speed * 0.9, randRange(this.rng, m.damageMin, m.damageMax) * (n > 1 ? 0.7 : 1) * RANGED_MONSTER_DAMAGE, m.element, m, once);
     }
     // 몹 원거리: 화살은 활 소리, 마법탄은 원소 소리
     const pj = d.ranged.projectile;
@@ -3794,14 +3797,9 @@ export class WorldScene extends Phaser.Scene {
   /** 무리 지점마다 상태 (전멸 / 남은 몹 / 아직 안 만남) */
   private packSnapshot(): PointSnapshot[] {
     if (!this.spawner) return [];
-    const counts = new Array(this.spawner.pointCount).fill(0);
-    const kind: (MonsterId | null)[] = new Array(this.spawner.pointCount).fill(null);
-    for (const m of this.monsters) {
-      if (!m.alive || m.pointIndex < 0) continue;
-      counts[m.pointIndex]++;
-      kind[m.pointIndex] ??= m.data.id;
-    }
-    return this.spawner.snapshot((i) => counts[i], (i) => kind[i]);
+    const packs = new PackCount(this.spawner.pointCount);
+    for (const m of this.monsters) if (m.alive && m.pointIndex >= 0) packs.add(m.pointIndex, m.data.id);
+    return this.spawner.snapshot((i) => packs.kept(i));
   }
 
   /** 하던 균열을 캐릭터에 담는다 (저장 직전마다, core/riftRun.ts) */
@@ -4182,24 +4180,22 @@ export class WorldScene extends Phaser.Scene {
     this.spawnCheckT -= dt;
     if (this.spawnCheckT <= 0 && this.spawner) {
       this.spawnCheckT = 0.5;
-      const counts = new Array(this.spawner.pointCount).fill(0);
+      const packs = new PackCount(this.spawner.pointCount);
       const near = new Array(this.spawner.pointCount).fill(false);
-      const kind: (MonsterId | null)[] = new Array(this.spawner.pointCount).fill(null);
       const nr2 = SPAWN.activateRange ** 2;
       for (const m of this.monsters) {
         if (!m.alive || m.pointIndex < 0) continue;
-        counts[m.pointIndex]++;
-        kind[m.pointIndex] ??= m.data.id;
+        packs.add(m.pointIndex, m.data.id);
         if ((m.x - this.player.x) ** 2 + (m.y - this.player.y) ** 2 < nr2) near[m.pointIndex] = true;
       }
-      const res = this.spawner.update(this.elapsed, this.player, (i) => counts[i], (i) => near[i], (i) => kind[i]);
+      const res = this.spawner.update(this.elapsed, this.player, (i) => packs.n[i], (i) => near[i], (i) => packs.kept(i));
       // 멀어진 무리는 치운다 (다시 가까이 오면 남은 수만큼 다시 생김)
       if (res.despawn.length) {
         const gone = new Set(res.despawn);
         for (const m of this.monsters) if (m.alive && gone.has(m.pointIndex)) m.release();
       }
       for (const req of res.spawn) {
-        this.spawnPack(req.pointIndex, req.monsterId, req.positions);
+        this.spawnPack(req.pointIndex, req.monsterId, req.positions, req.mix);
         if (req.escort) this.spawnPack(req.pointIndex, req.escort.monsterId, req.escort.positions);
       }
       if (this.area.kind === 'field' && this.area.rift) {

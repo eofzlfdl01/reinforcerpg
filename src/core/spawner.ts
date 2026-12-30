@@ -16,6 +16,44 @@ export interface SpawnRequest {
   positions: Vec2[];
   /** 같은 무리에 섞인 다른 몹 (예: 근거리 무리 + 원거리 몇 마리) */
   escort?: { monsterId: MonsterId; positions: Vec2[] };
+  /** 무리의 일부가 다른 몹 (여러 발 쏘는 몹). 정예인지는 무리 전체가 함께 정해짐 */
+  mix?: { monsterId: MonsterId; positions: Vec2[] };
+}
+
+/** 치워 둔 무리: 남은 몹과 수 (mix = 그중 여러 발 쏘는 몹) */
+interface KeptPack {
+  id: MonsterId;
+  n: number;
+  mix?: { id: MonsterId; n: number };
+}
+
+const isMulti = (id: MonsterId): boolean => (MONSTERS[id]?.ranged?.multi ?? 1) > 1;
+
+/** 지점마다 살아 있는 몹: 전체 수, 대표 몹, 여러 발 쏘는 몹 수 */
+export class PackCount {
+  readonly n: number[];
+  private main: (MonsterId | null)[];
+  private multi: ({ id: MonsterId; n: number } | null)[];
+
+  constructor(points: number) {
+    this.n = new Array(points).fill(0);
+    this.main = new Array(points).fill(null);
+    this.multi = new Array(points).fill(null);
+  }
+
+  add(i: number, id: MonsterId): void {
+    this.n[i]++;
+    if (!isMulti(id)) this.main[i] ??= id;
+    else if (this.multi[i]) this.multi[i]!.n++;
+    else this.multi[i] = { id, n: 1 };
+  }
+
+  kept(i: number): KeptPack | null {
+    const m = this.multi[i];
+    const id = this.main[i];
+    if (!id) return m ? { ...m } : null;
+    return m ? { id, n: this.n[i], mix: { ...m } } : { id, n: this.n[i] };
+  }
 }
 
 /** 무리 호위: chance 확률로 weights 중 하나를 count 마리 섞음 */
@@ -32,13 +70,13 @@ interface PointState {
   /** 전멸 후 다시 채워질 시각 (초). null이면 채워져 있음 */
   respawnAt: number | null;
   /** 멀어져서 치운 무리: 다시 만들 때 같은 몹, 남은 수만큼 */
-  kept: { id: MonsterId; n: number } | null;
+  kept: KeptPack | null;
 }
 
 export interface PointSnapshot {
   pos: Vec2;
   dead?: boolean;
-  kept?: { id: MonsterId; n: number };
+  kept?: KeptPack;
 }
 
 export interface SpawnUpdate {
@@ -64,12 +102,11 @@ export class Spawner {
   }
 
   /** 마을 포탈로 잠깐 떠날 때: 지점마다 상태 저장 (전멸 / 남은 몹 / 아직 안 만남) */
-  snapshot(aliveAt: (i: number) => number, kindAt: (i: number) => MonsterId | null): PointSnapshot[] {
+  snapshot(keptAt: (i: number) => KeptPack | null): PointSnapshot[] {
     return this.points.map((pt, i) => {
       if (pt.active) {
-        const n = aliveAt(i);
-        const id = kindAt(i);
-        return n > 0 && id ? { pos: pt.pos, kept: { id, n } } : { pos: pt.pos, dead: true };
+        const kept = keptAt(i);
+        return kept ? { pos: pt.pos, kept } : { pos: pt.pos, dead: true };
       }
       if (pt.respawnAt !== null) return { pos: pt.pos, dead: true };
       return { pos: pt.pos, kept: pt.kept ?? undefined };
@@ -107,8 +144,9 @@ export class Spawner {
    * @param now 경과 시간 (초)
    * @param aliveAt i번 지점 출신으로 살아있는 몹 수
    * @param nearAt i번 지점 무리 중 플레이어를 쫓아와 가까이 있는 몹이 있는지 (있으면 치우지 않음)
+   * @param keptAt i번 지점에 남은 몹 (치울 때 기억해 둠)
    */
-  update(now: number, player: Vec2, aliveAt: (i: number) => number, nearAt: (i: number) => boolean = () => false, kindAt: (i: number) => MonsterId | null = () => null): SpawnUpdate {
+  update(now: number, player: Vec2, aliveAt: (i: number) => number, nearAt: (i: number) => boolean = () => false, keptAt: (i: number) => KeptPack | null = () => null): SpawnUpdate {
     const out: SpawnUpdate = { spawn: [], despawn: [] };
     const on2 = SPAWN.activateRange ** 2;
     const off2 = SPAWN.deactivateRange ** 2;
@@ -124,8 +162,7 @@ export class Spawner {
         } else if (d2 > off2 && !nearAt(i)) {
           // 멀어짐: 치웠다가 다시 오면 새로 만든다
           pt.active = false;
-          const id = kindAt(i);
-          pt.kept = id ? { id, n: aliveAt(i) } : null;
+          pt.kept = keptAt(i);
           out.despawn.push(i);
         }
         continue;
@@ -165,6 +202,12 @@ export class Spawner {
       positions.push({ x: p.x, y: p.y });
     }
     const req: SpawnRequest = { pointIndex: i, monsterId, positions };
+    const mix = kept ? kept.mix : isMulti(monsterId) ? { id: monsterId, n: SPAWN.multiShotMax } : undefined;
+    const melee = kept?.mix ? monsterId : mix && this.pickMelee();
+    if (mix && melee && n > mix.n) {
+      req.mix = { monsterId: mix.id, positions: positions.splice(n - mix.n) };
+      req.monsterId = melee;
+    }
     const es = this.escort;
     if (!kept && es && this.rng.next() < es.chance) {
       const eid = weightedPick(this.rng, es.weights as Record<MonsterId, number>);
@@ -180,6 +223,15 @@ export class Spawner {
       if (eid !== monsterId) req.escort = { monsterId: eid, positions: ep };
     }
     return req;
+  }
+
+  /** 이 장의 평범한 근거리 몹 하나 (터지는 몹·큰 몹·소환사 빼고) */
+  private pickMelee(): MonsterId | null {
+    const w = Object.fromEntries(Object.entries(this.packWeights).filter(([id]) => {
+      const d = MONSTERS[id];
+      return !d.ranged && !d.deathBurst && !d.summon && d.archetype !== 'tank';
+    })) as Record<MonsterId, number>;
+    return Object.keys(w).length ? weightedPick(this.rng, w) : null;
   }
 
   /** 무리 호위 설정 (균열 등) */

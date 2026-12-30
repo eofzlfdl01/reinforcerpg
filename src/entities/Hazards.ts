@@ -23,6 +23,8 @@ interface Projectile {
   damage: number;
   /** 쏜 몹 (응징의 오라 원거리 반사) */
   source?: unknown;
+  /** 한 번에 같이 쏜 묶음: 하나가 맞으면 나머지는 닿아도 피해 없이 사라짐 */
+  once?: { hit: boolean };
   element: Element;
   glow: number;
 }
@@ -83,7 +85,7 @@ export class Hazards {
     this.gfx = scene.add.graphics().setDepth(LAYER.decal + 31);
   }
 
-  shoot(x: number, y: number, dir: Vec2, kind: ProjectileKind, speed: number, damage: number, element: Element, source?: unknown): void {
+  shoot(x: number, y: number, dir: Vec2, kind: ProjectileKind, speed: number, damage: number, element: Element, source?: unknown, once?: { hit: boolean }): void {
     const def = PROJECTILES[kind];
     const img = this.pool.pop() ?? this.scene.add.image(0, 0, def.texture);
     // 유저: 형광 구슬이 분위기와 안 맞음 → 일반 섞기 + 눌린 색 (빛은 약하게)
@@ -91,7 +93,7 @@ export class Hazards {
     img.setTexture(def.texture, sheet ? 0 : undefined).setVisible(true).setBlendMode(Phaser.BlendModes.NORMAL).setOrigin(sheet ? 0.82 : 0.5, 0.5).setScale(def.scale).setTint(def.tint ?? 0xffffff);
     const sd = { x: (dir.x - dir.y), y: (dir.x + dir.y) / 2 };
     img.setRotation(Math.atan2(sd.y, sd.x));
-    this.projectiles.push({ img, x, y, vx: dir.x * speed, vy: dir.y * speed, life: def.life, radius: def.radius, damage, element, glow: def.glow, source });
+    this.projectiles.push({ img, x, y, vx: dir.x * speed, vy: dir.y * speed, life: def.life, radius: def.radius, damage, element, glow: def.glow, source, once });
   }
 
   private pair(key: string): [Img, Img] {
@@ -201,7 +203,8 @@ export class Hazards {
         const dy = p.y - target.y;
         const r = p.radius + target.radius;
         if (dx * dx + dy * dy < r * r) {
-          onHit(p.damage, p.element, p.source);
+          if (!p.once?.hit) onHit(p.damage, p.element, p.source);
+          if (p.once) p.once.hit = true;
           dead = true;
         }
       }
