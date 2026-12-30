@@ -17,6 +17,7 @@ import style  # noqa: E402
 A = sys.argv[sys.argv.index('--') + 1:]
 OUT = A[0]
 ONLY = A[1].split(',') if len(A) > 1 else None
+TEST = 'test' in A[2:]          # 모양만 몇 장 보기
 JOBS = {}
 
 
@@ -630,6 +631,258 @@ def fx_shield():
     box((0, -0.34, -0.02), (0.1, 0.06, 1.0), rune, 0.01)
     box((0, -0.34, 0.2), (0.62, 0.06, 0.1), rune, 0.01)
     shot('fx_shield', 76, 96, 54)
+
+
+# ───────────── 여러 장짜리 (게임 쿼터뷰로 찍어 한 장에 모음) ─────────────
+RT, FR = V((1, 1, 0)).normalized(), V((1, -1, 0)).normalized()     # 화면 오른쪽, 보는 사람 쪽
+
+
+def sheet(name, frames, cols, q=90):
+    """한 장씩 찍은 그림(이름_번호)을 격자 한 장 webp 로 (왼쪽 → 오른쪽, 위 → 아래)"""
+    import numpy as np
+    ims = []
+    for i in range(frames):
+        im = bpy.data.images.load(os.path.join(OUT, f'{name}_{i}.png'), check_existing=False)
+        w, h = im.size
+        ims.append(np.array(im.pixels[:], np.float32).reshape(h, w, 4)[::-1])
+        bpy.data.images.remove(im)
+    rows = math.ceil(frames / cols)
+    page = np.zeros((rows * h, cols * w, 4), np.float32)
+    for i, a in enumerate(ims):
+        y, x = divmod(i, cols)
+        page[y * h:(y + 1) * h, x * w:(x + 1) * w] = a
+    o = bpy.data.images.new(name, cols * w, rows * h, alpha=True)
+    o.pixels = page[::-1].ravel()
+    o.file_format = 'WEBP'
+    o.filepath_raw = os.path.join(OUT, name + '.webp')
+    o.save(quality=q)
+    print('SHEET', name, cols * w, rows * h, os.path.getsize(o.filepath_raw) // 1024, 'KB', flush=True)
+
+
+def ground():
+    """땅: 속에 묻힌 것을 가린다"""
+    bpy.ops.mesh.primitive_plane_add(size=30)
+    bpy.context.object.is_holdout = True
+
+
+def turn(M):
+    bpy.context.view_layer.update()
+    for o in bpy.context.scene.objects:
+        if o.type == 'MESH':
+            o.matrix_world = M @ o.matrix_world
+
+
+@job
+def fx_flyshield():
+    """돌아오는 방패: 비스듬히 누워 도는 강철 방패, 금테와 모난 십자"""
+    from mathutils import Matrix
+    n = 12
+    for i in range(n):
+        begin(exposure=0.75, side=False)
+        gold = mat('gold', (0.5, 0.3, 0.08), rough=0.32, noise_scale=12, noise_mix=0.4, dark=0.4, bump=0.3)
+        steel = mat('steel', (0.2, 0.2, 0.215), rough=0.36, noise_scale=9, noise_mix=0.6, dark=0.4, bump=0.6)
+        rune = glow('rune', (1.0, 0.72, 0.28), 1.1)
+        plate(0.84, 0.0, gold, 0.1)
+        plate(0.72, -0.09, steel, 0.06)
+        box((0, -0.3, -0.04), (0.13, 0.05, 0.92), gold, 0.02)
+        box((0, -0.3, 0.17), (0.6, 0.05, 0.13), gold, 0.02)
+        box((0, -0.335, -0.04), (0.05, 0.03, 0.8), rune, 0.006)
+        box((0, -0.335, 0.17), (0.48, 0.03, 0.05), rune, 0.006)
+        flat = Matrix.Rotation(math.radians(-90), 4, 'X')
+        tip = Matrix.Rotation(math.radians(24), 4, RT)
+        if (tip @ V((0, 0, 1))).dot(FR) < 0:
+            tip = tip.inverted()
+        turn(tip @ Matrix.Rotation(-math.tau * i / n, 4, 'Z') @ flat @ Matrix.Translation((0, 0.08, 0.06)))
+        shot(f'fx_flyshield_{i}', 116, 92, 62, side=False)
+    sheet('fx_flyshield', n, 6)
+
+
+def bone_hand(kind, up, curl, spread, dirt):
+    """땅에서 솟은 해골 팔: up = 땅 위로 나온 만큼(0 = 다), curl = 손가락을 오므린 정도"""
+    from mathutils import Matrix
+    rnd = random.Random(70 + kind)
+    bone = bonemat('bone', (0.52, 0.47, 0.36))
+    old = bonemat('boneold', (0.3, 0.25, 0.17))
+    soil = mat('soil', (0.075, 0.06, 0.045), rough=1.0, noise_scale=9, noise_mix=0.6, dark=0.4, bump=0.9)
+    # 손바닥이 보는 쪽(가운데 쪽이면서 앞이나 뒤로 비스듬히)과 손의 너비 방향
+    N = (RT * 0.62 + FR * (0.78 if kind == 0 else -0.78)).normalized()
+    W = V((0, 0, 1)).cross(N).normalized()
+    Z = V((0, 0, 1))
+    lean = (Z + RT * (0.26 if kind == 0 else 0.34) + W * 0.05).normalized()
+    b = V((0, 0, up)) - RT * 0.16
+    at = lambda h, w=0.0, n=0.0: b + lean * h + W * w + N * n
+    for q, r in ((1, 0.05), (-1, 0.038)):       # 팔뚝의 두 뼈: 가운데가 벌어지고 양 끝이 굵다
+        pts = [at(-0.5, 0.05 * q), at(0.0, 0.075 * q), at(0.34, 0.07 * q), at(0.66, 0.045 * q)]
+        for (p, o), (r0, r1) in zip(zip(pts, pts[1:]), ((r * 1.2, r * 0.85), (r * 0.85, r * 0.8), (r * 0.8, r * 1.15))):
+            C.limb(p, o, r0, r1, bone, sub=0, verts=8)
+        C.ball(at(0.67, 0.05 * q), r * 1.45, bone, scale=(1, 1, 0.8), sub=2)
+    for i in range(7):                          # 손목뼈
+        C.ball(at(0.735 + 0.055 * (i % 2), -0.105 + i * 0.035, rnd.uniform(-0.015, 0.015)), rnd.uniform(0.036, 0.046), old if i % 3 == 1 else bone, sub=1)
+    for i in range(4):                          # 손가락 넷
+        w = -0.12 + i * 0.08
+        fan = (i - 1.5) * spread
+        d = (lean + W * fan * 0.45).normalized()
+        p = at(0.8, w * 0.75)
+        k = p + d * (0.27 - abs(i - 1.4) * 0.022)
+        C.limb(p, k, 0.03, 0.026, bone, sub=0, verts=7)
+        C.ball(k, 0.041, bone, sub=1)
+        L = (0.215, 0.15, 0.135)
+        base = W * fan
+        a = 0.12
+        for j in range(3):
+            a += curl * (0.72, 0.85, 0.6)[j] * rnd.uniform(0.9, 1.1)
+            v = (lean * math.cos(a) + N * math.sin(a) + base * max(0, math.cos(a)) * 0.9).normalized()
+            q = k + v * L[j] * (1 - 0.1 * abs(i - 1.4))
+            C.limb(k, q, 0.027 - j * 0.003, 0.021 if j < 2 else 0.004, bone if j < 2 else old, sub=0, verts=7)
+            if j < 2:
+                C.ball(q, 0.031 - j * 0.004, bone, sub=1)
+            k = q
+    k = at(0.78, 0.13)                          # 엄지
+    a = 0.5
+    for j, L in enumerate((0.17, 0.15, 0.13)):
+        a += curl * 0.45
+        v = (lean * 0.62 + W * (0.85 - curl * 0.35) * math.cos(a) + N * math.sin(a)).normalized()
+        q = k + v * L
+        C.limb(k, q, 0.03 - j * 0.004, 0.022 if j < 2 else 0.004, bone if j < 2 else old, sub=0, verts=7)
+        if j < 2:
+            C.ball(q, 0.032, bone, sub=1)
+        k = q
+    for i in range(13):                         # 들린 흙덩이
+        a = i / 13 * math.tau + rnd.uniform(-0.2, 0.2)
+        r = (0.2 + rnd.uniform(-0.03, 0.09)) * (0.6 + 0.4 * dirt)
+        c = C.ball(V((math.cos(a) * r, math.sin(a) * r, -0.02)) - RT * 0.16, rnd.uniform(0.05, 0.1) * dirt, soil, sub=2)
+        C.displace(c, 0.05, 0.09, seed=i)
+    ground()
+
+
+@job
+def fx_bonehand():
+    """죽음의 손아귀: 두 가지 손, 저마다 솟음 5 · 움켜쥠 2 · 가라앉음 3"""
+    F = [(-1.28, 0.9, 0.1, 0.5), (-0.78, 0.55, 0.3, 0.8), (-0.3, 0.2, 0.55, 1), (-0.02, 0.06, 0.62, 1), (0.03, 0.02, 0.6, 1), (-0.03, 0.62, 0.34, 1), (-0.1, 1.12, 0.12, 1), (-0.45, 1.15, 0.1, 1), (-0.85, 1.15, 0.1, 0.9), (-1.25, 1.15, 0.1, 0.75)]
+    for kind in range(2):
+        for i, (up, curl, spread, dirt) in enumerate(F):
+            begin(exposure=0.95, side=False)
+            bone_hand(kind, up, curl, spread, dirt)
+            shot(f'fx_bonehand_{kind * len(F) + i}', 104, 132, 74, foot=20, side=False)
+    sheet('fx_bonehand', 2 * len(F), 5)
+
+
+def blood_mat(solid):
+    """앞날은 뜨겁게 붉고 뒤로 갈수록 검붉다가 찢기며 옅어진다. 색은 꼭짓점의 k (0 앞날 → 1 뒤끝), n (결)"""
+    m = bpy.data.materials.new('blood' + str(solid))
+    m.use_nodes = True
+    m.surface_render_method = 'BLENDED' if not solid else 'DITHERED'
+    nt = m.node_tree
+    L = nt.links.new
+    b = nt.nodes['Principled BSDF']
+    b.inputs['Roughness'].default_value = 0.42
+    b.inputs['Specular IOR Level'].default_value = 0.04
+    if solid:
+        b.inputs['Base Color'].default_value = (0.11, 0.003, 0.004, 1)
+        b.inputs['Emission Color'].default_value = (0.3, 0.008, 0.006, 1)
+        b.inputs['Emission Strength'].default_value = 0.25
+        return m
+    at = nt.nodes.new('ShaderNodeVertexColor')
+    at.layer_name = 'k'
+    sep = nt.nodes.new('ShaderNodeSeparateColor')
+    L(at.outputs['Color'], sep.inputs[0])
+
+    def ramp(stops, src):
+        r = nt.nodes.new('ShaderNodeValToRGB')
+        e = r.color_ramp.elements
+        e[0].position, e[0].color = stops[0]
+        e[1].position, e[1].color = stops[-1]
+        for p, c in stops[1:-1]:
+            e.new(p).color = c
+        L(src, r.inputs[0])
+        return r
+    base = ramp([(0, (0.2, 0.02, 0.01, 1)), (0.22, (0.09, 0.002, 0.003, 1)), (1, (0.012, 0.0, 0.001, 1))], sep.outputs[0])
+    emi = ramp([(0, (1.0, 0.34, 0.16, 1)), (0.07, (0.7, 0.045, 0.02, 1)), (0.24, (0.26, 0.005, 0.005, 1)), (0.55, (0.09, 0.001, 0.002, 1)), (1, (0.012, 0, 0, 1))], sep.outputs[0])
+    L(base.outputs[0], b.inputs['Base Color'])
+    L(emi.outputs[0], b.inputs['Emission Color'])
+    b.inputs['Emission Strength'].default_value = 1.0
+    L(sep.outputs[1], b.inputs['Alpha'])
+    return m
+
+
+def blood_blade(d, ph):
+    """초승달 모양 핏물: d = 날아가는 쪽, ph = 일렁임 (0~1)"""
+    m, drop = blood_mat(False), blood_mat(True)
+    side = V((0, 0, 1)).cross(d).normalized()
+    up = V((0, 0, 1))
+    A0, R = math.radians(80), 0.9
+    T = ph * math.tau
+    nu, nv = 260, 22
+    vs, fs, cs = [], [], []
+
+    def tear(u):
+        """뒤쪽이 얼마나 길게 찢겼나 (결마다 다름)"""
+        x = (u + 1) * 0.5
+        a = 0.5 + 0.5 * math.sin(x * 31 + 1.1 + math.sin(x * 9 + T) * 0.7)
+        c = 0.5 + 0.5 * math.sin(x * 57 + 4.0 - T)
+        e = 0.5 + 0.5 * math.sin(x * 113 + 2.0 + T * 2)
+        return 0.5 + 0.75 * a ** 3 + 0.34 * c ** 2 + 0.16 * e
+    # 화면에서 언제나 넓게 보이게: 멀어질 때는 앞날을, 다가올 때는 뒤끝을 들어 올린다
+    away = -d.dot(FR)
+
+    for i in range(nu + 1):
+        u = -1 + 2 * i / nu
+        t = max(0.0, 1 - u * u)
+        w = 0.42 * t ** 0.8 * tear(u)
+        a = u * A0
+        for k in range(nv + 1):
+            q = k / nv
+            r = R - w * q
+            # 살짝 세운 물결: 앞날이 위로 말려 올라가 옆으로 날 때도 얇은 선이 안 됨
+            z = 0.2 * t ** 0.7 * ((1 - q) ** 1.3 * away if away > 0 else -away * q * 1.25)
+            p = d * (math.cos(a) * r - 0.55) + side * math.sin(a) * r * 1.06 + up * z
+            vs.append(p)
+            # 날아가는 쪽으로 난 가는 결: 굵기가 다른 셋을 겹침
+            n = 0.5 + 0.22 * math.sin(u * 47 + q * 2 + T) + 0.17 * math.sin(u * 83 - q * 3 - T * 2) + 0.11 * math.sin(u * 141 + 1.7)
+            al = min(1, (1.12 - q) * 1.7) * min(1, t * 6)
+            al *= 1 - min(1, max(0, q - 0.22) * 2.1) * (1 - min(1, n * n * 2.2)) * 0.85
+            cs.append((min(1, max(0, q ** 0.85 + (n - 0.5) * 0.55 * min(1, q * 5))), max(0, al), 0, 1))
+    for i in range(nu):
+        for k in range(nv):
+            c = i * (nv + 1) + k
+            fs.append((c, c + 1, c + nv + 2, c + nv + 1))
+    me = bpy.data.meshes.new('bl')
+    me.from_pydata(vs, [], fs)
+    ca = me.color_attributes.new('k', 'FLOAT_COLOR', 'POINT')
+    for i, c in enumerate(cs):
+        ca.data[i].color = c
+    for p in me.polygons:
+        p.use_smooth = True
+    o = bpy.data.objects.new('bl', me)
+    bpy.context.scene.collection.objects.link(o)
+    me.materials.append(m)
+    rnd = random.Random(5)
+    for i in range(12):                         # 뒤로 떨어져 나오는 방울
+        u = -0.78 + 1.56 * i / 11 + rnd.uniform(-0.05, 0.05)
+        t = 1 - u * u
+        a = u * A0
+        f = (ph + rnd.random()) % 1
+        r = R - 0.42 * t ** 0.8 * tear(u) * rnd.uniform(0.75, 1.0)
+        p = d * (math.cos(a) * r - 0.55 - 0.3 * f) + side * math.sin(a) * r * 1.06 + up * rnd.uniform(-0.03, 0.05)
+        s = rnd.uniform(0.014, 0.034) * (1 - f * 0.6)
+        C.limb(p, p - d * s * 3.2, s, s * 0.25, drop, sub=1, verts=8)
+
+
+@job
+def fx_blood():
+    """피의 칼날: 화면에서 위(-90도) → 오른쪽 → 아래(90도) 아홉 방향, 저마다 일렁임 네 장. 왼쪽은 게임에서 뒤집음"""
+    n, m = 9, 4
+    for i in range(n):
+        a = (i / (n - 1) - 0.5) * math.pi
+        d = (RT * math.cos(a) + FR * 2 * math.sin(a)).normalized()
+        for k in range(m):
+            begin(outline=False, exposure=0.9, side=False)
+            if TEST and (k or i % 4):
+                continue
+            blood_blade(d, k / m)
+            shot(f'fx_blood_{i * m + k}', 170, 150, 84, side=False)
+    if not TEST:
+        sheet('fx_blood', n * m, m)
 
 
 for k, f in JOBS.items():

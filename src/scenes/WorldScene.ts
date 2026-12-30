@@ -41,7 +41,7 @@ import { BOSS_PATTERNS, boltOf, MONSTERS, type BossPatternId, type Element, type
 import { DEATH_PENALTY, INVENTORY, PLAYER_BASE } from '../data/player';
 import { AUTO_POTION, POTIONS, POTION_COOLDOWN, type PotionKind } from '../data/potions';
 import { BASIC_ATTACK, SKILLS, classSkills, SKILL_BALANCE, SKILL_MAX_LEVEL, isToggleSkill, type LearnableSkillId } from '../data/skills';
-import { BUFF_LOOK, SHOT_LOOK, SMALL_BURST, WARD_LOOK } from '../data/skillFx';
+import { BUFF_LOOK, GRASP_LOOK, SHOT_LOOK, SMALL_BURST, WARD_LOOK } from '../data/skillFx';
 import { WARN, warnOf } from '../data/warnFx';
 import { GroundLayer } from '../render/groundLayer';
 import { SKILL_TRAIT, type Trait, TRAITS } from '../data/elements';
@@ -114,11 +114,10 @@ const RANGED_MONSTER_DAMAGE = 0.8;
 type FeelKind = 'basic' | 'heavy' | 'whirl';
 export type Entry = 'start' | 'gate' | 'waypoint' | 'portal' | 'death';
 
+/** 시간이 정해진 강화 (각성기) */
 interface ActiveBuff {
   t: number;
   values: Partial<Buffs>;
-  /** 켜두기 버프: 모든 스킬 마나 소모 증가 (%) */
-  manaCostPct?: number;
 }
 
 interface Scheduled {
@@ -1064,35 +1063,11 @@ export class WorldScene extends Phaser.Scene {
 
   private currentBuffs(): Buffs {
     const b: Buffs = { dmgPct: 0, atkSpdPct: 0, moveSpdPct: 0, crushingPct: 0 };
-    // 켜두기 버프는 스킬 레벨이 바뀌면 값도 바로 바뀐다
-    for (const [id, ab] of this.buffs) {
-      if (ab.manaCostPct === undefined) continue;
-      const base = this.stats ?? deriveStats(this.character);
-      const lv = skillLevelOf(this.character, base, id);
-      if (lv <= 0) continue;
-      const v = skillValues(id, lv, base.skillMods).p;
-      ab.values =
-        id === 'battleCry'
-          ? { dmgPct: v.dmgPct }
-          : id === 'frenzy'
-            ? { atkSpdPct: v.atkSpd, moveSpdPct: v.moveSpd, crushingPct: v.crushing }
-            : id === 'holyShield'
-              ? { defPct: v.defPct, blockPct: v.blockPct }
-              : id === 'frostArmor' || id === 'boneArmor'
-                ? { defPct: v.defPct }
-                : id === 'arcanePower'
-                  ? { magPct: v.magPct }
-                  : { atkSpdPct: v.atkSpd, moveSpdPct: v.moveSpd ?? 0, crushingPct: v.crushing };
-      ab.manaCostPct = 0;
-    }
     for (const ab of this.buffs.values()) {
       b.dmgPct += ab.values.dmgPct ?? 0;
       b.atkSpdPct += ab.values.atkSpdPct ?? 0;
       b.moveSpdPct += ab.values.moveSpdPct ?? 0;
       b.crushingPct += ab.values.crushingPct ?? 0;
-      if (ab.values.defPct) b.defPct = (b.defPct ?? 0) + ab.values.defPct;
-      if (ab.values.blockPct) b.blockPct = (b.blockPct ?? 0) + ab.values.blockPct;
-      if (ab.values.magPct) b.magPct = (b.magPct ?? 0) + ab.values.magPct;
     }
     return b;
   }
@@ -1167,10 +1142,12 @@ export class WorldScene extends Phaser.Scene {
   private cooldowns = new Map<LearnableSkillId, number>();
 
   cooldownLeft(id: LearnableSkillId): number {
+    if (id === 'shieldThrow') return this.attacks.shieldOut; // 시간이 아니라 방패가 손에 돌아와야
     return this.cooldowns.get(id) ?? 0;
   }
 
   cooldownTotal(id: LearnableSkillId): number {
+    if (id === 'shieldThrow') return 1;
     return SKILL_BALANCE.limits.cooldown[id] ?? 0;
   }
 
@@ -1198,6 +1175,22 @@ export class WorldScene extends Phaser.Scene {
       this.noManaT = 1.5;
       sfx.denied();
       this.toast('마나가 부족합니다', '#6f8cff');
+    }
+    return false;
+  }
+
+  /** 체력을 쓰는 스킬. 이만큼 남아 있지 않으면 못 쓴다 (스스로 죽지는 않음) */
+  private spendHp(pct: number): boolean {
+    const p = this.player;
+    const cost = (p.maxHp * pct) / 100;
+    if (p.hp > cost) {
+      p.hp -= cost;
+      return true;
+    }
+    if (this.noManaT <= 0) {
+      this.noManaT = 1.5;
+      sfx.denied();
+      this.toast('체력이 부족합니다', '#ff6050');
     }
     return false;
   }
@@ -1238,6 +1231,7 @@ export class WorldScene extends Phaser.Scene {
       onDashStep: (id, x, y) => this.onDashStep(id, x, y),
       skill: (id) => (this.isTown ? null : this.skill(id)),
       spendMana: (a) => this.spendMana(a),
+      spendHp: (pct) => this.spendHp(pct),
       cooldownLeft: (id) => this.cooldownLeft(id),
       onMeleeStrike: (spec, i, facing, focus) => this.onMeleeStrike(spec, i, facing, focus),
       onChannelTick: (id) => this.onChannelTick(id),
@@ -1892,7 +1886,7 @@ export class WorldScene extends Phaser.Scene {
     const p = this.player;
     const { sx, sy } = p.screenPos();
     if (isToggleSkill(id)) {
-      if (this.buffs.has(id) || this.aura === id) sfx.buffOff();
+      if (this.aura === id) sfx.buffOff();
       else sfx.buffOn();
     } else if (SKILLS[id].cls === 'mage' || SKILLS[id].cls === 'archer' || SKILLS[id].cls === 'necromancer') sfx.cast(SKILLS[id].element ?? 'dark');
     else sfx.shout();
@@ -1927,27 +1921,6 @@ export class WorldScene extends Phaser.Scene {
         this.skillFx.sigil(sx, sy, 'fx_sigil_holy', 1.1, 0xffd870, 0.6, 1.5, 0.5);
         this.attacks.spawnHammers(p.x, p.y, Math.round(v.p.count), v.p.duration, v.p.radius, { magMin: v.p.magMin, magMax: v.p.magMax, element: 'light', knock: 'basic', bossMul: v.p.bossMul, skill: 'judgmentHammer' });
         break;
-      case 'holyShield':
-      case 'boneArmor':
-      case 'frostArmor':
-      case 'focus':
-      case 'arcanePower':
-      case 'battleCry':
-      case 'frenzy': {
-        // 켜기/끄기
-        if (this.buffs.has(id)) {
-          this.buffs.delete(id);
-          this.toast(`${SKILLS[id].name} 꺼짐`, '#a09080');
-        } else {
-          this.buffs.set(id, { t: Infinity, values: {}, manaCostPct: 0 });
-          const col = BUFF_LOOK[id].color;
-          this.effects.shockwave(sx, sy, 2.5, col, 0.5);
-          this.skillFx.echo(p.bodyLayers(), col, 0.45, 0.8);
-          this.skillFx.light(sx, sy - 30, 150, 0.4);
-          this.toast(`${SKILLS[id].name} 켜짐 (초당 마나 ${((this.player.maxMana * (v.p.upkeepPct ?? 0)) / 100).toFixed(1)})`, '#ff8060');
-        }
-        break;
-      }
       case 'terror':
         // 공포의 외침: 비명이 세 겹으로 퍼지고 해골 환영이 떠오름
         for (let k = 0; k < 3; k++) this.scheduled.push({ t: k * 0.11, run: () => this.effects.shockwave(sx, sy, v.p.radius * (0.55 + k * 0.225), 0x9050ff, 0.5) });
@@ -2112,6 +2085,8 @@ export class WorldScene extends Phaser.Scene {
     const v = this.skill(id);
     if (!v) return;
     const P = v.p;
+    if (id === 'shieldThrow') return this.throwShield(v, dir, focus);
+    if (id === 'bloodBlade') return this.throwBlood(v, dir);
     if (def.kind === 'chain') {
       this.castChain(id, v, dir, focus);
       return;
@@ -2145,6 +2120,51 @@ export class WorldScene extends Phaser.Scene {
       sfx.bow();
       if (el) sfx.cast(el);
     } else sfx.cast(el ?? 'light');
+  }
+
+  /** 피의 칼날: 도끼를 휘두르는 순간 핏빛 칼날이 날아간다. 맞은 적마다 체력이 조금씩 돌아옴 */
+  private throwBlood(v: SkillValues, dir: Vec2): void {
+    const P = v.p;
+    const p = this.player;
+    sfx.swing();
+    this.scheduled.push({
+      t: 0.1,
+      run: () => {
+        if (!p.alive) return;
+        this.swingTrail('attack', 'double');
+        sfx.whirlTick();
+        sfx.gore();
+        this.effects.hitBurst(isoX(p.x, p.y), isoY(p.x, p.y) - 34, 'blood', 5, dir);
+        let back = P.hpBackMax;
+        this.attacks.shoot({
+          x: p.x + dir.x * 0.6, y: p.y + dir.y * 0.6, dir, speed: P.speed, range: P.range, radius: P.width, pierce: Math.round(P.pierce),
+          look: { ...SHOT_LOOK.bloodBlade, scale: SHOT_LOOK.bloodBlade.scale * (P.width / 0.8) },
+          spec: { weaponMul: P.damage, bossMul: P.bossMul },
+          onHit: () => {
+            const h = Math.min(back, P.hpBackPct);
+            back -= h;
+            if (h > 0 && p.alive) p.hp = Math.min(p.maxHp, p.hp + (p.maxHp * h) / 100);
+          },
+        });
+      },
+    });
+  }
+
+  /** 돌아오는 방패: 튕기는 규칙은 core/bounce.ts */
+  private throwShield(v: SkillValues, dir: Vec2, focus: Targetable | null): void {
+    const P = v.p;
+    const p = this.player;
+    sfx.swing();
+    p.shieldAway = true;
+    this.attacks.throwShield({
+      from: { x: p.x + dir.x * 0.4, y: p.y + dir.y * 0.4 }, dir, target: focus?.alive ? (focus as Monster) : null, range: P.range, speed: P.speed,
+      hits: Math.round(P.hits), perMob: Math.round(P.soloHits), jump: P.jump,
+      spec: { weaponMul: P.damage, stun: P.stun, bossMul: P.bossMul },
+      home: () => (p.alive ? p : null),
+      onBack: () => {
+        p.shieldAway = false;
+      },
+    });
   }
 
   /** 체인 라이트닝: 적과 적 사이를 튄다 */
@@ -2444,6 +2464,29 @@ export class WorldScene extends Phaser.Scene {
         sfx.pickup();
         this.attacks.placeTrap(dest.x, dest.y, P.trigger, P.radius, { weaponMul: P.damage, ranged: true, knock: 'heavy' }, Math.round(P.max));
         break;
+      case 'deathGrasp': {
+        sfx.cast('dark');
+        this.skillFx.grasp(sx, sy, P.radius, P.hold + GRASP_LOOK.pull);
+        this.scheduled.push({
+          t: GRASP_LOOK.grab,
+          run: () => {
+            sfx.gore();
+            this.thump(FEEL.thump.double);
+            const spec: HitSpec = { magMin: P.magMin, magMax: P.magMax, knock: 'whirl', bossMul: P.bossMul };
+            for (const i of targetsInRadius(dest, this.monsters, P.radius)) {
+              const m = this.monsters[i];
+              this.applySkillHit(m, spec, dest);
+              // 안 끌려오는 준보스·보스는 느려지기만
+              if (m.isBossLike) m.slow(P.slowPct, P.hold + 1);
+              else {
+                m.drag(dest.x, dest.y, GRASP_LOOK.pull);
+                m.freeze(P.hold + GRASP_LOOK.pull);
+              }
+            }
+          },
+        });
+        break;
+      }
       case 'weaken':
       case 'lifeSiphon': {
         const col = id === 'weaken' ? 0x9a50ff : 0xff4048;
@@ -2536,33 +2579,13 @@ export class WorldScene extends Phaser.Scene {
     this.leechMp = 0;
   }
 
-  /** 버프 버튼에서 켜고 끄기 (스킬 칸을 쓰지 않음) */
-  toggleBuff(id: LearnableSkillId): void {
+  /** 오라 버튼에서 켜고 끄기 (스킬 칸을 쓰지 않음) */
+  toggleAura(id: LearnableSkillId): void {
     if (!this.player.alive || this.skillLevel(id) <= 0) {
       sfx.denied();
       return;
     }
     this.onInstant(id);
-  }
-
-  /** 켜둔 버프 유지비: 버프마다 초당 최대 마나의 upkeepPct% (2개 켜면 마나가 모자라게) */
-  private tickBuffUpkeep(dt: number): void {
-    if (dt <= 0 || !this.buffs.size || !this.player.alive || this.isTown) return;
-    let cost = 0;
-    let last: LearnableSkillId | null = null;
-    for (const [id, ab] of this.buffs) {
-      if (ab.manaCostPct === undefined) continue;
-      const v = this.skill(id);
-      cost += ((v?.p.upkeepPct ?? 0) * this.player.maxMana) / 100;
-      last = id;
-    }
-    const need = cost * dt;
-    if (this.player.mana >= need) this.player.mana -= need;
-    else if (last) {
-      this.buffs.delete(last);
-      this.toast(josa(`마나가 모자라 ${SKILLS[last].name}이(가) 꺼졌다`), '#6f8cff');
-      this.refreshStats();
-    }
   }
 
   /** 오라 초당 마나 = 스킬 마나 + 최대 마나의 일정 % */
@@ -2694,7 +2717,7 @@ export class WorldScene extends Phaser.Scene {
     this.bladeTrail.update(dt, this.player.bladeBase());
   }
 
-  /** 스킬 초기화 뒤: 켜둔 버프·오라를 끈다 */
+  /** 스킬 초기화 뒤: 각성과 켜둔 오라를 끈다 */
   clearSkillEffects(): void {
     this.buffs.clear();
     this.setAura(null);
@@ -3113,8 +3136,6 @@ export class WorldScene extends Phaser.Scene {
     // 거머리: 준 피해만큼 자기 체력 회복
     if (m.data.lifeLeechPct && m.alive) m.hp = Math.min(m.maxHp, m.hp + (raw * m.data.lifeLeechPct) / 100);
     this.reflectThorns(m, false);
-    const fa = this.buffs.has('frostArmor') ? this.skill('frostArmor') : null;
-    if (fa && m.alive) m.slow(fa.p.chillPct, 2);
     // 정예 접두어: 흡혈, 저주
     if (m.elite) {
       for (const a of m.elite.affixes) {
@@ -4037,7 +4058,6 @@ export class WorldScene extends Phaser.Scene {
     this.updateMinions(simDt);
     this.tickAura(simDt);
     if (this.chillT > 0) this.chillT -= simDt;
-    this.tickBuffUpkeep(simDt);
     this.tickLeech(simDt);
     this.hazards.update(simDt, this.map, { x: this.player.x, y: this.player.y, radius: this.player.radius, alive: this.player.alive, invulnerable: this.player.isAirborne }, (dmg, el, src, pool) => this.onHazardHit(dmg, el, src, pool), this.lighting);
     this.groundItems.update(dt, this.player.x, this.player.y, this.player.alive, this.lighting, this.pickupHandlers, this.elapsed, this.monsters.filter((m) => m.alive));

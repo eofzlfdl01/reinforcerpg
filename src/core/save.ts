@@ -6,7 +6,7 @@ import { ACCOUNT_STASH, STASH_TAB_SIZE } from '../data/economy';
 import { INVENTORY } from '../data/player';
 import { AFFIX_LEVEL_SCALE, AFFIXES, LOW_ATTACK_V9, LOW_STATS_V9, OLD_ATTACK_V7, OLD_FLAT_V3, OLD_STATS_V8, RANGES_V11, SKILL_AFFIX_STATS, type OldRange } from '../data/affixes';
 import { RIFT_KEY } from '../data/riftKey';
-import { SKILLS, isToggleSkill } from '../data/skills';
+import { REMOVED_SKILLS, SKILLS, isToggleSkill, type LearnableSkillId } from '../data/skills';
 import { createCharacter, respecSkills, type Character } from './character';
 import { affixDef, hasQuality, jewelBase, jewelRange, qualityApplies, rollOf, savedJewelBase, type Item } from './items';
 import { SeededRng } from './rng';
@@ -16,8 +16,8 @@ import { SAVE_CHECK } from '../data/saveCheck';
 import type { WeeklyDone } from './weeklyBoss';
 import { ARMOR_BASE_MUL, CLASS_GEAR, ITEM_BASES, JEWEL_SLOTS, LEGACY_TO, MACE_DAMAGE_MUL, SET_BASE_MUL_V11, GRADE_BASE_MUL, UNIQUE_QUALITY, baseKind } from '../data/items';
 
-/** 예전 저장은 불러올 때 한 번만 고침. 2 = 둔기 피해 1.35배, 3 = 유니크 품질 0.7~1.3배 → 1.0~1.3배, 4 = 고정 방어·체력 옵션 줄임 + 방어구 본체 1.35배, 5 = 처음 안내를 캐릭터마다 기억, 6 = 저장 도장(saveSeal), 7 = 개인창고가 생김 (그전부터 하던 저장은 계정창고 100칸 그대로), 8 = 공격 옵션 줄임, 9 = 스탯 옵션 줄임, 10 = 줄인 옵션을 조금 올림, 11 = 세트 옵션에도 품질, 12 = 레어 < 세트 < 유니크 규칙 (단계·옵션 범위·세트 방어력과 장신구 기본 옵션) */
-export const SAVE_VERSION = 12;
+/** 예전 저장은 불러올 때 한 번만 고침. 2 = 둔기 피해 1.35배, 3 = 유니크 품질 0.7~1.3배 → 1.0~1.3배, 4 = 고정 방어·체력 옵션 줄임 + 방어구 본체 1.35배, 5 = 처음 안내를 캐릭터마다 기억, 6 = 저장 도장(saveSeal), 7 = 개인창고가 생김 (그전부터 하던 저장은 계정창고 100칸 그대로), 8 = 공격 옵션 줄임, 9 = 스탯 옵션 줄임, 10 = 줄인 옵션을 조금 올림, 11 = 세트 옵션에도 품질, 12 = 레어 < 세트 < 유니크 규칙 (단계·옵션 범위·세트 방어력과 장신구 기본 옵션), 13 = 기본 버프 7개가 없어짐 (아이템의 그 스킬 옵션은 다른 스킬 것으로) */
+export const SAVE_VERSION = 13;
 export const CHARACTER_SLOTS = 3;
 
 export interface SaveData {
@@ -80,6 +80,7 @@ export function normalizeSave(raw: unknown): SaveData {
   if (ver < 10) moveToV11(r, { ...(ver < 8 ? OLD_ATTACK_V7 : LOW_ATTACK_V9), ...(ver < 9 ? OLD_STATS_V8 : LOW_STATS_V9) });
   if (ver < 11) addSetQuality(r);
   if (ver < 12) applyGradeRule(r, ver === 11);
+  if (ver < 13) moveRemovedSkills(r);
   const chars = Array.isArray(r.characters) ? r.characters : [];
   base.characters = base.characters.map((_, i) => (chars[i] ? fixCharacter(normalizeCharacter(chars[i] as Character)) : null));
   // 계정창고 칸 수: 나뉘기 전 저장은 100칸, 그 뒤로는 저장된 만큼 (탭 단위) // [ONLINE] 산 칸 수는 결제 기록으로 확인
@@ -204,6 +205,27 @@ function applyGradeRule(r: Partial<SaveData>, setsWereHigh: boolean): void {
   }
 }
 
+/** 없어진 버프의 유지비 옵션 → 그 자리를 이어받은 스킬의 "피해 +%" */
+const UPKEEP_OPTIONS: Record<string, string> = {
+  vCryUpkeep: 'battleCry', vFrenzyUpkeep: 'frenzy', vShieldUpkeep: 'holyShield', vArmorUpkeep: 'frostArmor', vArcaneUpkeep: 'arcanePower', vFocusUpkeep: 'focus', vBoneUpkeep: 'boneArmor',
+};
+/** 없어진 버프 7개의 스킬 옵션을 같은 직업의 다른 스킬 것으로 (한 번만, 유저 결정 12-30) */
+function moveRemovedSkills(r: Partial<SaveData>): void {
+  for (const it of allItems(r)) {
+    if (!it || !Array.isArray(it.affixes)) continue;
+    for (const a of it.affixes) {
+      const to = REMOVED_SKILLS[UPKEEP_OPTIONS[a.id] ?? ''];
+      if (to && !it.affixes.some((o) => o.id === `vDmg_${to}`)) {
+        // 유지비 25~40% → 피해 15~25%: 같은 운 그대로
+        const d = affixDef(`vDmg_${to}`);
+        a.id = d.id;
+        a.roll = d.min + (d.max - d.min) * within((a.roll - 25) / 15, 0, 1);
+      }
+      if (a.skill && REMOVED_SKILLS[a.skill]) a.skill = REMOVED_SKILLS[a.skill];
+    }
+  }
+}
+
 /** 저장된 둔기는 피해 숫자를 아이템이 갖고 있어서 새 배율을 직접 곱한다 (한 번만: 저장 버전 2부터는 안 함) */
 function boostOldMaces(r: Partial<SaveData>): void {
   for (const it of allItems(r)) {
@@ -304,7 +326,14 @@ function normalizeCharacter(c: Character): Character {
     if (Object.keys(merged.skills ?? {}).length) respecSkills(merged);
     merged.skillScale = 10;
   }
-  // 켜두기 스킬(버프·오라)은 이제 스킬 칸 대신 버프 버튼에 나온다
+  // 없어진 스킬에 쓴 포인트는 돌려받는다 (12-30: 기본 버프 7개)
+  merged.skills = { ...(merged.skills ?? {}) };
+  for (const id of Object.keys(merged.skills) as LearnableSkillId[]) {
+    if (SKILLS[id]) continue;
+    merged.skillPoints += merged.skills[id] ?? 0;
+    delete merged.skills[id];
+  }
+  // 켜두기 스킬(오라)은 스킬 칸 대신 오라 버튼에 나온다
   merged.slots = (merged.slots ?? [null, null, null, null]).map((id) => (id && SKILLS[id] && !isToggleSkill(id) ? id : null));
   for (const k of Object.keys(merged.equipment) as (keyof Character['equipment'])[]) merged.equipment[k] = cleanItem(merged.equipment[k]);
   unequipForeignGear(merged);

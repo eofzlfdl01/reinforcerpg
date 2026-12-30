@@ -1,4 +1,4 @@
-// 캐릭터 최종 능력치 계산: 기본 스탯 + 레벨 + 장비 옵션 + 버프. 순수 로직.
+// 캐릭터 최종 능력치 계산: 기본 스탯 + 레벨 + 장비 옵션 + 각성. 순수 로직.
 
 import type { StatKey } from '../data/affixes';
 import { FIST_DAMAGE, EQUIP_SLOT_KEYS } from '../data/items';
@@ -18,10 +18,6 @@ export interface Buffs {
   atkSpdPct: number;
   moveSpdPct: number;
   crushingPct: number;
-  defPct?: number;
-  blockPct?: number;
-  /** 마법 피해 증가 (마력 증폭) */
-  magPct?: number;
 }
 
 export const NO_BUFFS: Buffs = { dmgPct: 0, atkSpdPct: 0, moveSpdPct: 0, crushingPct: 0 };
@@ -201,7 +197,7 @@ export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats
   const body = c.equipment.armor;
   const bodyReq = body ? itemRequirement(body) : null;
   const heavyMovePct = bodyReq && bodyReq.soft && vit < bodyReq.value ? Math.min(REQUIREMENTS.softMoveMax, (bodyReq.value - vit) * REQUIREMENTS.softMovePerPoint) : 0;
-  const defense = Math.round((PLAYER_BASE.defense + dex * E.dexDefense + armorDef + g('defFlat')) * (1 + (g('defPct') + (buffs.defPct ?? 0)) / 100));
+  const defense = Math.round((PLAYER_BASE.defense + dex * E.dexDefense + armorDef + g('defFlat')) * (1 + g('defPct') / 100));
 
   const weapon = c.equipment.weapon;
   const wd = weapon?.damage ?? FIST_DAMAGE;
@@ -226,7 +222,7 @@ export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats
     physStatPct: str * E.strPhysicalPct,
     magStatPct: int * E.intMagicPct,
     physOptionPct: g('atkPct') + g('dmgPct') + buffs.dmgPct,
-    magOptionPct: g('magPct') + g('dmgPct') + buffs.dmgPct + (buffs.magPct ?? 0) + magEnhancePct(c),
+    magOptionPct: g('magPct') + g('dmgPct') + buffs.dmgPct + magEnhancePct(c),
     armorPen: weaponArmorPen(c),
     attacksPerSec: C.attacksPerSec * (1 + atkSpdPct / 100),
     atkSpdPct,
@@ -247,7 +243,7 @@ export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats
     classSkills: g('classSkills'),
     skillBonus,
     skillMods,
-    block: Math.min(0.75, ((c.equipment.offhand?.defense ? C.shieldBlockPct : 0) + (buffs.blockPct ?? 0)) / 100),
+    block: Math.min(0.75, (c.equipment.offhand?.defense ? C.shieldBlockPct : 0) / 100),
     rangedStatPct: str * E.strPhysicalPct + dex * E.dexRangedPct,
     healOnCrushPct: g('healOnCrush'),
     manaCostCutPct: Math.min(50, g('manaCostCut')),

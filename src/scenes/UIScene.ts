@@ -86,7 +86,7 @@ const MARKER_STYLE: Record<MarkerKind, { color: number; r: number }> = {
   npc: { color: 0xe0d0a0, r: 3 },
 };
 
-/** 버프·오라 켜고 끄는 버튼 (유저: 너무 작음 → 반지름 25 → 33) */
+/** 오라 켜고 끄는 버튼 (유저: 너무 작음 → 반지름 25 → 33) */
 const BUFF_BTN = { r: 33, icon: 53, gap: 74, hit: 37, bottom: 162 };
 
 export class UIScene extends Phaser.Scene {
@@ -334,7 +334,7 @@ export class UIScene extends Phaser.Scene {
       b.count.setPosition(b.x + 18, b.y + 20);
       b.icon?.setPosition(b.x, b.y);
     }
-    // 버프 버튼: 벨트 위 가운데
+    // 오라 버튼: 벨트 위 가운데
     const bmid = (beltL + beltR) / 2;
     for (let i = 0; i < this.buffBtns.length; i++) {
       const bb = this.buffBtns[i];
@@ -415,7 +415,7 @@ export class UIScene extends Phaser.Scene {
     }
     const bb = this.buffBtns.find((x) => x.id && (p.x - x.x) ** 2 + (p.y - x.y) ** 2 <= BUFF_BTN.hit ** 2);
     if (bb?.id) {
-      w.toggleBuff(bb.id);
+      w.toggleAura(bb.id);
       this.lastDrawKey = '';
       return;
     }
@@ -750,7 +750,7 @@ export class UIScene extends Phaser.Scene {
     } else this.bossText.setVisible(false);
 
     this.infoText.setText(`골드 ${c.gold}   강화석 ${c.stones}`);
-    this.buffText.setText([...w.buffs.entries()].map(([id, b]) => (Number.isFinite(b.t) ? `${SKILLS[id].name} ${Math.ceil(b.t)}초` : `${SKILLS[id].name} 켜짐`)).join('   '));
+    this.buffText.setText([...w.buffs.entries()].map(([id, b]) => `${SKILLS[id].name} ${Math.ceil(b.t)}초`).join('   '));
 
     const mb = this.menuBtn;
     if (!this.menuTablet) {
@@ -768,7 +768,7 @@ export class UIScene extends Phaser.Scene {
       if (dot) g.fillStyle(0xe03030, 1).fillCircle(q.x + q.r * 0.72, q.y - q.r * 0.72, 7);
     }
 
-    // 버프·오라 버튼 (배운 켜두기 스킬이 자동으로 나옴)
+    // 오라 버튼 (배운 오라가 자동으로 나옴)
     const toggles = this.toggleList(w);
     for (let i = 0; i < this.buffBtns.length; i++) {
       const bb = this.buffBtns[i];
@@ -778,7 +778,7 @@ export class UIScene extends Phaser.Scene {
         bb.icon.setVisible(false);
         continue;
       }
-      const on = w.buffs.has(id) || w.activeAura === id;
+      const on = w.activeAura === id;
       g.fillStyle(0x120c09, 0.8).fillCircle(bb.x, bb.y, BUFF_BTN.r);
       g.lineStyle(on ? 4 : 2, on ? 0xffd060 : 0x5a4430, 1).strokeCircle(bb.x, bb.y, BUFF_BTN.r);
       bb.icon.setTexture(`skillicon_${id}`).setDisplaySize(BUFF_BTN.icon, BUFF_BTN.icon).setVisible(true).setAlpha(on ? 1 : 0.55);
@@ -796,7 +796,8 @@ export class UIScene extends Phaser.Scene {
       const id = b.slot >= 0 ? c.slots[b.slot] : null;
       const empty = b.slot >= 0 && !id;
       const v = id ? w.skill(id) : null;
-      const noMana = !!v && p.mana < (SKILLS[id!].kind === 'channel' ? v.mana * 0.3 : v.mana);
+      const hpCost = ((v?.p.hpCostPct ?? 0) * p.maxHp) / 100; // 피의 칼날: 마나 대신 체력
+      const noMana = !!v && (hpCost ? p.hp <= hpCost : p.mana < (SKILLS[id!].kind === 'channel' ? v.mana * 0.3 : v.mana));
       g.fillStyle(pressed ? 0x5a2a1a : 0x1a1210, empty ? 0.35 : 0.75);
       g.fillCircle(b.x, b.y, b.r);
       const ring = this.rings.get(b);
@@ -822,15 +823,15 @@ export class UIScene extends Phaser.Scene {
         // 못 쓸 때는 살짝 흑백 + 어둡게 (유저: 너무 투명해서 무슨 스킬인지 안 보임)
         if (b.icon) this.setIconGray(b.icon, off ? SKILL_BTN_OFF.gray : 0);
         b.label.setText('');
-        b.sub.setText(v ? `${Math.round(v.mana)}` : '').setPosition(b.x, b.y + b.r - 8);
-        // 켜둔 버프·오라는 금빛 테두리
-        if (w.buffs.has(id!) || w.activeAura === id) g.lineStyle(4, 0xffd060, 0.6 + Math.sin(this.time.now / 200) * 0.3).strokeCircle(b.x, b.y, b.r + 4);
+        b.sub.setText(v ? `${Math.round(hpCost || v.mana)}` : '').setColor(hpCost ? '#ff8070' : '#9fb8ff').setPosition(b.x, b.y + b.r - 8);
+        // 각성 중에는 금빛 테두리
+        if (w.buffs.has(id!)) g.lineStyle(4, 0xffd060, 0.6 + Math.sin(this.time.now / 200) * 0.3).strokeCircle(b.x, b.y, b.r + 4);
         // 재사용 대기: 어두운 부채꼴이 시계 방향으로 걷힌다
         const cdLeft = w.cooldownLeft(id!);
         if (cdLeft > 0) {
           const frac = cdLeft / Math.max(0.01, w.cooldownTotal(id!));
           g.fillStyle(0x000000, 0.6).slice(b.x, b.y, b.r, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2, false).fillPath();
-          b.label.setText(cdLeft.toFixed(1)).setPosition(b.x, b.y).setFontSize(18).setColor('#e8dcc0');
+          b.label.setText(id === 'shieldThrow' ? '' : cdLeft.toFixed(1)).setPosition(b.x, b.y).setFontSize(18).setColor('#e8dcc0');
         }
       }
       if (b.slot >= 0 && pressed && w.input2.aim[b.slot].active) {
@@ -849,7 +850,7 @@ export class UIScene extends Phaser.Scene {
     this.hud.draw(g);
   }
 
-  /** 이 캐릭터가 배운 켜두기 스킬 (최대 4개) */
+  /** 이 캐릭터가 배운 오라 (최대 4개) */
   private toggleList(_w: WorldScene): LearnableSkillId[] {
     const c = Game.char;
     return classSkills(c.className)
@@ -879,7 +880,7 @@ export class UIScene extends Phaser.Scene {
       this.scale.width, Math.round((p.hp / p.maxHp) * 120), Math.round((p.mana / p.maxMana) * 120), Math.ceil(p.hp), Math.floor(p.mana), p.maxHp, p.maxMana,
       w.potionEffects.has('hp'), w.potionEffects.has('mp'), Math.ceil(w.potionCooldown.mp * 4), Math.ceil(w.potionCooldown.hp * 4), c.belt.hp, c.belt.mp, c.belt.town, c.level, Math.round((c.exp / expToNext(c.level)) * 400),
       c.gold, c.stones, c.statPoints > 0 || c.skillPoints > 0, c.slots.join(), c.equipment.weapon?.baseId ?? '', w.isTown, bossHp, c.name,
-      [...w.buffs.entries()].map(([id, b]) => id + (Number.isFinite(b.t) ? Math.ceil(b.t) : 0)).join(),
+      [...w.buffs.entries()].map(([id, b]) => id + Math.ceil(b.t)).join(),
       this.toggleList(w).join(), w.activeAura ?? '',
       this.joyPointer === null ? '-' : `${Math.round(this.joyKnob.x)},${Math.round(this.joyKnob.y)},${Math.round(this.joyBase.x)},${Math.round(this.joyBase.y)}`,
     ];

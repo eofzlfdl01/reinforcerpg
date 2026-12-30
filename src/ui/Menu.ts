@@ -66,13 +66,15 @@ const PARAM_LABELS: Record<string, (v: number) => string> = {
   tickRate: (v) => `초당 ${v.toFixed(1)}회 타격`,
   manaRamp: (v) => `1초마다 마나 소모 +${Math.round(v * 100)}%`,
   duration: (v) => `지속 ${v.toFixed(1)}초`,
+  hpCostPct: (v) => `체력 ${v.toFixed(0)}% 소모`,
+  hpBackPct: (v) => `맞은 적마다 체력 ${v.toFixed(0)}% 회복`,
+  hpBackMax: (v) => `한 번에 최대 ${v.toFixed(0)}%까지 회복`,
+  hold: (v) => `${v.toFixed(1)}초 붙잡음`,
+  soloHits: (v) => `적이 하나면 ${Math.round(v)}번`,
   atkSpd: (v) => `공격 속도 +${Math.round(v)}%`,
   moveSpd: (v) => `이동 속도 +${Math.round(v)}%`,
   crushing: (v) => `강타 확률 +${v.toFixed(1)}%`,
   dmgPct: (v) => `피해 +${Math.round(v)}%`,
-  manaCostPct: () => '',
-  upkeepPct: (v) => `켜두는 동안 초당 최대 마나의 ${v.toFixed(1)}% 소모`,
-  magPct: (v) => `마법 피해 +${Math.round(v)}%`,
   burnMul: (v) => `불타는 땅 피해: 운석의 ${Math.round(v * 100)}%/0.5초`,
   bounceGrow: (v) => (v > 0 ? `튕길 때마다 피해 +${Math.round(v)}%` : ''),
   guardPct: (v) => (v > 0 ? `도는 동안 받는 피해 -${Math.round(v)}%` : ''),
@@ -94,11 +96,8 @@ const PARAM_LABELS: Record<string, (v: number) => string> = {
   pierce: (v) => (v >= 50 ? '모든 적 관통' : v > 0 ? `${Math.round(v)}마리 관통` : ''),
   slowPct: (v) => `감속 ${Math.round(v)}%`,
   slowDur: (v) => `감속 ${v.toFixed(1)}초`,
-  defPct: (v) => `방어력 +${Math.round(v)}%`,
-  blockPct: (v) => `막기 확률 +${Math.round(v)}%`,
   defReflectPct: (v) => `근접 공격을 받으면 내 방어력의 ${Math.round(v)}%만큼 되돌려줌`,
   healPct: (v) => `초당 최대 체력 ${v.toFixed(1)}% 회복`,
-  chillPct: (v) => `나를 때린 적 ${Math.round(v)}% 감속`,
   bounces: (v) => `${Math.round(v)}번 튕김`,
   length: (v) => `길이 ${v.toFixed(1)}칸`,
   delay: (v) => `${v.toFixed(1)}초 뒤 떨어짐`,
@@ -408,10 +407,12 @@ export class Menu {
             return `${el} 마법 피해 ${real(val, v.p.magMax)} <span class="dim">(무기의 ${Math.round(val)}~${Math.round(v.p.magMax)}%)</span>`;
           }
           if (k === 'count') return countLabel(id, val);
+          if (k === 'slowPct' && id === 'deathGrasp') return `준보스·보스는 ${Math.round(val)}% 감속`;
+          if (k === 'hits' && def.kind === 'chain') return `최대 ${Math.round(val)}번 튕기며 때림`;
           return PARAM_LABELS[k] ? PARAM_LABELS[k](val) : '';
         })
         .filter(Boolean);
-      const mana = def.kind === 'channel' ? `마나 초당 ${v.mana.toFixed(1)}부터` : def.kind === 'aura' ? `마나 초당 ${this.w.auraManaPerSec(v.mana).toFixed(1)}` : def.kind === 'buff' ? '' : `마나 ${v.mana.toFixed(1)}`;
+      const mana = def.kind === 'channel' ? `마나 초당 ${v.mana.toFixed(1)}부터` : def.kind === 'aura' ? `마나 초당 ${this.w.auraManaPerSec(v.mana).toFixed(1)}` : v.mana ? `마나 ${v.mana.toFixed(1)}` : '';
       return [mana, ...parts].filter(Boolean);
     };
     // 현재 | 다음 레벨을 나란히: 다음 레벨에서 바뀌는 줄은 초록 굵게
@@ -429,7 +430,7 @@ export class Menu {
       ? `<div class="h2">시너지 <span class="dim small">(직접 찍은 레벨만)</span></div>${syn.map((x) => `<div>${SKILLS[x.from].name} 1레벨당 피해 +${x.pct}% <span class="dim">(지금 ${c.skills[x.from] ?? 0}레벨)</span></div>`).join('')}<div class="up">현재 시너지 피해 +${synPct}%</div>`
       : '';
     const slotBtns = isToggleSkill(id)
-      ? (learned ? '<div class="dim small" style="margin-top:8px">켜두기 스킬은 체력·마나 구슬 사이의 <b>버프 버튼</b>에 자동으로 나와요.</div>' : '')
+      ? (learned ? '<div class="dim small" style="margin-top:8px">오라는 체력·마나 구슬 사이의 <b>오라 버튼</b>에 자동으로 나와요.</div>' : '')
       : learned
       ? // 유저: 등록 버튼이 맨 아래에 작게 있어 스크롤해야 보임 → 스킬 이름 바로 아래 큰 칸 4개 (칸에 든 스킬 그림 + 번호)
         `<div class="slotrow"><span class="dim small">버튼 칸</span>${[0, 1, 2, 3]
@@ -443,7 +444,7 @@ export class Menu {
       ? '버튼을 길게 누르고 끌어서 조준'
       : def.kind === 'channel'
         ? '누르고 있는 동안 지속'
-        : def.kind === 'buff' || def.kind === 'aura'
+        : def.kind === 'aura'
           ? '눌러서 켜기/끄기'
           : def.kind === 'projectile' || def.kind === 'chain'
             ? '누르고 있으면 계속 발사'

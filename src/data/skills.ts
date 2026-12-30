@@ -11,24 +11,24 @@ import { ARCHER_SKILLS, MAGE_SKILLS, NECRO_SKILLS, PALADIN_SKILLS } from './skil
 export type SkillId =
   | 'basicAttack'
   // 광전사
-  | 'smash' | 'doubleStrike' | 'whirlwind' | 'frenzy'
-  | 'battleCry' | 'terror' | 'warRoar'
+  | 'smash' | 'doubleStrike' | 'whirlwind' | 'bloodBlade'
+  | 'terror' | 'warRoar'
   | 'leap' | 'leapSlam' | 'earthquake'
   // 수호기사
-  | 'shieldBash' | 'shieldCharge' | 'holyShield'
+  | 'shieldBash' | 'shieldThrow' | 'shieldCharge'
   | 'thornsAura' | 'holyFireAura' | 'blessingAura'
   | 'justiceStrike' | 'judgmentHammer' | 'divineWrath'
   // 마법사
   | 'fireBolt' | 'fireball' | 'fireWall' | 'meteor'
-  | 'frostBolt' | 'iceShard' | 'frostArmor' | 'blizzard'
-  | 'chargedBolt' | 'arcanePower' | 'chainLightning' | 'teleport' | 'thunderStorm'
+  | 'frostBolt' | 'iceShard' | 'blizzard'
+  | 'chargedBolt' | 'chainLightning' | 'teleport' | 'thunderStorm'
   // 궁수
   | 'aimedShot' | 'multishot' | 'pierceShot' | 'arrowRain'
   | 'fireArrow' | 'coldArrow' | 'explosiveArrow'
-  | 'roll' | 'focus' | 'trap'
+  | 'roll' | 'trap'
   // 강령술사
   | 'raiseSkeleton' | 'skeletonMage' | 'boneGolem'
-  | 'boneSpear' | 'boneArmor' | 'boneStorm'
+  | 'boneSpear' | 'deathGrasp' | 'boneStorm'
   | 'weaken' | 'corpseExplosion' | 'lifeSiphon';
 
 export type SkillTree = string;
@@ -36,13 +36,12 @@ export type SkillTree = string;
 export type SkillKind =
   | 'melee' // 근접 타격 (누르고 있으면 반복)
   | 'channel' // 누르고 있는 동안 지속
-  | 'buff' // 자기 강화 (켜두는 동안 초당 마나 유지비)
   | 'shout' // 주변 범위 즉시 효과
   | 'leap' // 위치 지정 도약
   | 'line' // 방향 지정 직선 연쇄
   | 'projectile' // 날아가는 투사체 (누르고 있으면 반복)
   | 'area' // 위치 지정 범위 (메테오·블리자드·화살비·화염벽)
-  | 'chain' // 적 사이를 튀는 번개
+  | 'chain' // 적 사이를 튀는 번개·방패
   | 'storm' // 주변 적에게 무작위 낙뢰
   | 'hammers' // 나선으로 퍼지는 망치
   | 'blink' // 순간이동
@@ -175,33 +174,30 @@ const BERSERKER_SKILLS: Record<string, SkillDef> = {
     },
     milestones: { 5: '범위 확대', 10: '타격 속도 증가', 15: '범위 크게 확대', 20: '핏빛 칼바람' },
   },
-  frenzy: {
-    id: 'frenzy', name: '광폭화', tree: 'combat', tier: 3, prereq: 'whirlwind', reqLevel: 24,
-    kind: 'buff', aim: false,
-    desc: '켜두는 동안 공격 속도·이동 속도·강타 확률이 오른다. 켜둔 동안 초당 마나가 닳는다. 다시 누르면 꺼진다.',
+  bloodBlade: {
+    id: 'bloodBlade', name: '피의 칼날', tree: 'combat', tier: 3, prereq: 'whirlwind', reqLevel: 24,
+    kind: 'projectile', aim: false,
+    desc: '마나 대신 내 체력을 조금 써서 핏빛 칼날을 날린다. 적을 모두 꿰뚫고, 맞은 적이 많을수록 체력이 돌아온다.',
     mana: { base: 0 },
     params: {
-      upkeepPct: { base: 1.2 },
-      atkSpd: { base: 10, perLevel: 0.5 },
-      moveSpd: { base: 10, perLevel: 0.5 },
-      crushing: { base: 8, perLevel: 0.8, at: { 10: 5, 20: 5 } },
+      damage: { base: 2.5, perLevel: 0.11 },
+      /** 한 번 쓸 때 닳는 체력 (최대 체력의 %). 이만큼 남아 있지 않으면 못 쓴다 */
+      hpCostPct: { base: 3 },
+      /** 맞은 적 하나마다 돌아오는 체력 (최대 체력의 %)과 한 번에 돌아오는 최대 */
+      hpBackPct: { base: 1 },
+      hpBackMax: { base: 5, at: { 10: 1, 20: 1 } },
+      pierce: { base: 99 },
+      /** 칼날의 반 너비 (칸) */
+      width: { base: 0.8, at: { 10: 0.15, 20: 0.2 } },
+      speed: { base: 15 },
+      range: { base: 8 },
+      castTime: { base: 0.5 },
     },
-    milestones: { 10: '강타 확률 +5%', 20: '강타 확률 +5% 추가' },
+    milestones: { 10: '칼날이 커짐', 20: '칼날이 더 커짐' },
   },
   // ───────── 함성 ─────────
-  battleCry: {
-    id: 'battleCry', name: '전투 함성', tree: 'shout', tier: 0, prereq: null, reqLevel: 1,
-    kind: 'buff', aim: false,
-    desc: '켜두는 동안 주는 피해가 늘어난다. 켜둔 동안 초당 마나가 닳는다. 다시 누르면 꺼진다.',
-    mana: { base: 0 },
-    params: {
-      upkeepPct: { base: 1.0 },
-      dmgPct: { base: 8, perLevel: 0.9, at: { 5: 2, 10: 3, 15: 3, 20: 4 } },
-    },
-    milestones: { 5: '피해 +5%', 10: '피해 +10%', 15: '피해 +10%', 20: '피해 +15%' },
-  },
   terror: {
-    id: 'terror', name: '공포의 외침', tree: 'shout', tier: 1, prereq: 'battleCry', reqLevel: 12,
+    id: 'terror', name: '공포의 외침', tree: 'shout', tier: 0, prereq: null, reqLevel: 12,
     kind: 'shout', aim: false,
     desc: '끔찍한 외침으로 주변 적들을 겁에 질려 달아나게 한다. 달아나는 적은 피해를 더 받는다.',
     mana: { base: 8, perLevel: 0.4 },
@@ -213,7 +209,7 @@ const BERSERKER_SKILLS: Record<string, SkillDef> = {
     milestones: { 10: '범위 확대', 20: '범위 크게 확대' },
   },
   warRoar: {
-    id: 'warRoar', name: '전쟁의 포효', tree: 'shout', tier: 2, prereq: 'terror', reqLevel: 24,
+    id: 'warRoar', name: '전쟁의 포효', tree: 'shout', tier: 1, prereq: 'terror', reqLevel: 24,
     kind: 'shout', aim: false,
     desc: '대지를 울리는 포효로 주변 적에게 피해를 주고 기절시킨다.',
     mana: { base: 15, perLevel: 0.8 },
@@ -293,9 +289,11 @@ export const SYNERGIES: Partial<Record<LearnableSkillId, { from: LearnableSkillI
   whirlwind: [{ from: 'doubleStrike', pct: 8 }, { from: 'smash', pct: 4 }],
   leapSlam: [{ from: 'leap', pct: 10 }, { from: 'earthquake', pct: 6 }],
   earthquake: [{ from: 'leapSlam', pct: 8 }, { from: 'smash', pct: 4 }],
-  warRoar: [{ from: 'battleCry', pct: 8 }, { from: 'terror', pct: 6 }],
+  warRoar: [{ from: 'bloodBlade', pct: 8 }, { from: 'terror', pct: 6 }],
+  bloodBlade: [{ from: 'whirlwind', pct: 8 }, { from: 'warRoar', pct: 4 }],
   // 수호기사
   shieldBash: [{ from: 'shieldCharge', pct: 8 }],
+  shieldThrow: [{ from: 'shieldBash', pct: 8 }, { from: 'shieldCharge', pct: 4 }],
   shieldCharge: [{ from: 'shieldBash', pct: 8 }],
   holyFireAura: [{ from: 'justiceStrike', pct: 6 }, { from: 'divineWrath', pct: 6 }],
   justiceStrike: [{ from: 'shieldBash', pct: 6 }, { from: 'judgmentHammer', pct: 6 }],
@@ -321,6 +319,13 @@ export const SYNERGIES: Partial<Record<LearnableSkillId, { from: LearnableSkillI
   coldArrow: [{ from: 'fireArrow', pct: 8 }],
   explosiveArrow: [{ from: 'fireArrow', pct: 10 }, { from: 'trap', pct: 6 }],
   trap: [{ from: 'explosiveArrow', pct: 8 }],
+  // 강령술사 (12-30: 혼자만 하나도 없었음). 시체 폭발은 시체의 체력으로 정해져서 뺌
+  raiseSkeleton: [{ from: 'skeletonMage', pct: 5 }],
+  skeletonMage: [{ from: 'raiseSkeleton', pct: 6 }],
+  boneGolem: [{ from: 'raiseSkeleton', pct: 4 }, { from: 'skeletonMage', pct: 4 }],
+  boneSpear: [{ from: 'deathGrasp', pct: 8 }],
+  deathGrasp: [{ from: 'boneSpear', pct: 8 }, { from: 'boneStorm', pct: 4 }],
+  boneStorm: [{ from: 'boneSpear', pct: 4 }, { from: 'deathGrasp', pct: 4 }],
 };
 
 // ───────── 밸런스 조정 (시뮬레이션 후 유저 결정) ─────────
@@ -335,7 +340,9 @@ export const SKILL_BALANCE = {
     /** C. 재사용 대기 (초) */
     // 도약·도약 강타: 공중에서는 안 맞아서, 연달아 쓰면 사실상 무적 + 이동기 (유저: 사기) → 재사용 대기
     // 큰 광역기 (유저 결정): 누르는 대로 나가서 쿨타임이 없는 것 같음 → 3초 (4초는 너무 김) + 한 방을 크게
-    cooldown: { leap: 1.5, leapSlam: 2.5, meteor: 3, thunderStorm: 3, blizzard: 3, boneStorm: 3, divineWrath: 3, earthquake: 3, arrowRain: 3, fireWall: 3, judgmentHammer: 2, warRoar: 3, shieldCharge: 2.5 } as Partial<Record<LearnableSkillId, number>>,
+    cooldown: { leap: 1.5, leapSlam: 2.5, meteor: 3, thunderStorm: 3, blizzard: 3, boneStorm: 3, divineWrath: 3, earthquake: 3, arrowRain: 3, fireWall: 3, judgmentHammer: 2, warRoar: 3, shieldCharge: 2.5, deathGrasp: 4,
+      // 방패가 손에 돌아와야 다시 던진다: 날아가 있는 동안의 어림값이고, 잡으면 바로 0 (WorldScene.throwShield)
+      shieldThrow: 2 } as Partial<Record<LearnableSkillId, number>>,
     /** B. 같은 종류 바닥 장판 동시 최대 수 (넘으면 가장 오래된 것이 사라짐) */
     zoneMax: { blizzard: 2, fire: 2, arrows: 2, burn: 4 } as Record<string, number>,
     /** D. 폭풍(번개·뼈)이 한 몹에게 떨어지는 최대 비율 (나머지는 다른 몹이나 빈 땅) */
@@ -368,7 +375,7 @@ export const SKILL_BALANCE = {
   stormWithin: 0.8,
   /**
    * 스킬 마나: 기본 ×base, 레벨당 증가 ×perLevel (레벨이 오를수록 더 빨리 늘어 후반엔 마나 장비가 필요).
-   * 버프·순간이동은 제외, 오라(초당)는 aura 배율.
+   * 순간이동은 제외, 오라(초당)는 aura 배율.
    */
   mana: { base: 0.85, perLevel: 1.5, aura: 1.1 },
   /** 오라 추가 유지비: 초당 최대 마나의 auraPctOfMax% (유저 피드백: 1레벨 응징의 오라(옛 가시 오라)가 마나 회복보다 싸서 안 닳음) */
@@ -405,9 +412,8 @@ for (const id of Object.keys(SKILLS) as LearnableSkillId[]) {
   }
   if (id === 'thunderStorm' && d.params.interval) d.params.interval.base = SKILL_BALANCE.stormInterval;
   d.reqLevel = SKILL_BALANCE.reqLevelMap[d.reqLevel] ?? d.reqLevel;
-  // 버프는 초당 유지비만 (예전의 '다른 스킬 마나 소모 증가'는 없앰)
   if (d.kind === 'aura') mulScaled(d.mana, SKILL_BALANCE.mana.aura);
-  else if (d.kind !== 'buff' && d.kind !== 'blink' && d.mana.base > 0) {
+  else if (d.kind !== 'blink' && d.mana.base > 0) {
     d.mana.base *= SKILL_BALANCE.mana.base;
     d.mana.perLevel = (d.mana.perLevel ?? d.mana.base * 0.05) * SKILL_BALANCE.mana.perLevel;
   }
@@ -443,11 +449,17 @@ SKILLS.meteor.params.burnMul = { base: 0.08 };
 SKILLS.chainLightning.params.bounceGrow = { base: 0 };
 SKILLS.whirlwind.params.guardPct = { base: 0 };
 
-/** 켜두기 스킬(버프·오라)은 스킬 칸이 아니라 버프 버튼에 나온다 */
+/** 켜두기 스킬(오라)은 스킬 칸이 아니라 켜고 끄는 버튼에 나온다 */
 export function isToggleSkill(id: LearnableSkillId): boolean {
-  const k = SKILLS[id].kind;
-  return k === 'buff' || k === 'aura';
+  return SKILLS[id].kind === 'aura';
 }
+
+/**
+ * 없어진 기본 버프 7개 (유저 결정 12-30: 켜두기만 하는 버프는 재미가 없음). 가지고 있던 아이템의 스킬 옵션은 오른쪽 스킬 것으로 바뀐다 (core/save.ts)
+ */
+export const REMOVED_SKILLS: Record<string, LearnableSkillId> = {
+  battleCry: 'warRoar', frenzy: 'bloodBlade', holyShield: 'shieldThrow', frostArmor: 'blizzard', arcanePower: 'thunderStorm', focus: 'arrowRain', boneArmor: 'deathGrasp',
+};
 
 export function classSkills(cls: ClassId): LearnableSkillId[] {
   return LEARNABLE_SKILLS.filter((id) => skillClass(id) === cls);

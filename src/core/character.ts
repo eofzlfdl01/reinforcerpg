@@ -257,7 +257,7 @@ export function learnSkill(c: Character, id: LearnableSkillId): boolean {
   const first = !c.skills[id];
   c.skills[id] = (c.skills[id] ?? 0) + 1;
   c.skillPoints--;
-  // 처음 배우면 빈 버튼 칸에 자동 등록 (켜두기 스킬은 버프 버튼에 따로 나옴)
+  // 처음 배우면 빈 버튼 칸에 자동 등록 (오라는 오라 버튼에 따로 나옴)
   if (first && !c.slots.includes(id) && !isToggleSkill(id)) {
     const empty = c.slots.indexOf(null);
     if (empty >= 0) c.slots[empty] = id;

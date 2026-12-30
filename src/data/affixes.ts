@@ -74,15 +74,12 @@ const VARIANT_LIST: V[] = [
   ['vQuakeMore', 'earthquake', 'aftershock', '지진 여진 +{v}번 (피해 30%)', 1, 1, 2],
   ['vLeapRadius', 'leapSlam', 'radius', '도약 강타 범위 +{v}%', 20, 35, 60],
   ['vRoarRadius', 'warRoar', 'radius', '전쟁의 포효 범위 +{v}%', 20, 35, 60],
-  ['vCryUpkeep', 'battleCry', 'upkeepCut', '전투 함성 유지비 -{v}%', 25, 40, 60],
-  ['vFrenzyUpkeep', 'frenzy', 'upkeepCut', '광폭화 유지비 -{v}%', 25, 40, 60],
   // 수호기사
   ['vBashStun', 'shieldBash', 'stun', '방패치기 기절 +{v}초', 0.4, 0.8, 1.5],
   ['vChargeRange', 'shieldCharge', 'range', '방패 돌진 거리 +{v}칸', 2, 3, 5],
   ['vHammerTime', 'judgmentHammer', 'duration', '심판의 망치 지속 +{v}초', 1, 1.5, 3],
   ['vWrathMore', 'divineWrath', 'count', '천벌 폭발 +{v}회', 1, 1, 2],
   ['vBlessHeal', 'blessingAura', 'healPct', '축복 오라 회복 +{v}%p', 0.5, 1, 2],
-  ['vShieldUpkeep', 'holyShield', 'upkeepCut', '신성 방패 유지비 -{v}%', 25, 40, 60],
   // 마법사
   ['vMeteorMore', 'meteor', 'count', '메테오 운석 +{v}개', 1, 1, 2],
   ['vMeteorBurn', 'meteor', 'burnMul', '메테오 불타는 땅 피해 +{v}', 0.04, 0.08, 0.16],
@@ -93,8 +90,6 @@ const VARIANT_LIST: V[] = [
   ['vShardPierce', 'iceShard', 'pierce', '얼음 파편 관통 +{v}', 2, 3, 6],
   ['vFrostSlow', 'frostBolt', 'slowPct', '서리 화살 감속 +{v}%p', 10, 20, 30],
   ['vStormMore', 'thunderStorm', 'count', '번개 폭풍 낙뢰 +{v}개', 4, 6, 10],
-  ['vArcaneUpkeep', 'arcanePower', 'upkeepCut', '마력 증폭 유지비 -{v}%', 25, 40, 60],
-  ['vArmorUpkeep', 'frostArmor', 'upkeepCut', '냉기 갑옷 유지비 -{v}%', 25, 40, 60],
   // 궁수
   ['vMultiPierce', 'multishot', 'pierce', '멀티샷 화살 관통 +{v}', 1, 1, 2],
   ['vRainTime', 'arrowRain', 'duration', '화살비 지속 +{v}초', 0.3, 0.5, 0.8],
@@ -108,17 +103,15 @@ const VARIANT_LIST: V[] = [
   ['vSpearPierce', 'boneSpear', 'pierce', '뼈 창 관통 +{v}', 1, 2, 4],
   ['vCorpseMore', 'corpseExplosion', 'maxCorpses', '시체 폭발 시체 +{v}', 1, 1, 2],
   ['vWeakenRadius', 'weaken', 'radius', '쇠약 저주 범위 +{v}%', 20, 35, 60],
-  ['vBoneUpkeep', 'boneArmor', 'upkeepCut', '뼈 갑옷 유지비 -{v}%', 25, 40, 60],
   ['vTrapRadius', 'trap', 'radius', '덫 폭발 범위 +{v}%', 20, 35, 60],
-  ['vFocusUpkeep', 'focus', 'upkeepCut', '집중 유지비 -{v}%', 25, 40, 60],
 ];
 /** "○○ 피해 +%" (주력 공격 스킬마다) */
 const DMG_VARIANT_SKILLS: [SkillId, string][] = [
-  ['smash', '내려찍기'], ['doubleStrike', '이중타격'], ['whirlwind', '회전베기'], ['leapSlam', '도약 강타'], ['earthquake', '지진'], ['warRoar', '전쟁의 포효'],
-  ['shieldBash', '방패치기'], ['justiceStrike', '정의의 일격'], ['holyFireAura', '신성 화염 오라'], ['judgmentHammer', '심판의 망치'], ['divineWrath', '천벌'],
+  ['smash', '내려찍기'], ['doubleStrike', '이중타격'], ['whirlwind', '회전베기'], ['leapSlam', '도약 강타'], ['earthquake', '지진'], ['warRoar', '전쟁의 포효'], ['bloodBlade', '피의 칼날'],
+  ['shieldBash', '방패치기'], ['shieldThrow', '돌아오는 방패'], ['justiceStrike', '정의의 일격'], ['holyFireAura', '신성 화염 오라'], ['judgmentHammer', '심판의 망치'], ['divineWrath', '천벌'],
   ['fireBolt', '파이어볼트'], ['fireball', '파이어볼'], ['fireWall', '화염벽'], ['meteor', '메테오'], ['frostBolt', '서리 화살'], ['iceShard', '얼음 파편'], ['blizzard', '블리자드'], ['chargedBolt', '전격'], ['chainLightning', '체인 라이트닝'], ['thunderStorm', '번개 폭풍'],
   ['aimedShot', '정조준'], ['multishot', '멀티샷'], ['pierceShot', '관통 사격'], ['arrowRain', '화살비'], ['fireArrow', '불화살'], ['coldArrow', '냉기 화살'], ['explosiveArrow', '폭발 화살'], ['trap', '덫'],
-  ['raiseSkeleton', '해골'], ['skeletonMage', '해골 마법사'], ['boneGolem', '뼈 골렘'], ['boneSpear', '뼈 창'], ['boneStorm', '뼈 폭풍'], ['corpseExplosion', '시체 폭발'],
+  ['raiseSkeleton', '해골'], ['skeletonMage', '해골 마법사'], ['boneGolem', '뼈 골렘'], ['boneSpear', '뼈 창'], ['deathGrasp', '죽음의 손아귀'], ['boneStorm', '뼈 폭풍'], ['corpseExplosion', '시체 폭발'],
 ];
 
 const A = (
@@ -127,8 +120,7 @@ const A = (
 ): AffixDef => ({ id, stat, pool, text, min, max, perLevel, decimals, weight });
 
 const VARIANTS: AffixDef[] = [
-  // 유지비 옵션은 뺌 (유저 결정: 마나·유지비 옵션은 의미가 적음) → 예전 아이템에 붙은 건 그대로 효과
-  ...VARIANT_LIST.map(([id, skill, param, text, min, max, cap]) => ({ ...A(id, 'skillMod', 'unique', text, min, max, 0, Math.abs(min) < 1 ? 2 : 0, 2), skill, param, cap, legacy: param === 'upkeepCut' })),
+  ...VARIANT_LIST.map(([id, skill, param, text, min, max, cap]) => ({ ...A(id, 'skillMod', 'unique', text, min, max, 0, Math.abs(min) < 1 ? 2 : 0, 2), skill, param, cap })),
   ...DMG_VARIANT_SKILLS.map(([skill, name]) => ({ ...A(`vDmg_${skill}`, 'skillMod', 'unique', `${name} 피해 +{v}%`, 15, 25, 0, 0, 2), skill, param: 'dmgPct', cap: 45 })),
 ];
 

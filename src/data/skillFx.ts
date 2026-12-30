@@ -18,6 +18,9 @@ export const FX_SHEETS: Record<string, { w: number; h: number; n: number; fps: n
   fx_firecomet: { w: 128, h: 64, n: 24, fps: 24, ext: 'webp' }, // 날아가는 불덩이 (바람에 뜯기는 불길을 계산)
   fx_wisp: { w: 128, h: 64, n: 24, fps: 24, ext: 'webp' }, // 같은 계산의 흰 기운 (물들여 씀)
   fx_puff: { w: 96, h: 96, n: 4, fps: 0 },
+  fx_blood: { w: 170, h: 150, n: 36, fps: 0, ext: 'webp' }, // 피의 칼날: 방향 9 × 일렁임 4
+  fx_bonehand: { w: 104, h: 132, n: 10, fps: 0, ext: 'webp' }, // 죽음의 손아귀 두 가지 (0~9, 10~19): 솟음 5, 움켜쥠 2, 가라앉음 3
+  fx_flyshield: { w: 116, h: 92, n: 12, fps: 30, ext: 'webp' }, // 돌아오는 방패: 한 바퀴 12장
 };
 
 /** 불길 폭발: 실제 기체 계산으로 구운 장면 (tools/blender/fx_fire_sim.py) */
@@ -86,6 +89,20 @@ export const HAMMER_LOOK = {
   height: 24,
 };
 
+/** 돌아오는 방패 (유저: 타타탁 튕기는 걸로) */
+export const SHIELD_LOOK = {
+  tex: 'fx_flyshield', scale: 0.48, tint: 0xc9c2b6,
+  /** 땅에서 떠 있는 높이 */
+  height: 30,
+  /** 뒤에 끌리는 빛 */
+  trail: { color: 0xffc860, len: 74, width: 11, alpha: 0.5 },
+  cut: { color: 0xffd890, len: 74 },
+  /** 맞는 순간 멈칫 (초), 혼자 있는 적에게서 튕겨 나오는 거리 (칸) */
+  bite: 0.035, rebound: 1.5,
+  /** 돌아올 때 빠르기 (배), 잡는 거리, 이보다 멀어지면 그냥 손으로 (칸) */
+  backSpeed: 1.25, grab: 0.45, lost: 16,
+};
+
 /** 날아가는 것의 모습 */
 export interface ShotLook {
   /** 'zap' = 그림 없이 지직거리는 번개 줄기 */
@@ -102,8 +119,10 @@ export interface ShotLook {
   drip?: 'ember' | 'frost' | 'fuse' | 'bone';
   /** 둘레를 밝히는 반지름 (px) */
   light?: number;
+  /** 방향마다 그림이 따로 있는 것: 화면 오른쪽 위(-90도)~아래(90도)를 이만큼 나눔, 왼쪽은 뒤집어서. 방향마다 frames 장 */
+  dirs?: { n: number; frames: number; fps: number };
   /** 맞은 자리 */
-  hit?: 'fire' | 'ice' | 'spark' | 'bone' | 'wind' | 'powder';
+  hit?: 'blood' | 'fire' | 'ice' | 'spark' | 'bone' | 'wind' | 'powder';
 }
 
 const ARROW = 'fx_arrow';
@@ -125,6 +144,8 @@ export const SHOT_LOOK: Record<string, ShotLook> = {
   coldArrow: { tex: ARROW, scale: 0.38, behind: { tex: 'fx_wisp', scale: 0.34, at: 21, tint: 0x88c8f0, alpha: 0.75 }, drip: 'frost', light: 60, hit: 'ice' },
   // 폭발 화살은 불 마법이 아니라 화약: 화약통이 달린 화살, 타들어가는 심지, 잿빛 연기
   explosiveArrow: { tex: 'fx_bombarrow', scale: 0.46, trail: { color: 0x9a9088, width: 7, len: 120, a: 0.4, smoke: true }, drip: 'fuse', light: 50, hit: 'powder' },
+  // 광전사: 초승달 모양의 핏물 칼날. 몹 앞뒤로 날아가는 방향마다 그림이 따로
+  bloodBlade: { tex: 'fx_blood', scale: 0.62, dirs: { n: 9, frames: 4, fps: 14 }, light: 60, hit: 'blood' },
   // 강령술사
   // 뼈 창 (유저: 이펙트가 이상함): 부러진 뼈가 모인 긴 창, 뒤엔 옅은 뼛가루와 떨어져 나가는 조각
   boneSpear: { tex: 'fx_bonespear', scale: 0.56, trail: { color: 0xa89c80, width: 9, len: 80, a: 0.3, smoke: true }, drip: 'bone', hit: 'bone' },
@@ -152,15 +173,6 @@ export interface BuffLook {
   pulse?: { color: number; every: number; r: number };
 }
 export const BUFF_LOOK: Record<string, BuffLook> = {
-  // 광폭화 (유저: 도는 불덩이가 너무 많음): 몸이 심장 뛰듯 붉게 달아오르고, 달리면 붉은 잔상이 남는다
-  frenzy: { color: 0xff2818, beat: { every: 1.15, color: 0xd01408, alpha: 0.5, swell: 0.07 }, trail: { every: 0.09, color: 0xff2a14, alpha: 0.7, life: 0.34 } },
-  battleCry: { color: 0xffa030, pulse: { color: 0xffa040, every: 1.1, r: 1.35 }, motes: { colors: [0xffc060, 0xff9030, 0xffe0a0], every: 0.08, rx: 30 } },
-  // 신성 방패 (유저: 쇠판이 굴러다님): 빛으로 된 방패가 몸 둘레를 천천히 돈다
-  holyShield: { color: 0xffe490, orbit: { tex: ['fx_ward'], n: 3, rx: 34, ry: 12, h: 36, scale: 0.36, spin: 1.1, tint: 0xffd070, add: true, alpha: 0.48, glide: true } },
-  frostArmor: { color: 0x80c8ff, orbit: { tex: ['fx_icicle'], n: 5, rx: 34, ry: 13, h: 34, scale: 0.36, spin: 1.3, alpha: 0.95 }, motes: { colors: [0xa0dcff, 0xffffff], every: 0.16, rx: 30 } },
-  arcanePower: { color: 0xa060ff, floor: { tex: 'fx_sigil_arcane', r: 1.25, spin: 0.6, alpha: 0.7 }, motes: { colors: [0xa870ff, 0xd8b0ff, 0x7080ff], every: 0.1, rx: 34 } },
-  focus: { color: 0x80ff90, floor: { tex: 'fx_reticle', r: 1.1, spin: -0.45, alpha: 0.6 }, motes: { colors: [0xa0ffa0], every: 0.3, rx: 26 } },
-  boneArmor: { color: 0xe0dcc0, orbit: { tex: ['fx_bone_rib', 'fx_bone_long', 'fx_bone_skull', 'fx_bone_rib', 'fx_bone_long'], n: 5, rx: 35, ry: 14, h: 34, scale: 0.44, spin: 1.5, roll: 0.9 } },
   thornsAura: { color: 0xffcc66, motes: { colors: [0xffd880, 0xffbc50], every: 0.4, rx: 26 } },
   holyFireAura: { color: 0xffd060, fire: { every: 0.15, life: [0.8, 1.3], scale: [0.6, 0.95], alpha: 0.82, glow: 0.1 } },
   blessingAura: { color: 0xc8ffb0, ray: { color: 0xffeeb8, w: 78, h: 190, alpha: 0.26 }, motes: { colors: [0xffeeb0, 0xc8f0a0], every: 0.22, rx: 30 } },
@@ -184,6 +196,9 @@ export const BONE_WHIRL = {
   wind: { color: 0xb8a988, alpha: 0.2 },
   fadeIn: 0.25, fadeOut: 0.35,
 };
+
+/** 죽음의 손아귀: 해골 손들이 솟는 때, 붙잡는 때(초), 끌어당기는 시간, 손 수 (바깥 고리 + 가운데) */
+export const GRASP_LOOK = { grab: 0.22, pull: 0.32, ring: 9, ringLow: 6, mid: 4, scale: 0.5, color: 0x63c87a };
 
 /** 연달아 쏘는 작은 폭발(불·냉기 화살): 맞는 범위는 그대로, 그림은 이 크기까지만 (유저: 불 이펙트가 과함, 몹을 가림) */
 export const SMALL_BURST = { under: 1.5, look: 0.95 };

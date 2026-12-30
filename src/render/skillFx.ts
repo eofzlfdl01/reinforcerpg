@@ -4,7 +4,7 @@
 
 import Phaser from 'phaser';
 import { BLENDER_PREFIX } from '../data/art';
-import { ARROW_RAIN, BLAST, BONE_WHIRL, BUFF_LOOK, BURN, FX_SHEETS, MARKS, type BuffLook, WARD_LOOK } from '../data/skillFx';
+import { ARROW_RAIN, BLAST, BONE_WHIRL, BUFF_LOOK, BURN, FX_SHEETS, GRASP_LOOK, MARKS, type BuffLook, WARD_LOOK } from '../data/skillFx';
 import { Settings } from '../game/settings';
 import type { Effects } from './effects';
 import { ISO_UNIT, isoX, isoY } from './iso';
@@ -276,6 +276,57 @@ export class SkillFx {
     });
   }
 
+  /** 죽음의 손아귀: 둘레에서 해골 손들이 솟아 가운데로 끌고 가 움켜쥔다. hold = 끌어당기기 시작한 뒤 붙잡고 있는 시간 */
+  grasp(sx: number, sy: number, radiusWorld: number, hold: number): void {
+    const G = GRASP_LOOK;
+    const R = radiusWorld * ISO_UNIT;
+    const life = G.grab + hold + 0.3;
+    // 바닥이 검게 갈라지고 틈으로 옅은 초록빛
+    const d = R * 2.1;
+    const dark = this.take('fx_char').setPosition(sx, sy).setDepth(LAYER.decal + 1).setDisplaySize(d, d * 0.5);
+    this.play(dark, life + 0.6, (k, i) => i.setAlpha(0.75 * Math.min(1, k * 9, (1 - k) * 4)));
+    const crack = this.take('fx_charglow').setPosition(sx, sy).setDepth(LAYER.decal + 11).setBlendMode(ADD).setTintFill(G.color).setDisplaySize(d, d * 0.5);
+    this.play(crack, life, (k, i) => i.setAlpha(0.8 * Math.min(1, k * 7, (1 - k) * 4) * (0.85 + Math.sin(k * 40) * 0.15)));
+    this.groundGlow(sx, sy, radiusWorld * 0.8, G.color, 0.5);
+    this.light(sx, sy - 20, R * 1.5, life * 0.8);
+    this.ringPuffs(sx, sy, radiusWorld * 0.8, 0x4c4438, 8, 0.45);
+    const hand = (x0: number, y0: number, x1: number, y1: number, scale: number, wait: number, slide: boolean) => {
+      const S = FX_SHEETS.fx_bonehand;
+      const row = Math.floor(Math.random() * 2) * S.n;
+      const img = this.take('fx_bonehand', row).setOrigin(0.5, 1 - 20 / S.h).setScale(scale).setFlipX(x1 === x0 ? Math.random() < 0.5 : x1 < x0).setVisible(false);
+      let dust = 0;
+      this.play(img, wait + life, (k, i, dt) => {
+        const t = k * (wait + life) - wait;
+        if (t < 0) return;
+        i.setVisible(true);
+        // 0~4 솟으며 편다 → 5·6 움켜쥔다 → 7~9 쥔 채 가라앉는다
+        const left = life - t;
+        const f = t < G.grab ? Math.min(4, Math.floor((t / G.grab) * 5)) : left < 0.24 ? 7 + Math.min(2, Math.floor((1 - left / 0.24) * 3)) : t < G.grab + 0.06 ? 5 : 6;
+        const p = slide ? easeOut(Math.max(0, Math.min(1, (t - G.grab) / G.pull))) : 0;
+        const x = x0 + (x1 - x0) * p;
+        const y = y0 + (y1 - y0) * p;
+        const shake = f === 6 ? Math.sin(t * 34 + x0) * 0.9 : 0;
+        i.setFrame(row + f).setPosition(x + shake, y).setDepth(y + 1);
+        dust -= dt;
+        if (p > 0 && p < 0.9 && dust <= 0) {
+          dust = 0.07;
+          this.puff(x, y - 4, 0x5a5040, 0.32, 0.35, 0, -10, 0.45);
+        }
+      });
+    };
+    const n = low() ? G.ringLow : G.ring;
+    for (let i = 0; i < n; i++) {
+      const a = ((i + rnd(-0.25, 0.25)) / n) * Math.PI * 2;
+      const r0 = R * rnd(0.72, 0.95);
+      const r1 = R * rnd(0.2, 0.32);
+      hand(sx + Math.cos(a) * r0, sy + Math.sin(a) * r0 * 0.5, sx + Math.cos(a) * r1, sy + Math.sin(a) * r1 * 0.5, G.scale * rnd(0.85, 1.1), rnd(0, 0.05), true);
+    }
+    for (let i = 0; i < (low() ? 2 : G.mid); i++) {
+      const a = ((i + 0.5) / G.mid) * Math.PI * 2 + rnd(-0.3, 0.3);
+      hand(sx + Math.cos(a) * R * 0.14, sy + Math.sin(a) * R * 0.07, sx, sy, G.scale * rnd(1.1, 1.3), G.pull * 0.7, false);
+    }
+  }
+
   /** 하늘에서 내려오는 빛기둥 */
   pillar(sx: number, sy: number, tint: number, width: number, life = 0.45, height = 340): void {
     if (!this.has('fx_pillar')) return;
@@ -463,6 +514,7 @@ export class SkillFx {
     this.impactN++;
     if (kind === 'fire') this.boom(sx, sy, 0.55);
     else if (kind === 'ice') this.iceBurst(sx, sy, 0.5);
+    else if (kind === 'blood') this.cut(sx, sy - 32, rnd(-0.7, 0.7), 58, 0xc01810, 0.16, false, 0xff7858);
     else if (kind === 'spark') this.fx.elementBurst(sx, sy - 28, 'light', 5);
     else if (kind === 'wind') {
       this.cut(sx, sy - 32, rnd(-0.6, 0.6), 50, 0xb8e0a0, 0.14);

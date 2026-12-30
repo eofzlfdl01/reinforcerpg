@@ -26,7 +26,7 @@ export const PALADIN_SKILLS: Record<string, SkillDef> = {
     milestones: { 10: '기절 시간 증가', 20: '기절 시간 크게 증가' },
   },
   shieldCharge: {
-    id: 'shieldCharge', cls: 'paladin', name: '방패 돌진', tree: 'pShield', tier: 2, prereq: 'holyShield', reqLevel: 30, // 유저(12-28): 신성 방패와 자리 바꿈 (천벌과 돌진 중 하나를 고르게)
+    id: 'shieldCharge', cls: 'paladin', name: '방패 돌진', tree: 'pShield', tier: 2, prereq: 'shieldThrow', reqLevel: 30, // 유저(12-28): 마지막 기술로 (천벌과 돌진 중 하나를 고르게)
     kind: 'dash', aim: false,
     desc: '방패를 앞세워 돌진하며 부딪힌 적을 밀쳐내고 피해를 준다.',
     mana: { base: 6, perLevel: 0.3 },
@@ -39,17 +39,23 @@ export const PALADIN_SKILLS: Record<string, SkillDef> = {
     },
     milestones: { 10: '돌진 거리 증가' },
   },
-  holyShield: {
-    id: 'holyShield', cls: 'paladin', name: '신성 방패', tree: 'pShield', tier: 1, prereq: 'shieldBash', reqLevel: 6,
-    kind: 'buff', aim: false,
-    desc: '켜두는 동안 방어력과 막기 확률이 크게 오른다. 켜둔 동안 초당 마나가 닳는다.',
-    mana: { base: 0 },
+  shieldThrow: {
+    id: 'shieldThrow', cls: 'paladin', name: '돌아오는 방패', tree: 'pShield', tier: 1, prereq: 'shieldBash', reqLevel: 6,
+    kind: 'chain', aim: false,
+    desc: '방패를 던진다. 적과 적 사이를 튕겨 다니며 때리고 손으로 돌아온다. 적이 하나뿐이면 튕겨 나왔다가 다시 때린다. 방패가 돌아와야 또 던질 수 있다.',
+    mana: { base: 6, perLevel: 0.3 },
     params: {
-      upkeepPct: { base: 1.0 },
-      defPct: { base: 40, perLevel: 4 },
-      blockPct: { base: 15, perLevel: 1, at: { 10: 5, 20: 5 } },
+      damage: { base: 1.3, perLevel: 0.055 },
+      /** 맞는 횟수의 최대 (유저 결정: 여럿이면 9번, 하나면 3번) */
+      hits: { base: 4, at: { 5: 1, 10: 1, 15: 1, 20: 2 } },
+      soloHits: { base: 2, at: { 10: 1 } },
+      range: { base: 8 },
+      jump: { base: 4.5 },
+      speed: { base: 17 },
+      stun: { base: 0.15 },
+      castTime: { base: 0.42 },
     },
-    milestones: { 10: '막기 +5%', 20: '막기 +5%' },
+    milestones: { 5: '튕김 +1', 10: '튕김 +1, 적이 하나면 3번', 15: '튕김 +1', 20: '튕김 +2 (최대 9번)' },
   },
   // ───────── 오라 (한 번에 하나, 켜두면 마나가 계속 줄어듦) ─────────
   thornsAura: {
@@ -232,19 +238,8 @@ export const MAGE_SKILLS: Record<string, SkillDef> = {
     },
     milestones: { 10: '관통 +3', 20: '끝없이 관통' },
   },
-  frostArmor: {
-    id: 'frostArmor', cls: 'mage', name: '냉기 갑옷', tree: 'mCold', tier: 2, prereq: 'iceShard', reqLevel: 12,
-    kind: 'buff', aim: false,
-    desc: '켜두는 동안 방어력이 오르고, 나를 때린 적은 느려진다. 켜둔 동안 초당 마나가 닳는다.',
-    mana: { base: 0 },
-    params: {
-      upkeepPct: { base: 0.8 },
-      defPct: { base: 50, perLevel: 5 },
-      chillPct: { base: 50 },
-    },
-  },
   blizzard: {
-    id: 'blizzard', cls: 'mage', name: '블리자드', tree: 'mCold', tier: 3, prereq: 'frostArmor', reqLevel: 24,
+    id: 'blizzard', cls: 'mage', name: '블리자드', tree: 'mCold', tier: 2, prereq: 'iceShard', reqLevel: 24,
     kind: 'area', aim: true, element: 'cold',
     desc: '지정한 곳에 얼음 폭풍을 일으켜 계속 피해를 주고 느리게 만든다. (끌어서 위치 지정)',
     mana: { base: 18, perLevel: 0.8 },
@@ -275,17 +270,6 @@ export const MAGE_SKILLS: Record<string, SkillDef> = {
       castTime: { base: 0.36 },
     },
     milestones: { 10: '구슬 +2', 20: '구슬 +3' },
-  },
-  arcanePower: {
-    id: 'arcanePower', cls: 'mage', name: '마력 증폭', tree: 'mLight', tier: 1, prereq: 'chargedBolt', reqLevel: 6,
-    kind: 'buff', aim: false,
-    desc: '켜두면 모든 마법 피해가 늘어난다. 켜둔 동안 초당 마나가 닳는다.',
-    mana: { base: 0 },
-    params: {
-      upkeepPct: { base: 1.2 },
-      magPct: { base: 15, perLevel: 2.5, at: { 10: 5, 20: 10 } },
-    },
-    milestones: { 10: '마법 피해 +5%p', 20: '마법 피해 +10%p' },
   },
   chainLightning: {
     id: 'chainLightning', cls: 'mage', name: '체인 라이트닝', tree: 'mLight', tier: 1, prereq: 'chargedBolt', reqLevel: 12,
@@ -446,20 +430,8 @@ export const ARCHER_SKILLS: Record<string, SkillDef> = {
     },
     milestones: { 10: '거리 증가' },
   },
-  focus: {
-    id: 'focus', cls: 'archer', name: '집중', tree: 'aSkill', tier: 1, prereq: 'roll', reqLevel: 12,
-    kind: 'buff', aim: false,
-    desc: '켜두는 동안 공격 속도와 강타 확률이 오른다. 켜둔 동안 초당 마나가 닳는다.',
-    mana: { base: 0 },
-    params: {
-      upkeepPct: { base: 1.0 },
-      atkSpd: { base: 20, perLevel: 1.6 },
-      moveSpd: { base: 10, perLevel: 0.8 },
-      crushing: { base: 3, perLevel: 0.4 },
-    },
-  },
   trap: {
-    id: 'trap', cls: 'archer', name: '덫 설치', tree: 'aSkill', tier: 2, prereq: 'focus', reqLevel: 24,
+    id: 'trap', cls: 'archer', name: '덫 설치', tree: 'aSkill', tier: 1, prereq: 'roll', reqLevel: 24,
     kind: 'trap', aim: true,
     desc: '지정한 곳에 덫을 놓는다. 적이 다가오면 터져 주변에 큰 피해. (최대 3개)',
     mana: { base: 9, perLevel: 0.4 },
@@ -535,18 +507,24 @@ export const NECRO_SKILLS: Record<string, SkillDef> = {
     },
     milestones: { 10: '관통 +1', 20: '관통 +2' },
   },
-  boneArmor: {
-    id: 'boneArmor', cls: 'necromancer', name: '뼈 갑옷', tree: 'nBone', tier: 1, prereq: 'boneSpear', reqLevel: 6,
-    kind: 'buff', aim: false,
-    desc: '뼈로 몸을 감싸 방어력이 크게 오른다. 켜둔 동안 초당 마나가 닳는다.',
-    mana: { base: 0 },
+  deathGrasp: {
+    id: 'deathGrasp', cls: 'necromancer', name: '죽음의 손아귀', tree: 'nBone', tier: 1, prereq: 'boneSpear', reqLevel: 6,
+    kind: 'area', aim: true,
+    desc: '땅에서 해골 손들이 솟아 적들을 붙잡고 가운데로 끌어모은다. 잡힌 적은 잠깐 움직이지 못한다. 준보스·보스는 끌려오지 않고 느려진다. (끌어서 위치 지정)',
+    mana: { base: 8, perLevel: 0.35 },
     params: {
-      upkeepPct: { base: 0.8 },
-      defPct: { base: 60, perLevel: 6 },
+      magMin: { base: 13, perLevel: 5 },
+      magMax: { base: 20, perLevel: 7 },
+      radius: { base: 3, at: { 10: 0.4, 20: 0.6 } },
+      /** 붙잡고 있는 시간 (초) */
+      hold: { base: 1, perLevel: 0.02, at: { 5: 0.1, 15: 0.1 } },
+      slowPct: { base: 40 },
+      range: { base: 9 },
     },
+    milestones: { 5: '더 오래 붙잡음', 10: '범위 확대', 15: '더 오래 붙잡음', 20: '범위 크게 확대' },
   },
   boneStorm: {
-    id: 'boneStorm', cls: 'necromancer', name: '뼈 폭풍', tree: 'nBone', tier: 2, prereq: 'boneArmor', reqLevel: 18,
+    id: 'boneStorm', cls: 'necromancer', name: '뼈 폭풍', tree: 'nBone', tier: 2, prereq: 'deathGrasp', reqLevel: 18,
     kind: 'storm', aim: false,
     desc: '뼈 조각이 내 둘레를 돌며 가까운 적들을 계속 벤다. 도는 동안 움직일 수 있다.',
     mana: { base: 18, perLevel: 0.8 },

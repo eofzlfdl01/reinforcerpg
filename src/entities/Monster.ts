@@ -416,7 +416,7 @@ export class Monster implements Targetable {
     this.fleeTurnT = 0;
     this.patternT = (data.patternInterval ?? 3) * 0.6;
     this.motion = null;
-    this.kbx = this.kby = 0;
+    this.kbx = this.kby = this.dragT = 0;
     this.flashT = 0;
     this.flinchT = this.flinchCd = 0;
     this.stunT = 0;
@@ -534,7 +534,7 @@ export class Monster implements Targetable {
     this.slowT = Math.max(this.slowT, dur);
   }
 
-  /** 얼어붙음: 하던 공격도 끊기고 sec 초 동안 못 움직인다 */
+  /** 얼어붙음·붙잡힘: 하던 공격도 끊기고 sec 초 동안 못 움직인다 */
   freeze(sec: number): void {
     if (!this.alive || this.isBossLike) return;
     this.stunT = Math.max(this.stunT, sec);
@@ -542,6 +542,18 @@ export class Monster implements Targetable {
       this.state = 'recover';
       this.stateT = 0.25;
     }
+  }
+
+  /** 끌려감 (죽음의 손아귀): sec 초에 걸쳐 그 자리로. 무거운 몹은 조금 덜, 준보스·보스는 안 끌림 */
+  private dragT = 0;
+  private dragX = 0;
+  private dragY = 0;
+  drag(x: number, y: number, sec: number): void {
+    if (!this.alive || this.isBossLike || this.gone || this.data.prop) return;
+    const k = 1 - this.knockbackResist * 0.35;
+    this.dragX = this.x + (x - this.x) * k;
+    this.dragY = this.y + (y - this.y) * k;
+    this.dragT = sec;
   }
 
   /** 특성에 물든 몸 색 (없으면 null). 언 게 먼저, 그다음 느려짐, 불탐 */
@@ -716,6 +728,12 @@ export class Monster implements Targetable {
       const f = Math.max(0, 1 - FEEL.knockbackFriction * dt);
       this.kbx *= f;
       this.kby *= f;
+    }
+
+    if (this.dragT > 0) {
+      const k = Math.min(1, (dt / this.dragT) * 1.6); // 확 당겨졌다가 부드럽게 멈춤
+      moveWithCollision(w.grid, this, (this.dragX - this.x) * k, (this.dragY - this.y) * k, this.radius);
+      this.dragT -= dt;
     }
 
     let moveX = 0;

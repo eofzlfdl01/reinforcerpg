@@ -7,12 +7,13 @@ import { SKILL_BALANCE } from '../data/skills';
 import type { Element } from '../data/monsters';
 import type { Trait } from '../data/elements';
 import { isWalkable, type Grid } from '../core/collision';
+import { nextBounce } from '../core/bounce';
 import type { Vec2 } from '../core/vec';
 import { ISO_UNIT, isoX, isoY } from '../render/iso';
 import { LAYER } from '../render/layers';
 import type { Lighting } from '../render/lighting';
 import type { SkillFx, ZoneLook } from '../render/skillFx';
-import { BONE_WHIRL, DRIP_GAP, FX_SHEETS, HAMMER_LOOK, type ShotLook } from '../data/skillFx';
+import { BONE_WHIRL, DRIP_GAP, FX_SHEETS, HAMMER_LOOK, SHIELD_LOOK, type ShotLook } from '../data/skillFx';
 import { sfx } from '../audio/sfx';
 import { TEX } from '../render/textures';
 import type { Monster } from './Monster';
@@ -68,9 +69,40 @@ interface Shot {
   dripIn: number;
   /** 전격: 지금 번개 모양 (앞뒤 px, 옆 px) 과 다음 모양까지 남은 시간 */
   zap?: { pts: number[]; fork: number[]; t: number; lag: number };
+  /** 방향마다 그림이 있는 것: 이 방향의 첫 장 */
+  dir0: number;
   /** 날아온 거리 (화면 px): 빛줄기가 쏜 사람 뒤로 삐져나오지 않게 */
   flown: number;
   onExplode?: (x: number, y: number) => void;
+  /** 맞을 때마다 (피의 칼날: 체력이 돌아옴) */
+  onHit?: (m: Monster) => void;
+}
+
+/** 돌아오는 방패: 적과 적 사이를 튕기다 손으로 */
+interface Disc {
+  img: Phaser.GameObjects.Image;
+  streak: Phaser.GameObjects.Image;
+  shadow: Phaser.GameObjects.Image;
+  x: number;
+  y: number;
+  t: number;
+  speed: number;
+  spec: HitSpec;
+  /** 노리는 적. 없으면 to 로 날아갔다가 돌아온다 */
+  target: Monster | null;
+  /** 들를 곳 (처음 날아가는 끝, 혼자 남은 적에게서 튕겨 나온 자리) */
+  via: Vec2 | null;
+  hits: Map<Monster, number>;
+  /** 남은 횟수, 처음 횟수, 한 적이 맞는 최대, 튕기는 거리 */
+  left: number;
+  max: number;
+  perMob: number;
+  jump: number;
+  home: () => Vec2 | null;
+  back: boolean;
+  /** 맞는 순간 잠깐 멈칫 (초) */
+  bite: number;
+  onBack: () => void;
 }
 
 interface Zone {
@@ -147,6 +179,7 @@ export class PlayerAttacks {
   private traps: Trap[] = [];
   private hammers: Hammer[] = [];
   private whirls: Whirl[] = [];
+  private disc: Disc | null = null;
   private pool: Phaser.GameObjects.Image[] = [];
   /** 빛줄기·번개 (어둠 위에 빛나게) */
   private gfx: Phaser.GameObjects.Graphics;
@@ -158,7 +191,7 @@ export class PlayerAttacks {
 
   private img(key: string): Phaser.GameObjects.Image {
     const i = this.pool.pop() ?? this.scene.add.image(0, 0, key);
-    return i.setTexture(key).setVisible(true).setAlpha(1).setScale(1).setRotation(0).clearTint().setOrigin(0.5).setBlendMode(Phaser.BlendModes.NORMAL);
+    return i.setTexture(key).setVisible(true).setAlpha(1).setScale(1).setRotation(0).clearTint().setOrigin(0.5).setFlip(false, false).setBlendMode(Phaser.BlendModes.NORMAL);
   }
 
   private free(i: Phaser.GameObjects.Image): void {
@@ -172,14 +205,20 @@ export class PlayerAttacks {
 
   shoot(o: {
     x: number; y: number; dir: Vec2; speed: number; range: number; radius: number; pierce: number;
-    look: ShotLook; spec: HitSpec; explode?: number; onExplode?: (x: number, y: number) => void; volley?: Shot['volley'];
+    look: ShotLook; spec: HitSpec; explode?: number; onExplode?: (x: number, y: number) => void; volley?: Shot['volley']; onHit?: (m: Monster) => void;
   }): void {
     const L = o.look;
     const sd = { x: o.dir.x - o.dir.y, y: (o.dir.x + o.dir.y) / 2 };
     const rot = Math.atan2(sd.y, sd.x);
     const img = this.img(L.tex === 'zap' ? '__WHITE' : L.tex).setScale(L.scale).setRotation(rot).setVisible(L.tex !== 'zap');
     // 덩어리(불·서리)는 머리가 오른쪽 끝에 있음 → 머리가 판정 자리에 오게
-    if (FX_SHEETS[L.tex]) img.setOrigin(0.82, 0.5);
+    if (FX_SHEETS[L.tex] && !L.dirs) img.setOrigin(0.82, 0.5);
+    let dir0 = 0;
+    if (L.dirs) {
+      const left = sd.x < 0;
+      dir0 = Math.round((Math.atan2(sd.y, Math.abs(sd.x)) / Math.PI + 0.5) * (L.dirs.n - 1)) * L.dirs.frames;
+      img.setRotation(0).setFlipX(left).setFrame(dir0);
+    }
     if (L.tint) img.setTint(L.tint);
     if (L.add) img.setBlendMode(Phaser.BlendModes.ADD);
     const behind = L.behind ? this.img(L.behind.tex).setScale(L.behind.scale).setRotation(rot).setOrigin(0.82, 0.5).setBlendMode(L.behind.tex === 'fx_firecomet' ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.ADD).setAlpha(L.behind.alpha ?? 1) : null;
@@ -187,8 +226,34 @@ export class PlayerAttacks {
     const streak = L.trail ? this.img('fx_streak').setRotation(rot).setOrigin(1, 0.5).setBlendMode(L.trail.smoke ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.ADD).setTint(L.trail.color).setAlpha(L.trail.a ?? 0.7).setVisible(false) : null;
     this.shots.push({
       img, x: o.x, y: o.y, vx: o.dir.x * o.speed, vy: o.dir.y * o.speed, life: o.range / o.speed, radius: o.radius,
-      pierce: o.pierce, hit: new Set(), spec: o.spec, explode: o.explode ?? 0, look: L, behind, streak, dripIn: 20, flown: 0, onExplode: o.onExplode, volley: o.volley,
+      pierce: o.pierce, hit: new Set(), spec: o.spec, explode: o.explode ?? 0, look: L, behind, streak, dripIn: 20, dir0, flown: 0, onExplode: o.onExplode, volley: o.volley, onHit: o.onHit,
     });
+  }
+
+  /** 방패 던지기. home = 지금 손의 자리 (없으면 그냥 사라짐) */
+  throwShield(o: { from: Vec2; dir: Vec2; target: Monster | null; range: number; speed: number; hits: number; perMob: number; jump: number; spec: HitSpec; home: () => Vec2 | null; onBack: () => void }): void {
+    this.freeDisc();
+    const L = SHIELD_LOOK;
+    const streak = this.img('fx_streak').setOrigin(1, 0.5).setBlendMode(Phaser.BlendModes.ADD).setTint(L.trail.color).setAlpha(L.trail.alpha).setVisible(false);
+    this.disc = {
+      img: this.img(L.tex).setScale(L.scale).setTint(L.tint), streak, shadow: this.img(TEX.shadow).setAlpha(0.45).setScale(0.6),
+      x: o.from.x, y: o.from.y, t: 0, speed: o.speed, spec: o.spec, target: o.target, via: o.target ? null : { x: o.from.x + o.dir.x * o.range, y: o.from.y + o.dir.y * o.range },
+      hits: new Map(), left: o.hits, max: o.hits, perMob: o.perMob, jump: o.jump, home: o.home, back: false, bite: 0, onBack: o.onBack,
+    };
+  }
+
+  /** 던진 방패가 돌아오기까지 (1 = 막 던짐 → 0 = 손에 있음) */
+  get shieldOut(): number {
+    const d = this.disc;
+    return d ? (d.back ? 0.15 : 0.2 + (0.8 * d.left) / d.max) : 0;
+  }
+
+  private freeDisc(): void {
+    const d = this.disc;
+    if (!d) return;
+    for (const o of [d.img, d.streak, d.shadow]) this.free(o);
+    this.disc = null;
+    d.onBack();
   }
 
   zone(z: Omit<Zone, 'tickT' | 'fxT' | 'look'>): void {
@@ -230,6 +295,7 @@ export class PlayerAttacks {
   clear(): void {
     for (const w of this.whirls) w.look.free();
     this.whirls.length = 0;
+    this.freeDisc();
     for (const s of this.shots) this.freeShot(s);
     for (const z of this.zones) z.look.free();
     for (const t of this.traps) this.free(t.img);
@@ -294,6 +360,7 @@ export class PlayerAttacks {
             s.volley.hit.add(m);
           }
           hit(m, sp, { x: s.x - s.vx, y: s.y - s.vy });
+          s.onHit?.(m);
           this.skillFx.impact(s.look.hit, isoX(m.x, m.y), isoY(m.x, m.y));
           if (s.pierce-- <= 0) {
             dead = true;
@@ -314,7 +381,9 @@ export class PlayerAttacks {
       s.flown += pv * dt;
       s.img.setPosition(sx, sy).setDepth(isoY(s.x, s.y) + 3);
       const S = FX_SHEETS[s.look.tex];
-      if (S) s.img.setFrame(Math.floor(this.time * S.fps + i * 3) % S.n);
+      const G = s.look.dirs;
+      if (G) s.img.setFrame(s.dir0 + (Math.floor(this.time * G.fps) % G.frames)).setAlpha(Math.min(1, s.life * 7));
+      else if (S) s.img.setFrame(Math.floor(this.time * S.fps + i * 3) % S.n);
       if (s.behind) {
         const B = FX_SHEETS[s.look.behind!.tex];
         const at = s.look.behind!.at;
@@ -347,6 +416,8 @@ export class PlayerAttacks {
         this.shots.splice(i, 1);
       }
     }
+
+    if (this.disc) this.updateDisc(this.disc, dt, monsters, grid, hit, lighting);
 
     // ── 바닥 지속 범위
     for (let i = this.zones.length - 1; i >= 0; i--) {
@@ -453,6 +524,79 @@ export class PlayerAttacks {
         this.freeHammer(h);
         this.hammers.splice(i, 1);
       }
+    }
+  }
+
+  private updateDisc(d: Disc, dt: number, monsters: readonly Monster[], grid: Grid, hit: HitFn, lighting: Lighting): void {
+    const L = SHIELD_LOOK;
+    const home = d.home();
+    if (!home || Math.hypot(home.x - d.x, home.y - d.y) > L.lost) return this.freeDisc();
+    d.t += dt;
+    const px = d.x;
+    const py = d.y;
+    let go = d.speed * (d.back ? L.backSpeed : 1) * dt;
+    if (d.bite > 0) {
+      d.bite -= dt;
+      go = 0;
+    }
+    if (d.target && !d.target.alive) d.target = this.nextFor(d, d.target, monsters);
+    if (!d.back && !d.target && !d.via) d.back = true;
+    const to = d.back ? home : d.via ?? d.target!;
+    const dist = Math.hypot(to.x - d.x, to.y - d.y);
+    const near = d.back ? L.grab : d.via ? 0.05 : d.target!.radius * 0.6;
+    if (go > 0) {
+      const k = dist > 1e-6 ? Math.min(1, go / dist) : 1;
+      d.x += (to.x - d.x) * k;
+      d.y += (to.y - d.y) * k;
+      // 벽에 막히면 손으로 (돌아올 때는 벽을 넘어서 온다)
+      if (!d.back && !isWalkable(grid, d.x, d.y) && !isWalkable(grid, px, py)) d.back = true;
+      if (dist - go <= near) {
+        if (d.back) {
+          sfx.block();
+          this.skillFx.light(isoX(home.x, home.y), isoY(home.x, home.y) - 34, 70, 0.16);
+          return this.freeDisc();
+        }
+        if (d.via) d.via = null;
+        else this.discHit(d, d.target!, { x: px, y: py }, monsters, hit);
+      }
+    }
+    const foot = isoY(d.x, d.y);
+    const sx = isoX(d.x, d.y);
+    const sy = foot - L.height;
+    const S = FX_SHEETS[L.tex];
+    d.img.setPosition(sx, sy).setDepth(foot + 3).setFrame(Math.floor(d.t * S.fps) % S.n);
+    d.shadow.setPosition(sx, foot).setDepth(LAYER.shadow + 2);
+    const bx = isoX(px, py);
+    const by = isoY(px, py) - L.height;
+    const moved = Math.hypot(sx - bx, sy - by);
+    // 지나온 길의 빛: 방향이 바뀌는 순간엔 숨겨서 엉뚱한 쪽으로 안 뻗게
+    d.streak.setVisible(moved > 1 && d.bite <= 0);
+    if (moved > 1) d.streak.setPosition(sx, sy).setRotation(Math.atan2(sy - by, sx - bx)).setDisplaySize(L.trail.len, L.trail.width * 2).setDepth(foot + 2.8);
+    lighting.addLight(sx, sy, 62, 0.5);
+  }
+
+  private nextFor(d: Disc, now: Monster, monsters: readonly Monster[]): Monster | null {
+    return d.left > 0 ? nextBounce(d, now, monsters.filter((m) => m.alive && !m.asleep && !m.gone && !m.data.prop), d.hits, d.jump, d.perMob) : null;
+  }
+
+  private discHit(d: Disc, m: Monster, from: Vec2, monsters: readonly Monster[], hit: HitFn): void {
+    const L = SHIELD_LOOK;
+    d.left--;
+    d.hits.set(m, (d.hits.get(m) ?? 0) + 1);
+    hit(m, d.spec, from);
+    d.bite = L.bite;
+    sfx.block();
+    const sx = isoX(m.x, m.y);
+    const sy = isoY(m.x, m.y) - L.height;
+    this.skillFx.cut(sx, sy, Math.random() * Math.PI, L.cut.len, L.cut.color, 0.16);
+    this.skillFx.light(sx, sy, 80, 0.12);
+    const next = this.nextFor(d, m, monsters);
+    d.target = next;
+    // 혼자 남은 적: 옆으로 비껴 튕겨 나왔다가 다시
+    if (next === m) {
+      const a = Math.atan2(d.y - from.y, d.x - from.x) + Math.PI + (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.5);
+      const out = m.radius + L.rebound;
+      d.via = { x: m.x + Math.cos(a) * out, y: m.y + Math.sin(a) * out };
     }
   }
 

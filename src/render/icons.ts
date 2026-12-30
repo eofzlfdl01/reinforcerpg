@@ -1055,15 +1055,6 @@ function drawSkill(g: Ctx, id: LearnableSkillId) {
       poly(g, [26, 10, 54, 10, 52, 34, 40, 50, 28, 34], '#b8bcc8');
       poly(g, [32, 16, 48, 16, 46, 32, 40, 42, 34, 32], '#3050a0');
       break;
-    case 'holyShield':
-      g.fillStyle = 'rgba(255,230,140,0.3)';
-      g.beginPath();
-      g.arc(32, 32, 26, 0, Math.PI * 2);
-      g.fill();
-      poly(g, [16, 12, 48, 12, 46, 36, 32, 54, 18, 36], '#e8d8a0');
-      stroke(g, '#fff6d0', 4, [32, 18, 32, 44]);
-      stroke(g, '#fff6d0', 4, [22, 28, 42, 28]);
-      break;
     case 'thornsAura':
     case 'holyFireAura':
     case 'blessingAura': {
@@ -1171,13 +1162,6 @@ function drawSkill(g: Ctx, id: LearnableSkillId) {
     case 'iceShard':
       for (let i = 0; i < 3; i++) poly(g, [10 + i * 6, 50 - i * 14, 46 + i * 4, 30 - i * 10, 14 + i * 6, 44 - i * 14], '#a0d0ff');
       break;
-    case 'frostArmor':
-      poly(g, [16, 10, 26, 14, 38, 14, 48, 10, 56, 22, 48, 26, 48, 56, 16, 56, 16, 26, 8, 22], '#90c0ff');
-      stroke(g, '#e0f4ff', 2, [32, 22, 32, 50]);
-      stroke(g, '#e0f4ff', 2, [20, 36, 44, 36]);
-      stroke(g, '#e0f4ff', 2, [24, 26, 40, 46]);
-      stroke(g, '#e0f4ff', 2, [40, 26, 24, 46]);
-      break;
     case 'blizzard':
       g.fillStyle = '#2a3a5a';
       g.beginPath();
@@ -1195,19 +1179,6 @@ function drawSkill(g: Ctx, id: LearnableSkillId) {
         g.fill();
       }
       break;
-    case 'arcanePower': {
-      const gg = g.createRadialGradient(32, 32, 2, 32, 32, 26);
-      gg.addColorStop(0, '#fff0ff');
-      gg.addColorStop(0.4, '#c070ff');
-      gg.addColorStop(1, 'rgba(80,20,140,0)');
-      g.fillStyle = gg;
-      g.fillRect(0, 0, 64, 64);
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2;
-        stroke(g, '#e0b0ff', 2, [32 + Math.cos(a) * 10, 32 + Math.sin(a) * 10, 32 + Math.cos(a) * 26, 32 + Math.sin(a) * 26]);
-      }
-      break;
-    }
     case 'teleport':
       g.strokeStyle = '#a080ff';
       for (let i = 0; i < 4; i++) {
@@ -1278,20 +1249,6 @@ function drawSkill(g: Ctx, id: LearnableSkillId) {
       g.stroke();
       poly(g, [46, 16, 52, 30, 38, 26], '#c0d0a0');
       break;
-    case 'focus':
-      g.fillStyle = '#e0e8c0';
-      g.beginPath();
-      g.ellipse(32, 32, 22, 11, 0, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = '#3a6a2a';
-      g.beginPath();
-      g.arc(32, 32, 8, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = '#0a1a0a';
-      g.beginPath();
-      g.arc(32, 32, 3, 0, Math.PI * 2);
-      g.fill();
-      break;
     case 'raiseSkeleton':
     case 'skeletonMage': {
       // 해골 머리 + 초록 영혼 (마법사는 두건과 푸른 구슬)
@@ -1329,14 +1286,6 @@ function drawSkill(g: Ctx, id: LearnableSkillId) {
       poly(g, [8, 56, 50, 14, 56, 8, 50, 20], '#e8e0c8');
       poly(g, [50, 14, 60, 4, 54, 18], '#f8f0e0');
       for (let i = 0; i < 4; i++) stroke(g, 'rgba(120,110,90,0.8)', 1.5, [16 + i * 9, 48 - i * 9, 20 + i * 9, 50 - i * 9]);
-      break;
-    case 'boneArmor':
-      circle(g, 32, 32, 22, 'rgba(200,196,170,0.25)');
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * Math.PI * 2;
-        stroke(g, '#e0dcc8', 4, [32 + Math.cos(a) * 10, 32 + Math.sin(a) * 10, 32 + Math.cos(a + 0.6) * 22, 32 + Math.sin(a + 0.6) * 22]);
-      }
-      circle(g, 32, 32, 7, '#d8d4c0');
       break;
     case 'boneStorm':
       for (const [x, h] of [[14, 30], [26, 44], [38, 36], [50, 26]] as const) poly(g, [x - 5, 58, x, 58 - h, x + 5, 58], '#e0dac4');
@@ -1394,35 +1343,6 @@ function drawSkill(g: Ctx, id: LearnableSkillId) {
         g.lineWidth = 5 - i;
         g.beginPath();
         g.arc(32, 32, 10 + i * 8, i, i + Math.PI * 1.3);
-        g.stroke();
-      }
-      break;
-    case 'frenzy':
-      g.fillStyle = '#ff3020';
-      g.beginPath();
-      g.ellipse(32, 32, 20, 10, 0, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = '#1a0000';
-      g.beginPath();
-      g.arc(32, 32, 6, 0, Math.PI * 2);
-      g.fill();
-      stroke(g, '#ff8040', 3, [10, 18, 20, 24]);
-      stroke(g, '#ff8040', 3, [54, 18, 44, 24]);
-      break;
-    case 'battleCry':
-      g.fillStyle = '#d8b090';
-      g.beginPath();
-      g.arc(24, 32, 12, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = '#300808';
-      g.beginPath();
-      g.ellipse(28, 36, 5, 7, 0, 0, Math.PI * 2);
-      g.fill();
-      g.strokeStyle = '#ffa050';
-      g.lineWidth = 3;
-      for (let i = 0; i < 3; i++) {
-        g.beginPath();
-        g.arc(30, 32, 16 + i * 7, -0.6, 0.6);
         g.stroke();
       }
       break;

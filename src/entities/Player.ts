@@ -58,6 +58,8 @@ export interface PlayerWorld {
   skill(id: LearnableSkillId): SkillValues | null;
   /** 마나가 충분하면 소모하고 true */
   spendMana(amount: number): boolean;
+  /** 체력을 최대 체력의 pct% 만큼 쓰고 true. 모자라면 false (피의 칼날) */
+  spendHp(pct: number): boolean;
   /** 재사용 대기 남은 시간 (초) */
   cooldownLeft(id: LearnableSkillId): number;
   onMeleeStrike(spec: MeleeSpec, hitIndex: number, facing: Vec2, focus: Targetable | null): void;
@@ -105,6 +107,8 @@ export class Player {
   private walkTo: { x: number; y: number; tag: unknown } | null = null;
   private channelId: LearnableSkillId | null = null;
   private channelT = 0;
+  /** 회전베기: 돈 시간 (공격 속도만큼 빨리 감. 그림용) */
+  private spinT = 0;
   private channelTickT = 0;
   /** 회전베기: 날이 살에 박혀 회전이 밀린 시간 (판정·마나와 상관없이 그림만), 남은 멈칫 */
   private spinLag = 0;
@@ -114,7 +118,9 @@ export class Player {
   /** 이번 돌진에서 지나온 거리 (구르는 각도) */
   private rollGone = 0;
   /** 시전 동작 모양: 원거리 쏘기 / 함성·주문 */
-  private castPose: 'shoot' | 'spell' = 'spell';
+  private castPose: 'shoot' | 'spell' | 'throw' = 'spell';
+  /** 방패가 날아가 있는 동안 손에 없음 */
+  shieldAway = false;
   private leap: { id: LearnableSkillId; fx: number; fy: number; tx: number; ty: number; t: number; dur: number } | null = null;
   private animT = 0;
   /** 사람 모델 그림 (data/art.ts HERO_SHEETS) */
@@ -476,7 +482,7 @@ export class Player {
       return;
     }
 
-    // ── 시전 동작 (함성·버프) ──
+    // ── 시전 동작 (함성·오라) ──
     if (this.state === 'cast') {
       this.castT -= dt;
       this.moving = false;
@@ -501,6 +507,7 @@ export class Player {
           this.channelId = id;
           this.channelTickT = 0;
           this.channelT = 0;
+          this.spinT = 0;
           this.spinLag = 0;
           this.biteT = 0;
           this.state = 'channel';
@@ -520,11 +527,14 @@ export class Player {
       // 타격할 때마다 마나 소모. 오래 돌수록 비싸진다 (manaRamp). 모자라면 멈춤
       let stop = false;
       if (dt > 0) {
+        // 공격 속도가 빠르면 더 빨리 돌고 더 자주 벤다 (유저 12-30). 다른 스킬 동작처럼 절반쯤만
+        const spd = Math.sqrt(w.attacksPerSec / w.baseAttacksPerSec);
         this.channelT += dt;
-        this.channelTickT -= dt;
+        this.spinT += dt * spd;
+        this.channelTickT -= dt * spd;
         if (this.biteT > 0) {
           this.biteT -= dt;
-          this.spinLag += dt;
+          this.spinLag += dt * spd;
         } else this.spinLag = Math.max(0, this.spinLag - dt * (FEEL.whirl.catchUp - 1));
         if (this.channelTickT <= 0) {
           const ramp = Math.min(v.p.manaRampMax ?? 1, 1 + (v.p.manaRamp ?? 0) * this.channelT);
@@ -583,11 +593,11 @@ export class Player {
       const spd = Math.sqrt(w.attacksPerSec / w.baseAttacksPerSec);
       // 투사체·번개: 누르고 있으면 계속 쏜다
       if ((def.kind === 'projectile' || def.kind === 'chain') && (input.skillHeld[i] || input.skillPressed[i])) {
-        if (w.spendMana(v.mana)) {
+        if ((!v.p.hpCostPct || w.spendHp(v.p.hpCostPct)) && w.spendMana(v.mana)) {
           const aim = this.rangedAim(w, mv, v.p.range ?? 10);
           this.facing = aim.dir;
           this.state = 'cast';
-          this.castPose = 'shoot';
+          this.castPose = id === 'shieldThrow' ? 'throw' : 'shoot';
           this.castT = (v.p.castTime ?? 0.4) / spd;
           this.walkTo = null;
           this.approach = null;
@@ -623,7 +633,7 @@ export class Player {
         }
         continue;
       }
-      if ((def.kind === 'buff' || def.kind === 'shout' || def.kind === 'aura' || def.kind === 'storm' || def.kind === 'hammers') && input.skillPressed[i]) {
+      if ((def.kind === 'shout' || def.kind === 'aura' || def.kind === 'storm' || def.kind === 'hammers') && input.skillPressed[i]) {
         // 오라는 켜고 끌 때 마나를 쓰지 않는다 (켜둔 동안 초당 소모)
         if (w.spendMana(def.kind === 'aura' ? 0 : v.mana)) {
           this.castPose = 'spell';
@@ -859,7 +869,7 @@ export class Player {
 
   /** 회전베기로 지금까지 돈 바퀴 수 (그림) */
   private get spinTurns(): number {
-    return (this.channelT - this.spinLag) * (this.channelId ? SKILLS[this.channelId].params.spinsPerSec?.base ?? 3 : 3);
+    return (this.spinT - this.spinLag) * (this.channelId ? SKILLS[this.channelId].params.spinsPerSec?.base ?? 3 : 3);
   }
 
   /** 무기 자국을 그릴 자리 (render/bladeTrail.ts): 지금 그려진 캐릭터의 발 위치·방향 */
@@ -956,7 +966,7 @@ export class Player {
       k = ((this.animT * (S.anims.walk.fps ?? 12)) / S.anims.walk.n) % 1;
     } else if (this.state === 'cast') {
       // 주문·활쏘기·함성: 주문 동작이 있으면 그걸로, 없으면 공격 동작을 주문 시간에 맞춰 한 번
-      anim = S.anims.cast ? 'cast' : 'attack';
+      anim = this.castPose === 'throw' && S.anims.bash ? 'bash' : S.anims.cast ? 'cast' : 'attack';
       if (this.castT > this.heroCastMax || this.heroPrevState !== 'cast') this.heroCastMax = Math.max(0.01, this.castT);
       k = Math.min(0.999, Math.max(0, 1 - this.castT / this.heroCastMax));
     } else if (this.state === 'dash' && this.dash?.id === 'roll') {
@@ -1011,8 +1021,9 @@ export class Player {
     // 방어구 강화 빛: 부위마다 제 때에 제 강화 색의 빛 띠가 스쳐 지나간다
     this.sweep?.update(this.state === 'dead' || roll ? null : this.animT, sx, sy - lift, 100, depth, (s) => s.setFrame(name).setPosition(px, py).setScale(0.5, breathe).setOrigin(0.5, originY).setRotation(rot).setFlipX(flip));
     if (this.heroOff) {
-      this.heroOff.setVisible(this.heroOffOn);
-      if (this.heroOffOn) this.heroOff.setFrame(name).setPosition(px, py).setDepth(S.offBehind && dir === 'b' ? depth - 0.002 : depth + 0.005).setFlipX(flip);
+      const on = this.heroOffOn && !this.shieldAway;
+      this.heroOff.setVisible(on);
+      if (on) this.heroOff.setFrame(name).setPosition(px, py).setDepth(S.offBehind && dir === 'b' ? depth - 0.002 : depth + 0.005).setFlipX(flip);
     }
   }
 
