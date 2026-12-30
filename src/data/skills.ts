@@ -4,7 +4,7 @@
 //   값 = base + perLevel × (스킬레벨 - 1) + (도달한 마일스톤 at[5/10/15/20] 보너스 합)
 //   → 5/10/15/20 레벨에서 "눈에 띄는 변화"를 준다.
 
-import type { ClassId } from './classes';
+import { isPaced, PACE, type ClassId } from './classes';
 import type { Element } from './monsters';
 import { ARCHER_SKILLS, MAGE_SKILLS, NECRO_SKILLS, PALADIN_SKILLS } from './skills_classes';
 
@@ -448,6 +448,21 @@ SKILLS.meteor.params.count = { base: 1 };
 SKILLS.meteor.params.burnMul = { base: 0.08 };
 SKILLS.chainLightning.params.bounceGrow = { base: 0 };
 SKILLS.whirlwind.params.guardPct = { base: 0 };
+
+/** 공격 박자(PACE)를 따르는 스킬: 재사용 대기가 없는 공격. 공격 박자를 쓰는 직업만 */
+export function isPacedSkill(id: LearnableSkillId): boolean {
+  const d = SKILLS[id];
+  return isPaced(d.cls ?? 'berserker') && !SKILL_BALANCE.limits.cooldown[id] && ['melee', 'projectile', 'chain'].includes(d.kind);
+}
+// 예전에는 동작 시간(0.34~0.42초)마다 나갔다 → 1초에 한 번이 된 만큼 한 번의 피해를 크게
+for (const id of Object.keys(SKILLS) as LearnableSkillId[]) {
+  if (!isPacedSkill(id)) continue;
+  const d = SKILLS[id];
+  const k = 1 / PACE.base / (d.params.castTime ?? d.params.swingTime ?? { base: 0.4 }).base;
+  for (const key of ['damage', 'magMin', 'magMax']) mulScaled(d.params[key], k);
+  // 마나는 그 제곱근만: 약한 몹은 예전에도 한 방이라, 똑같이 올리면 사냥할 때 마나만 60% 더 든다 (봇으로 잼)
+  mulScaled(d.mana, Math.sqrt(k));
+}
 
 /** 켜두기 스킬(오라)은 스킬 칸이 아니라 켜고 끄는 버튼에 나온다 */
 export function isToggleSkill(id: LearnableSkillId): boolean {

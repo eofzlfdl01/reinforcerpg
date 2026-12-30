@@ -5,7 +5,7 @@ import { FIST_DAMAGE, EQUIP_SLOT_KEYS } from '../data/items';
 import { PLAYER_BASE, STAT_EFFECTS } from '../data/player';
 import type { LearnableSkillId } from '../data/skills';
 import { SETS, setPiecesWorn, setTierFor } from '../data/sets';
-import { CLASSES, type ClassId } from '../data/classes';
+import { basicPaceMul, CLASSES, isPaced, PACE, type ClassId } from '../data/classes';
 import type { Character } from './character';
 import { armorEnhanceMul, enhanceBonus, enhanceMul, fullSetLevel, fullSetOf } from './enhance';
 import { ENHANCE_ARMOR_PEN, ENHANCE_MAX, FINAL_TAKEN_CAP } from '../data/enhance';
@@ -55,6 +55,8 @@ export interface DerivedStats {
   physOptionPct: number;
   magOptionPct: number;
   attacksPerSec: number;
+  /** 기본 공격 한 번의 피해 배율 (공격 박자가 느린 만큼) */
+  basicMul: number;
   atkSpdPct: number;
   moveSpeed: number;
   hpRegen: number;
@@ -224,7 +226,8 @@ export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats
     physOptionPct: g('atkPct') + g('dmgPct') + buffs.dmgPct,
     magOptionPct: g('magPct') + g('dmgPct') + buffs.dmgPct + magEnhancePct(c),
     armorPen: weaponArmorPen(c),
-    attacksPerSec: C.attacksPerSec * (1 + atkSpdPct / 100),
+    attacksPerSec: isPaced(c.className) ? Math.min(PACE.max, PACE.base * (1 + atkSpdPct / 100)) : C.attacksPerSec * (1 + atkSpdPct / 100),
+    basicMul: basicPaceMul(c.className),
     atkSpdPct,
     moveSpeed: PLAYER_BASE.moveSpeed * (1 + (g('moveSpd') + buffs.moveSpdPct - heavyMovePct) / 100),
     hpRegen: PLAYER_BASE.hpRegenPerSec + vit * E.vitHpRegen + g('hpRegen') + g('regenBoth'),

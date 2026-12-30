@@ -60,6 +60,30 @@ export const CLASSES: Record<ClassId, ClassData> = {
   },
 };
 
+/**
+ * 공격 박자 (유저 결정 12-30): 기본 1초에 한 번, 공격 속도가 오르면 그만큼 자주 (100% = 1초에 2번이 최대).
+ * 기본 공격과 재사용 대기가 없는 공격 스킬이 같은 박자를 나눠 쓴다. 쿨타임이 있는 큰 기술은 상관없이 나간다.
+ * 드물게 나가는 만큼 한 번의 피해를 키워서 초당 세기는 예전과 같다. 마나는 덜 올린다 (data/skills.ts 맨 아래).
+ * 먼저 마법사만 (유저가 느껴 보고 정함). 근접 직업을 넣을 때는 Player.startAction 에도 박자를 넣어야 한다.
+ */
+export const PACE = {
+  classes: ['mage'] as ClassId[],
+  /** 공격 속도 0% 일 때와 최대일 때 1초에 몇 번 */
+  base: 1,
+  max: 2,
+  /** 쏘는 자세로 멈춰 있는 시간(초). 나머지 시간은 걸을 수 있다 */
+  pose: 0.4,
+  /** 박자를 기다리는 동안 누른 것은 이 시간(초)까지 기억했다가 바로 나간다 */
+  remember: 0.6,
+  /** 얼리기·감전: 한 번 맞은 것을 몇 번으로 셀지 (드물게 쏘는 만큼) */
+  traitHits: 2.5,
+  /** 터지는 한 방에 맞은 적이 멈칫하는 시간(초). 예전 0.2초 × 1초에 2.4번 = 같은 만큼 (안 맞추면 보스가 기술을 30% 더 자주 써서 훨씬 많이 맞음) */
+  heavyStun: 0.5,
+};
+export const isPaced = (cls: ClassId): boolean => PACE.classes.includes(cls);
+/** 기본 공격 한 번의 피해 배율: 느려진 만큼 세게 */
+export const basicPaceMul = (cls: ClassId): number => (isPaced(cls) ? CLASSES[cls].attacksPerSec / PACE.base : 1);
+
 export const CLASS_IDS: ClassId[] = ['berserker', 'paladin', 'mage', 'archer', 'necromancer'];
 /** 지팡이를 두 손으로 드는 마법 직업 (기본 무기 두 손·이동하며 시전) */
 export const CASTER_CLASSES: ClassId[] = ['mage', 'archer', 'necromancer'];

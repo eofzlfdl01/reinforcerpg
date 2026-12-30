@@ -39,12 +39,12 @@ export function addBurn(s: TraitState, dealt: number): void {
   s.burnT = s.burnNext + B.sec - B.every;
 }
 
-/** 냉기에 한 번 맞음. 얼어붙으면 true */
-export function addCold(s: TraitState): boolean {
+/** 냉기에 한 번 맞음 (n = 몇 번으로 셀지). 얼어붙으면 true */
+export function addCold(s: TraitState, n = 1): boolean {
   const F = TRAITS.freeze;
   if (s.frozenT > 0 || s.immuneT > 0) return false;
   s.coldT = F.forget;
-  if (++s.cold < F.hits) return false;
+  if ((s.cold += n) < F.hits) return false;
   s.cold = 0;
   s.frozenT = F.sec;
   s.immuneT = F.sec + F.immune;
@@ -52,10 +52,10 @@ export function addCold(s: TraitState): boolean {
 }
 
 /** 번개에 한 번 맞음. 방전되면 그 피해, 아니면 0 (쉬는 동안 맞은 피해도 모였다가 같이 터진다) */
-export function addShock(s: TraitState, dealt: number): number {
+export function addShock(s: TraitState, dealt: number, n = 1): number {
   const S = TRAITS.shock;
   s.shockT = S.forget;
-  s.shock++;
+  s.shock += n;
   s.shockSum += dealt;
   if (s.shock < S.hits || s.shockCd > 0) return 0;
   const out = s.shockSum * S.pct;

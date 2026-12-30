@@ -42,6 +42,8 @@ export interface HitSpec {
   knock?: 'basic' | 'heavy' | 'whirl';
   /** 속성 특성: 화상·얼리기·감전 */
   trait?: Trait;
+  /** 얼리기·감전에서 한 번을 몇 번으로 셀지 */
+  traitHits?: number;
 }
 
 export type HitFn = (m: Monster, spec: HitSpec, from: Vec2) => void;

@@ -7,10 +7,10 @@ import { dropSkins, heroSkin } from '../render/heroLoad';
 import type { BladeBase } from '../render/bladeTrail';
 import type { BodyLayer } from '../render/skillFx';
 import Phaser from 'phaser';
-import { MOVE_WHILE_CAST } from '../data/classes';
+import { isPaced, MOVE_WHILE_CAST, PACE } from '../data/classes';
 import { HERO_SHEETS, type HeroAnim, type HeroSheet, heroBodyKey, heroOffKey } from '../data/art';
 import { PLAYER_BASE } from '../data/player';
-import { BASIC_ATTACK, SKILLS, type LearnableSkillId, SKILL_BALANCE } from '../data/skills';
+import { BASIC_ATTACK, SKILLS, type LearnableSkillId, SKILL_BALANCE, isPacedSkill } from '../data/skills';
 import { fullSetOf } from '../core/enhance';
 import { ENHANCE_GLOW, NINE_FX } from '../data/enhance';
 import { BodySweep, type SweepPart } from '../render/bodySweep';
@@ -114,6 +114,9 @@ export class Player {
   private spinLag = 0;
   private biteT = 0;
   private castT = 0;
+  /** 공격 박자(data/classes.ts PACE): 다음 공격까지 남은 시간(초), 기다리는 동안 누른 칸 (-1 = 기본 공격)과 기억할 시간 */
+  private beatT = 0;
+  private wish = { slot: -1, t: 0 };
   private dash: { id: LearnableSkillId; dx: number; dy: number; left: number; speed: number } | null = null;
   /** 이번 돌진에서 지나온 거리 (구르는 각도) */
   private rollGone = 0;
@@ -429,6 +432,7 @@ export class Player {
   update(dt: number, input: InputState, w: PlayerWorld): void {
     this.animT += dt;
     this.hurtT -= dt;
+    this.tickBeat(dt, input, w);
 
     if (this.state === 'dead') {
       this.respawnT -= dt;
@@ -584,21 +588,24 @@ export class Player {
       const v = w.skill(id);
       if (!v) continue;
       if (w.cooldownLeft(id) > 0) continue;
-      if (def.kind === 'melee' && (input.skillHeld[i] || input.skillPressed[i])) {
+      const paced = isPacedSkill(id);
+      if (paced && this.beatT > 0) continue;
+      const pressed = input.skillPressed[i] || (paced && this.wish.t > 0 && this.wish.slot === i);
+      if (def.kind === 'melee' && (input.skillHeld[i] || pressed)) {
         want = this.meleeSpec(id as MeleeId, w);
         wantCost = v.mana;
-        tapped = input.skillPressed[i];
+        tapped = pressed;
         break;
       }
       const spd = Math.sqrt(w.attacksPerSec / w.baseAttacksPerSec);
       // 투사체·번개: 누르고 있으면 계속 쏜다
-      if ((def.kind === 'projectile' || def.kind === 'chain') && (input.skillHeld[i] || input.skillPressed[i])) {
+      if ((def.kind === 'projectile' || def.kind === 'chain') && (input.skillHeld[i] || pressed)) {
         if ((!v.p.hpCostPct || w.spendHp(v.p.hpCostPct)) && w.spendMana(v.mana)) {
           const aim = this.rangedAim(w, mv, v.p.range ?? 10);
           this.facing = aim.dir;
           this.state = 'cast';
           this.castPose = id === 'shieldThrow' ? 'throw' : 'shoot';
-          this.castT = (v.p.castTime ?? 0.4) / spd;
+          this.castT = paced ? this.startBeat(w) : (v.p.castTime ?? 0.4) / spd;
           this.walkTo = null;
           this.approach = null;
           w.onShoot(id, aim.dir, aim.focus);
@@ -678,21 +685,24 @@ export class Player {
       }
     }
     // 원거리 기본 공격 (마법사·궁수)
-    if (w.basicKind !== 'melee' && (input.attackHeld || input.attackPressed)) {
+    const paced = isPaced(this.cls);
+    const basicTap = input.attackPressed || (paced && this.wish.t > 0 && this.wish.slot < 0);
+    const basicReady = !paced || this.beatT <= 0;
+    if (w.basicKind !== 'melee' && basicReady && (input.attackHeld || basicTap)) {
       const aim = this.rangedAim(w, mv, 10);
       this.facing = aim.dir;
       this.state = 'cast';
       this.castPose = 'shoot';
-      this.castT = 1 / w.attacksPerSec;
+      this.castT = paced ? this.startBeat(w) : 1 / w.attacksPerSec;
       this.walkTo = null;
       this.approach = null;
       w.onShoot('basicAttack', aim.dir, aim.focus);
       this.render();
       return;
     }
-    if (!want && (input.attackHeld || input.attackPressed)) {
+    if (!want && basicReady && w.basicKind === 'melee' && (input.attackHeld || basicTap)) {
       want = this.meleeSpec('basicAttack', w);
-      tapped = input.attackPressed;
+      tapped = basicTap;
     }
 
     if (want) {
@@ -739,6 +749,25 @@ export class Player {
       }
     }
     this.render();
+  }
+
+  /** 공격 박자: 남은 시간을 줄이고, 기다리는 동안 새로 누른 것을 잠깐 기억한다 */
+  private tickBeat(dt: number, input: InputState, w: PlayerWorld): void {
+    if (!isPaced(this.cls)) return;
+    // 큰 기술을 쓰는 동안에는 박자가 멈춘다 (안 그러면 큰 기술 사이에 일반 스킬이 예전보다 더 끼어 나가 마나와 피해가 늘어남)
+    if (this.state !== 'cast' || this.castPose !== 'spell') this.beatT = Math.max(0, this.beatT - dt);
+    this.wish.t -= dt;
+    if (input.attackPressed) this.wish = { slot: -1, t: PACE.remember };
+    w.slots.forEach((id, i) => {
+      if (id && input.skillPressed[i] && isPacedSkill(id)) this.wish = { slot: i, t: PACE.remember };
+    });
+  }
+
+  /** 한 번 쏨: 다음 박자를 시작하고 자세로 멈춰 있을 시간을 돌려준다 */
+  private startBeat(w: PlayerWorld): number {
+    this.beatT = 1 / w.attacksPerSec;
+    this.wish.t = 0;
+    return Math.min(PACE.pose, this.beatT);
   }
 
   /** 위치 지정 스킬의 목표 지점. 끌어서 조준했으면 그 위치, 아니면 가까운 적 → 조이스틱 방향 → 바라보는 방향 */

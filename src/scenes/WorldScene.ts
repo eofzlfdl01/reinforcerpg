@@ -40,7 +40,7 @@ import { ENHANCE_STONE, GRADES, type ItemGrade } from '../data/items';
 import { BOSS_PATTERNS, boltOf, MONSTERS, type BossPatternId, type Element, type MonsterId, DEATH_BURST_JITTER } from '../data/monsters';
 import { DEATH_PENALTY, INVENTORY, PLAYER_BASE } from '../data/player';
 import { AUTO_POTION, POTIONS, POTION_COOLDOWN, type PotionKind } from '../data/potions';
-import { BASIC_ATTACK, SKILLS, classSkills, SKILL_BALANCE, SKILL_MAX_LEVEL, isToggleSkill, type LearnableSkillId } from '../data/skills';
+import { BASIC_ATTACK, SKILLS, classSkills, SKILL_BALANCE, SKILL_MAX_LEVEL, isPacedSkill, isToggleSkill, type LearnableSkillId } from '../data/skills';
 import { BUFF_LOOK, GRASP_LOOK, SHOT_LOOK, SMALL_BURST, WARD_LOOK } from '../data/skillFx';
 import { WARN, warnOf } from '../data/warnFx';
 import { GroundLayer } from '../render/groundLayer';
@@ -50,7 +50,7 @@ import { josa } from '../core/josa';
 import { SkillFx } from '../render/skillFx';
 import { BladeTrail } from '../render/bladeTrail';
 import { BLADE_SWINGS, TRAIL_LOOK, type SwingAnim, type TrailId } from '../data/bladeTrail';
-import { CASTER_CLASSES, CLASSES, RANGED_BASIC } from '../data/classes';
+import { CASTER_CLASSES, CLASSES, isPaced, PACE, RANGED_BASIC } from '../data/classes';
 import { SPAWN } from '../data/spawn';
 import { actProgress, tickActTime, addExp, addToInventory, expPenaltyMul, levelUp, wpKey, type Character } from '../core/character';
 import { isWalkable, shove } from '../core/collision';
@@ -1214,7 +1214,8 @@ export class WorldScene extends Phaser.Scene {
         return self.stats.attacksPerSec;
       },
       get baseAttacksPerSec() {
-        return CLASSES[self.character.className].attacksPerSec;
+        const cls = self.character.className;
+        return isPaced(cls) ? PACE.base : CLASSES[cls].attacksPerSec;
       },
       get basicKind() {
         return CLASSES[self.character.className].basic;
@@ -1802,7 +1803,7 @@ export class WorldScene extends Phaser.Scene {
     }
 
     const ds = spec.id === 'basicAttack' ? null : (this.skill(spec.id)?.p ?? null);
-    const mul = ds ? ds.damage : BASIC_ATTACK.damageMul;
+    const mul = ds ? ds.damage : BASIC_ATTACK.damageMul * this.stats.basicMul;
     // 스킬 자국이 찍힐 자리: 노리는 적, 없으면 바로 앞
     const near = focus && focus.alive && Math.hypot(focus.x - p.x, focus.y - p.y) < spec.reach + 0.6 ? focus : { x: p.x + facing.x * spec.reach * 0.7, y: p.y + facing.y * spec.reach * 0.7 };
     const hx = isoX(near.x, near.y);
@@ -1979,21 +1980,21 @@ export class WorldScene extends Phaser.Scene {
     if (spec.bossMul && this.isStrong(m)) amount *= spec.bossMul;
     const dealt = this.dealDamage(m, Math.max(1, Math.round(amount)), crushing, spec.knock ?? 'basic', normalize(m.x - from.x, m.y - from.y), spec.stun ?? 0, spec.element, true);
     if (spec.slowPct && m.alive) m.slow(spec.slowPct, spec.slowDur ?? 2);
-    if (spec.trait && dealt > 0 && !m.data.prop) this.applyTrait(m, spec.trait, dealt);
+    if (spec.trait && dealt > 0 && !m.data.prop) this.applyTrait(m, spec.trait, dealt, spec.traitHits);
   }
 
   // ───────────── 속성 특성: 화상·얼리기·방전 (숫자 data/elements.ts) ─────────────
 
-  private applyTrait(m: Monster, trait: Trait, dealt: number): void {
+  private applyTrait(m: Monster, trait: Trait, dealt: number, n = 1): void {
     if (trait === 'burn') {
       if (m.alive) addBurn(m.traits, dealt);
     } else if (trait === 'freeze') {
-      if (!m.alive || m.isBossLike || !addCold(m.traits)) return;
+      if (!m.alive || m.isBossLike || !addCold(m.traits, n)) return;
       m.freeze(TRAITS.freeze.sec);
       const { sx, sy } = m.screenPos();
       this.skillFx.iceBurst(sx, sy, 0.5);
     } else {
-      const amount = addShock(m.traits, dealt);
+      const amount = addShock(m.traits, dealt, n);
       if (amount > 0) this.discharge(m, amount);
     }
   }
@@ -2068,14 +2069,14 @@ export class WorldScene extends Phaser.Scene {
         this.attacks.shoot({
           x: ox, y: oy, dir, speed: b.speed, range: b.range, radius: b.radius, pierce: 0,
           look: SHOT_LOOK.magicMissile,
-          spec: { magMin: b.magMin + b.perLevel * c.level, magMax: b.magMax + b.perLevel * c.level, element: b.element },
+          spec: { magMin: (b.magMin + b.perLevel * c.level) * this.stats.basicMul, magMax: (b.magMax + b.perLevel * c.level) * this.stats.basicMul, element: b.element },
         });
         sfx.cast('light');
       } else {
         const b = RANGED_BASIC.arrow;
         this.attacks.shoot({
           x: ox, y: oy, dir, speed: b.speed, range: b.range, radius: b.radius, pierce: 0,
-          look: SHOT_LOOK.arrow, spec: { weaponMul: b.damageMul, ranged: true },
+          look: SHOT_LOOK.arrow, spec: { weaponMul: b.damageMul * this.stats.basicMul, ranged: true },
         });
         sfx.swing();
       }
@@ -2100,10 +2101,11 @@ export class WorldScene extends Phaser.Scene {
     const el = def.element;
     const spec: HitSpec = {
       weaponMul: P.damage, magMin: P.magMin, magMax: P.magMax, element: el, bossMul: P.bossMul,
-      slowPct: P.slowPct, slowDur: P.slowDur, ranged: isArrow, trait: SKILL_TRAIT[id],
+      slowPct: P.slowPct, slowDur: P.slowDur, ranged: isArrow, trait: SKILL_TRAIT[id], traitHits: isPacedSkill(id) ? PACE.traitHits : 1,
       // 냉기 폭발은 밀어내지 않고 느리게만 (밀치는 건 불·폭발 쪽 특징)
       knock: P.explodeRadius && el !== 'cold' ? 'heavy' : 'basic',
     };
+    if (spec.knock === 'heavy' && isPacedSkill(id)) spec.stun = PACE.heavyStun;
     for (let k = 0; k < count; k++) {
       let a = count > 1 ? base - spread / 2 + (spread * k) / (count - 1) : base;
       if (id === 'chargedBolt') a = base + (this.rng.next() - 0.5) * spread;
@@ -2171,7 +2173,7 @@ export class WorldScene extends Phaser.Scene {
   private castChain(id: LearnableSkillId, v: SkillValues, dir: Vec2, focus: Targetable | null): void {
     const P = v.p;
     const p = this.player;
-    const spec: HitSpec = { magMin: P.magMin, magMax: P.magMax, element: SKILLS[id].element, bossMul: P.bossMul, trait: SKILL_TRAIT[id] };
+    const spec: HitSpec = { magMin: P.magMin, magMax: P.magMax, element: SKILLS[id].element, bossMul: P.bossMul, trait: SKILL_TRAIT[id], traitHits: isPacedSkill(id) ? PACE.traitHits : 1 };
     let target: Monster | null = focus && focus.alive ? (focus as Monster) : null;
     if (!target) {
       const idx = targetsInArc(p, dir, this.monsters, P.range, 70);
