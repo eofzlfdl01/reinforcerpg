@@ -117,6 +117,8 @@ export class Player {
   /** 공격 박자(data/classes.ts PACE): 다음 공격까지 남은 시간(초), 기다리는 동안 누른 칸 (-1 = 기본 공격)과 기억할 시간 */
   private beatT = 0;
   private wish = { slot: -1, t: 0 };
+  /** 지금 자세가 박자를 쓰는 공격인지 (큰 기술·회전베기 중에는 박자가 멈춘다) */
+  private beatCast = false;
   private dash: { id: LearnableSkillId; dx: number; dy: number; left: number; speed: number } | null = null;
   /** 이번 돌진에서 지나온 거리 (구르는 각도) */
   private rollGone = 0;
@@ -413,7 +415,8 @@ export class Player {
   /** 스킬 ID → 근접 동작 */
   private meleeSpec(id: MeleeId, w: PlayerWorld): MeleeSpec | null {
     if (id === 'basicAttack') {
-      const cycle = 1 / w.attacksPerSec;
+      const paced = isPaced(this.cls);
+      const cycle = paced ? Math.min(PACE.pose, 1 / w.attacksPerSec) : 1 / w.attacksPerSec;
       return { id, reach: BASIC_ATTACK.reach, arcDeg: BASIC_ATTACK.arcDeg, windup: cycle * BASIC_ATTACK.windupFrac, duration: cycle, hits: 1, hitInterval: 0 };
     }
     const v = w.skill(id);
@@ -492,8 +495,10 @@ export class Player {
       this.moving = false;
       // MOVE_WHILE_CAST 에 있는 직업만 쏘는 동안에도 걸을 수 있다 (느리게). 지금은 없음 = 모두 멈춰서 쏨
       if (MOVE_WHILE_CAST.includes(this.cls) && hasMove) this.move(w.grid, normalize(mv.x, mv.y), w.moveSpeed * RANGED_CAST_MOVE, dt);
-      if (this.castT <= 0) this.state = 'normal';
-      else {
+      if (this.castT <= 0) {
+        this.state = 'normal';
+        this.beatCast = false;
+      } else {
         this.render();
         return;
       }
@@ -571,6 +576,7 @@ export class Player {
       if (a.t >= a.spec.duration) {
         this.action = null;
         this.state = 'normal';
+        this.beatCast = false;
       } else {
         this.render();
         return;
@@ -589,14 +595,18 @@ export class Player {
       if (!v) continue;
       if (w.cooldownLeft(id) > 0) continue;
       const paced = isPacedSkill(id);
-      if (paced && this.beatT > 0) continue;
+      const wait = paced && this.beatT > 0;
       const pressed = input.skillPressed[i] || (paced && this.wish.t > 0 && this.wish.slot === i);
       if (def.kind === 'melee' && (input.skillHeld[i] || pressed)) {
+        if (want) continue;
         want = this.meleeSpec(id as MeleeId, w);
         wantCost = v.mana;
         tapped = pressed;
+        // 박자를 기다리는 동안에는 다른 칸의 큰 기술이 나갈 수 있게 계속 본다
+        if (wait) continue;
         break;
       }
+      if (wait) continue;
       const spd = Math.sqrt(w.attacksPerSec / w.baseAttacksPerSec);
       // 투사체·번개: 누르고 있으면 계속 쏜다
       if ((def.kind === 'projectile' || def.kind === 'chain') && (input.skillHeld[i] || pressed)) {
@@ -700,7 +710,7 @@ export class Player {
       this.render();
       return;
     }
-    if (!want && basicReady && w.basicKind === 'melee' && (input.attackHeld || basicTap)) {
+    if (!want && w.basicKind === 'melee' && (input.attackHeld || basicTap)) {
       want = this.meleeSpec('basicAttack', w);
       tapped = basicTap;
     }
@@ -711,9 +721,12 @@ export class Player {
       const target = ti >= 0 ? w.targets[ti] : null;
       const gap = target ? Math.hypot(target.x - this.x, target.y - this.y) - target.radius - this.radius : null;
       const todo = meleeIntent(hasMove, gap, want.reach, tapped);
-      if (todo === 'swing' && hasMove) this.facing = normalize(mv.x, mv.y);
-      if (todo === 'strike' || todo === 'swing') this.startAction(want, target, wantCost, w);
-      else if (todo === 'approach') this.approach = { spec: want, target: target! };
+      // 박자를 기다리는 동안에는 때리지 않고, 다가가거나 걷기만 한다
+      const ready = !isPaced(this.cls) || this.beatT <= 0;
+      if (ready && todo === 'swing' && hasMove) this.facing = normalize(mv.x, mv.y);
+      if (todo === 'strike' || todo === 'swing') {
+        if (ready) this.startAction(want, target, wantCost, w);
+      } else if (todo === 'approach') this.approach = { spec: want, target: target! };
     }
 
     if (this.state === 'normal') {
@@ -725,7 +738,7 @@ export class Player {
         if (d <= this.approach.spec.reach * STRIKE_REACH) {
           const spec = this.approach.spec;
           this.approach = null;
-          this.startAction(spec, t, wantCost, w);
+          if (!isPaced(this.cls) || this.beatT <= 0) this.startAction(spec, t, wantCost, w);
         } else {
           const dir = normalize(t.x - this.x, t.y - this.y);
           this.facing = dir;
@@ -754,8 +767,8 @@ export class Player {
   /** 공격 박자: 남은 시간을 줄이고, 기다리는 동안 새로 누른 것을 잠깐 기억한다 */
   private tickBeat(dt: number, input: InputState, w: PlayerWorld): void {
     if (!isPaced(this.cls)) return;
-    // 큰 기술을 쓰는 동안에는 박자가 멈춘다 (안 그러면 큰 기술 사이에 일반 스킬이 예전보다 더 끼어 나가 마나와 피해가 늘어남)
-    if (this.state !== 'cast' || this.castPose !== 'spell') this.beatT = Math.max(0, this.beatT - dt);
+    // 큰 기술을 쓰거나 도는 동안에는 박자가 멈춘다 (안 그러면 그 사이에 일반 스킬이 예전보다 더 끼어 나가 마나와 피해가 늘어남)
+    if (this.state !== 'channel' && (this.state !== 'cast' || this.beatCast)) this.beatT = Math.max(0, this.beatT - dt);
     this.wish.t -= dt;
     if (input.attackPressed) this.wish = { slot: -1, t: PACE.remember };
     w.slots.forEach((id, i) => {
@@ -766,6 +779,7 @@ export class Player {
   /** 한 번 쏨: 다음 박자를 시작하고 자세로 멈춰 있을 시간을 돌려준다 */
   private startBeat(w: PlayerWorld): number {
     this.beatT = 1 / w.attacksPerSec;
+    this.beatCast = true;
     this.wish.t = 0;
     return Math.min(PACE.pose, this.beatT);
   }
@@ -833,6 +847,7 @@ export class Player {
       }
       return;
     }
+    if (isPaced(this.cls)) this.startBeat(w);
     if (focus) this.facing = normalize(focus.x - this.x, focus.y - this.y);
     this.action = { spec, t: 0, strikes: 0, focus };
     this.state = 'attack';

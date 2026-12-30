@@ -1656,7 +1656,9 @@ export class WorldScene extends Phaser.Scene {
       if (m.curse.siphonPct) this.leechHp += (amount * m.curse.siphonPct) / 100;
     }
     const res = { amount, crushing };
-    const killed = m.takeHit(res.amount, kbDir, FEEL.knockback[kind], Math.max(stun, kind === 'heavy' ? 0.2 : 0));
+    // 보스는 공격 속도가 올라도 멈칫하는 시간이 더 늘지 않는다 (유저: 보스가 너무 멈칫하면 안 됨)
+    const stagger = Math.max(stun, kind === 'heavy' ? 0.2 : 0) * (m.isBossLike ? Math.min(1, PACE.base / this.stats.attacksPerSec) : 1);
+    const killed = m.takeHit(res.amount, kbDir, FEEL.knockback[kind], stagger);
     // 맞은 몹은 제자리에서 움찔, 근접 강타·처치는 화면이 때린 쪽으로 툭
     // 회전베기는 날이 도는 쪽으로 쓸린다 (밀려나는 자리는 그대로)
     const fxDir = kind === 'whirl' ? this.sweepDir(kbDir) : kbDir;

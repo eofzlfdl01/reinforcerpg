@@ -356,9 +356,9 @@ export const SKILL_BALANCE = {
   /** 직업별·스킬별 추가 피해 배율 (잘 안 쓰이던 스킬 살리기, 광전사 하향) */
   // 큰 광역기는 쿨타임이 길어진 만큼 한 방 ×1.8 (4초) / ×1.6 (3초) / ×1.3 (2초)
   damageMul: { whirlwind: 0.9, frostBolt: 1.3, iceShard: 1.3, fireWall: 1.3 * 1.6 * 0.7, /* 12-25 속성 특성: 불은 한 방이 세게 → 화염벽을 내리고 메테오를 올림 */ divineWrath: 1.4 * 1.6, thunderStorm: ((1.4 * 1.4) / 6) * 1.615, /* 유저: 메테오의 12배였음 → 한 번 피해 1/6. 12-25: 벼락 수를 0.6배로 줄인 만큼 한 발을 세게 (보스가 맞는 합계는 전과 같음) */ trap: 2, pierceShot: 1.2 * 1.35, warRoar: 1.3 * 1.6, /* 12-28 유저: 혼자 쿨이 없음 → 다른 큰 기술처럼 3초 + 한 방 ×1.6 */ arrowRain: 0.75 * 1.6 * 1.8, /* 12-25: 보스에게 너무 약함 → 1.8배 */ justiceStrike: 1.25,
-    meteor: 1.6 * 1.8, blizzard: 1.6 * 0.7, /* 유저: 얼음 법사가 너무 강함 → 피해를 내리고 얼리기를 줌 */ boneStorm: 1.05, /* 뼈 소용돌이: 둘레의 적이 전부 맞음 */ earthquake: 1.6, judgmentHammer: 1.3 * 1.35,
+    meteor: 1.6 * 1.8, blizzard: 1.6 * 0.7, /* 유저: 얼음 법사가 너무 강함 → 피해를 내리고 얼리기를 줌 */ boneStorm: 1.05, /* 뼈 소용돌이: 둘레의 적이 전부 맞음 */ earthquake: 1.6 * 2, /* 12-30 유저: 다른 스킬 한 방이 커진 만큼 두 배 */ judgmentHammer: 1.3 * 1.35,
     // 앞 단계 스킬보다 약하던 것들 (유저: 다음 스킬이 더 강해야)
-    explosiveArrow: 1.5, coldArrow: 1.2 * 1.7, leapSlam: 1.35,
+    explosiveArrow: 1.5, coldArrow: 1.2 * 1.7, leapSlam: 1.35 * 1.62, shieldCharge: 1.6, // 12-30 공격 박자: 앞 스킬 한 방이 커져서 뒤집히지 않게
     // 유저: 불·냉기 화살이 약하고 한 마리만 맞음 → 피해를 올리고 폭발 범위도 넓힘 (skills_classes.ts)
     fireArrow: 2,
     // 신성 화염 오라: 1초마다 무기 피해의 약 30~55% 라 2~3 피해밖에 안 남 (유저) → 3배
@@ -458,11 +458,28 @@ export function isPacedSkill(id: LearnableSkillId): boolean {
 for (const id of Object.keys(SKILLS) as LearnableSkillId[]) {
   if (!isPacedSkill(id)) continue;
   const d = SKILLS[id];
-  const k = 1 / PACE.base / (d.params.castTime ?? d.params.swingTime ?? { base: 0.4 }).base;
-  for (const key of ['damage', 'magMin', 'magMax']) mulScaled(d.params[key], k);
+  // 예전에 한 번 쓰는 데 걸린 시간. 여러 번 때리는 스킬(이중타격)은 타수가 늘수록 길어서 처음과 끝이 다르다
+  const hits = d.params.hits;
+  const took = (n: number) => 0.1 + d.params.hitInterval.base * n + 0.12;
+  // 정조준은 0.45초였지만 0.4초로 셈: 안 그러면 1레벨 불화살보다 약해짐
+  const one = id === 'aimedShot' ? 0.4 : (d.params.castTime ?? d.params.swingTime ?? { base: 0.4 }).base;
+  const k = 1 / PACE.base / (hits ? took(hits.base) : one);
+  const kTop = 1 / PACE.base / (hits ? took(hits.base + Object.values(hits.at ?? {}).reduce((a, b) => a + (b ?? 0), 0)) : one);
+  for (const key of ['damage', 'magMin', 'magMax']) {
+    const s = d.params[key];
+    if (!s) continue;
+    const n = SKILL_TABLE_MAX - 1;
+    const top = (s.base + (s.perLevel ?? 0) * n) * kTop;
+    s.base *= k;
+    s.perLevel = (top - s.base) / n;
+  }
+  // 피의 칼날: 쓰고 돌려받는 체력도 같은 비율 (초당은 그대로, 돌려받는 최대는 늘 쓴 것보다 적음)
+  for (const key of ['hpCostPct', 'hpBackPct', 'hpBackMax']) mulScaled(d.params[key], k);
   // 마나는 그 제곱근만: 약한 몹은 예전에도 한 방이라, 똑같이 올리면 사냥할 때 마나만 60% 더 든다 (봇으로 잼)
-  mulScaled(d.mana, Math.sqrt(k));
+  mulScaled(d.mana, Math.sqrt(kTop));
 }
+// 정의의 일격: 살짝 멈칫하는 시간도 뜸해진 만큼
+if (isPacedSkill('justiceStrike')) SKILLS.justiceStrike.params.stun = { base: PACE.heavyStun };
 
 /** 켜두기 스킬(오라)은 스킬 칸이 아니라 켜고 끄는 버튼에 나온다 */
 export function isToggleSkill(id: LearnableSkillId): boolean {

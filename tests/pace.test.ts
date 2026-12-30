@@ -4,9 +4,9 @@ import { addCold, addShock, newTraits } from '../src/core/elements';
 import { skillValues } from '../src/core/skillcalc';
 import { deriveStats } from '../src/core/stats';
 import { basicPaceMul, CLASSES, CLASS_IDS, isPaced, PACE } from '../src/data/classes';
-import { isPacedSkill, SKILLS } from '../src/data/skills';
+import { classSkills, isPacedSkill, SKILL_BALANCE } from '../src/data/skills';
 
-// 유저 결정 12-30: 스킬은 1초에 한 번이 기본, 공격 속도가 오르면 최대 1초에 두 번. 먼저 마법사만
+// 유저 결정 12-30: 스킬은 1초에 한 번이 기본, 공격 속도가 오르면 최대 1초에 두 번. 다섯 직업 모두
 describe('공격 박자', () => {
   const at = (spd: number) => deriveStats(createCharacter('t', '시험', 'mage'), { dmgPct: 0, atkSpdPct: spd, moveSpdPct: 0, crushingPct: 0 });
 
@@ -47,10 +47,35 @@ describe('공격 박자', () => {
     expect(addShock(b, 100, PACE.traitHits)).toBeGreaterThan(0);
   });
 
-  it('다른 직업은 아직 그대로', () => {
-    for (const cls of CLASS_IDS.filter((c) => !isPaced(c))) {
-      expect(basicPaceMul(cls)).toBe(1);
-      expect(Object.values(SKILLS).filter((d) => (d.cls ?? 'berserker') === cls && isPacedSkill(d.id))).toEqual([]);
+  it('다섯 직업 모두: 기본 공격은 1초에 한 번, 느려진 만큼 세게', () => {
+    for (const cls of CLASS_IDS) {
+      expect(isPaced(cls)).toBe(true);
+      const s = deriveStats(createCharacter('t', '시험', cls));
+      expect(s.attacksPerSec).toBeGreaterThanOrEqual(1);
+      expect(s.attacksPerSec).toBeLessThan(1.1);
+      expect(s.basicMul).toBeCloseTo(CLASSES[cls].attacksPerSec, 5);
     }
+  });
+
+  it('쿨타임이 있는 스킬은 아무도 박자를 안 따르고, 쿨타임이 없는 근접·투사체는 다 따른다', () => {
+    const paced = CLASS_IDS.flatMap((c) => classSkills(c)).filter(isPacedSkill);
+    expect(paced.some((id) => SKILL_BALANCE.limits.cooldown[id])).toBe(false);
+    for (const id of ['smash', 'doubleStrike', 'bloodBlade', 'shieldBash', 'justiceStrike', 'aimedShot', 'multishot', 'boneSpear'] as const) expect(paced).toContain(id);
+    for (const id of ['whirlwind', 'shieldThrow', 'earthquake', 'trap', 'corpseExplosion'] as const) expect(paced).not.toContain(id);
+  });
+
+  it('이중타격: 1레벨도 10레벨도 초당 피해가 예전과 같다 (타수가 늘어도)', () => {
+    const v = skillValues('doubleStrike', 10).p;
+    expect(v.hits).toBe(4);
+    expect(v.damage * v.hits).toBeCloseTo((2.18 * 4) / 0.66, 0);
+    const a = skillValues('doubleStrike', 1).p;
+    expect(a.damage * a.hits).toBeGreaterThan(5);
+  });
+
+  it('지진 한 번이 내려찍기 한 번보다 훨씬 세다 (유저 결정: 두 배로)', () => {
+    // 방패 돌진(마지막 기술)도 첫 스킬 한 방보다 세야
+    for (const lv of [1, 5, 10]) expect(skillValues('shieldCharge', lv).p.damage).toBeGreaterThan(skillValues('shieldBash', lv).p.damage);
+    // 한 적에게 두 번쯤 맞는다
+    expect((skillValues('earthquake', 10).p.damage * 2) / skillValues('smash', 10).p.damage).toBeGreaterThan(1.8);
   });
 });
