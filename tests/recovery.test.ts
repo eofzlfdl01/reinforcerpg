@@ -8,6 +8,7 @@ import { SeededRng } from '../src/core/rng';
 import { createEmptySave, normalizeSave, SAVE_VERSION } from '../src/core/save';
 import { compareEquip } from '../src/core/compare';
 import { deriveStats } from '../src/core/stats';
+import { POTION_AFFIXES } from '../src/data/affixes';
 import { SETS } from '../src/data/sets';
 
 const HIT = ['lifeSteal', 'manaSteal'];
@@ -146,14 +147,28 @@ describe('물약', () => {
 
   it('물약 옵션 셋은 허리띠에서만, 소지량은 레어 1~2 · 세트 2~3 · 유니크 3~5', () => {
     const rng = new SeededRng(10);
-    const POTION = ['jPotion', 'potionCd', 'potionCarry'];
-    for (const slot of ['weapon', 'helm', 'armor', 'boots', 'ring', 'amulet'] as const) for (let i = 0; i < 500; i++) expect(generateItem(50, 'unique', rng, slot).affixes.some((a) => POTION.includes(a.id)), slot).toBe(false);
+    for (const slot of ['weapon', 'helm', 'armor', 'boots', 'ring', 'amulet'] as const) for (let i = 0; i < 500; i++) expect(generateItem(50, 'unique', rng, slot).affixes.some((a) => POTION_AFFIXES.includes(a.id)), slot).toBe(false);
     const want = { rare: [1, 2], unique: [3, 4, 5] };
     for (const grade of ['rare', 'unique'] as const) {
       const seen = new Set<number>();
       for (let i = 0; i < 4000; i++) for (const a of generateItem(i % 2 ? 50 : 1, grade, rng, 'belt').affixes) if (a.id === 'potionCarry') seen.add(affixValue(a));
       expect([...seen].sort(), grade).toEqual(want[grade]);
     }
+  });
+
+  it('세트 허리띠에도 물약 옵션이 하나씩, 여섯 세트 모두 셋 다 나올 수 있다', () => {
+    const rng = new SeededRng(11);
+    const seen: Record<string, Set<string>> = {};
+    for (let i = 0; i < 3000; i++) {
+      const it = generateItem(50, 'set', rng, 'belt');
+      const mine = it.affixes.filter((a) => POTION_AFFIXES.includes(a.id));
+      expect(it.affixes.length).toBe(3);
+      expect(mine.length).toBe(1);
+      (seen[it.setId!] ??= new Set()).add(mine[0].id);
+      if (mine[0].id === 'potionCarry') expect([2, 3]).toContain(affixValue(mine[0]));
+    }
+    expect(Object.keys(seen).length).toBe(SETS.length);
+    for (const s of Object.values(seen)) expect(s.size).toBe(3);
   });
 
   it('소지량 허리띠를 끼면 그만큼 더 들고, 저장해도 그대로', () => {

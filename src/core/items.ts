@@ -1,11 +1,11 @@
 // 아이템 생성과 옵션 계산 (설계서 9장). 순수 로직.
 // [ONLINE] 아이템 생성은 서버에서 해야 한다 (복제·조작 방지). uid도 서버가 발급.
 
-import { AFFIXES, AFFIX_TIERS, AFFIX_VALUE_MUL, CLASS_AFFIX_FAVOR, SKILL_AFFIX_STATS, SKILL_AFFIX_TIER2_CHANCE, type AffixDef, type AffixStep, type StatKey, SLOT_DROP_WEIGHTS } from '../data/affixes';
+import { AFFIXES, AFFIX_TIERS, AFFIX_VALUE_MUL, CLASS_AFFIX_FAVOR, POTION_AFFIXES, SKILL_AFFIX_STATS, SKILL_AFFIX_TIER2_CHANCE, type AffixDef, type AffixStep, type StatKey, SLOT_DROP_WEIGHTS } from '../data/affixes';
 import { affixLevelMul } from './affixLevel';
 import { ARMOR_COLOR_COUNT, isLookPart, randomDesignCount } from '../data/armorLooks';
 import { ITEM_LEVEL_BASE_PCT, GRADE_BASE_MUL, REQUIREMENTS, GRADE_RULES, ITEM_BASES, ITEM_LOOKS, UNIQUE_QUALITY, RARE_PREFIXES, UNIQUE_NAMES, type EquipSlot, type ItemBase, type ItemGrade, CLASS_GEAR, CLASS_GEAR_DROP_FAVOR, baseKind, JEWEL_SLOTS, TWO_HAND_EXTRA_OPTIONS, JEWEL_BASE, OLD_JEWEL_BASE, SKILL_OPTION_SLOTS } from '../data/items';
-import { SET_AFFIX_TIER, SETS, setById } from '../data/sets';
+import { ANY_POTION, SET_AFFIX_TIER, SETS, setById } from '../data/sets';
 import type { ClassId } from '../data/classes';
 import { LEARNABLE_SKILLS, SKILLS, type LearnableSkillId } from '../data/skills';
 import { pick, randInt, randRange, weightedPick, type Rng } from './rng';
@@ -274,7 +274,7 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
   const fixed = setPiece ? setById(setPiece.setId)?.pieces.find((p) => p.name === setPiece!.name)?.affixes : undefined;
   if (fixed) {
     affixes.length = 0;
-    for (const id of fixed) affixes.push(rollAffix(affixDef(id), itemLevel, rng, grade, SET_AFFIX_TIER, favorCls));
+    for (const id of fixed) affixes.push(rollAffix(affixDef(id === ANY_POTION ? pick(rng, POTION_AFFIXES) : id), itemLevel, rng, grade, SET_AFFIX_TIER, favorCls));
   }
   while (!fixed && affixes.length < count) {
     const left = candidates.filter((d) => !used.has(d.id) && !(skillTaken && isSkillAff(d)));

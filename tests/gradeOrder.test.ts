@@ -4,9 +4,9 @@ import { affixDef, affixMax, affixValue, generateItem, rollOf, type Item } from 
 import { SeededRng } from '../src/core/rng';
 import { createEmptySave, normalizeSave, SAVE_VERSION } from '../src/core/save';
 import { createCharacter } from '../src/core/character';
-import { RANGES_V11 } from '../src/data/affixes';
+import { POTION_AFFIXES, RANGES_V11 } from '../src/data/affixes';
 import { GRADE_BASE_MUL, JEWEL_BASE } from '../src/data/items';
-import { SETS } from '../src/data/sets';
+import { ANY_POTION, SETS } from '../src/data/sets';
 
 const load = (items: Item[], version: number): Item[] => {
   const s = createEmptySave();
@@ -18,7 +18,7 @@ const load = (items: Item[], version: number): Item[] => {
 
 describe('레어 < 세트 < 유니크', () => {
   it('세트에 붙는 모든 옵션의 최고가 레어보다 높고 유니크보다 낮다', () => {
-    const ids = new Set(SETS.flatMap((s) => s.pieces.flatMap((p) => p.affixes ?? [])));
+    const ids = new Set(SETS.flatMap((s) => s.pieces.flatMap((p) => (p.affixes ?? []).flatMap((id) => (id === ANY_POTION ? POTION_AFFIXES : [id])))));
     for (const id of ids) {
       const top = (grade: 'rare' | 'set' | 'unique') => affixMax({ grade, itemLevel: 50 }, { id, tier: 1, roll: 0.01 })!;
       expect(top('rare'), id).toBeLessThan(top('set'));

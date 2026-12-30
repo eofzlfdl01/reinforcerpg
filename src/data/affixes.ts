@@ -155,6 +155,8 @@ const CARRY_STEPS: AffixDef['steps'] = {
 const RECOVER_WEIGHT = 18;
 /** 허리띠의 물약 옵션도 종류마다 유니크 허리띠에 20%쯤 */
 const POTION_WEIGHT = 12;
+/** 허리띠의 물약 옵션 셋 (세트 허리띠는 이 중 하나) */
+export const POTION_AFFIXES = ['potionCarry', 'jPotion', 'potionCd'];
 
 /**
  * 장신구 전용 옵션 (유저 결정): 반지·목걸이에서만 나와서 장신구가 귀하고 거래 가치가 생긴다.

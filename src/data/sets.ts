@@ -38,6 +38,9 @@ const COMMON: Record<SetTier, SetBonus[]> = {
 function bonuses(t3: SetBonus[], t5: SetBonus[], t8: SetBonus[]): Record<SetTier, SetBonus[]> {
   return { 3: [...COMMON[3], ...t3], 5: [...COMMON[5], ...t5], 8: [...COMMON[8], ...t8] };
 }
+/** 허리띠의 이 자리는 물약 옵션 셋(소지량·회복량·재사용 대기) 중 하나가 무작위로 (유저 결정 12-30: 모든 허리띠에 물약 옵션이 뜰 수 있게) */
+export const ANY_POTION = 'anyPotion';
+
 /** 8조각: 투구·갑옷·바지·장갑·신발·목걸이·반지·허리띠 */
 function pieces(prefix: string, names: string[], affixes: string[][]): SetData['pieces'] {
   const slots: EquipSlot[] = ['helm', 'armor', 'pants', 'gloves', 'boots', 'amulet', 'ring', 'belt'];
@@ -58,7 +61,7 @@ export const SETS: SetData[] = [
   {
     id: 'bloodlord', name: '피의 군주 (대미지·강타)',
     pieces: pieces('피의 군주의', ['투구', '갑주', '각반', '손아귀', '군화', '목걸이', '반지', '허리띠'],
-      [['str', 'crushing', 'vit'], ['str', 'dmgPct', 'hpPct'], ['hpPct', 'str', 'defPct'], ['atkPct', 'crushing', 'str'], ['str', 'hpPct', 'defPct'], ['dmgPct', 'crushing', 'lifeSteal'], ['dmgPct', 'jLifeOnKill', 'str'], ['hpPct', 'crushing', 'str']]),
+      [['str', 'crushing', 'vit'], ['str', 'dmgPct', 'hpPct'], ['hpPct', 'str', 'defPct'], ['atkPct', 'crushing', 'str'], ['str', 'hpPct', 'defPct'], ['dmgPct', 'crushing', 'lifeSteal'], ['dmgPct', 'jLifeOnKill', 'str'], ['hpPct', 'str', ANY_POTION]]),
     bonuses: bonuses(
       [B('dmgPct', 20, '피해 +20%'), B('crushing', 6, '강타 확률 +6%')],
       [B('dmgPct', 35, '피해 +35%'), B('crushing', 10, '강타 확률 +10%'), B('healOnCrush', 2, '강타가 터지면 최대 체력 2% 회복', true)],
@@ -68,7 +71,7 @@ export const SETS: SetData[] = [
   {
     id: 'knight', name: '버림받은 기사단 (방어·저항)',
     pieces: pieces('기사단의', ['투구', '녹슨 흉갑', '강철 각반', '건틀릿', '철장화', '훈장', '인장 반지', '검대'],
-      [['vit', 'hpRegen', 'defPct'], ['defPct', 'vit', 'hpPct'], ['defFlat', 'hpPct', 'vit'], ['defFlat', 'resFire', 'vit'], ['defFlat', 'resPoison', 'vit'], ['jAllRes', 'hpPct', 'vit'], ['jAllRes', 'defPct', 'vit'], ['hpPct', 'jAllRes', 'defFlat']]),
+      [['vit', 'hpRegen', 'defPct'], ['defPct', 'vit', 'hpPct'], ['defFlat', 'hpPct', 'vit'], ['defFlat', 'resFire', 'vit'], ['defFlat', 'resPoison', 'vit'], ['jAllRes', 'hpPct', 'vit'], ['jAllRes', 'defPct', 'vit'], ['hpPct', 'defFlat', ANY_POTION]]),
     bonuses: bonuses(
       [B('defPct', 30, '방어력 +30%'), B('allRes', 12, '모든 저항 +12%')],
       [B('defPct', 50, '방어력 +50%'), B('allRes', 20, '모든 저항 +20%'), B('dmgReduce', 10, '받는 피해 -10%', true)],
@@ -78,7 +81,7 @@ export const SETS: SetData[] = [
   {
     id: 'hunter', name: '사냥꾼의 유산 (속도)',
     pieces: pieces('사냥꾼의', ['두건', '가죽 조끼', '가죽 바지', '손길', '발자국', '송곳니 목걸이', '반지', '탄띠'],
-      [['str', 'atkSpd', 'hpPct'], ['str', 'hpPct', 'defPct'], ['str', 'hpPct', 'vit'], ['atkPct', 'atkSpd', 'str'], ['str', 'defPct', 'vit'], ['atkSpd', 'str', 'crushing'], ['atkSpd', 'hpPct', 'str'], ['hpPct', 'str', 'jPotion']]),
+      [['str', 'atkSpd', 'hpPct'], ['str', 'hpPct', 'defPct'], ['str', 'hpPct', 'vit'], ['atkPct', 'atkSpd', 'str'], ['str', 'defPct', 'vit'], ['atkSpd', 'str', 'crushing'], ['atkSpd', 'hpPct', 'str'], ['hpPct', 'str', ANY_POTION]]),
     bonuses: bonuses(
       [B('atkSpd', 10, '공격 속도 +10%'), B('moveSpd', 8, '이동 속도 +8%')],
       [B('atkSpd', 16, '공격 속도 +16%'), B('moveSpd', 12, '이동 속도 +12%'), B('dmgPct', 25, '피해 +25%', true)],
@@ -88,7 +91,7 @@ export const SETS: SetData[] = [
   {
     id: 'plague', name: '역병 의사의 도구 (스킬 피해·쿨타임)',
     pieces: pieces('역병 의사의', ['부리 가면', '외투', '밀랍 바지', '장갑', '장화', '향낭', '인장', '약초 띠'],
-      [['int', 'resPoison', 'mpPct'], ['int', 'mpFlat', 'hpPct'], ['int', 'resPoison', 'hpPct'], ['dmgPct', 'int', 'mpFlat'], ['int', 'mpFlat', 'defPct'], ['dmgPct', 'int', 'jMpRegen'], ['mpPct', 'jMpRegen', 'int'], ['hpPct', 'int', 'jPotion']]),
+      [['int', 'resPoison', 'mpPct'], ['int', 'mpFlat', 'hpPct'], ['int', 'resPoison', 'hpPct'], ['dmgPct', 'int', 'mpFlat'], ['int', 'mpFlat', 'defPct'], ['dmgPct', 'int', 'jMpRegen'], ['mpPct', 'jMpRegen', 'int'], ['hpPct', 'int', ANY_POTION]]),
     bonuses: bonuses(
       [B('dmgPct', 20, '모든 피해 +20%'), B('cdr', 8, '스킬 쿨타임 -8%')],
       [B('dmgPct', 30, '모든 피해 +30%'), B('cdr', 15, '스킬 쿨타임 -15%', true)],
@@ -98,7 +101,7 @@ export const SETS: SetData[] = [
   {
     id: 'shroud', name: '망자의 수의 (생명·흡수)',
     pieces: pieces('망자의', ['두건', '수의', '염포', '손', '맨발', '뼈 목걸이', '뼈 반지', '밧줄'],
-      [['hpFlat', 'vit', 'hpPct'], ['hpPct', 'vit', 'hpFlat'], ['hpFlat', 'hpRegen', 'vit'], ['hpFlat', 'hpPct', 'vit'], ['hpFlat', 'hpRegen', 'defPct'], ['hpPct', 'lifeSteal', 'vit'], ['hpPct', 'jLifeOnKill', 'vit'], ['hpPct', 'hpRegen', 'vit']]),
+      [['hpFlat', 'vit', 'hpPct'], ['hpPct', 'vit', 'hpFlat'], ['hpFlat', 'hpRegen', 'vit'], ['hpFlat', 'hpPct', 'vit'], ['hpFlat', 'hpRegen', 'defPct'], ['hpPct', 'lifeSteal', 'vit'], ['hpPct', 'jLifeOnKill', 'vit'], ['hpPct', 'vit', ANY_POTION]]),
     bonuses: bonuses(
       [B('hpPct', 7, '최대 체력 +7% (추가)'), B('hpRegen', 3, '체력 회복 +3/초')],
       [B('hpPct', 10, '최대 체력 +10% (추가)'), B('hpRegen', 4, '체력 회복 +4/초'), B('lifeSteal', 1, '타격 시 초당 체력 1% 회복', true)],
@@ -108,7 +111,7 @@ export const SETS: SetData[] = [
   {
     id: 'bonelord', name: '뼈 군주의 의식 (소환·마법)',
     pieces: pieces('뼈 군주의', ['해골 관', '늑골 갑옷', '척추 각반', '손가락뼈', '정강이뼈', '이빨 목걸이', '인장', '척추 띠'],
-      [['int', 'hpPct', 'mpPct'], ['vit', 'int', 'hpPct'], ['int', 'defPct', 'vit'], ['magPct', 'int', 'vit'], ['int', 'vit', 'defPct'], ['magPct', 'int', 'jManaOnKill'], ['jMpRegen', 'int', 'magPct'], ['hpPct', 'int', 'magFlat']]),
+      [['int', 'hpPct', 'mpPct'], ['vit', 'int', 'hpPct'], ['int', 'defPct', 'vit'], ['magPct', 'int', 'vit'], ['int', 'vit', 'defPct'], ['magPct', 'int', 'jManaOnKill'], ['jMpRegen', 'int', 'magPct'], ['hpPct', 'int', ANY_POTION]]),
     bonuses: bonuses(
       [B('magPct', 20, '마법·소환수 피해 +20%'), B('dmgReduce', 4, '받는 피해 -4%')],
       [B('magPct', 30, '마법·소환수 피해 +30%'), B('dmgReduce', 6, '받는 피해 -6%', true)],

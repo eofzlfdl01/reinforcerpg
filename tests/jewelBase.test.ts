@@ -8,7 +8,7 @@ import { sealSave } from '../src/core/saveSeal';
 import { deriveStats } from '../src/core/stats';
 import { AFFIXES } from '../src/data/affixes';
 import { JEWEL_BASE, OLD_JEWEL_BASE } from '../src/data/items';
-import { SETS } from '../src/data/sets';
+import { ANY_POTION, SETS } from '../src/data/sets';
 
 const JEWELS = ['belt', 'amulet', 'ring'] as const;
 const reload = (items: Item[]): (Item | null)[] => {
@@ -117,7 +117,7 @@ describe('추가 옵션 (12-29)', () => {
   it('세트는 모든 조각이 서로 다른 옵션 3개, 스킬 옵션은 없다', () => {
     for (const s of SETS) for (const p of s.pieces) {
       expect(new Set(p.affixes).size).toBe(3);
-      for (const id of p.affixes!) expect(affixDef(id).pool).not.toBe('unique');
+      for (const id of p.affixes!) if (id !== ANY_POTION) expect(affixDef(id).pool).not.toBe('unique');
     }
   });
 });
