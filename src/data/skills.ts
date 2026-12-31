@@ -283,7 +283,7 @@ export function skillClass(id: LearnableSkillId): ClassId {
 }
 
 /**
- * 시너지 (유저 결정): 다른 스킬에 "직접 찍은" 레벨 1당 이 스킬 피해 +pct% (스킬 최대 10레벨 기준). 아이템 +스킬은 안 셈.
+ * 시너지 (12-11 클로드가 추천해서 넣음. "직접 찍은 레벨만"도 클로드가 정한 것): 다른 스킬에 "직접 찍은" 레벨 1당 이 스킬 피해 +pct% (스킬 최대 10레벨 기준). 아이템 +스킬은 안 셈.
  * 한 스킬만 몰빵하지 않고 트리 전체에 포인트를 나누게 하려는 장치.
  */
 export const SYNERGIES: Partial<Record<LearnableSkillId, { from: LearnableSkillId; pct: number }[]>> = {
