@@ -223,6 +223,17 @@ export function jewelRange(item: Item): [number, number] | null {
   return d && item.implicit?.stat === d.stat ? d.range[item.grade] : null;
 }
 
+/**
+ * 화면에 보이는 품질 (0~1): 장신구 기본 옵션이 나올 수 있는 범위에서 어디쯤인지. 장신구가 아니거나 예전 기본 옵션이면 null
+ * (유저 12-31: 무기·방어구의 기본 수치는 고정이라 품질은 장신구에만. 안에서 쓰는 item.quality 는 그대로)
+ */
+export function jewelQuality(item: Item): number | null {
+  const range = jewelRange(item);
+  if (!range || !item.implicit) return null;
+  const [lo, hi] = range;
+  return Math.max(0, Math.min(1, (item.implicit.value - lo) / (hi - lo)));
+}
+
 /** 불러온 장신구: 새 기본 옵션은 범위 안으로만 맞추고, 예전 것은 그 단계의 예전 값 그대로 */
 export function savedJewelBase(item: Item): Implicit | undefined {
   const range = jewelRange(item);

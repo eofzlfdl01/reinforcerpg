@@ -519,7 +519,7 @@ export class TownPanel {
     const target = this.itemAt(this.work);
     const pct = (n: number) => Math.round(Math.min(1, SKILL_MOVE.base + n * SKILL_MOVE.failBonus) * 100);
     if (!target) {
-      return `<div class="hint">스킬을 <b>받을 유니크</b>를 오른쪽에서 고르세요.<br><br>다른 유니크에 붙은 <b>스킬 옵션만</b> 떼어 와요. 품질·강화·나머지 옵션은 그대로예요.<br><br>같은 부위 유니크가 재료로 하나 사라져요 (무기는 종류가 달라도 돼요). 실패해도 내 아이템은 안전하고, 다음 확률이 올라요 (${[0, 1, 2, 3].map(pct).join(' → ')}%).</div>${this.lastResult}`;
+      return `<div class="hint">스킬을 <b>받을 유니크</b>를 오른쪽에서 고르세요.<br><br>다른 유니크에 붙은 <b>스킬 옵션만</b> 떼어 와요. 강화와 나머지 옵션은 그대로예요.<br><br>같은 부위 유니크가 재료로 하나 사라져요 (무기는 종류가 달라도 돼요). 실패해도 내 아이템은 안전하고, 다음 확률이 올라요 (${[0, 1, 2, 3].map(pct).join(' → ')}%).</div>${this.lastResult}`;
     }
     const g = GRADES[target.grade];
     const now = skillAffix(target);

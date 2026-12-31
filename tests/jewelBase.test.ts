@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { compareEquip } from '../src/core/compare';
 import { canEquip, createCharacter } from '../src/core/character';
-import { affixDef, generateItem, jewelRange, makeBaseItem, type Item } from '../src/core/items';
+import { affixDef, generateItem, jewelQuality, jewelRange, makeBaseItem, type Item } from '../src/core/items';
 import { SeededRng } from '../src/core/rng';
 import { createEmptySave, normalizeSave } from '../src/core/save';
 import { sealSave } from '../src/core/saveSeal';
@@ -43,6 +43,17 @@ describe('장신구 기본 옵션 (12-29)', () => {
     }
     expect(JEWEL_BASE.amulet.range.unique[1]).toBe(50);
     expect(JEWEL_BASE.belt.range.unique).toEqual([10, 30]);
+  });
+
+  it('보이는 품질은 장신구에만: 최하 0%, 최고 100% (12-31)', () => {
+    const rng = new SeededRng(5);
+    for (const slot of JEWELS) {
+      const it = generateItem(50, 'unique', rng, slot);
+      const [lo, hi] = JEWEL_BASE[slot].range.unique;
+      const at = (value: number) => jewelQuality({ ...it, implicit: { ...it.implicit!, value } });
+      expect([at(lo), at((lo + hi) / 2), at(hi)]).toEqual([0, 0.5, 1]);
+    }
+    for (const slot of ['weapon', 'offhand', 'gloves', 'armor'] as const) for (const g of ['rare', 'set', 'unique'] as const) expect(jewelQuality(generateItem(50, g, rng, slot))).toBeNull();
   });
 
   it('저장하고 다시 불러와도 굴린 값이 그대로, 손댄 값은 범위 안으로', () => {

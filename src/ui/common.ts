@@ -2,7 +2,7 @@
 
 import { CLASSES } from '../data/classes';
 import { ENHANCE_ARMOR_PEN } from '../data/enhance';
-import { GRADES, JEWEL_SLOTS, SLOT_NAMES, UNIQUE_QUALITY } from '../data/items';
+import { GRADES, JEWEL_SLOTS, SLOT_NAMES } from '../data/items';
 import { SET_MARK, setById, setPiecesWorn, SET_TIERS, setTierFor } from '../data/sets';
 import type { StatKey } from '../data/affixes';
 import { affixDef, hasClassSkillAffix, jewelRange } from '../core/items';
@@ -10,7 +10,7 @@ import type { ClassId } from '../data/classes';
 import type { Character } from '../core/character';
 import { compareEquip } from '../core/compare';
 import { armorEnhanceMul, enhanceMul, enhanceBonus } from '../core/enhance';
-import { affixMax, affixText, affixValue, itemRequirement, reqStatName, softDefenseMul, type Item } from '../core/items';
+import { affixMax, affixText, affixValue, itemRequirement, jewelQuality, reqStatName, softDefenseMul, type Item } from '../core/items';
 import type { DerivedStats } from '../core/stats';
 import { itemIconUrl } from '../render/icons';
 import { bulkCounts, bulkIndexes } from '../core/inventory';
@@ -92,11 +92,12 @@ export function bulkBar(c: Character, st: BulkState, verb: string, value: (idx: 
 
 export function tooltip(item: Item, c: Character, s: DerivedStats, title = ''): string {
   const g = GRADES[item.grade];
+  const q = jewelQuality(item);
   const lines: string[] = [];
   if (title) lines.push(`<div class="tt-title">${title}</div>`);
   lines.push(`<div class="tt-head"><span class="tt-iconwrap"><img class="tt-icon ${enhanceClass(item)}" src="${itemIconUrl(item)}" alt=""></span><div>
     <div class="tt-name" style="color:${g.color}">${esc(item.name)}${item.enhance ? ` <span class="enhtxt">+${item.enhance}</span>` : ''}</div>
-    <div class="tt-sub">${g.name} ${item.twoHanded ? '양손 ' : ''}${SLOT_NAMES[item.slot]} · 아이템 레벨 ${item.itemLevel}${item.quality !== undefined ? ` · <span class="${item.quality >= UNIQUE_QUALITY.perfectFrom ? 'q-perfect' : ''}">${item.quality >= UNIQUE_QUALITY.perfectFrom ? '★' : ''}품질 ${Math.round(item.quality * 100)}%</span>` : ''}</div></div></div>`);
+    <div class="tt-sub">${g.name} ${item.twoHanded ? '양손 ' : ''}${SLOT_NAMES[item.slot]} · 아이템 레벨 ${item.itemLevel}${q !== null ? ` · <span class="${q >= 1 ? 'q-perfect' : ''}" style="white-space:nowrap">${q >= 1 ? '★' : ''}품질 ${Math.round(q * 100)}%</span>` : ''}</div></div></div>`);
   const mul = enhanceMul(item.enhance);
   if (item.damage) {
     // 지팡이 피해 = 마법 스킬의 바탕 (마법 피해 = 무기 피해의 %)
