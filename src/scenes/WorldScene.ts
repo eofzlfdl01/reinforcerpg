@@ -3219,7 +3219,7 @@ export class WorldScene extends Phaser.Scene {
     }
     if (!intruded && m.tag && this.riftBossDone) {
       for (let i = 0; i < RIFT.lordUniques[c.difficulty]; i++) drops.push({ kind: 'item', item: generateItem(m.level, 'unique', this.rng) });
-      drops.push({ kind: 'item', item: generateItem(m.level, 'set', this.rng) });
+      if (this.rng.next() < RIFT.bossSetChance) drops.push({ kind: 'item', item: generateItem(m.level, 'set', this.rng) });
       if (this.rng.next() < (RIFT.bossGoldStoneChance[c.difficulty] ?? 0)) drops.push({ kind: 'goldStone', count: 1 });
       for (let i = 0; i < 10; i++) drops.push({ kind: 'stone', count: 1 });
       // 균열 클리어 골드 (유저 결정) // [ONLINE] 보상 지급은 서버가 확정

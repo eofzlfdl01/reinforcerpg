@@ -5,6 +5,7 @@ import { SeededRng } from '../src/core/rng';
 import { DIFFICULTY } from '../src/data/difficulty';
 import { DROPS } from '../src/data/drops';
 import { JEWEL_SLOTS } from '../src/data/items';
+import { RIFT } from '../src/data/spawn';
 
 const count = (plainGearMul: number, rank: DropContext['rank'], n: number): Record<string, number> => {
   const rng = new SeededRng(31);
@@ -41,5 +42,7 @@ describe('어려움 균열은 노말·레어 무기와 방어구만 절반', () 
 
   it('세트는 유니크보다 덜 나온다', () => {
     expect(DROPS.gradeWeights.set).toBeLessThan(DROPS.gradeWeights.unique);
+    // 균열 보스의 덤 세트는 황금 강화석만큼 (유저 결정)
+    expect(RIFT.bossSetChance).toBe(RIFT.bossGoldStoneChance.hard);
   });
 });

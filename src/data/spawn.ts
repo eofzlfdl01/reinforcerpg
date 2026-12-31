@@ -51,6 +51,8 @@ export const RIFT = {
   clearGold: { normal: 4000, hard: 10000 } as Record<string, number>,
   /** 군주가 꼭 주는 유니크 수 (유저 결정: 어려움 2 → 1) */
   lordUniques: { normal: 2, hard: 1 } as Record<string, number>,
+  /** 균열 보스가 세트 1개를 덤으로 줄 확률 (유저 결정 12-31: 판마다 하나씩 꼭 줘서 너무 흔했음 → 황금 강화석만큼). 몹처럼 떨구는 것은 따로 */
+  bossSetChance: 0.25,
   /** 균열 보스(두 마리인 주는 둘 다 잡았을 때 한 번)가 황금 강화석 1개를 줄 확률. 어려움만 (유저 결정 12-29: 드물게, 33 → 25%) */
   bossGoldStoneChance: { hard: 0.25 } as Record<string, number>,
   /** 하던 균열 저장 간격 (초) / 저장할 바닥 아이템 최대 수 — core/riftRun.ts */
