@@ -494,15 +494,33 @@ export const MENU_CSS = `
 #floorprize small { font-size: 16px; color: #d8b0ff; }
 @keyframes floorprize { 0%, 100% { opacity: 0; } 12%, 84% { opacity: 1; } }
 .spotlay { position: fixed; inset: 0; z-index: 9; pointer-events: none; font-family: serif; }
-.spotlay i { position: absolute; background: rgba(4,3,2,0.66); pointer-events: auto; }
+.spotlay i { position: absolute; background: rgba(4,3,2,0.74); pointer-events: auto; }
 .spotlay .ring { position: absolute; border: 3px solid #ffd060; border-radius: 8px; box-sizing: border-box; animation: coachring 0.8s ease-in-out infinite alternate; }
-.spotlay .say { position: absolute; pointer-events: auto; display: flex; align-items: center; gap: 10px; max-width: 92vw; box-sizing: border-box; padding: 8px 12px; background: #17110d; border: 1px solid #a07838; border-radius: 8px; color: #f0e0c0; font-size: 16px; }
+.spotlay .say { position: absolute; pointer-events: auto; display: flex; align-items: center; gap: 10px; width: max-content; max-width: min(92vw, 560px); box-sizing: border-box; padding: 11px 14px; background: linear-gradient(#3a2a1b, #281c12); border: 2px solid #e8b050; border-radius: 8px; box-shadow: 0 4px 22px rgba(0,0,0,0.8); color: #fff3dc; font-size: 18px; line-height: 1.4; word-break: keep-all; text-wrap: balance; }
 .spotlay .say b { color: #ffd060; }
 .spotlay .say button { flex: none; font-family: serif; font-size: 14px; color: #b0a090; background: #241a13; border: 1px solid #5a4430; border-radius: 6px; padding: 6px 10px; }
-.spotlay .say .go { color: #1a1008; background: #e0a848; font-weight: bold; }
+.spotlay .say .go { color: #1a1008; background: #ffc860; border-color: #ffe2a0; font-size: 16px; font-weight: bold; padding: 8px 14px; }
 .spotlay .cover { position: absolute; inset: 0; pointer-events: auto; }
 .spotlay .finger { position: absolute; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(255,224,160,0.55); border: 2px solid #ffe0a0; box-sizing: border-box; animation: spotdrag 1.5s ease-in-out infinite; }
 @keyframes spotdrag { 0% { transform: scale(1.3); opacity: 0; } 20% { transform: scale(1); opacity: 1; } 75% { transform: translateX(var(--go)); opacity: 1; } 100% { transform: translateX(var(--go)); opacity: 0; } }
+/* 안내창 (유저: 시인성이 안 좋음 → 뒤는 더 어둡게, 창은 밝은 갈색 + 쇠 테두리, 글자 크게, 할 일 칸이 가장 눈에 띄게) */
+#guidepop { z-index: 7; background: rgba(3,2,1,0.8); }
+#guidepop .gp { margin: auto; width: min(560px, 94%); max-height: 100%; overflow-y: auto; padding: 8px 14px 6px; text-align: center; word-break: keep-all; text-wrap: balance; color: #fff3dc; font-size: 18px; border: 12px solid transparent; border-image: url(${UI}ui_panel.png${V}) 64 / 21px stretch; background: linear-gradient(#46331f, #2a1d12) padding-box; filter: drop-shadow(0 0 22px rgba(255,170,70,0.35)); }
+#guidepop .gt { font-size: 25px; font-weight: bold; color: #ffdc8c; text-shadow: 0 2px 3px #000; margin-bottom: 6px; }
+#guidepop .ln { margin: 8px 0; }
+#guidepop b { color: #ffd060; }
+#guidepop .up { color: #90f090; }
+#guidepop .dim { color: #d2c0a0; }
+#guidepop .small { font-size: 15px; }
+#guidepop .gifts { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 6px 18px; }
+#guidepop .gifts small { font-size: 15px; color: #d2c0a0; }
+#guidepop .gift { display: flex; align-items: center; gap: 6px; }
+#guidepop .gift img { width: 32px; height: 32px; object-fit: contain; }
+#guidepop .gift b { font-size: 22px; color: #90f090; }
+#guidepop .todo { margin-top: 10px; padding: 8px 12px 11px; font-size: 20px; line-height: 1.4; color: #fff; background: rgba(10,6,3,0.62); border: 1px solid #c8923c; border-radius: 6px; }
+#guidepop .todo small { display: block; font-size: 14px; color: #ffb050; margin-bottom: 2px; }
+#guidepop .btns { justify-content: center; margin-top: 10px; }
+#guidepop .btns button { font-size: 18px; min-width: 130px; min-height: 44px; }
 @keyframes coachring { from { box-shadow: 0 0 4px 1px rgba(255,190,60,0.5); opacity: 0.65; } to { box-shadow: 0 0 20px 6px rgba(255,190,60,0.95); opacity: 1; } }
 /* 내 직업 스킬 옵션이 붙은 아이템 ★ (왼쪽 위) */
 .overlay .cell .mine { position: absolute; left: 3px; top: 1px; color: #ffd060; font-size: 15px; text-shadow: 0 0 3px #000, 0 0 6px #ff9020; }

@@ -6,17 +6,26 @@ import { makeOverlay } from './common';
 import { placeSpot, SPOT_HTML } from './spot';
 
 let guideRoot: HTMLDivElement | null = null;
+
+const ICON = (file: string) => `<img src="${import.meta.env.BASE_URL}art/ui/${file}.png?v=${__ASSET_V__}" alt="">`;
+/** 보상을 그림과 큰 숫자로. label = 앞에 붙는 작은 말 */
+export function giftHtml(r: { gold?: number; stones?: number }, label = ''): string {
+  const one = (icon: string, name: string, n: number) => `<span class="gift">${ICON(icon)}${name} <b>+${n.toLocaleString()}</b></span>`;
+  return `<div class="gifts">${label ? `<small>${label}</small>` : ''}${r.stones ? one('ui_stone', '강화석', r.stones) : ''}${r.gold ? one('ui_gold', '골드', r.gold) : ''}</div>`;
+}
+/** 다음에 할 일: 창에서 가장 눈에 띄는 칸 */
+export function todoHtml(text: string): string {
+  return `<div class="todo"><small>다음 할 일</small>${text}</div>`;
+}
+
 /** 첫 걸음 안내 팝업: 할 일·보상을 한눈에 (확인을 누를 때까지 게임 멈춤). later = 그냥 닫는 두 번째 버튼, onOk = 확인을 누르면 할 일 */
 export function showGuidePopup(w: WorldScene, title: string, lines: string[], opts: { ok?: string; later?: string; onOk?: () => void; onLater?: () => void } = {}): void {
   if (!guideRoot) guideRoot = makeOverlay('guidepop');
   const el = guideRoot;
-  el.style.background = 'rgba(8,6,5,0.6)';
-  el.style.zIndex = '7';
   w.paused = true;
-  el.innerHTML = `<div style="margin:auto;max-width:460px;width:92%;background:var(--panel);border:1px solid #5a4430;border-radius:10px;padding:16px 18px">
-    <div class="h" style="font-size:19px;color:var(--gold);margin:0 0 10px">${title}</div>
-    ${lines.map((l) => `<div style="margin:6px 0;font-size:16px">${l}</div>`).join('')}
-    <div class="btns" style="justify-content:flex-end;margin-top:12px">${opts.later ? `<button data-t="later">${opts.later}</button>` : ''}<button class="main" data-t="ok">${opts.ok ?? '확인'}</button></div></div>`;
+  el.innerHTML = `<div class="gp"><div class="gt">${title}</div>
+    ${lines.map((l) => `<div class="ln">${l}</div>`).join('')}
+    <div class="btns">${opts.later ? `<button data-t="later">${opts.later}</button>` : ''}<button class="main" data-t="ok">${opts.ok ?? '확인'}</button></div></div>`;
   el.onclick = (e) => {
     const t = (e.target as HTMLElement).closest('button')?.dataset.t;
     if (!t) return;

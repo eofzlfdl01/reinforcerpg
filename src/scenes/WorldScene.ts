@@ -12,7 +12,7 @@ import { RIFT_KEY } from '../data/riftKey';
 import { GUIDE_CHECK_SEC } from '../data/guide';
 import { claimGuide, nextGuide } from '../core/guide';
 import { COACHED } from '../data/guide';
-import { showGuidePopup } from '../ui/Tutorial';
+import { giftHtml, showGuidePopup, todoHtml } from '../ui/Tutorial';
 import { fullSetLevel } from '../core/enhance';
 import { GOLD_STONE, NINE_PREVIEW_SEC, PROTECT_SCROLL } from '../data/enhance';
 import { QUESTS, QUEST_LOOT } from '../data/quests';
@@ -2982,7 +2982,6 @@ export class WorldScene extends Phaser.Scene {
 
   /** 첫 걸음 안내: 해낸 할 일이 있으면 보상 + 팝업, 처음 보는 할 일은 알려 줌 (1초마다) */
   private tickGuide(): void {
-    const rw = (r: { gold?: number; stones?: number }) => [r.stones ? `강화석 +${r.stones}` : '', r.gold ? `골드 +${r.gold.toLocaleString()}` : ''].filter(Boolean).join(' · ');
     // 접속 후 처음: 이미 해낸 안내는 한꺼번에 받고 팝업 한 장 (진행한 캐릭터가 팝업을 연달아 보지 않게)
     if (!this.guideInit) {
       this.guideInit = true;
@@ -2996,7 +2995,7 @@ export class WorldScene extends Phaser.Scene {
       if (got.length > 1) {
         void Game.persist();
         const n0 = nextGuide(this.character);
-        showGuidePopup(this, `✓ 안내 ${got.length}개 완료`, [`이미 해낸 안내 보상을 한꺼번에 드려요.`, `<span class="up">보상: ${rw(sum)}</span>`, ...(n0 ? ['<div class="sep"></div>', '<span class="dim">다음 할 일</span>', n0.text] : [])]);
+        showGuidePopup(this, `✓ 안내 ${got.length}개 완료`, ['이미 해낸 안내 보상을 한꺼번에 드려요.', giftHtml(sum), ...(n0 ? [todoHtml(n0.text)] : [])]);
         this.guideShown = n0?.id ?? null;
         return;
       }
@@ -3009,12 +3008,12 @@ export class WorldScene extends Phaser.Scene {
       // 해냈다 → 보상 + 다음 할 일 (팝업 한 장에)
       sfx.portal?.();
       void Game.persist();
-      showGuidePopup(this, '✓ 잘했어요!', [`<span class="up">보상: ${rw(g.reward)}</span>`, ...(n ? ['<div class="sep"></div>', `<span class="dim">다음 할 일</span>`, n.text] : ['모든 안내를 마쳤어요!'])]);
+      showGuidePopup(this, '✓ 잘했어요!', [giftHtml(g.reward), n ? todoHtml(n.text) : '모든 안내를 마쳤어요!']);
       this.guideShown = n?.id ?? null;
     } else if (n && this.guideShown !== n.id) {
       // 처음 보는 할 일 → 알려 주기
       // 마을에서 누를 곳을 짚어 주는 동안은 글 팝업 없이
-      if (!COACHED.includes(n.id) || this.character.coachOff || !this.isTown) showGuidePopup(this, '다음 할 일', [n.text, `<span class="dim small">해내면 보상: ${rw(n.reward)}</span>`]);
+      if (!COACHED.includes(n.id) || this.character.coachOff || !this.isTown) showGuidePopup(this, '다음 할 일', [n.text, giftHtml(n.reward, '해내면')]);
       this.guideShown = n.id;
     }
   }
