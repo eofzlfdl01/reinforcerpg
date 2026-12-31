@@ -3950,11 +3950,12 @@ export class WorldScene extends Phaser.Scene {
     }
     if (!this.pet) return;
     const free = this.character.inventory.filter((it) => !it).length;
-    this.pet.update(dt, this.player, this.groundItems, this.pickupHandlers, (item, carry) => petTakes(item.grade, Settings.petPick, free - carry));
+    const rule = { gear: Settings.petPick, jewel: Settings.petPickJewel };
+    this.pet.update(dt, this.player, this.groundItems, this.pickupHandlers, (item, carry) => petTakes(item, rule, free - carry));
     this.petTellT -= dt;
     if (this.petTellT > 0) return;
     this.petTellT = 1;
-    const why = petBlocked(this.groundItems.seenGrades(), Settings.petPick, free);
+    const why = petBlocked(this.groundItems.seenItems(), rule, free);
     if (!why || this.petTold.has(why)) return;
     this.petTold.add(why);
     this.toast(why === 'full' ? '가방이 가득 차서 펫이 줍지 못해요' : '가방이 거의 찼어요. 펫이 유니크·세트만 주워요', '#c0a080');

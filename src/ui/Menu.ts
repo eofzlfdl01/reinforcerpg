@@ -492,6 +492,7 @@ export class Menu {
     const sw = (k: 'vibration' | 'shake' | 'showFps' | 'autoPotion') => `<button class="mini${Settings[k] ? ' main' : ''}" data-a="toggle" data-v="${k}">${Settings[k] ? '켜짐' : '꺼짐'}</button>`;
     const pick = (a: string, now: string | number, opts: [string | number, string][]) => opts.map(([v, t]) => `<button class="mini${now === v ? ' main' : ''}" data-a="${a}" data-v="${v}">${t}</button>`).join('');
     const HIDE: [string, string][] = [['none', '없음'], ['normal', '노말'], ['rare', '레어까지']];
+    const PET_PICKS: [string, string][] = [['good', '유니크·세트'], ['rare', '레어까지'], ['all', '전부']];
     const more = (k: 'help' | 'test', t: string) => `<button class="mini${this.setMore === k ? ' main' : ''}" data-a="setMore" data-v="${k}">${t} ${this.setMore === k ? '▴' : '▾'}</button>`;
     return `<div class="col single" style="height:100%">
       <div class="setgrid">
@@ -508,7 +509,7 @@ export class Menu {
         <div>
           <div class="h2">펫</div>
           ${row('데려갈 펫', pick('pet', Settings.pet, [['none', '없음'], ...PET_IDS.map((id) => [id, PETS[id].short] as [string, string])]))}
-          ${Settings.pet === 'none' ? '' : row('줍는 장비', pick('petPick', Settings.petPick, [['good', '유니크·세트'], ['rare', '레어까지'], ['all', '전부']]))}
+          ${Settings.pet === 'none' ? '' : row('장비 줍기', pick('petPick', Settings.petPick, PET_PICKS)) + row('장신구 줍기', pick('petPickJewel', Settings.petPickJewel, PET_PICKS))}
           <div class="h2">화면</div>
           ${row('그래픽', pick('quality', Settings.quality, [['high', '높음'], ['low', '낮음']]), '다음 지역부터 바뀌어요')}
           ${row('화면 속도', pick('fpsCap', Settings.fpsCap, FPS_CAPS.map((f) => [f, f === 0 ? '최대' : String(f)] as [number, string])), '최대 말고는 마을에서 30')}
@@ -684,7 +685,8 @@ export class Menu {
         saveSettings();
         break;
       case 'petPick':
-        Settings.petPick = v as typeof Settings.petPick;
+      case 'petPickJewel':
+        Settings[a] = v as typeof Settings.petPick;
         saveSettings();
         break;
       case 'loSave':

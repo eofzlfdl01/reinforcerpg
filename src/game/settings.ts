@@ -21,7 +21,9 @@ export interface GameSettings {
   lootHideJewel: HideGrade;
   /** 데리고 다니는 펫과 펫이 줍는 것. [ONLINE] 가진 펫인지는 서버가 확정 */
   pet: PetId | 'none';
+  /** 무기·방어구 / 장신구 따로 */
   petPick: PetPick;
+  petPickJewel: PetPick;
   /** 자동 물약: 체력·마나가 일정 비율 아래로 떨어지면 알아서 마신다 (기준은 data/potions.ts) */
   autoPotion: boolean;
   /** 화면 속도 (유저: 폰 발열 — 고르게): 0 = 최대 (화면 주사율 그대로), 60, 30 */
@@ -32,7 +34,7 @@ export interface GameSettings {
 
 const KEY = 'darkreinforce_settings';
 
-const DEFAULTS: GameSettings = { sfx: 1, music: 0.8, vibration: true, shake: true, quality: 'high', showFps: false, lootHide: 'none', lootHideJewel: 'none', pet: 'crow', petPick: 'rare', autoPotion: true, fpsCap: 60, v: 3 };
+const DEFAULTS: GameSettings = { sfx: 1, music: 0.8, vibration: true, shake: true, quality: 'high', showFps: false, lootHide: 'none', lootHideJewel: 'none', pet: 'crow', petPick: 'rare', petPickJewel: 'rare', autoPotion: true, fpsCap: 60, v: 3 };
 
 function load(): GameSettings {
   try {
@@ -47,6 +49,7 @@ function load(): GameSettings {
       old.v = 3;
       // 하나로 묶여 있던 때: 레어까지 숨겼어도 장신구는 노말만 (유저: 장신구는 레어도 계속 주워야 함)
       if (old.lootHide && !old.lootHideJewel) old.lootHideJewel = old.lootHide === 'none' ? 'none' : 'normal';
+      if (old.petPick && !old.petPickJewel) old.petPickJewel = old.petPick; // 하나이던 때 고른 대로
       return { ...DEFAULTS, ...old };
     }
     // 예전 음악 끄기 설정 이어받기

@@ -9,7 +9,7 @@ import { GROUND_ART, GROUND_ITEM_SIZE, GROUND_LOOK } from '../data/art';
 import { itemArtFile } from '../render/icons';
 import { DROPS } from '../data/drops';
 import { GOLD_STONE, PROTECT_SCROLL } from '../data/enhance';
-import { ENHANCE_STONE, GRADES, type ItemGrade } from '../data/items';
+import { ENHANCE_STONE, GRADES } from '../data/items';
 import type { DropResult } from '../core/drops';
 import type { Item } from '../core/items';
 import { isHidden } from '../core/inventory';
@@ -192,9 +192,9 @@ export class GroundItems {
     return this.entries.filter((e) => e.drop.kind === 'item' && e.seen && !e.held && !e.noFetch && e.popT >= wait && Math.hypot(e.x - x, e.y - y) <= far && want(e.drop.item));
   }
 
-  /** 펫이 본 바닥 장비들의 등급 */
-  seenGrades(): ItemGrade[] {
-    return this.entries.flatMap((e) => (e.drop.kind === 'item' && e.seen && !e.held && !e.noFetch ? [e.drop.item.grade] : []));
+  /** 펫이 본 바닥 장비들 */
+  seenItems(): Item[] {
+    return this.entries.flatMap((e) => (e.drop.kind === 'item' && e.seen && !e.held && !e.noFetch ? [e.drop.item] : []));
   }
 
   /** 펫이 집어 들었다 */
