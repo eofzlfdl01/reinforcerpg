@@ -30,7 +30,8 @@ export interface FieldMapSpec {
   sideTrailLength: { min: number; max: number };
   scatterDensity: number;
   decorDensity: number;
-  /** 걸을 수 있는 곳을 입구↔출구 대각선 주변 띠로 제한 (맵 크기 비율, 0이면 제한 없음) */
+  /** 걸을 수 있는 곳을 길 뼈대(spine) 주변 띠로 제한 (맵 크기 비율, 0이면 제한 없음) */
+  spine?: string[];
   band?: number;
   /** 구역 사이 좁은 길목 (공터·샛길이 이 근처를 넓히지 않게) */
   chokes?: string[];
@@ -119,30 +120,37 @@ const PODIUM_DECOS: TownDeco[] = [
 
 // ───────── 필드 맵 틀 ─────────
 
+/** 필드 한 변 (칸) */
+const FIELD_SIZE = 200;
+/** 길 위의 자리: t = 입구(0.9)에서 제단(0.12)까지 얼마나 올라왔는지, side = 가운데 선에서 오른쪽(+)·왼쪽(−)으로 몇 칸 */
+const spot = (id: string, t: number, side: number, radius: number): Landmark => {
+  const d = side / Math.SQRT2 / FIELD_SIZE;
+  return { id, fx: t + d, fy: t - d, radius };
+};
+
 /**
- * 필드 틀 (유저 결정: 디아블로2처럼 한 방향으로 올라가는 구조)
- * 화면 아래 입구 → 1구역 → 준보스 길목 → [웨이포인트] 2구역 → 준보스 길목 → [웨이포인트2] 3구역 → 준보스 → 보스 제단 → 출구.
+ * 필드 틀 (유저 결정: 디아블로2처럼 한 방향으로 올라가는 구조, 12-31: 똑바로만 가지 않게 완만한 S자. 갈림길·막다른 길 없음)
+ * 화면 아래 입구 → 1구역 → 준보스 길목(오른쪽) → [웨이포인트] 2구역 → 준보스 길목(왼쪽) → [웨이포인트2] 3구역 → 준보스(오른쪽) → 보스 제단 → 출구.
  * 구역이 올라갈수록 몹 레벨이 오른다 (WorldScene.zoneLevel). 쿼터뷰에서 x+y가 작을수록 화면 위쪽.
  */
+const BEND = 26;
 const BASE_LANDMARKS: Landmark[] = [
-  { id: 'gate', fx: 0.9, fy: 0.9, radius: 6 },
+  spot('gate', 0.9, 0, 6),
   // 1구역
-  { id: 'z1a', fx: 0.83, fy: 0.74, radius: 11 },
-  { id: 'z1b', fx: 0.73, fy: 0.83, radius: 11 },
-  { id: 'sb1', fx: 0.66, fy: 0.66, radius: 6 },
+  spot('z1a', 0.8, BEND * 0.4 + 13, 10),
+  spot('z1b', 0.77, BEND * 0.5 - 13, 10),
+  spot('sb1', 0.67, BEND, 6),
   // 2구역
-  { id: 'waypoint', fx: 0.61, fy: 0.61, radius: 5 },
-  { id: 'z2a', fx: 0.56, fy: 0.46, radius: 11 },
-  { id: 'z2b', fx: 0.46, fy: 0.56, radius: 11 },
-  { id: 'sb2', fx: 0.4, fy: 0.4, radius: 6 },
+  spot('waypoint', 0.615, BEND * 0.56, 5),
+  spot('z2a', 0.56, BEND * 0.12 + 13, 10),
+  spot('z2b', 0.53, -BEND * 0.12 - 13, 10),
+  spot('sb2', 0.42, -BEND, 6),
   // 3구역
-  { id: 'waypoint2', fx: 0.35, fy: 0.35, radius: 5 },
-  { id: 'z3a', fx: 0.31, fy: 0.19, radius: 11 },
-  { id: 'z3b', fx: 0.19, fy: 0.31, radius: 11 },
-  // 3구역 준보스는 제단과 떨어뜨린다 (유저: 보스끼리 겹침) — 예전 0.17 → 제단까지 약 37칸
-  // 유저: 두 번째 웨이포인트 바로 옆에 나옴 → 제단 쪽 옆길로 (웨이포인트2에서 약 43칸, 제단에서 약 31칸)
-  { id: 'sb3', fx: 0.27, fy: 0.14, radius: 6 },
-  // 보스 제단 웨이포인트 (유저 요청): 3구역 준보스를 지나 제단 옆
+  spot('waypoint2', 0.365, -BEND * 0.58, 5),
+  spot('z3a', 0.32, -BEND * 0.2 + 13, 10),
+  spot('z3b', 0.29, -BEND * 0.1 - 13, 10),
+  // 유저: 보스끼리 겹침·웨이포인트 바로 옆에 나옴 → 3구역 준보스는 제단에서 30칸, 웨이포인트2에서 40칸 넘게
+  spot('sb3', 0.225, BEND * 0.65, 6),
   // 유저: 웨이포인트·제단·다음 장 문이 너무 붙어 있음 → 제단 가운데, 웨이포인트 왼쪽·문 오른쪽으로 약 11칸씩
   { id: 'waypoint3', fx: 0.105, fy: 0.175, radius: 5 },
   { id: 'altar', fx: 0.12, fy: 0.12, radius: 9 },
@@ -164,7 +172,7 @@ const BASE_ROUTES = [
 export const FIELD_ZONES = { bounds: ['sb1', 'sb2'], count: 3 };
 
 /** 액트마다 같은 틀을 뒤집어 다른 모양으로 (mirror = 좌우 반전) */
-function fieldMap(seed: number, mirror: boolean, size = 200): FieldMapSpec {
+function fieldMap(seed: number, mirror: boolean, size = FIELD_SIZE): FieldMapSpec {
   return {
     width: size,
     height: size,
@@ -176,12 +184,13 @@ function fieldMap(seed: number, mirror: boolean, size = 200): FieldMapSpec {
     connectorWidth: { min: 9, max: 13 },
     sideTrailWidth: { min: 6, max: 9 },
     clearingCount: 44,
-    clearingRadius: { min: 12, max: 19 },
-    sideTrailCount: 18,
+    clearingRadius: { min: 10, max: 15 },
+    sideTrailCount: 0,
     sideTrailLength: { min: 14, max: 30 },
     scatterDensity: 0.012,
     decorDensity: 0.05,
-    band: 0.15,
+    band: 0.1,
+    spine: ['gate', 'sb1', 'sb2', 'sb3', 'altar'],
     chokes: ['sb1', 'sb2'],
   };
 }
@@ -400,6 +409,7 @@ AREAS.rift = {
     routes: [['gate', 'waypoint', 'c'], ['waypoint', 'a', 'c'], ['waypoint', 'b', 'c'], ['gate', 'a'], ['gate', 'b']],
     clearingCount: 16,
     clearingRadius: { min: 8, max: 11 },
+    sideTrailCount: 18,
   },
   spawn: {
     // 유저: "와.. 엄청 많다" 싶게 + 원거리·자폭은 적게 + 작은 몹은 없게 → 큰 근거리 무리가 몰려오고, 원거리는 무리에 몇 마리씩 섞임.

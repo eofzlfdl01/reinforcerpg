@@ -17,7 +17,7 @@ export interface RiftBoss {
 
 const DAY = 86400000;
 /** 한국 시간 월요일 0시에 바뀐다. 누구에게나 같은 주 */
-const kstDays = (now: number) => (now + 9 * 3600000) / DAY - 4;
+export const kstDays = (now: number) => (now + 9 * 3600000) / DAY - 4;
 export const riftWeek = (now: number): number => Math.floor(kstDays(now) / 7);
 /** 다음 주까지 남은 날 (올림, 1~7) */
 export const riftWeekDaysLeft = (now: number): number => Math.max(1, Math.ceil(7 - (kstDays(now) - riftWeek(now) * 7)));

@@ -23,7 +23,7 @@ export function guideDone(c: Character, id: GuideId): boolean {
     case 'boss':
       return !!c.progress['normal:1']?.bossKilled;
     case 'rift':
-      return !!c.riftKeys?.normal || !!c.riftKeys?.hard;
+      return !!c.riftGift || !!c.riftRecords?.best;
   }
 }
 

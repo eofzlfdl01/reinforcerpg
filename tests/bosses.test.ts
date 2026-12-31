@@ -1,7 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createCharacter } from '../src/core/character';
-import { riftKey, riftKeyOnKill } from '../src/core/riftKey';
 import { rollIntruder } from '../src/core/riftWeek';
 import { SeededRng } from '../src/core/rng';
 import { createEmptySave, normalizeSave } from '../src/core/save';
@@ -59,14 +58,6 @@ describe('필드 보스', () => {
         expect(existsSync('public/art/bosses/' + t.image.split('?')[0])).toBe(true);
       }
     }
-  });
-
-  it('보스 자리가 바뀌기 전에 받은 균열 열쇠 조건도 지금 보스로 채울 수 있다', () => {
-    const c = createCharacter('a', 'x', 'berserker');
-    c.riftKeys = { normal: [{ kind: 'boss', act: 1, id: 'butcher', need: 1, have: 0 }, { kind: 'subboss', act: 1, id: 'forestHorror', need: 1, have: 0 }, { kind: 'subboss', act: 4, id: 'frostQueen', need: 1, have: 0 }] };
-    expect(riftKey(c, new SeededRng(1)).map((r) => r.id)).toEqual(['forestHorror', 'butcher', 'iceHeart']);
-    expect(riftKeyOnKill(c, 1, { kind: 'boss', id: 'forestHorror' })?.have).toBe(1);
-    expect(riftKeyOnKill(c, 1, { kind: 'subboss', id: 'butcher' })?.have).toBe(1);
   });
 
   it('1장 준보스로 숲의 타락자를 잡은 기록은 도살자 자리로 옮겨진다', () => {

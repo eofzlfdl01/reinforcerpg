@@ -66,8 +66,10 @@ export interface MapGenParams {
   sideTrailLength: { min: number; max: number };
   scatterDensity: number;
   decorDensity: number;
-  /** 걸을 수 있는 곳을 대각선(x≈y) 주변 띠로 제한 (맵 크기 비율, 0/없음 = 제한 없음) */
+  /** 걸을 수 있는 곳을 spine(없으면 대각선 x≈y) 주변 띠로 제한 (맵 크기 비율, 0/없음 = 제한 없음) */
   band?: number;
+  /** 길의 뼈대: 이 랜드마크를 잇는 꺾은선 (필드가 S자로 굽는 모양) */
+  spine?: string[];
   /** 길목 랜드마크: 공터·샛길이 이 근처를 넓히지 않는다 */
   chokes?: string[];
   /** 바닥 웅덩이(핏자국·독·용암) 비율 */
@@ -78,6 +80,14 @@ export interface MapGenParams {
 }
 
 const BORDER = 3;
+
+/** 점에서 선분까지 거리 */
+function distToSegment(p: Vec2, a: Vec2, b: Vec2): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t);
+}
 
 export function generateFieldMap(p: MapGenParams, rng: Rng): FieldMap {
   const { width: W, height: H } = p;
@@ -143,11 +153,14 @@ export function generateFieldMap(p: MapGenParams, rng: Rng): FieldMap {
   }
   for (const l of p.landmarks) carve(lm[l.id].x, lm[l.id].y, l.radius);
 
-  // 띠·길목 제한: 대각선에서 너무 멀거나 길목에 가까우면 넓히지 않는다
+  // 띠·길목 제한: 뼈대에서 너무 멀거나 길목에 가까우면 넓히지 않는다
   const bandHalf = (p.band ?? 0) * Math.max(W, H);
   const chokePts = (p.chokes ?? []).map((id) => lm[id]).filter(Boolean);
+  const spine = (p.spine ?? []).map((id) => lm[id]);
+  const fromSpine = (x: number, y: number) =>
+    spine.length < 2 ? Math.abs(x - y) / Math.SQRT2 : Math.min(...spine.slice(1).map((b, i) => distToSegment({ x, y }, spine[i], b)));
   const allowed = (x: number, y: number, extra: number) => {
-    if (bandHalf > 0 && Math.abs(x - y) / Math.SQRT2 > bandHalf) return false;
+    if (bandHalf > 0 && fromSpine(x, y) > bandHalf) return false;
     return !chokePts.some((c) => (c.x - x) ** 2 + (c.y - y) ** 2 < (12 + extra) ** 2);
   };
 

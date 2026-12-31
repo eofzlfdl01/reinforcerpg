@@ -69,7 +69,12 @@ export const TOWN_CSS = `
 /* 진열대 */
 #townpanel .col.stall { display: flex; flex-direction: column; overflow: hidden; padding-top: 16px; }
 #townpanel .shelf { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px 8px; align-content: start; padding: 3px; }
-#townpanel .ware { text-align: center; font-size: 13px; line-height: 1.3; color: #d9b768; }
+#townpanel .best { flex: none; display: grid; grid-template-columns: 2fr repeat(3, minmax(0, 1fr)); gap: 0 8px; align-items: center; padding: 3px 3px 8px; margin-bottom: 7px; border-bottom: 1px solid #4d3a28; }
+#townpanel .best .cap { font-size: 13px; line-height: 1.35; color: #9d8a6c; }
+#townpanel .best .cap b { display: block; margin-bottom: 3px; font-size: 16px; font-weight: normal; color: #e09a48; }
+#townpanel .best .hold { position: absolute; left: 3px; top: 3px; padding: 1px 5px; font-style: normal; font-size: 12px; color: #1a0f06; background: #e0a850; border-radius: 3px; pointer-events: none; }
+#townpanel .ware.sold { color: #6d5e4a; }
+#townpanel .ware { position: relative; text-align: center; font-size: 13px; line-height: 1.3; color: #d9b768; }
 #townpanel .ware .cell { width: 100%; height: auto; aspect-ratio: 1; }
 #townpanel .ware .cell.sel { outline: 2px solid #ffe0a0; outline-offset: 0; }
 #townpanel .ware.poor { color: #c0604c; }
@@ -140,7 +145,9 @@ export const TOWN_CSS = `
 #townpanel .rift .prizes { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 6px 16px; color: #f2dfb4; }
 #townpanel .rift .prizes span { display: flex; align-items: center; gap: 6px; }
 #townpanel .rift .prizes img { width: calc(24 * var(--u)); height: calc(24 * var(--u)); object-fit: contain; flex: none; }
-#townpanel .rift .keys { position: absolute; left: 50%; top: calc(266 * var(--u)); transform: translateX(-50%); display: flex; gap: calc(9 * var(--u)); }
+#townpanel .rift .keys { position: absolute; left: 50%; top: calc(266 * var(--u)); transform: translateX(-50%); display: flex; align-items: center; gap: calc(9 * var(--u)); }
+#townpanel .rift .keys b { font-size: calc(26 * var(--u)); color: #e6d2ff; text-shadow: 0 2px 4px #000; }
+#townpanel .rift .keys small { font-size: 0.62em; color: #a893c0; font-weight: normal; }
 #townpanel .rift .ks { width: calc(50 * var(--u)); height: calc(50 * var(--u)); border-radius: 50%; background: radial-gradient(circle, #0a0710 55%, #1b1420); border: 2px solid #4d3f33; box-shadow: inset 0 0 10px #000, 0 2px 5px #000; display: grid; place-items: center; }
 #townpanel .rift .ks img { width: 76%; height: 76%; filter: grayscale(1) brightness(0.22); opacity: 0.75; }
 #townpanel .rift .ks.on { border-color: #b98cff; box-shadow: inset 0 0 12px #7a30d0, 0 0 12px rgba(154,80,255,0.6); }
@@ -152,10 +159,6 @@ export const TOWN_CSS = `
 #townpanel .rift .side h4 { margin: 0 0 8px; font-size: inherit; font-weight: normal; color: #c9a878; letter-spacing: 2px; padding-bottom: 5px; border-bottom: 1px solid rgba(107,79,138,0.45); }
 #townpanel .rift .row { display: flex; justify-content: space-between; align-items: baseline; margin: 5px 0; }
 #townpanel .rift .row b { color: #f2dfb4; font-size: 1.25em; }
-#townpanel .rift .cond { display: flex; gap: 9px; margin: 8px 0; }
-#townpanel .rift .cond i { width: 11px; height: 11px; border: 1px solid #7a6348; transform: rotate(45deg); flex: none; margin-top: 4px; }
-#townpanel .rift .cond.ok { color: #d9c2f2; }
-#townpanel .rift .cond.ok i { background: #a45cff; border-color: #e0c0ff; box-shadow: 0 0 8px #a45cff; }
 #townpanel.k-rift .top, #townpanel.k-weekly .top { justify-content: flex-end; }
 #townpanel .gtabs { margin: 0 auto 0 max(0px, (100vw - 177.8vh) / 3 - 14px); display: flex; gap: 4px; }
 #townpanel .gtabs .tab { margin: 0; white-space: nowrap; }

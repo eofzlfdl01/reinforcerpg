@@ -11,9 +11,9 @@ import { MINIONS } from '../src/data/minions';
 import { SKILL_BALANCE } from '../src/data/skills';
 
 describe('어려움·균열 밸런스 (2026-12-22)', () => {
-  it('어려움 레벨은 35부터 끊기지 않고 이어지고, 보스가 최고 레벨을 넘지 않게', () => {
+  it('어려움 레벨은 30부터 끊기지 않고 이어지고, 보스가 최고 레벨을 넘지 않게', () => {
     const h = ACT_LEVELS.hard;
-    expect(h[0].min).toBe(35);
+    expect(h[0].min).toBe(30);
     for (let i = 1; i < h.length; i++) expect(h[i].min).toBe(h[i - 1].max + 1);
     expect(DIFFICULTY.normal.bossHpMul).toBe(1);
     expect(DIFFICULTY.hard.hpMul * DIFFICULTY.hard.bossHpMul).toBe(12);

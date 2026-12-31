@@ -6,6 +6,7 @@ import type { ClassId } from '../data/classes';
 import { JEWEL_SLOTS, type ItemGrade } from '../data/items';
 import type { MonsterRank } from '../data/monsters';
 import type { PotionKind } from '../data/potions';
+import { dropLevel } from './gearLevel';
 import { generateItem, type Item } from './items';
 import { chance, randInt, randRange, weightedPick, type Rng } from './rng';
 
@@ -39,6 +40,8 @@ export function rollGrade(rng: Rng, magicFindPct = 0, rareMul = 1, uniqueMul = 1
 export interface DropContext {
   monsterLevel: number;
   playerLevel: number;
+  /** 균열 안 (장비가 내 레벨에 맞는 단계로) */
+  rift?: boolean;
   rank?: MonsterRank;
   magicFindPct?: number;
   /** 줍는 캐릭터 직업 (직업 옵션이 그쪽으로 조금 더) */
@@ -87,12 +90,12 @@ function rollNormalDrops(ctx: DropContext, rng: Rng): DropResult[] {
   const penalty = levelPenaltyMul(ctx.playerLevel, ctx.monsterLevel);
   if (chance(rng, DROPS.gold.chance)) out.push({ kind: 'gold', amount: goldAmount(ctx, rng) });
   if (chance(rng, DROPS.itemChance * penalty * (ctx.itemRateMul ?? 1))) {
-    out.push({ kind: 'item', item: generateItem(ctx.monsterLevel, rollGrade(rng, ctx.magicFindPct, ctx.rareMul, ctx.uniqueMul, ctx.setMul), rng, undefined, ctx.playerClass, ctx.playerSkills) });
+    out.push({ kind: 'item', item: generateItem(dropLevel(ctx.monsterLevel, ctx.playerLevel, ctx.rift), rollGrade(rng, ctx.magicFindPct, ctx.rareMul, ctx.uniqueMul, ctx.setMul), rng, undefined, ctx.playerClass, ctx.playerSkills) });
   }
   if (ctx.guaranteedRare) {
     let g = rollGrade(rng, ctx.magicFindPct, 3 * (ctx.rareMul ?? 1), 3 * (ctx.uniqueMul ?? 1), ctx.setMul);
     if (g === 'normal') g = 'rare';
-    out.push({ kind: 'item', item: generateItem(ctx.monsterLevel, g, rng, undefined, ctx.playerClass, ctx.playerSkills) });
+    out.push({ kind: 'item', item: generateItem(dropLevel(ctx.monsterLevel, ctx.playerLevel, ctx.rift), g, rng, undefined, ctx.playerClass, ctx.playerSkills) });
   }
   if (chance(rng, DROPS.stoneChance * penalty * (ctx.stoneRateMul ?? 1))) out.push({ kind: 'stone', count: 1 });
   if (chance(rng, DROPS.potionChance.hp * (ctx.potionMul ?? 1))) out.push({ kind: 'potion', potion: 'hp' });
@@ -107,7 +110,7 @@ function rollRankDrops(ctx: DropContext, rank: Exclude<MonsterRank, 'normal'>, r
   const out: DropResult[] = [{ kind: 'gold', amount: goldAmount(ctx, rng, r.goldMul) }];
   const n = Math.max(1, Math.round(randInt(rng, r.items.min, r.items.max) * penalty * (ctx.itemRateMul ?? 1)));
   for (let i = 0; i < n; i++) {
-    out.push({ kind: 'item', item: generateItem(ctx.monsterLevel, rollGrade(rng, ctx.magicFindPct, r.rareMul * (ctx.rareMul ?? 1), r.uniqueMul * (ctx.uniqueMul ?? 1), (r.setMul ?? 1) * (ctx.setMul ?? 1)), rng, undefined, ctx.playerClass, ctx.playerSkills) });
+    out.push({ kind: 'item', item: generateItem(dropLevel(ctx.monsterLevel, ctx.playerLevel, ctx.rift), rollGrade(rng, ctx.magicFindPct, r.rareMul * (ctx.rareMul ?? 1), r.uniqueMul * (ctx.uniqueMul ?? 1), (r.setMul ?? 1) * (ctx.setMul ?? 1)), rng, undefined, ctx.playerClass, ctx.playerSkills) });
   }
   const stones = Math.max(rank === 'boss' ? 1 : 0, Math.round(randInt(rng, r.stones.min, r.stones.max) * penalty * (ctx.stoneRateMul ?? 1)));
   for (let i = 0; i < stones; i++) out.push({ kind: 'stone', count: 1 });

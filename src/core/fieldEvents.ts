@@ -4,6 +4,7 @@
 import { CHEST, THIEF } from '../data/fieldEvents';
 import { isWalkable, type Grid } from './collision';
 import { goldAmount, levelPenaltyMul, rollGrade, type DropContext, type DropResult } from './drops';
+import { dropLevel } from './gearLevel';
 import { generateItem } from './items';
 import type { Avoid } from './placement';
 import { chance, randInt, type Rng } from './rng';
@@ -75,7 +76,7 @@ export function chestDrops(ctx: DropContext, cursed: boolean, rng: Rng): DropRes
   if (chance(rng, (cursed ? 1 : CHEST.itemChance) * pen)) {
     let g = rollGrade(rng, ctx.magicFindPct, ctx.rareMul, ctx.uniqueMul);
     if (cursed && g === 'normal') g = 'rare';
-    out.push({ kind: 'item', item: generateItem(ctx.monsterLevel, g, rng, undefined, ctx.playerClass, ctx.playerSkills) });
+    out.push({ kind: 'item', item: generateItem(dropLevel(ctx.monsterLevel, ctx.playerLevel, ctx.rift), g, rng, undefined, ctx.playerClass, ctx.playerSkills) });
   }
   if (chance(rng, (cursed ? C.stoneChance : CHEST.stoneChance) * pen)) out.push({ kind: 'stone', count: 1 });
   if (chance(rng, CHEST.potionChance)) out.push({ kind: 'potion', potion: chance(rng, 0.5) ? 'hp' : 'mp' });
@@ -86,7 +87,7 @@ export function chestDrops(ctx: DropContext, cursed: boolean, rng: Rng): DropRes
 export function thiefDrops(ctx: DropContext, rng: Rng): DropResult[] {
   const pen = levelPenaltyMul(ctx.playerLevel, ctx.monsterLevel);
   const out = coins(ctx, rng, THIEF.goldMobs, THIEF.coins);
-  if (chance(rng, pen)) out.push({ kind: 'item', item: generateItem(ctx.monsterLevel, rollGrade(rng, ctx.magicFindPct, THIEF.rareMul * (ctx.rareMul ?? 1), ctx.uniqueMul), rng, undefined, ctx.playerClass, ctx.playerSkills) });
+  if (chance(rng, pen)) out.push({ kind: 'item', item: generateItem(dropLevel(ctx.monsterLevel, ctx.playerLevel, ctx.rift), rollGrade(rng, ctx.magicFindPct, THIEF.rareMul * (ctx.rareMul ?? 1), ctx.uniqueMul), rng, undefined, ctx.playerClass, ctx.playerSkills) });
   for (let i = 0; i < THIEF.stones; i++) if (chance(rng, pen)) out.push({ kind: 'stone', count: 1 });
   return out;
 }

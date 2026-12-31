@@ -48,6 +48,11 @@ export const PROGRESSION = {
   startingSkillPoints: 1,
   /** 다음 레벨까지 필요 경험치 = base × 레벨^exponent */
   expCurve: { base: 60, exponent: 1.86 },
+  /**
+   * from 레벨부터 필요 경험치 × (first + perLevel × (레벨 − from)) (유저 결정 12-31: 40·45·50 장비를 오래 쓰며 강화할 만하게).
+   * 40 ×1.3 · 45 ×3.8 · 49 ×5.8. 어려움 5장까지 한 바퀴씩이면 42, 거기서 50까지 균열 서른 판과 필드 네댓 바퀴쯤 (봇으로 잼)
+   */
+  expLate: { from: 40, first: 1.3, perLevel: 0.5 },
   /** 캐릭터가 몹보다 freeGap 레벨 넘게 높으면, 넘은 1레벨당 perLevel 감소, 최저 floor */
   expPenalty: { freeGap: 5, perLevel: 0.15, floor: 0.1 },
 };

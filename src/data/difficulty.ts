@@ -25,9 +25,13 @@ export const DIFFICULTY: Record<Difficulty, {
   riftLevel: number;
   /** 몹 골드 배율 (유저 결정: 어려움 골드가 너무 적어서 고강을 몇 번 못 함) */
   goldMul: number;
+  /** 필드 몹 경험치 배율 (유저 결정 12-31: 일반 5장을 깨면 30, 어려움 5장까지 한 바퀴씩이면 42쯤). S자 길에서 몹을 더 많이 만나는 만큼 봇으로 재서 맞춤 */
+  fieldExpMul: number;
+  /** 균열은 몹 경험치가 없고, 클리어할 때만 이만큼 (유저 결정 12-31: 균열은 득템하러. 어려움 = 필드 한 바퀴의 1/3쯤) */
+  riftClearExp: number;
 }> = {
-  normal: { name: '일반', hpMul: 1, damageMul: 1, bossHpMul: 1, bossDamageMul: 1, resistPenalty: 0, rareMul: 1, uniqueMul: 1, riftUniqueMul: 1, riftPlainGearMul: 1, riftStoneMul: 1, riftLevel: 30, goldMul: 1 },
-  hard: { name: '어려움', hpMul: 3.0, damageMul: 2.2, bossHpMul: 4, bossDamageMul: 0.45, resistPenalty: 30, rareMul: 1.6, uniqueMul: 2.2, riftUniqueMul: 0.5, riftPlainGearMul: 0.5, riftStoneMul: 0.5, riftLevel: 50, goldMul: 1.5 },
+  normal: { name: '일반', hpMul: 1, damageMul: 1, bossHpMul: 1, bossDamageMul: 1, resistPenalty: 0, rareMul: 1, uniqueMul: 1, riftUniqueMul: 1, riftPlainGearMul: 1, riftStoneMul: 1, riftLevel: 30, fieldExpMul: 1.2, riftClearExp: 20000, goldMul: 1 },
+  hard: { name: '어려움', hpMul: 3.0, damageMul: 2.2, bossHpMul: 4, bossDamageMul: 0.45, resistPenalty: 30, rareMul: 1.6, uniqueMul: 2.2, riftUniqueMul: 0.5, riftPlainGearMul: 0.5, riftStoneMul: 0.5, riftLevel: 50, fieldExpMul: 0.85, riftClearExp: 50000, goldMul: 1.5 },
 };
 
 /**
@@ -39,8 +43,14 @@ export const FIELD_DENSITY: Record<Difficulty, number[]> = {
   hard: [1, 1, 1, 1, 1],
 };
 
-/** 장이 뒤로 갈수록 몹 체력·피해 추가 배율 (1~5장, 균열은 5장 값) */
-export const ACT_MUL = [1, 1.05, 1.12, 1.2, 1.3];
+/**
+ * 장이 뒤로 갈수록 몹 체력·피해 추가 배율 (1~5장, 균열은 5장 값).
+ * 어려움은 12-31 에 몹 레벨을 35~49 → 30~49 로 낮추면서, 세기는 전과 같게 앞 장일수록 더 곱함 (레벨이 준 만큼)
+ */
+export const ACT_MUL: Record<Difficulty, number[]> = {
+  normal: [1, 1.05, 1.12, 1.2, 1.3],
+  hard: [1.12, 1.14, 1.18, 1.25, 1.3],
+};
 
 /** 액트별 몹 레벨 범위 (입구 근처 min → 먼 곳 max). 준보스 = max+1, 보스 = max+2 */
 export const ACT_LEVELS: Record<Difficulty, { min: number; max: number }[]> = {
@@ -51,12 +61,12 @@ export const ACT_LEVELS: Record<Difficulty, { min: number; max: number }[]> = {
     { min: 19, max: 24 },
     { min: 25, max: 28 },
   ],
-  // 유저 결정: 어려움 1장부터 더 어렵게 (30~33 → 35~37). 일반을 깨고 균열을 한두 번 돈 레벨에 맞춤
+  // 유저 결정 12-31: 일반 5장을 깨면 30 → 어려움 1장도 30부터 (한 장에 새 장비 한 단계: 30 · 35 · 40 · 40 · 45)
   hard: [
-    { min: 35, max: 37 },
-    { min: 38, max: 40 },
-    { min: 41, max: 43 },
-    { min: 44, max: 46 },
-    { min: 47, max: 49 },
+    { min: 30, max: 33 },
+    { min: 34, max: 37 },
+    { min: 38, max: 41 },
+    { min: 42, max: 44 },
+    { min: 45, max: 49 },
   ],
 };

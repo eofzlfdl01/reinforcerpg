@@ -31,6 +31,8 @@ import { WEEKLY_BOSS } from '../data/weeklyBoss';
 import { STAT_EFFECTS } from '../data/player';
 import { Settings, saveSettings } from '../game/settings';
 import { Cloud, cloudStatus } from '../game/cloud';
+import { riftKeyCount } from '../core/riftKey';
+import { RIFT_KEY } from '../data/riftKey';
 import { miscIconUrl, portraitHtml, skillIconUrl } from '../render/icons';
 import type { WorldScene } from '../scenes/WorldScene';
 import { setCellClass, compareHtml, compareSummaryHtml, sideBySide, esc, fmt, itemCell, makeOverlay, popup, tooltip, bagTools, bulkBar, newBulkState, renderKeepScroll } from './common';
@@ -252,8 +254,6 @@ export class Menu {
     const c = this.c;
     const inv = c.inventory.map((it, i) => itemCell(it, 'inv', String(i), this.sel?.where === 'inv' && this.sel.index === i, '', it ? upgradeMark(c, it) : null)).join('');
     const used = c.inventory.filter(Boolean).length;
-    const key = c.riftKeys?.[c.difficulty];
-    const keyDone = key ? key.filter((r) => r.have >= r.need).length : 0;
     return `
         <div class="col">
           <div class="h">가방 ${used}/${c.inventory.length}<span class="bagtools" style="margin-left:4px"><button class="mini ${this.loOpen ? 'main' : ''}" data-a="loToggle">장비 세트</button></span>${bagTools(this.bulk, '파괴')}</div>
@@ -265,7 +265,7 @@ export class Menu {
             ${c.goldStones ? `<span><img src="${miscIconUrl('goldstone')}">황금 ${c.goldStones}</span>` : ''}
             <span><img src="${miscIconUrl('protect')}">보호 ${c.protectScrolls}</span>
             <span><img src="${miscIconUrl('town')}">귀환 ${c.belt.town}</span>
-            <span><img src="${miscIconUrl('essence')}">균열 열쇠 ${keyDone}/${key?.length ?? 3}</span>
+            ${c.difficulty === 'hard' ? `<span><img src="${miscIconUrl('essence')}">균열 열쇠 ${riftKeyCount(c)}/${RIFT_KEY.maxKeys}</span>` : ''}
           </div>
         </div>`;
   }

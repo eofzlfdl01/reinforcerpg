@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createCharacter } from '../src/core/character';
 import { claimQuest, classWeapon, onQuestKill, questState, questTarget } from '../src/core/quests';
-import { newRiftKey, riftKey, riftKeyOnKill, riftKeyReady, useRiftKey } from '../src/core/riftKey';
 import { SeededRng } from '../src/core/rng';
 import { CLASS_IDS } from '../src/data/classes';
 import { CLASS_GEAR, baseKind } from '../src/data/items';
@@ -30,24 +29,5 @@ describe('잡화상 의뢰', () => {
         expect(CLASS_GEAR[cls].weapon).toContain(kind);
       }
     }
-  });
-});
-
-describe('균열 열쇠', () => {
-  it('서로 다른 장에서 조건 2개, 다 채우면 열리고 새 조건이 나온다', () => {
-    const rng = new SeededRng(3);
-    const key = newRiftKey(rng);
-    expect(key.length).toBe(2);
-    expect(new Set(key.map((r) => r.act)).size).toBe(2);
-
-    const c = createCharacter('r', 'r', 'archer');
-    const k = riftKey(c, rng);
-    expect(riftKeyReady(c)).toBe(false);
-    for (const r of k) {
-      for (let i = 0; i < r.need; i++) riftKeyOnKill(c, r.act, r.kind === 'elites' ? { kind: 'elite' } : { kind: r.kind, id: r.id! });
-    }
-    expect(riftKeyReady(c)).toBe(true);
-    expect(useRiftKey(c, rng)).toBe(true);
-    expect(riftKeyReady(c)).toBe(false);
   });
 });

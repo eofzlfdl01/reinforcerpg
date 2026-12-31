@@ -5,6 +5,7 @@ import { GAMBLE, ITEM_VALUE, PRICES, RESPEC, SHOP } from '../data/economy';
 import type { ItemGrade } from '../data/items';
 import { PROGRESSION } from '../data/player';
 import type { ClassId } from '../data/classes';
+import { wearLevel } from './gearLevel';
 import { generateItem, type Item } from './items';
 import { randInt, weightedPick, type Rng } from './rng';
 
@@ -53,7 +54,7 @@ export function gamble(kind: GambleKind, level: number, rng: Rng, cls?: ClassId)
   const slots = GAMBLE.kinds[kind].slots;
   const slot = slots[randInt(rng, 0, slots.length - 1)];
   const grade = weightedPick(rng, GAMBLE.gradeWeights as unknown as Record<ItemGrade, number>);
-  return generateItem(level, grade, rng, slot, cls);
+  return generateItem(wearLevel(level, level), grade, rng, slot, cls);
 }
 
 /** 무기점(weapon)·방어구점(armor) 판매 목록 */
@@ -65,7 +66,7 @@ export function generateShopStock(kind: 'weapon' | 'armor', charLevel: number, r
     const slot = kind === 'weapon'
       ? (i % 4 === 3 ? 'offhand' : 'weapon')
       : (['helm', 'armor', 'pants', 'gloves', 'boots', 'amulet', 'ring', 'belt'] as const)[i % 8];
-    out.push(generateItem(lv, grade, rng, slot));
+    out.push(generateItem(wearLevel(lv, charLevel), grade, rng, slot));
   }
   return out;
 }

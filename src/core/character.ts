@@ -15,7 +15,7 @@ import { mathRng } from './rng';
 export type BaseStat = 'str' | 'dex' | 'int' | 'vit';
 
 export interface ActProgress {
-  /** 이번 보스 소환 주기에 처치한 준보스 id */
+  /** 보스를 마지막으로 잡은 뒤에 처치한 준보스 id (core/altar.ts) */
   subbossKills: string[];
   bossKilled: boolean;
   bossKills: number;
@@ -65,8 +65,6 @@ export interface Character {
   waypoints: string[];
   /** 난이도별 액트 진행 (키: "normal:1") */
   progress: Record<string, ActProgress>;
-  /** 난이도별 균열 열쇠 조건 — core/riftKey.ts */
-  riftKeys?: Partial<Record<Difficulty, import('./riftKey').RiftCond[]>>;
   /** 첫 걸음 안내: 보상까지 받은 안내 id (data/guide.ts) */
   guide?: string[];
   /** 처음 안내 5장을 봤는지 / 따라 하기 안내를 건너뛰었는지 (유저: 새 캐릭터를 만들어도 안 나옴 → 폰이 아니라 캐릭터마다) */
@@ -76,8 +74,12 @@ export interface Character {
   sawNine?: boolean;
   /** 첫 강화 선물(+4)을 받았는지 — core/enhance.ts */
   firstEnhance?: boolean;
-  /** 모아 둔 균열 열쇠 수 (난이도마다) */
+  /** 일반 균열을 처음 깬 선물을 받았는지 — core/riftGift.ts */
+  riftGift?: boolean;
+  /** 모아 둔 균열 열쇠 수 (난이도마다, core/riftKey.ts) */
   riftKeyCount?: Partial<Record<Difficulty, number>>;
+  /** 오늘의 유니크 세 칸과 찜 — core/shelf.ts */
+  shelf?: import('./shelf').Shelf;
   /** 하던 균열 (앱을 껐다 켜면 이어서) — core/riftRun.ts */
   riftRun?: import('./riftRun').RiftRun | null;
   /** 테스트 도구를 쓴 적 있음 (순위에 못 올림) */
@@ -202,7 +204,9 @@ export function respecSkills(c: Character): number {
 
 export function expToNext(level: number): number {
   const c = PROGRESSION.expCurve;
-  return Math.round(c.base * Math.pow(level, c.exponent));
+  const L = PROGRESSION.expLate;
+  const late = level < L.from ? 1 : L.first + L.perLevel * (level - L.from);
+  return Math.round(c.base * Math.pow(level, c.exponent) * late);
 }
 
 /** 몹 처치 경험치에 레벨 차이 패널티 적용 */

@@ -99,7 +99,7 @@ export interface ItemBase {
   id: string;
   name: string;
   slot: EquipSlot;
-  /** 착용 요구 레벨 = 이 아이템이 드랍되기 시작하는 아이템 레벨 */
+  /** 이 아이템이 드랍되기 시작하는 아이템 레벨 (착용 요구 레벨은 core/gearLevel.ts 의 5 단위 단계) */
   levelReq: number;
   strReq: number;
   /** 무기 기본 피해 */

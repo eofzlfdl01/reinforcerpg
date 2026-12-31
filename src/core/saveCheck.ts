@@ -100,6 +100,7 @@ export function fixCharacter(c: Character): Character {
   if (c.riftRun?.floor !== undefined) c.riftRun.floor = whole(c.riftRun.floor, 0, K.maxRiftFloor);
   c.inventory.forEach(fixItem);
   c.stash.forEach(fixItem);
+  c.shelf?.items.forEach(fixItem);
   Object.values(c.equipment).forEach(fixItem);
   for (const g of c.riftRun?.items ?? []) if (g.drop.kind === 'item') fixItem(g.drop.item);
   return c;

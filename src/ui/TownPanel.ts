@@ -27,7 +27,8 @@ import { CAN_LOGIN, Cloud, cloudStatus } from '../game/cloud';
 import { affixSkillId, donorAffix, moveChance, moveGold, receiveBlock, skillAffix, tryMoveSkill } from '../core/skillMove';
 import { mathRng } from '../core/rng';
 import { claimQuest, questState, questText } from '../core/quests';
-import { riftCondText, riftKey, riftKeyCount, riftKeyReady } from '../core/riftKey';
+import { buyShelf, holdShelf, shelfPrice, todayShelf } from '../core/shelf';
+import { riftKeyCount, riftKeyNeeded, riftKeyReady, riftOpen } from '../core/riftKey';
 import { firstPrize, floorMul, floorsIn, isLordFloor, openFloor, pickedFloor } from '../core/riftFloor';
 import { fmtRiftRecord, riftMod, riftWeek, riftWeekDaysLeft, weekTime, type RiftTime } from '../core/riftWeek';
 import { RIFT_KEY } from '../data/riftKey';
@@ -61,6 +62,7 @@ type Sel =
   | { where: 'inv'; index: number }
   | { where: 'eq'; key: EquipSlotKey }
   | { where: 'shop'; index: number }
+  | { where: 'shelf'; index: number }
   | { where: 'stash'; index: number }
   | null;
 
@@ -355,6 +357,7 @@ export class TownPanel {
     if (sel.where === 'inv') return c.inventory[sel.index];
     if (sel.where === 'eq') return c.equipment[sel.key];
     if (sel.where === 'stash') return this.box()[sel.index];
+    if (sel.where === 'shelf') return this.c.shelf?.items[sel.index] ?? null;
     return this.stock()[sel.index] ?? null;
   }
 
@@ -366,7 +369,7 @@ export class TownPanel {
     if (!item || this.kind === 'smith') return '';
     const c = this.c;
     const s = this.w.stats;
-    const where = this.sel!.where;
+    const where = this.sel!.where === 'shelf' ? 'shop' : this.sel!.where;
     const cur = c.equipment[slotKeyFor(c, item)];
     const close = '<button data-a="closePopup">닫기</button>';
     let acts = close;
@@ -451,12 +454,23 @@ export class TownPanel {
         return `<div class="ware ${c.gold < price ? 'poor' : ''}">${itemCell(it, 'shop', String(i), this.sel?.where === 'shop' && this.sel.index === i, '', upgradeMark(c, it))}${price.toLocaleString()}</div>`;
       })
       .join('');
-    const item = this.sel?.where === 'shop' ? this.itemAt(this.sel) : null;
-    const price = item ? buyPrice(item) : 0;
+    // 오늘의 유니크 세 칸 (core/shelf.ts)
+    const shelf = todayShelf(c, Date.now(), mathRng); // [ONLINE] 서버 시간으로
+    const best = shelf.items
+      .map((it, i) => {
+        if (!it) return '<div class="ware sold"><div class="cell empty"></div>팔림</div>';
+        const price = shelfPrice(it, c.className);
+        return `<div class="ware ${c.gold < price ? 'poor' : ''}">${itemCell(it, 'shelf', String(i), this.sel?.where === 'shelf' && this.sel.index === i, '', upgradeMark(c, it))}${shelf.hold === i ? '<i class="hold">찜</i>' : ''}${price.toLocaleString()}</div>`;
+      })
+      .join('');
+    const pick = this.sel?.where === 'shelf' ? this.sel.index : -1;
+    const item = this.sel?.where === 'shop' || pick >= 0 ? this.itemAt(this.sel) : null;
+    const price = !item ? 0 : pick >= 0 ? shelfPrice(item, c.className) : buyPrice(item);
+    const hold = pick >= 0 ? `<button data-a="holdShelf">${shelf.hold === pick ? '찜 풀기' : '찜'}</button>` : '';
     const bar = item
-      ? `<div><div class="nm" style="color:${GRADES[item.grade].color}">${esc(item.name)}</div>${compareSummaryHtml(c, item)}</div><button class="main" data-a="buy" ${c.gold < price ? 'disabled' : ''}>${price.toLocaleString()} 사기</button>`
+      ? `<div><div class="nm" style="color:${GRADES[item.grade].color}">${esc(item.name)}</div>${compareSummaryHtml(c, item)}</div>${hold}<button class="main" data-a="buy" ${c.gold < price ? 'disabled' : ''}>${price.toLocaleString()} 사기</button>`
       : `<div class="dim small">${Math.ceil(Game.shopRefreshIn() / 60)}분 뒤 새 물건</div>`;
-    return `<div class="col stall"><div class="shelf">${wares}</div><div class="buybar">${bar}</div></div>`;
+    return `<div class="col stall"><div class="best"><div class="cap"><b>오늘의 유니크</b>찜하면 살 때까지 안 바뀌어요</div>${best}</div><div class="shelf">${wares}</div><div class="buybar">${bar}</div></div>`;
   }
 
   // ───────── 창고 ─────────
@@ -784,16 +798,9 @@ export class TownPanel {
 
   private renderRift(): string {
     const c = this.c;
-    // 균열 열쇠: 매번 다른 장의 조건 (core/riftKey.ts)
-    const conds = riftKey(c, mathRng)
-      .map((r) => {
-        const ok = r.have >= r.need;
-        return `<div class="cond ${ok ? 'ok' : ''}"><i></i><span>${esc(riftCondText(r))}${ok || r.need < 2 ? '' : ` <span class="dim">${r.have}/${r.need}</span>`}</span></div>`;
-      })
-      .join('');
     const keys = riftKeyCount(c);
     const ready = riftKeyReady(c);
-    const slots = Array.from({ length: RIFT_KEY.maxKeys }, (_, i) => `<div class="ks ${i < keys ? 'on' : ''}"><img src="${miscIconUrl('essence')}" alt=""></div>`).join('');
+    const go = !riftOpen(c) ? '5장 보스를 잡으면 열려요' : !riftKeyNeeded(c) ? '균열 열기' : ready ? '열쇠 1개로 열기' : '열쇠가 필요해요';
     const now = Date.now(); // [ONLINE] 서버 시간으로
     const mod = riftMod(riftWeek(now));
     const floors = floorsIn(c.difficulty);
@@ -806,10 +813,18 @@ export class TownPanel {
         <div class="row"><span>이번 주</span>${time(weekTime(c.riftRecords, c.difficulty, riftWeek(now)))}</div>
         <div class="row"><span>최고</span>${time(c.riftRecords?.best?.[c.difficulty])}</div>
         <button class="mini" data-a="rank" style="margin-top:8px">순위</button>${floors ? this.floorPrize() : ''}</div>
-      <div class="side r"><h4>다음 열쇠</h4>${conds}</div>
-      <div class="keys">${slots}</div>
-      <button class="main go" data-a="openRift" ${ready ? '' : 'disabled'}>${ready ? '균열 열기' : '열쇠가 필요해요'}</button>
+      <div class="side r">${floors ? this.keyInfo() : c.riftGift ? '' : '<h4>첫 클리어 보상</h4><div style="color:#d08a3a">내 스킬 유니크 무기</div>'}</div>
+      ${floors ? `<div class="keys"><div class="ks ${keys ? 'on' : ''}"><img src="${miscIconUrl('essence')}" alt=""></div><b>${keys}<small>/${RIFT_KEY.maxKeys}</small></b></div>` : ''}
+      <button class="main go" data-a="openRift" ${ready ? '' : 'disabled'}>${go}</button>
     </div>`;
+  }
+
+  /** 열쇠를 어디에 쓰고 어디서 얻는지 (어려움) */
+  private keyInfo(): string {
+    const by = new Map<number, number[]>();
+    RIFT_KEY.bossKeys.forEach((n, i) => by.set(n, [...(by.get(n) ?? []), i + 1]));
+    const rows = [...by].map(([n, acts]) => `<div class="row"><span>${acts.join('·')}장 보스</span><b>${n}개</b></div>`).join('');
+    return `<h4>열쇠</h4><div class="dim" style="margin-bottom:6px">깬 층을 다시 돌 때 1개</div>${rows}`;
   }
 
   /** 들어갈 층 고르기 (문 한가운데) */
@@ -1128,8 +1143,12 @@ export class TownPanel {
         break;
       }
       case 'shop':
+      case 'shelf':
         this.newSel = true;
-        this.sel = { where: 'shop', index: Number(v) };
+        this.sel = { where: a, index: Number(v) };
+        break;
+      case 'holdShelf':
+        if (this.sel?.where === 'shelf' && c.shelf) holdShelf(c.shelf, this.sel.index);
         break;
       case 'stash':
         this.newSel = true;
@@ -1243,6 +1262,13 @@ export class TownPanel {
         break;
       }
       case 'buy': {
+        if (this.sel?.where === 'shelf') {
+          if (buyShelf(c, this.sel.index)) {
+            this.sel = null;
+            sfx.gold();
+          } else sfx.denied();
+          break;
+        }
         if (this.sel?.where !== 'shop') break;
         const list = this.stock();
         const item = list[this.sel.index];

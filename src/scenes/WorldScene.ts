@@ -5,7 +5,9 @@ import Phaser from 'phaser';
 import { BLENDER_PREFIX, weaponTierOf } from '../data/art';
 import { RIFT } from '../data/spawn';
 import { onQuestKill, questState, questTarget } from '../core/quests';
-import { collectRiftKey, firstClearRiftKey, lordRiftKey, riftCondText, riftKey, riftKeyCount, riftKeyOnKill, riftKeyReady, useRiftKey } from '../core/riftKey';
+import { addRiftKeys, bossRiftKeys, lordRiftKey, riftKeyCount, riftKeyNeeded, riftKeyReady, useRiftKey } from '../core/riftKey';
+import { altarAwake, altarBossDown, altarCount, guardDown, killGuard } from '../core/altar';
+import { riftGift } from '../core/riftGift';
 import { RIFT_KEY } from '../data/riftKey';
 import { GUIDE_CHECK_SEC } from '../data/guide';
 import { claimGuide, nextGuide } from '../core/guide';
@@ -65,6 +67,7 @@ import { chestDrops, pickHiddenSpots, thiefDrip, thiefDrops } from '../core/fiel
 import { CHEST, THIEF, thiefData } from '../data/fieldEvents';
 import { ensureThiefTexture } from '../render/goldThief';
 import { FlowField } from '../core/flowfield';
+import { dropLevel, wearLevel } from '../core/gearLevel';
 import { generateItem, type Item } from '../core/items';
 import { generateFieldMap, generateTownMap, type FieldMap } from '../core/mapgen';
 import { chance, mathRng, randInt, randRange, SeededRng } from '../core/rng';
@@ -81,7 +84,7 @@ import { hitStuff } from '../data/hitLook';
 import { STATUES } from '../data/rank';
 import { Rank } from '../game/rank';
 import { PodiumHero } from '../render/podiumHero';
-import { showFloorPrize } from '../ui/floorPrize';
+import { showFloorPrize, showGift } from '../ui/floorPrize';
 import { clearFloor, floorMul, floorsIn, isLordFloor, pickedFloor, rollCount } from '../core/riftFloor';
 import { fmtRiftRecord, fmtRiftTime, recordRift, riftBossData, riftMod, riftWeek, rollIntruder, rollRiftBosses, type RiftBoss } from '../core/riftWeek';
 import { RIFT_FLOOR } from '../data/riftFloor';
@@ -114,6 +117,8 @@ import { itemIcon, weaponCanvas } from '../render/icons';
  * 마을 귀환 주문서로 잠깐 다녀올 때 필드 상태 (유저 결정): 포탈로 돌아오면 잡은 몹·준보스 위치 그대로,
  * 입구·웨이포인트로 새로 들어오면 새 필드. 메모리에만 둔다 (게임을 껐다 켜면 새 필드).
  */
+/** 필드에서 쓰러졌을 때 바닥에 있던 것 (같은 필드에서 다시 일어나므로 그대로 둠) */
+let DEATH_ITEMS: { area: AreaId; items: GroundSnapshot[] } | null = null;
 let FIELD_SNAPSHOT: { area: AreaId; difficulty: string; points: PointSnapshot[]; subbosses: { pos: Vec2; dead: boolean; level: number; hpPct: number }[]; boss: { pos: Vec2; hpPct: number } | null; items: GroundSnapshot[]; chests: { pos: Vec2; cursed: boolean }[]; thief: Vec2 | null } | null = null;
 
 /** 원거리 몹 피해 배율 (스킬 쓰는 동안 맞고 죽는 문제, 유저 피드백) */
@@ -525,14 +530,16 @@ export class WorldScene extends Phaser.Scene {
         // 준보스: 자기 구역 몹 레벨 + 1
         const slot: SubbossSlot = { id: sb.id, pos: sbPos[i], level: snap?.subbosses[i]?.level ?? (area.rift ? this.levelRange().max : this.zoneLevel(sbPos[i])) + 1, monster: null, respawnAt: null };
         this.subbosses.push(slot);
-        if (snap?.subbosses[i]?.dead || run?.lordDead) {
+        if (snap?.subbosses[i]?.dead || run?.lordDead || (this.inAct && guardDown(c, area.act, sb.id))) {
           slot.respawnAt = Number.POSITIVE_INFINITY;
           if (area.rift) this.riftBossDone = true;
         } else if (area.rift) slot.respawnAt = Number.POSITIVE_INFINITY; // 균열의 군주는 몹을 다 잡으면 나타난다 (유저 결정)
         else this.spawnSubboss(slot, snap?.subbosses[i]?.hpPct);
       }
       // 바닥에 두고 간 아이템도 그대로 (유저: 보스 아이템을 못 줍고 마을로 가면 곤란)
-      if (snap ?? run) this.groundItems.restore((snap ?? run)!.items);
+      const fell = this.entry === 'death' && DEATH_ITEMS?.area === this.areaId ? DEATH_ITEMS : null;
+      DEATH_ITEMS = null;
+      if (snap ?? run ?? fell) this.groundItems.restore((snap ?? run ?? fell)!.items);
       if (this.inAct) this.setupFieldEvents(reach, start, snap);
       if (this.weekly) this.time.delayedCall(WEEKLY_BOSS.delay * 1000, () => this.wakeWeekly());
       if (area.rift && this.riftBossDone) {
@@ -583,7 +590,7 @@ export class WorldScene extends Phaser.Scene {
       if (!this.lordFloor || !this.riftMod!.twins) this.toast(`이번 주: ${this.riftMod!.name} — ${this.riftMod!.desc}`, '#e0b0ff');
       if (this.lordFloor && !this.riftBossDone) this.toast('균열의 군주가 이 층을 지킨다', '#ff9070');
     }
-    // 의뢰 안내: 필드에 들어오면 한 줄
+    // 의뢰 안내: 필드에 들어오면 한 줄 (일반만)
     if (this.inAct && questState(c, this.area.act) === 'active') {
       const t = questTarget(this.area.act);
       if (t) this.time.delayedCall(2500, () => this.toast(`의뢰: ${MONSTERS[t].name} 처치 (3구역)`, '#d8c090'));
@@ -743,7 +750,7 @@ export class WorldScene extends Phaser.Scene {
     }
     const wpLm = (this.registry.get('wpLandmark') as string | undefined) ?? 'waypoint';
     const wpAt = lm[wpLm] ?? lm.waypoint;
-    if (this.entry === 'waypoint' && wpAt) return { x: wpAt.x + 1.5, y: wpAt.y + 1.5 };
+    if ((this.entry === 'waypoint' || (this.entry === 'death' && wpAt !== lm.gate)) && wpAt) return { x: wpAt.x + 1.5, y: wpAt.y + 1.5 };
     // 입구 문에서 숲 안쪽으로 몇 걸음 들어간 곳
     const d = normalize(lm.waypoint.x - lm.gate.x, lm.waypoint.y - lm.gate.y);
     for (let k = 3; k >= 0; k -= 0.5) {
@@ -843,7 +850,7 @@ export class WorldScene extends Phaser.Scene {
   private eventDropCtx(level: number): DropContext {
     const D = DIFFICULTY[this.character.difficulty];
     const s = this.stats;
-    return { monsterLevel: level, playerLevel: this.character.level, magicFindPct: s.magicFindPct, goldFindPct: s.goldFindPct, playerClass: this.character.className, playerSkills: Object.keys(this.character.skills), goldMul: D.goldMul, rareMul: D.rareMul, uniqueMul: D.uniqueMul };
+    return { monsterLevel: level, playerLevel: this.character.level, rift: this.area.kind === 'field' && !!this.area.rift, magicFindPct: s.magicFindPct, goldFindPct: s.goldFindPct, playerClass: this.character.className, playerSkills: Object.keys(this.character.skills), goldMul: D.goldMul, rareMul: D.rareMul, uniqueMul: D.uniqueMul };
   }
 
   private eventLoot(drops: DropResult[], pos: Vec2): void {
@@ -1076,7 +1083,11 @@ export class WorldScene extends Phaser.Scene {
     const altar = this.interactables.find((i) => i.kind === 'altar');
     const exit = this.interactables.find((i) => i.kind === 'exit');
     const prog = actProgress(this.character, this.area.act);
-    if (altar) altar.label.setText('보스 제단').setColor('#ff8060');
+    if (altar) {
+      const n = altarCount(this.character, this.area.act);
+      const on = this.altarReady();
+      altar.label.setText(on ? '보스 제단' : `잠든 보스 제단 (${n.have}/${n.need})`).setColor(on ? '#ff8060' : '#a09080');
+    }
     if (exit) {
       exit.label.setText(prog.bossKilled ? (this.area.next ? josa(`${AREAS[this.area.next].name}(으)로`) : '모든 액트를 정복했다') : '봉인된 지옥문 (보스를 잡으면 열림)').setColor(prog.bossKilled ? '#ffb060' : '#a09080');
       exit.sprite.setTexture(BLENDER_PREFIX + (prog.bossKilled ? 'act_gate_open' : 'act_gate_closed'));
@@ -1451,7 +1462,7 @@ export class WorldScene extends Phaser.Scene {
   /** 난이도 배율 (boss = 준보스·보스·균열의 군주) */
   private diffMods(boss = false): SpawnMods {
     const d = DIFFICULTY[this.character.difficulty];
-    const a = ACT_MUL[Math.min(ACT_COUNT, this.area.act) - 1] ?? 1;
+    const a = ACT_MUL[this.character.difficulty][Math.min(ACT_COUNT, this.area.act) - 1] ?? 1;
     const w = boss ? null : this.riftMod;
     const t = boss || this.area.kind !== 'field' ? null : this.area.rift?.mul; // 어느 균열이든 힘이 같게
     const f = floorMul(this.riftFloor);
@@ -1459,7 +1470,7 @@ export class WorldScene extends Phaser.Scene {
       hpMul: d.hpMul * a * (boss ? d.bossHpMul : 1) * (w?.hpMul ?? 1) * (t?.hp ?? 1) * f.hp,
       damageMul: d.damageMul * a * (boss ? d.bossDamageMul : 1) * (w?.damageMul ?? 1) * (t?.damage ?? 1) * f.damage,
       speedMul: w?.speedMul ?? 1,
-      expMul: t?.exp ?? 1,
+      expMul: this.inAct ? d.fieldExpMul : 1,
     };
   }
 
@@ -3106,6 +3117,12 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  private giveExp(base: number, level: number): void {
+    const c = this.character;
+    const levels = addExp(c, Math.max(1, Math.round(base * expPenaltyMul(c.level, level) * (1 + this.stats.expPct / 100))));
+    if (levels > 0) this.onLevelUp(levels);
+  }
+
   private onKill(m: Monster): void {
     if (m.data.prop) {
       this.bossSkills.propBroken(m);
@@ -3152,37 +3169,21 @@ export class WorldScene extends Phaser.Scene {
 
     const eventKill = this.fieldEventKill(m);
     // 경험치 // [ONLINE] 경험치 지급은 서버가 확정 (파티 분배 포함)
-    const exp = Math.max(1, Math.round(m.expValue * expPenaltyMul(c.level, m.level) * (1 + this.stats.expPct / 100)));
-    const levels = addExp(c, exp);
-    if (levels > 0) this.onLevelUp(levels);
-
-    // 균열 열쇠 진행 (준보스·보스·정예 대장)
-    if (this.inAct) {
-      const act = this.area.act;
-      const ev = m === this.boss ? { kind: 'boss' as const, id: m.data.id } : m.tag ? { kind: 'subboss' as const, id: m.data.id } : m.elite?.leader ? { kind: 'elite' as const } : null;
-      const r = ev ? riftKeyOnKill(c, act, ev) : null;
-      if (r) {
-        // 조건을 다 채우면 열쇠 1개로 바뀌고 다음 조건이 바로 나옴 (열쇠 모아 두기)
-        const got = collectRiftKey(c, this.rng);
-        const n = riftKeyCount(c);
-        this.time.delayedCall(900, () => this.toast(got ? `균열 열쇠를 얻었다 (${n}/${RIFT_KEY.maxKeys}) — 다음 조건이 새로 나왔다` : `균열 열쇠: ${riftCondText(r)} (${r.have}/${r.need})`, '#d8a0ff'));
-      }
-    }
+    // 균열은 몹이 경험치를 주지 않고 클리어할 때만 (유저 결정 12-31: 레벨은 필드, 장비는 균열)
+    if (this.inAct) this.giveExp(m.expValue, m.level);
 
     // 준보스·보스 진행
     if (m.tag && this.area.kind === 'field' && !this.area.rift) {
-      const prog = actProgress(c, this.area.act);
       const slot = this.subbosses.find((s) => s.monster === m);
       if (slot) {
         slot.monster = null;
         slot.respawnAt = this.elapsed + randRange(this.rng, this.area.subbossRespawn.min, this.area.subbossRespawn.max);
-        if (!prog.subbossKills.includes(slot.id)) prog.subbossKills.push(slot.id);
+        killGuard(c, this.area.act, slot.id);
         // 의뢰 대상이면: 마을 잡화상에게 돌아가면 보상
         if (onQuestKill(c, this.area.act, slot.id)) this.time.delayedCall(1500, () => this.questDonePopup({ x: m.x, y: m.y }));
-        // 보스 자리가 바뀌기 전에 잡은 기록도 있을 수 있어서, 지금 이 필드의 준보스만 센다
-        const got = this.area.subbosses.filter((s) => prog.subbossKills.includes(s.id)).length;
-        this.toast(`${m.data.name} 처치! (${got}/${this.area.subbosses.length})`, '#ffb060');
-        if (got >= this.area.subbosses.length) this.toast('보스 제단이 깨어났다', '#ff6040');
+        const n = altarCount(c, this.area.act);
+        this.toast(`${m.data.name} 처치! (${n.have}/${n.need})`, '#ffb060');
+        if (n.have >= n.need) this.toast('보스 제단이 깨어났다', '#ff6040');
         this.updateAltarLabel();
         void Game.persist();
       }
@@ -3211,6 +3212,7 @@ export class WorldScene extends Phaser.Scene {
         stoneRateMul: this.area.kind === 'field' && this.area.rift ? this.area.rift.stoneRateMul * DIFFICULTY[c.difficulty].riftStoneMul * more : 1,
         potionMul: this.area.kind === 'field' && this.area.rift ? 0 : c.difficulty === 'hard' ? DROPS.potionHardMul : 1,
         guaranteedRare: !!m.elite?.leader,
+        rift: this.area.kind === 'field' && !!this.area.rift,
         plainGearMul: this.area.kind === 'field' && this.area.rift ? DIFFICULTY[c.difficulty].riftPlainGearMul : 1,
       },
       this.rng,
@@ -3238,8 +3240,8 @@ export class WorldScene extends Phaser.Scene {
     }
     if (!intruded && m.tag && this.riftBossDone) {
       const n = (x: number) => rollCount(this.rng, x * more);
-      for (let i = n(RIFT.lordUniques[c.difficulty]); i > 0; i--) drops.push({ kind: 'item', item: generateItem(m.level, 'unique', this.rng) });
-      for (let i = n(RIFT.bossSetChance); i > 0; i--) drops.push({ kind: 'item', item: generateItem(m.level, 'set', this.rng) });
+      for (let i = n(RIFT.lordUniques[c.difficulty]); i > 0; i--) drops.push({ kind: 'item', item: generateItem(dropLevel(m.level, c.level, true), 'unique', this.rng) });
+      for (let i = n(RIFT.bossSetChance); i > 0; i--) drops.push({ kind: 'item', item: generateItem(dropLevel(m.level, c.level, true), 'set', this.rng) });
       for (let i = n(RIFT.bossGoldStoneChance[c.difficulty] ?? 0); i > 0; i--) drops.push({ kind: 'goldStone', count: 1 });
       for (let i = n(RIFT.bossStones * DIFFICULTY[c.difficulty].riftStoneMul); i > 0; i--) drops.push({ kind: 'stone', count: 1 });
       // 군주 층은 난입이 없는 대신 난입 덤이 같은 확률로 (보호 주문서가 다른 층과 똑같이 귀하게)
@@ -3248,6 +3250,13 @@ export class WorldScene extends Phaser.Scene {
       const gold = Math.round(RIFT.clearGold[c.difficulty] * more);
       drops.push({ kind: 'gold', amount: gold });
       this.toast(`균열의 주인을 쓰러뜨렸다! 보상 골드 ${gold.toLocaleString()}`, '#e0a0ff');
+      this.giveExp(DIFFICULTY[c.difficulty].riftClearExp, DIFFICULTY[c.difficulty].riftLevel); // [ONLINE] 서버가 확정
+      // 일반 균열을 처음 깬 선물: 전리품과 함께 떨어진다 // [ONLINE] 서버가 확정
+      const gift = riftGift(c, m.level, this.rng);
+      if (gift) {
+        drops.push({ kind: 'item', item: gift });
+        this.time.delayedCall(3400, () => showGift(gift)); // 큰 글자가 지나간 뒤
+      }
       this.recordRiftTime();
       this.time.delayedCall(RIFT.exitDelay * 1000, () => this.openRiftExit({ x: m.x, y: m.y }));
       this.time.delayedCall(RIFT_INTRUDER.delay * 1000, () => this.callIntruder());
@@ -3272,7 +3281,7 @@ export class WorldScene extends Phaser.Scene {
   private lordBonus(drops: DropResult[], level: number): void {
     const R = RIFT_INTRUDER.reward;
     const n = (x: number) => rollCount(this.rng, x * floorMul(this.riftFloor).reward);
-    for (let i = n(R.uniques); i > 0; i--) drops.push({ kind: 'item', item: generateItem(level, 'unique', this.rng) });
+    for (let i = n(R.uniques); i > 0; i--) drops.push({ kind: 'item', item: generateItem(dropLevel(level, this.character.level, true), 'unique', this.rng) });
     for (let i = n(R.stones * DIFFICULTY[this.character.difficulty].riftStoneMul); i > 0; i--) drops.push({ kind: 'stone', count: 1 });
     for (let i = n(R.protectChance[this.character.difficulty] ?? 0); i > 0; i--) drops.push({ kind: 'protect', count: 1 });
   }
@@ -3322,10 +3331,7 @@ export class WorldScene extends Phaser.Scene {
   private onBossKilled(m: Monster): void {
     const A = this.area;
     if (A.kind !== 'field') return;
-    const prog = actProgress(this.character, A.act);
-    const first = !prog.bossKilled;
-    prog.bossKilled = true;
-    prog.bossKills++;
+    const first = altarBossDown(this.character, A.act);
     this.boss = null;
     this.cameras.main.flash(600, 255, 220, 180);
     vibrate([80, 60, 160]);
@@ -3343,10 +3349,14 @@ export class WorldScene extends Phaser.Scene {
         if (A.next) this.toast('지옥문이 열렸다', '#ffd890');
         this.openGate(at);
       });
-      // 마지막 장을 처음 깬 선물: 균열 맛보기 열쇠 (유저 결정)
-      if (!A.next && this.character.difficulty === 'normal' && firstClearRiftKey(this.character)) {
-        this.time.delayedCall(m.fallSec * 1000 + 1200, () => this.toast('균열 열쇠를 얻었다! 5장 마을 균열 문에서 쓸 수 있다', '#e0a0ff'));
-      }
+      if (!A.next) this.time.delayedCall(m.fallSec * 1000 + 1200, () => this.toast('5장 마을의 균열 문이 열렸다!', '#e0a0ff'));
+    }
+    // 어려움 필드 보스는 균열 열쇠를 준다 // [ONLINE] 서버가 확정
+    const keys = bossRiftKeys(this.character, A.act);
+    if (keys) {
+      const got = addRiftKeys(this.character, keys);
+      const n = `${riftKeyCount(this.character)}/${RIFT_KEY.maxKeys}`;
+      this.time.delayedCall(900, () => this.toast(got ? `균열 열쇠 ${got}개를 얻었다 (${n})` : `균열 열쇠가 가득 찼다 (${n})`, '#e0a0ff'));
     }
     this.updateAltarLabel();
     void Game.persist();
@@ -3452,7 +3462,21 @@ export class WorldScene extends Phaser.Scene {
     void Game.persist();
     const rift = this.area.kind === 'field' && !!this.area.rift;
     this.toast(`쓰러졌습니다…${lost ? josa(` 골드 ${lost}을(를) 잃었다`) : ''}${rift ? (lost ? ' · ' : ' ') + '균열이 닫혔다' : ''}`, '#ff4040');
-    this.time.delayedCall(PLAYER_BASE.respawnDelay * 1000, () => this.goTo(this.isTown ? this.areaId : (this.area as FieldAreaData).town, 'death'));
+    // 필드에서는 지나온 가장 가까운 웨이포인트에서 다시 (유저 결정 12-31). 잡몹은 새로 나오고, 잡은 준보스는 그대로, 떨어진 아이템도 그대로
+    if (this.inAct) {
+      this.registry.set('wpLandmark', this.revivePoint());
+      DEATH_ITEMS = { area: this.areaId, items: this.groundItems.snapshot() };
+    }
+    this.time.delayedCall(PLAYER_BASE.respawnDelay * 1000, () => this.goTo(this.isTown || this.inAct ? this.areaId : (this.area as FieldAreaData).town, 'death'));
+  }
+
+  /** 쓰러진 곳보다 입구 쪽에 있는, 켜 둔 웨이포인트 중 가장 가까운 것 (없으면 입구) */
+  private revivePoint(): string {
+    const lm = this.map.landmarks;
+    const far = (p: Vec2) => lm.gate.x + lm.gate.y - p.x - p.y;
+    const me = far(this.player) + 3;
+    const on = ['waypoint3', 'waypoint2', 'waypoint'].filter((id) => lm[id] && far(lm[id]) <= me && this.character.waypoints.includes(wpKey(this.character, this.fieldWpKey(id))));
+    return on[0] ?? 'gate';
   }
 
   /** 응징의 오라 반사: 내 방어력 × % (준보스·보스는 bossMul, 원거리는 rangedMul) */
@@ -4038,14 +4062,14 @@ export class WorldScene extends Phaser.Scene {
     this.goTo(wp.area, 'waypoint');
   }
 
-  /** 균열 열기: 열쇠 조건을 다 채웠으면 쓰고 (다음 조건이 새로 나옴) 들어간다. 층은 균열 문에서 고른 층 (character.riftPick) */
+  /** 균열 열기: 이미 깬 층이면 열쇠 1개를 쓰고 들어간다. 층은 균열 문에서 고른 층 (character.riftPick) */
   openRift(): boolean {
     const c = this.character;
     if (this.transitioning || !riftKeyReady(c)) return false;
     // 열쇠는 연출이 끝나고 들어가는 순간에 씀 (연출 중에 앱이 꺼져도 열쇠를 잃지 않게)
     const enter = () => {
       this.transitioning = false;
-      if (!useRiftKey(c, this.rng)) return this.goTo(this.areaId, 'gate');
+      if (!useRiftKey(c)) return this.goTo(this.areaId, 'gate');
       void Game.persist();
       this.goTo('rift', 'gate');
     };
@@ -4062,7 +4086,7 @@ export class WorldScene extends Phaser.Scene {
     const p = this.player;
     const { sx, sy } = p.screenPos();
     p.standFacing(hole.x, hole.y);
-    playRiftEntry({ scene: this, gate: { x: hole.x, y: hole.y }, swirl, foot: { x: sx, y: sy }, body: p.bodyLayers(), pose: RIFT_POSE[this.character.className], hideBody: () => p.hide(), keyTex: GROUND_ART.essence!.key, done: enter });
+    playRiftEntry({ scene: this, gate: { x: hole.x, y: hole.y }, swirl, foot: { x: sx, y: sy }, body: p.bodyLayers(), pose: RIFT_POSE[this.character.className], hideBody: () => p.hide(), keyTex: riftKeyNeeded(c) ? GROUND_ART.essence!.key : undefined, done: enter });
     return true;
   }
 
@@ -4091,7 +4115,7 @@ export class WorldScene extends Phaser.Scene {
     const left = this.groundItems.snapshot();
     const guard = left.some((g) => g.drop.kind === 'protect') ? PROTECT_SCROLL : left.some((g) => g.drop.kind === 'goldStone') ? GOLD_STONE : null;
     const good = left.filter((g) => g.drop.kind === 'item' && (g.drop.item.grade === 'unique' || g.drop.item.grade === 'set')).length;
-    const ask = !this.riftBossDone ? '아직 보스를 잡지 않았어요. 지금 나가면 균열이 닫히고 열쇠는 돌아오지 않아요.' : guard ? josa(`줍지 않은 <b class="up">${guard.name}</b>이(가) 있어요. 나가면 사라져요.`) : good ? `줍지 않은 <b class="up">유니크·세트가 ${good}개</b> 있어요. 나가면 사라져요.` : '';
+    const ask = !this.riftBossDone ? '아직 보스를 잡지 않았어요. 지금 나가면 균열이 닫혀요.' : guard ? josa(`줍지 않은 <b class="up">${guard.name}</b>이(가) 있어요. 나가면 사라져요.`) : good ? `줍지 않은 <b class="up">유니크·세트가 ${good}개</b> 있어요. 나가면 사라져요.` : '';
     if (!ask) return this.goTo(town, 'gate');
     showGuidePopup(this, '균열에서 나갈까요?', [ask], { ok: '나가기', later: '더 있기', onOk: () => this.goTo(town, 'gate') });
   }
@@ -4118,13 +4142,15 @@ export class WorldScene extends Phaser.Scene {
 
   private useAltar(): void {
     if (this.area.kind !== 'field') return;
-    const prog = actProgress(this.character, this.area.act);
     if (this.boss?.alive) {
       this.toast('보스가 이미 깨어나 있다', '#ff6040');
       return;
     }
-    // 유저 결정: 준보스를 다 잡지 않아도 제단을 쓸 수 있다 (3구역 웨이포인트에서 바로 보스로)
-    void prog;
+    if (!this.altarReady()) {
+      const n = altarCount(this.character, this.area.act);
+      this.toast(`준보스 셋을 잡으면 깨어난다 (${n.have}/${n.need})`, '#c0a890');
+      return;
+    }
     const lm = this.map.landmarks.altar;
     const bossData = this.area.boss;
     if (!bossData) return;
@@ -4271,7 +4297,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private altarReady(): boolean {
-    return this.area.kind === 'field';
+    return this.inAct && altarAwake(this.character, this.area.act);
   }
 
   /** 화면 위 큰 체력바에 보여줄 준보스·보스 */
@@ -4307,7 +4333,7 @@ export class WorldScene extends Phaser.Scene {
     const lv = Math.max(1, this.character.level);
     let given = 0;
     this.character.tested = true;
-    for (let i = 0; i < count; i++) if (addToInventory(this.character, { ...generateItem(lv, grade, this.rng), test: true })) given++;
+    for (let i = 0; i < count; i++) if (addToInventory(this.character, { ...generateItem(wearLevel(lv, lv), grade, this.rng), test: true })) given++;
     this.toast(`${GRADES[grade].name} 아이템 ${given}개 받음`, GRADES[grade].color);
     this.game.events.emit('changed');
     void Game.persist();
@@ -4337,8 +4363,7 @@ export class WorldScene extends Phaser.Scene {
       p.bossKills = Math.max(1, p.bossKills);
     }
     for (const w of WAYPOINTS) if (!c.waypoints.includes(wpKey(c, w.id))) c.waypoints.push(wpKey(c, w.id));
-    for (const r of riftKey(c, this.rng)) r.have = r.need;
-    collectRiftKey(c, this.rng);
+    addRiftKeys(c, RIFT_KEY.maxKeys);
     if (c.difficulty === 'normal') c.hardUnlocked = true;
     this.updateAltarLabel();
     this.toast('모든 액트 보스 처치 + 웨이포인트 + 균열 열쇠 (테스트)', '#ffd890');
@@ -4352,7 +4377,7 @@ export class WorldScene extends Phaser.Scene {
       return;
     }
     this.character.tested = true;
-    actProgress(this.character, this.area.act).subbossKills = this.area.subbosses.map((s) => s.id);
+    for (const s of this.area.subbosses) killGuard(this.character, this.area.act, s.id);
     this.updateAltarLabel();
     this.toast('보스 제단 활성화 (테스트)', '#ff8060');
   }

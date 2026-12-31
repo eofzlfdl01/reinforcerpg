@@ -3,6 +3,7 @@
 
 import { AFFIXES, AFFIX_TIERS, AFFIX_VALUE_MUL, CLASS_AFFIX_FAVOR, POTION_AFFIXES, SKILL_AFFIX_STATS, SKILL_AFFIX_TIER2_CHANCE, type AffixDef, type AffixStep, type StatKey, SLOT_DROP_WEIGHTS } from '../data/affixes';
 import { affixLevelMul } from './affixLevel';
+import { gearStep, type GearLevel } from './gearLevel';
 import { ARMOR_COLOR_COUNT, isLookPart, randomDesignCount } from '../data/armorLooks';
 import { ITEM_LEVEL_BASE_PCT, GRADE_BASE_MUL, REQUIREMENTS, GRADE_RULES, ITEM_BASES, ITEM_LOOKS, UNIQUE_QUALITY, RARE_PREFIXES, UNIQUE_NAMES, type EquipSlot, type ItemBase, type ItemGrade, CLASS_GEAR, CLASS_GEAR_DROP_FAVOR, baseKind, JEWEL_SLOTS, TWO_HAND_EXTRA_OPTIONS, JEWEL_BASE, OLD_JEWEL_BASE, SKILL_OPTION_SLOTS } from '../data/items';
 import { ANY_POTION, SET_AFFIX_TIER, SETS, setById } from '../data/sets';
@@ -248,7 +249,7 @@ export function savedJewelBase(item: Item): Implicit | undefined {
 
 /** favorCls: 줍는 캐릭터 직업 (직업 전용 옵션이 그쪽으로 조금 더 붙음) */
 /** favorSkills: 줍는 캐릭터가 배운 스킬 (유니크 스킬 옵션이 이쪽으로 조금 더) */
-export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot?: EquipSlot, favorCls?: ClassId, favorSkills?: string[]): Item {
+export function generateItem(level: number | GearLevel, grade: ItemGrade, rng: Rng, slot?: EquipSlot, favorCls?: ClassId, favorSkills?: string[]): Item {
   const favor = (d: AffixDef, used: Set<string>, pool: AffixDef[]): AffixDef => {
     const dc = affixClass(d);
     if (!favorCls || !dc || dc === favorCls || rng.next() >= CLASS_AFFIX_FAVOR) return d;
@@ -263,7 +264,9 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
     if (pieces.length) setPiece = pick(rng, pieces);
     else grade = 'rare';
   }
-  const base = pickBase(itemLevel, rng, setPiece?.slot ?? slot, favorCls);
+  const s = setPiece?.slot ?? slot ?? (weightedPick(rng, SLOT_DROP_WEIGHTS) as EquipSlot);
+  const itemLevel = typeof level === 'number' ? level : JEWEL_SLOTS.includes(s) ? level.jewel : level.gear;
+  const base = pickBase(itemLevel, rng, s, favorCls);
   const rules = GRADE_RULES[grade];
   // 유니크 무기·갑옷은 추가 옵션 말고 스킬 옵션 1개가 더 (보조무기·장신구는 추가 옵션만)
   const skillSlot = grade === 'unique' && SKILL_OPTION_SLOTS.includes(base.slot);
@@ -314,9 +317,9 @@ export function generateItem(itemLevel: number, grade: ItemGrade, rng: Rng, slot
   else if (grade === 'unique') name = pick(rng, UNIQUE_NAMES[base.slot]);
   else if (grade === 'set' && setPiece) name = setPiece.name;
 
-  // 레어 이상은 아이템 레벨에 따라 요구 레벨이 조금 오른다
+  // 요구 레벨은 5 단위 (유저 결정 12-31: 1 · 5 · 10 … 50)
   // 장신구는 요구 레벨이 없다 (유저 결정 12-29: 누구나 바로 낄 수 있게)
-  const reqLevel = jewel ? 1 : grade === 'normal' ? base.levelReq : Math.max(base.levelReq, Math.floor(itemLevel * 0.8));
+  const reqLevel = jewel ? 1 : gearStep(itemLevel);
 
   // 방어구(투구·갑옷·장갑·신발)는 디자인 × 색이 무작위 (액트와 상관없이, 유저 결정)
   const looks = isLookPart(base.slot) ? randomDesignCount(base.slot) * ARMOR_COLOR_COUNT : JEWEL_SLOTS.includes(base.slot) ? ITEM_LOOKS.jewel : ITEM_LOOKS.gear;
