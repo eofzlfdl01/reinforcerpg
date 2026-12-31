@@ -261,7 +261,7 @@ export class TownPanel {
       ? coin('gold', c.gold) + (smith || this.kind === 'general' ? coin('stone', c.stones) : '') + (smith ? coin('protect', c.protectScrolls) + (c.goldStones ? coin('goldstone', c.goldStones) : '') : '')
       : '';
     const who = this.npc
-      ? `<button class="round" data-a="backTalk" aria-label="뒤로">◀</button><span class="face"><img src="${npcFaceUrl(this.w.area.act, this.npc.kind)}" alt=""></span><span class="title">${esc(this.npcName)}</span>`
+      ? `<button class="round" data-a="backTalk" aria-label="뒤로">◀\uFE0E</button><span class="face"><img src="${npcFaceUrl(this.w.area.act, this.npc.kind)}" alt=""></span><span class="title">${esc(this.npcName)}</span>`
       : this.kind === 'rift' || this.kind === 'weekly' ? this.gateTabs() : `<span class="title">${TITLES[this.kind]}${this.kind === 'waypoint' && c.hardUnlocked ? ` <span class="dim small">${DIFFICULTY[c.difficulty].name}</span>` : ''}</span>`;
     return `<div class="top">${who}<span class="gold">${coins}</span><button class="round close" data-a="close" aria-label="닫기">✕</button></div>`;
   }
@@ -294,7 +294,7 @@ export class TownPanel {
     // 상인 둘레만 밝게
     const bg = `radial-gradient(circle 200px at ${npc.x}px ${npc.y}px, transparent 35%, rgba(5,3,2,0.45) 100%)`;
     renderKeepScroll(this.root, `<div class="talkbg" data-a="close" style="background:${bg}"></div>
-      <div class="plate ${sub ? 'wide' : ''}" data-a="noop"><div class="who">${esc(this.npcName)}</div>${page}${sub ? `${this.lastResult}<button class="opt sub" data-a="backTalk"><i>◀</i>뒤로</button>` : ''}</div>`, `town:talk:${this.talkPage}`);
+      <div class="plate ${sub ? 'wide' : ''}" data-a="noop"><div class="who">${esc(this.npcName)}</div>${page}${sub ? `${this.lastResult}<button class="opt sub" data-a="backTalk"><i>◀\uFE0E</i>뒤로</button>` : ''}</div>`, `town:talk:${this.talkPage}`);
     const plate = this.root.querySelector<HTMLElement>('.plate')!;
     const W = window.innerWidth;
     const H = window.innerHeight;
@@ -830,7 +830,7 @@ export class TownPanel {
   /** 들어갈 층 고르기 (문 한가운데) */
   private floorPick(): string {
     const f = pickedFloor(this.c);
-    const step = (d: number, on: boolean) => `<button data-a="floor" data-v="${f + d}" ${on ? '' : 'disabled'} aria-label="${d < 0 ? '한 층 위' : '한 층 아래'}">${d < 0 ? '◀' : '▶'}</button>`;
+    const step = (d: number, on: boolean) => `<button data-a="floor" data-v="${f + d}" ${on ? '' : 'disabled'} aria-label="${d < 0 ? '한 층 위' : '한 층 아래'}">${d < 0 ? '◀\uFE0E' : '▶\uFE0E'}</button>`;
     const more = Math.round((floorMul(f).reward - 1) * 100);
     return `<div class="floor ${isLordFloor(f) ? 'lord' : ''}">${step(-1, f > 1)}<div><b>${f}층</b>${isLordFloor(f) ? '<span>균열의 군주</span>' : ''}${more ? `<small>보상 +${more}%</small>` : ''}</div>${step(1, f < openFloor(this.c))}</div>`;
   }
@@ -870,7 +870,7 @@ export class TownPanel {
     const sides = pick
       ? card(prizes[0], 'l') + card(prizes[1], 'r')
       : `<div class="side l"><h4>훔친 기술</h4><div>${RIFT_BOSS.steal[b.steal]}</div><h4>다음 주</h4><div>${MONSTERS[weeklyBoss(week + 1).id].name}</div></div>
-      <div class="side r ${state}"><h4>보상 · 주 1회</h4>${prizes.map(row).join('<div class="or">또는</div>')}${state === 'done' ? '<div class="got">✔ 이번 주는 받았어요</div>' : ''}</div>`;
+      <div class="side r ${state}"><h4>보상 · 주 1회</h4>${prizes.map(row).join('<div class="or">또는</div>')}${state === 'done' ? '<div class="got">✓ 이번 주는 받았어요</div>' : ''}</div>`;
     const go = pick ? `<button class="main go" data-a="prizeTake" ${this.prize ? '' : 'disabled'}>받기</button>`
       : this.w.isArena ? '<button class="main go" data-a="leaveArena">마을로</button>'
       : this.c.difficulty !== WEEKLY_BOSS.difficulty ? `<button class="main go" disabled>${DIFFICULTY[WEEKLY_BOSS.difficulty].name}에서 도전할 수 있어요</button>`

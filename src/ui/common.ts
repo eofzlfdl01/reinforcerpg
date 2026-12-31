@@ -58,7 +58,7 @@ export function itemCell(item: Item | null, action: string, value: string, selec
   const g = GRADES[item.grade];
   return `<button class="cell ${selected ? 'sel' : ''} g-${item.grade}" data-a="${action}" data-v="${value}" style="border-color:${g.color}">
     <img class="icon ${enhanceClass(item)}" src="${itemIconUrl(item)}" alt="">
-    ${item.enhance ? `<span class="enh">+${item.enhance}</span>` : ''}${item.locked ? '<span class="lock">🔒</span>' : ''}${mark ? `<span class="mark ${mark}">${mark === 'up' ? '▲' : '↕'}</span>` : ''}${cellCls && hasClassSkillAffix(item, cellCls) ? '<span class="mine" title="내 직업 스킬 옵션">★</span>' : ''}${setBadge(item)}</button>`;
+    ${item.enhance ? `<span class="enh">+${item.enhance}</span>` : ''}${item.locked ? '<span class="lock">🔒</span>' : ''}${mark ? `<span class="mark ${mark}">${mark === 'up' ? '▲' : '↕\uFE0E'}</span>` : ''}${cellCls && hasClassSkillAffix(item, cellCls) ? '<span class="mine" title="내 직업 스킬 옵션">★</span>' : ''}${setBadge(item)}</button>`;
 }
 
 /** 가방 일괄 처리 상태 (메뉴·상점이 각자 가진다) */

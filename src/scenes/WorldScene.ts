@@ -2996,7 +2996,7 @@ export class WorldScene extends Phaser.Scene {
       if (got.length > 1) {
         void Game.persist();
         const n0 = nextGuide(this.character);
-        showGuidePopup(this, `✔ 안내 ${got.length}개 완료`, [`이미 해낸 안내 보상을 한꺼번에 드려요.`, `<span class="up">보상: ${rw(sum)}</span>`, ...(n0 ? ['<div class="sep"></div>', '<span class="dim">다음 할 일</span>', n0.text] : [])]);
+        showGuidePopup(this, `✓ 안내 ${got.length}개 완료`, [`이미 해낸 안내 보상을 한꺼번에 드려요.`, `<span class="up">보상: ${rw(sum)}</span>`, ...(n0 ? ['<div class="sep"></div>', '<span class="dim">다음 할 일</span>', n0.text] : [])]);
         this.guideShown = n0?.id ?? null;
         return;
       }
@@ -3009,7 +3009,7 @@ export class WorldScene extends Phaser.Scene {
       // 해냈다 → 보상 + 다음 할 일 (팝업 한 장에)
       sfx.portal?.();
       void Game.persist();
-      showGuidePopup(this, '✔ 잘했어요!', [`<span class="up">보상: ${rw(g.reward)}</span>`, ...(n ? ['<div class="sep"></div>', `<span class="dim">다음 할 일</span>`, n.text] : ['모든 안내를 마쳤어요!'])]);
+      showGuidePopup(this, '✓ 잘했어요!', [`<span class="up">보상: ${rw(g.reward)}</span>`, ...(n ? ['<div class="sep"></div>', `<span class="dim">다음 할 일</span>`, n.text] : ['모든 안내를 마쳤어요!'])]);
       this.guideShown = n?.id ?? null;
     } else if (n && this.guideShown !== n.id) {
       // 처음 보는 할 일 → 알려 주기
@@ -3327,7 +3327,7 @@ export class WorldScene extends Phaser.Scene {
     const gear = this.groundItems.gearNear(at.x, at.y, QUEST_LOOT.near);
     showGuidePopup(
       this,
-      '✔ 의뢰 완료',
+      '✓ 의뢰 완료',
       [`<b>${QUESTS[this.area.act].title}</b>`, '마을 <b>잡화점</b>으로 가서 보상을 받으세요.', '<span class="up">보상: 내 직업 유니크 무기</span>', '<span class="dim small">확인을 누르면 포탈로 바로 마을에 가요 (주문서는 안 써요). 포탈로 이 자리에 다시 올 수 있고, 바닥 아이템도 그대로 남아요.</span>', ...(gear ? [`<span style="color:#ffd070">아직 안 주운 장비가 ${gear}개 있어요!</span>`] : [])],
       { ok: '확인 (마을로)', later: gear ? '아이템 먼저 줍기' : '나중에', onOk: () => this.openTownPortal(), onLater: gear ? () => this.waitLoot(at, () => this.questDonePopup(at)) : undefined },
     );
