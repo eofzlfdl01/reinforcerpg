@@ -3,7 +3,7 @@ import { affixDef, generateItem, type Item } from '../src/core/items';
 import { SeededRng } from '../src/core/rng';
 import { normalizeSave } from '../src/core/save';
 import { createCharacter } from '../src/core/character';
-import { HP_REGEN_MUL, RANGES_V11 } from '../src/data/affixes';
+import { AFFIXES, HP_REGEN_MUL, RANGES_V11 } from '../src/data/affixes';
 import { UNIQUE_QUALITY } from '../src/data/items';
 
 const MOVED = Object.keys(RANGES_V11);
@@ -34,5 +34,16 @@ describe('유니크 품질 1.0~1.3배', () => {
     expect(s.stash[0]!.affixes).toEqual(rare.affixes);
     const again = normalizeSave(JSON.parse(JSON.stringify(s)));
     expect(again.characters[0]!.equipment.helm!.affixes).toEqual(m.equipment.helm!.affixes);
+  });
+});
+
+describe('스킬 변형 옵션', () => {
+  it('같은 스킬의 같은 수치를 바꾸는 옵션은 새로 붙는 것 중에 하나뿐', () => {
+    const seen = new Set<string>();
+    for (const d of AFFIXES.filter((x) => x.stat === 'skillMod' && !x.legacy)) {
+      const k = `${d.skill}.${d.param}`;
+      expect(seen.has(k), k).toBe(false);
+      seen.add(k);
+    }
   });
 });

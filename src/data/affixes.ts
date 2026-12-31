@@ -239,7 +239,8 @@ export const AFFIXES: AffixDef[] = [
   { ...A('wwSpeed', 'skillMod', 'unique', '회전베기 타격 속도 +{v}%', 10, 20, 0, 0, 3), skill: 'whirlwind', param: 'tickRate' },
   { ...A('smashSplash', 'skillMod', 'unique', '내려찍기 충격 범위 +{v}%', 15, 30, 0, 0, 3), skill: 'smash', param: 'splashRadius' },
   { ...A('quakeCount', 'skillMod', 'unique', '지진 여진 +{v}번 (피해 30%)', 1, 1, 0, 0, 3), skill: 'earthquake', param: 'aftershock' },
-  { ...A('slamRadius', 'skillMod', 'unique', '도약 강타 범위 +{v}%', 10, 25, 0, 0, 3), skill: 'leapSlam', param: 'radius' },
+  // 아래 vLeapRadius(20~35)와 똑같은 옵션이 두 번 있어서 새로는 안 붙음 (12-31)
+  { ...A('slamRadius', 'skillMod', 'unique', '도약 강타 범위 +{v}%', 10, 25, 0, 0, 3), skill: 'leapSlam', param: 'radius', cap: 60, legacy: true },
   { ...A('multiArrows', 'skillMod', 'unique', '멀티샷 화살 +{v}', 1, 1, 0, 0, 3), skill: 'multishot', param: 'count', cap: 2 },
   { ...A('chainBounce', 'skillMod', 'unique', '체인 라이트닝 튕김 +{v}', 1, 1.4, 0, 0, 3), skill: 'chainLightning', param: 'bounces', cap: 2 },
   { ...A('meteorRadius', 'skillMod', 'unique', '메테오 폭발 범위 +{v}%', 15, 30, 0, 0, 3), skill: 'meteor', param: 'radius' },
