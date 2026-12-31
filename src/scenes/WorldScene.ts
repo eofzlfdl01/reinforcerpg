@@ -3189,6 +3189,7 @@ export class WorldScene extends Phaser.Scene {
         stoneRateMul: this.area.kind === 'field' && this.area.rift ? this.area.rift.stoneRateMul : 1,
         potionMul: this.area.kind === 'field' && this.area.rift ? 0 : c.difficulty === 'hard' ? DROPS.potionHardMul : 1,
         guaranteedRare: !!m.elite?.leader,
+        plainGearMul: this.area.kind === 'field' && this.area.rift ? DIFFICULTY[c.difficulty].riftPlainGearMul : 1,
       },
       this.rng,
     );

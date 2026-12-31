@@ -17,13 +17,15 @@ export const DIFFICULTY: Record<Difficulty, {
   uniqueMul: number;
   /** 균열 안에서 유니크 비중에 더 곱하는 배율 (유저 결정: 유니크가 너무 쏟아짐, 세트·레어는 그대로) */
   riftUniqueMul: number;
+  /** 균열 안에서 노말·레어 무기와 방어구가 떨어지는 비율 (유저 결정 12-31: 어려움 균열 한 판에 레어 80개는 너무 많음. 장신구·세트·유니크는 그대로) */
+  riftPlainGearMul: number;
   /** 균열의 몹 레벨 = 이 난이도의 최고 레벨 */
   riftLevel: number;
   /** 몹 골드 배율 (유저 결정: 어려움 골드가 너무 적어서 고강을 몇 번 못 함) */
   goldMul: number;
 }> = {
-  normal: { name: '일반', hpMul: 1, damageMul: 1, bossHpMul: 1, bossDamageMul: 1, resistPenalty: 0, rareMul: 1, uniqueMul: 1, riftUniqueMul: 1, riftLevel: 30, goldMul: 1 },
-  hard: { name: '어려움', hpMul: 3.0, damageMul: 2.2, bossHpMul: 4, bossDamageMul: 0.45, resistPenalty: 30, rareMul: 1.6, uniqueMul: 2.2, riftUniqueMul: 0.5, riftLevel: 50, goldMul: 1.5 },
+  normal: { name: '일반', hpMul: 1, damageMul: 1, bossHpMul: 1, bossDamageMul: 1, resistPenalty: 0, rareMul: 1, uniqueMul: 1, riftUniqueMul: 1, riftPlainGearMul: 1, riftLevel: 30, goldMul: 1 },
+  hard: { name: '어려움', hpMul: 3.0, damageMul: 2.2, bossHpMul: 4, bossDamageMul: 0.45, resistPenalty: 30, rareMul: 1.6, uniqueMul: 2.2, riftUniqueMul: 0.5, riftPlainGearMul: 0.5, riftLevel: 50, goldMul: 1.5 },
 };
 
 /**

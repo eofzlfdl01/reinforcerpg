@@ -3,7 +3,7 @@
 
 import { DROPS } from '../data/drops';
 import type { ClassId } from '../data/classes';
-import type { ItemGrade } from '../data/items';
+import { JEWEL_SLOTS, type ItemGrade } from '../data/items';
 import type { MonsterRank } from '../data/monsters';
 import type { PotionKind } from '../data/potions';
 import { generateItem, type Item } from './items';
@@ -56,6 +56,8 @@ export interface DropContext {
   /** 난이도 보너스 */
   rareMul?: number;
   uniqueMul?: number;
+  /** 노말·레어 무기와 방어구가 떨어지는 비율 (어려움 균열 0.5) */
+  plainGearMul?: number;
   /** 레어 이상 1개 확정 (정예 대장) */
   guaranteedRare?: boolean;
 }
@@ -66,9 +68,19 @@ export function goldAmount(ctx: DropContext, rng: Rng, mul = 1): number {
   return Math.max(1, Math.round(raw * (1 + (ctx.goldFindPct ?? 0) / 100)));
 }
 
+/** 노말·레어 무기와 방어구만 덜 떨어지게 (ctx.plainGearMul). 장신구·세트·유니크는 그대로 */
+function thinPlainGear(drops: DropResult[], ctx: DropContext, rng: Rng): DropResult[] {
+  const keep = ctx.plainGearMul ?? 1;
+  if (keep >= 1) return drops;
+  return drops.filter((d) => d.kind !== 'item' || (d.item.grade !== 'normal' && d.item.grade !== 'rare') || JEWEL_SLOTS.includes(d.item.slot) || chance(rng, keep));
+}
+
 export function rollMonsterDrops(ctx: DropContext, rng: Rng): DropResult[] {
   const rank = ctx.rank ?? 'normal';
-  if (rank !== 'normal') return rollRankDrops(ctx, rank, rng);
+  return thinPlainGear(rank === 'normal' ? rollNormalDrops(ctx, rng) : rollRankDrops(ctx, rank, rng), ctx, rng);
+}
+
+function rollNormalDrops(ctx: DropContext, rng: Rng): DropResult[] {
   const out: DropResult[] = [];
   const penalty = levelPenaltyMul(ctx.playerLevel, ctx.monsterLevel);
   if (chance(rng, DROPS.gold.chance)) out.push({ kind: 'gold', amount: goldAmount(ctx, rng) });
