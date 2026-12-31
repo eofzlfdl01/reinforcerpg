@@ -3,7 +3,7 @@
 
 import type { ClassId } from '../data/classes';
 import { GOOD_ROLL } from '../data/display';
-import { baseKind, CLASS_GEAR } from '../data/items';
+import { baseKind, CLASS_GEAR, type EquipSlot } from '../data/items';
 import { SHELF, type ShelfSlot } from '../data/shelf';
 import { addToInventory, type Character } from './character';
 import { gearStep, wearLevel } from './gearLevel';
@@ -14,7 +14,7 @@ import { randInt, weightedPick, type Rng } from './rng';
 export interface Shelf {
   /** 언제 놓은 물건인지: 날짜와 내 레벨 단계 (둘 중 하나가 바뀌면 새 물건) */
   key: string;
-  /** 무기 · 방어구 · 장신구 (null = 팔림) */
+  /** 세 칸 (shelfOrder 순서. null = 팔림) */
   items: (Item | null)[];
   /** 찜한 칸: 살 때까지 안 바뀜 */
   hold?: number;
@@ -38,17 +38,21 @@ export function shelfTier(it: Item, cls: ClassId): number {
   return u.some((a) => gold(it, a)) ? 3 : 2;
 }
 
+/** 그 레벨에 놓는 세 칸 */
+export const shelfOrder = (level: number): ShelfSlot[] => (level >= SHELF.jewelFrom ? SHELF.order : SHELF.early);
+
 const shelfSlot = (it: Item): ShelfSlot => SHELF.order.find((s) => SHELF.parts[s].includes(it.slot)) ?? 'armor';
 
 export function shelfPrice(it: Item, cls: ClassId): number {
-  const p = SHELF.price[shelfSlot(it)][shelfTier(it, cls)] * (Math.max(SHELF.minLevel, it.itemLevel) / 50) ** SHELF.exp;
+  const s = shelfSlot(it);
+  const p = SHELF.price[s][shelfTier(it, cls)] * (s === 'jewel' ? 1 : (Math.max(SHELF.minLevel, it.itemLevel) / 50) ** SHELF.exp);
   const unit = p >= 100_000 ? 10_000 : p >= 10_000 ? 1000 : 100;
   return Math.round(p / unit) * unit;
 }
 
-/** 내 직업이 쓰는 유니크 (다른 직업 스킬 옵션이 붙은 것은 안 놓음) */
-export function shelfItem(slot: ShelfSlot, level: number, cls: ClassId, rng: Rng): Item {
-  const parts = SHELF.parts[slot];
+/** 내 직업이 쓰는 유니크 (다른 직업 스킬 옵션이 붙은 것은 안 놓음). avoid = 이미 놓은 방어구 부위 */
+export function shelfItem(slot: ShelfSlot, level: number, cls: ClassId, rng: Rng, avoid?: EquipSlot): Item {
+  const parts = SHELF.parts[slot].filter((p) => p !== avoid);
   const part = parts[randInt(rng, 0, parts.length - 1)];
   const ok = (it: Item) => (part !== 'weapon' || CLASS_GEAR[cls].weapon.includes(baseKind(it.baseId))) && it.affixes.every((a) => !isSkill(a) || hasClassSkillAffix({ ...it, affixes: [a] }, cls));
   const tier = Number(weightedPick(rng, SHELF.chance));
@@ -59,11 +63,16 @@ export function shelfItem(slot: ShelfSlot, level: number, cls: ClassId, rng: Rng
 
 /** 오늘의 세 칸. 날이 바뀌거나 레벨 단계가 오르면 찜한 것만 두고 새로 놓는다 */
 export function todayShelf(c: Character, now: number, rng: Rng): Shelf {
-  const key = `${Math.floor(kstDays(now))}:${gearStep(c.level)}`;
+  const order = shelfOrder(c.level);
+  const key = `${Math.floor(kstDays(now))}:${gearStep(c.level)}:${order[2]}`;
   const old = c.shelf;
   if (old?.key === key) return old;
   const keep = old?.hold !== undefined && old.items[old.hold] ? old.hold : undefined;
-  const items = SHELF.order.map((s, i) => (i === keep ? old!.items[i] : shelfItem(s, c.level, c.className, rng)));
+  const items: (Item | null)[] = order.map((_, i) => (i === keep ? old!.items[i] : null));
+  order.forEach((s, i) => {
+    // 방어구가 둘이면 서로 다른 부위로
+    items[i] ??= shelfItem(s, c.level, c.className, rng, s === 'armor' ? items.find((it) => it && shelfSlot(it) === 'armor')?.slot : undefined);
+  });
   return (c.shelf = { key, items, ...(keep === undefined ? {} : { hold: keep }) });
 }
 

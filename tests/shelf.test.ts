@@ -48,6 +48,32 @@ describe('오늘의 유니크', () => {
     expect(at(1)[0]).toBeGreaterThan(3000);
   });
 
+  it('장신구는 40부터 언제나 같은 값, 그 전에는 서로 다른 방어구 둘', () => {
+    const kind = (lv: number, seed: number) => {
+      const c = hero(lv);
+      return todayShelf(c, NOW, new SeededRng(seed)).items.map((it) => it!.slot);
+    };
+    for (let s = 1; s <= 30; s++) {
+      const low = kind(39, s);
+      expect(low[0]).toBe('weapon');
+      for (const p of low.slice(1)) expect(SHELF.parts.armor).toContain(p);
+      expect(low[1]).not.toBe(low[2]);
+      expect(SHELF.parts.jewel).toContain(kind(40, s)[2]);
+    }
+    const rng = new SeededRng(11);
+    for (let i = 0; i < 20; i++) {
+      const it = shelfItem('jewel', 40, 'mage', rng);
+      expect(shelfPrice(it, 'mage')).toBe(SHELF.price.jewel[shelfTier(it, 'mage')]);
+    }
+    // 39 에서 찜한 방어구는 40 이 되어도 남고, 나머지는 새로
+    const c = hero(39);
+    todayShelf(c, NOW, new SeededRng(2));
+    holdShelf(c.shelf!, 2);
+    const held = c.shelf!.items[2]!.uid;
+    c.level = 40;
+    expect(todayShelf(c, NOW, rng).items[2]!.uid).toBe(held);
+  });
+
   it('하루에 한 번, 레벨 단계가 오를 때 바뀌고 찜한 것은 살 때까지 남는다', () => {
     const rng = new SeededRng(7);
     const c = hero(44);
