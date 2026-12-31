@@ -43,14 +43,15 @@ export const TOWN_CSS = `
 #townpanel .wpact .a { color: #cdb48a; font-size: 16px; line-height: 1.2; white-space: nowrap; }
 #townpanel .wpact .a small { display: block; font-size: 12px; color: #8d7a5c; }
 #townpanel .wpact.cur .a { color: #ffe0a0; }
-#townpanel .wpact .wp { display: flex; align-items: center; gap: 9px; height: 42px; min-height: 0; margin: 0; padding: 0 10px; border: 1px solid #5c4429; border-image: none; border-radius: 3px; background: linear-gradient(180deg, rgba(48,34,24,0.9), rgba(24,17,13,0.9)); color: #eadbbd; font-size: 15px; text-align: left; white-space: nowrap; }
+#townpanel .wpact .wp { display: flex; align-items: center; gap: 9px; height: 42px; min-height: 0; margin: 0; padding: 0 10px; border: 1px solid #a87c44; border-image: none; border-radius: 3px; background: linear-gradient(180deg, #57402a, #33241a); color: #fff0d4; font-size: 17px; text-align: left; white-space: nowrap; line-height: 1.15; }
 #townpanel .wpact .wp span { overflow: hidden; text-overflow: ellipsis; }
+#townpanel .wpact .wp small { display: block; font-size: 12px; color: #ffc860; }
 #townpanel .wpact .wp i { flex: none; width: 9px; height: 9px; transform: rotate(45deg); background: #58a8ff; border: 1px solid #cfe6ff; box-shadow: 0 0 9px #3a90ff; }
 #townpanel .wpact .wp.town i { background: #ffb450; border-color: #ffe8c0; box-shadow: 0 0 9px #ff9020; }
 #townpanel .wpact .wp.boss i { background: #ff4830; border-color: #ffc8b0; box-shadow: 0 0 9px #ff3010; }
 #townpanel .wpact .wp:active { background: linear-gradient(180deg, #7a2c18, #40160c); }
-#townpanel .wpact .wp.here { opacity: 1; filter: none; border-color: #d8a850; color: #ffe8b8; background: rgba(120,80,30,0.28); }
-#townpanel .wpact .wp.no { opacity: 1; filter: none; border-color: #2c231b; background: none; color: #6b5f50; font-size: 13px; }
+#townpanel .wpact .wp.here { opacity: 1; filter: none; border: 2px solid #ffd060; color: #ffe8b8; background: rgba(120,80,30,0.28); }
+#townpanel .wpact .wp.no { opacity: 1; filter: none; border: 1px dashed #4a3c2e; background: none; color: #8d7f6a; font-size: 14px; }
 #townpanel .wpact .wp.no i { background: none; border-color: #4a4036; box-shadow: none; }
 
 /* 균열 순위 */

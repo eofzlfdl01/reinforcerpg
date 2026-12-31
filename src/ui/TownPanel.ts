@@ -739,9 +739,9 @@ export class TownPanel {
       const rows = list
         .map((wp) => {
           const on = c.waypoints.includes(wpKey(c, wp.id));
-          const here = wp.area === this.w.areaId;
+          const here = wp.id === this.w.waypointHere;
           const cls = `wp${wp.landmark ? '' : ' town'}${wp.landmark === 'waypoint3' ? ' boss' : ''}${here ? ' here' : on ? '' : ' no'}`;
-          return `<button class="${cls}" data-a="travel" data-v="${wp.id}" ${on && !here ? '' : 'disabled'}><i></i><span>${on || here ? wp.short : '아직 못 가봄'}</span></button>`;
+          return `<button class="${cls}" data-a="travel" data-v="${wp.id}" ${on && !here ? '' : 'disabled'}><i></i><span>${on ? wp.short : '아직 못 가봄'}${here ? '<small>지금 여기</small>' : ''}</span></button>`;
         })
         .join('');
       acts.push(`<div class="wpact${act === this.w.area.act ? ' cur' : ''}"><div class="a"><small>제${act}장</small>${AREAS[`act${act}Field`].name}</div>${rows}</div>`);

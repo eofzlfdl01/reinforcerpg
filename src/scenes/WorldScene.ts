@@ -4049,7 +4049,8 @@ export class WorldScene extends Phaser.Scene {
         if (c.fieldPortal) this.goTo(c.fieldPortal.area as AreaId, 'portal');
         return;
       case 'waypoint':
-        this.activateWaypoint(this.fieldWpKey(it.id), true);
+        this.waypointHere = this.fieldWpKey(it.id);
+        this.activateWaypoint(this.waypointHere, true);
         this.game.events.emit('open-panel', 'waypoint');
         return;
       case 'altar':
@@ -4081,6 +4082,9 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  /** 지금 연 웨이포인트 (목록 id). 한 사냥터에 셋이라 지역만으로는 어디인지 모름 */
+  waypointHere = '';
+
   /** 필드 웨이포인트 물체 id → 웨이포인트 목록 id (waypoint = 2구역, waypoint2 = 3구역, waypoint3 = 보스 제단) */
   private fieldWpKey(objId: string): string {
     const n = objId.replace('waypoint', '');
@@ -4104,7 +4108,7 @@ export class WorldScene extends Phaser.Scene {
   travelTo(wpId: string): void {
     const wp = WAYPOINTS.find((w) => w.id === wpId);
     if (!wp || !this.character.waypoints.includes(wpKey(this.character, wpId))) return;
-    if (wp.area === this.areaId && this.isTown) return;
+    if (wpId === this.waypointHere && wp.area === this.areaId) return;
     sfx.portal();
     this.registry.set('wpLandmark', wp.landmark ?? 'waypoint');
     this.goTo(wp.area, 'waypoint');
