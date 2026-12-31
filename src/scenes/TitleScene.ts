@@ -45,8 +45,11 @@ function showGear(show: string[]): Record<string, Item | null> {
 const CAMP = {
   /** 모닥불 자리 */
   fire: { x: 0.5, y: 0.68 },
-  /** 캐릭터 자리 (불 뒤로 둥글게) */
-  stand: [{ x: 0.13, y: 0.61 }, { x: 0.31, y: 0.57 }, { x: 0.5, y: 0.54 }, { x: 0.69, y: 0.57 }, { x: 0.87, y: 0.61 }],
+  /** 캐릭터 자리 높이 (불 뒤로 둥글게). 가로는 양 끝(edge)과 모닥불 사이를 고르게 */
+  standY: [0.61, 0.57, 0.54, 0.57, 0.61],
+  edge: 0.16,
+  /** 무기가 몸에서 나가는 길이 = 화면 높이 × (왼쪽 = 광전사가 마지막 도끼를 휘두를 때, 오른쪽 = 수호기사 철퇴) + 조금. 양 끝 자리는 화면 끝에서 이만큼 안쪽 */
+  reach: [0.3, 0.19],
   /** 캐릭터 키 = 화면 높이 × */
   height: 0.35,
   /** 고르지 않은 캐릭터 색 (어둡고 잿빛) */
@@ -58,6 +61,17 @@ const CAMP = {
   fireBottom: 0.74,
   attackTime: 0.8,
 };
+
+/** 폰 카메라 구멍·둥근 모서리 때문에 비워 둘 왼쪽·오른쪽 폭 (화면 px) */
+function safeSides(): [number, number] {
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;visibility:hidden;padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)';
+  document.body.appendChild(d);
+  const s = getComputedStyle(d);
+  const out: [number, number] = [parseFloat(s.paddingLeft) || 0, parseFloat(s.paddingRight) || 0];
+  d.remove();
+  return out;
+}
 
 let styleAdded = false;
 export function ensureMenuStyle(): void {
@@ -213,9 +227,22 @@ export class TitleScene extends Phaser.Scene {
     }).setDepth(21);
     // 캐릭터들
     const chars = Game.save.characters.slice(0, CHARACTER_SLOTS);
-    chars.forEach((c, i) => this.addFigure(i, c, W * CAMP.stand[i].x, H * CAMP.stand[i].y, H));
+    const xs = this.standX(W, H);
+    chars.forEach((c, i) => this.addFigure(i, c, xs[i], H * CAMP.standY[i], H));
     this.applySelection(false);
     this.placePick();
+  }
+
+  /** 캐릭터 가로 자리: 긴 무기가 화면 끝이나 폰 카메라 자리에 걸리지 않게 */
+  private standX(W: number, H: number): number[] {
+    const cv = this.game.canvas.getBoundingClientRect();
+    const k = W / (cv.width || W);
+    const [sl, sr] = safeSides();
+    const cut = [Math.max(0, sl - cv.left) * k, Math.max(0, sr - (window.innerWidth - cv.right)) * k];
+    const mid = W * CAMP.fire.x;
+    const left = Math.max(W * CAMP.edge, cut[0] + H * CAMP.reach[0]);
+    const right = Math.min(W * (1 - CAMP.edge), W - cut[1] - H * CAMP.reach[1]);
+    return [left, (left + mid) / 2, mid, (mid + right) / 2, right];
   }
 
   private addFigure(slot: number, c: Character | null, x: number, y: number, H: number): void {

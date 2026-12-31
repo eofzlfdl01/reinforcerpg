@@ -554,7 +554,7 @@ export const MENU_CSS = `
 #title.camp .pick .diff button { min-height: 22px; padding: 0 6px; font-size: 12px; border-width: 5px; border-image-width: 5px; }
 #title.camp .pick .start { min-width: 84px; font-size: 15px; }
 #title.camp .pick .del { color: #a09080; font-size: 12px; }
-#title.camp .hint2 { position: absolute; right: 10px; top: 8px; font-size: 12px; text-shadow: 0 1px 2px #000; }
+#title.camp .hint2 { position: absolute; right: max(10px, env(safe-area-inset-right)); top: 8px; font-size: 12px; text-shadow: 0 1px 2px #000; }
 #title.camp.solid { background: rgba(4, 3, 3, 0.9); pointer-events: auto; justify-content: safe center; overflow-y: auto; }
 #title.camp.solid .grow { display: none; }
 `;
