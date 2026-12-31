@@ -1,31 +1,9 @@
-// 처음 안내: 새 캐릭터마다 한 번 보여준다 (메뉴 → 설정에서 다시 보기).
+// 안내 팝업과 처음 조작 설명.
+// 조작 설명은 진짜 버튼에 하나씩 테두리를 치고 한마디씩 (유저: 글만 다섯 장이라 무슨 말인지 모르겠음).
 
 import type { WorldScene } from '../scenes/WorldScene';
-import { Game } from '../game/state';
 import { makeOverlay } from './common';
-
-const PAGES: { title: string; lines: string[] }[] = [
-  {
-    title: '움직이기와 공격',
-    lines: ['화면 왼쪽 아무 곳이나 누르고 끌면 이동해요.', '오른쪽 아래 큰 버튼이 기본 공격이에요. 누르고 있으면 계속 때려요.', '가까운 적을 알아서 노려요.'],
-  },
-  {
-    title: '스킬',
-    lines: ['공격 버튼 주변이 스킬 칸이에요.', '스킬 버튼을 그냥 누르면 가까운 적에게 써요.', '스킬 버튼을 누른 채로 끌면 원하는 방향·위치로 조준해요.', '메뉴 → 스킬에서 포인트를 찍고 칸에 넣어요.'],
-  },
-  {
-    title: '물약',
-    lines: ['빨간 물약 = 체력, 파란 물약 = 마나. 벨트 칸을 눌러 마셔요.', '수호기사의 오라는 물약 위에 있는 오라 버튼으로 켜고 꺼요. 켜두는 동안 마나가 조금씩 들어요.', '자동 물약이 켜져 있어서 위험하면 알아서 마셔요 (메뉴 → 캐릭터에서 끌 수 있어요).'],
-  },
-  {
-    title: '마을로 돌아가기',
-    lines: ['귀환 주문서를 쓰면 그 자리에 포탈이 열리고 마을로 가요.', '마을에서 같은 포탈로 들어가면 아까 그 자리로 돌아와요. 잡던 몹도 그대로예요.', '웨이포인트를 찾으면 다음부터 바로 그 지역으로 갈 수 있어요.'],
-  },
-  {
-    title: '강해지기',
-    lines: ['마을 대장장이에서 강화석과 골드로 장비를 강화해요 (+4부터는 실패하면 단계가 내려가요).', '옵션 옆 작은 숫자는 나올 수 있는 최고 수치예요. 최고에 가까운 아이템을 줍는 게 득템!', '창고는 모든 캐릭터가 같이 써요. 골드도 넣어두고 부캐가 꺼내 쓸 수 있어요.'],
-  },
-];
+import { placeSpot, SPOT_HTML } from './spot';
 
 let guideRoot: HTMLDivElement | null = null;
 /** 첫 걸음 안내 팝업: 할 일·보상을 한눈에 (확인을 누를 때까지 게임 멈춤). later = 그냥 닫는 두 번째 버튼, onOk = 확인을 누르면 할 일 */
@@ -50,42 +28,53 @@ export function showGuidePopup(w: WorldScene, title: string, lines: string[], op
   el.style.display = 'flex';
 }
 
-let root: HTMLDivElement | null = null;
+export interface Spot {
+  /** 밝게 남길 곳 (화면 px) */
+  rect: () => DOMRect;
+  text: string;
+  /** 손가락이 끄는 모습을 보여 줌 */
+  drag?: boolean;
+}
 
-export function showTutorial(w: WorldScene): void {
-  if (!root) root = makeOverlay('tutorial');
-  const el = root;
-  el.style.background = 'rgba(8,6,5,0.88)';
-  el.style.zIndex = '7';
-  let page = 0;
+/** 바로 넘어가지 않게: 뜨고 나서 이만큼 지나야 눌림 (ms) */
+const TAP_WAIT = 350;
+
+/** 한 곳씩 짚어 주기. 아무 데나 누르면 다음, 다 보면 onDone (그동안 게임 멈춤) */
+export function showSpots(w: WorldScene, list: Spot[], onDone: () => void): void {
+  document.getElementById('tutorial')?.remove();
+  const el = document.createElement('div');
+  el.id = 'tutorial';
+  el.className = 'spotlay';
+  el.innerHTML = `${SPOT_HTML}<div class="cover"></div><div class="finger"></div><div class="say"><div class="tx"></div><button class="go" data-t="next"></button></div>`;
+  document.body.appendChild(el);
+  let k = 0;
+  let at = 0;
+  const draw = () => {
+    const s = list[k];
+    const r = s.rect();
+    el.querySelector('.tx')!.innerHTML = s.text;
+    el.querySelector('.go')!.textContent = k < list.length - 1 ? '다음' : '알겠어요';
+    placeSpot(el, r);
+    const f = el.querySelector<HTMLElement>('.finger')!;
+    f.style.cssText = s.drag ? `left:${r.left + r.width * 0.3}px;top:${r.top + r.height * 0.5}px;--go:${r.width * 0.4}px` : 'display:none';
+  };
+  const show = () => {
+    at = performance.now();
+    draw();
+  };
   w.paused = true;
-  const finish = () => {
-    el.style.display = 'none';
-    w.paused = false;
-    w.character.tutorialDone = true;
-    void Game.persist();
-  };
-  const render = () => {
-    const p = PAGES[page];
-    const last = page === PAGES.length - 1;
-    el.innerHTML = `<div style="margin:auto;max-width:560px;width:100%;background:var(--panel);border:1px solid #5a4430;border-radius:10px;padding:16px 18px">
-      <div class="dim small">안내 ${page + 1} / ${PAGES.length}</div>
-      <div class="h" style="font-size:19px;color:var(--gold);margin:4px 0 10px">${p.title}</div>
-      ${p.lines.map((l) => `<div style="margin:6px 0">· ${l}</div>`).join('')}
-      <div class="btns" style="justify-content:flex-end;margin-top:12px">
-        <button data-t="skip">건너뛰기</button>
-        ${page > 0 ? '<button data-t="prev">이전</button>' : ''}
-        <button class="main" data-t="${last ? 'skip' : 'next'}">${last ? '시작하기' : '다음'}</button>
-      </div></div>`;
-  };
-  el.onclick = (e) => {
-    const t = (e.target as HTMLElement).closest('button')?.dataset.t;
-    if (t === 'next') page++;
-    else if (t === 'prev') page--;
-    else if (t === 'skip') return finish();
-    else return;
-    render();
-  };
-  render();
-  el.style.display = 'flex';
+  window.addEventListener('resize', draw);
+  for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'click']) {
+    el.addEventListener(ev, (e) => {
+      e.stopPropagation();
+      if (ev !== 'click' || performance.now() - at < TAP_WAIT) return;
+      k++;
+      if (k < list.length) return show();
+      window.removeEventListener('resize', draw);
+      el.remove();
+      w.paused = false;
+      onDone();
+    });
+  }
+  show();
 }

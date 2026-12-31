@@ -493,13 +493,16 @@ export const MENU_CSS = `
 #floorprize img { width: 38px; height: 38px; object-fit: contain; }
 #floorprize small { font-size: 16px; color: #d8b0ff; }
 @keyframes floorprize { 0%, 100% { opacity: 0; } 12%, 84% { opacity: 1; } }
-#coach { position: fixed; inset: 0; z-index: 9; pointer-events: none; font-family: serif; }
-#coach i { position: absolute; background: rgba(4,3,2,0.66); pointer-events: auto; }
-#coach .ring { position: absolute; border: 3px solid #ffd060; border-radius: 8px; box-sizing: border-box; animation: coachring 0.8s ease-in-out infinite alternate; }
-#coach .say { position: absolute; pointer-events: auto; display: flex; align-items: center; gap: 10px; max-width: 92vw; box-sizing: border-box; padding: 8px 12px; background: #17110d; border: 1px solid #a07838; border-radius: 8px; color: #f0e0c0; font-size: 16px; }
-#coach .say b { color: #ffd060; }
-#coach .say button { flex: none; font-family: serif; font-size: 14px; color: #b0a090; background: #241a13; border: 1px solid #5a4430; border-radius: 6px; padding: 6px 10px; }
-#coach .say .go { color: #1a1008; background: #e0a848; font-weight: bold; }
+.spotlay { position: fixed; inset: 0; z-index: 9; pointer-events: none; font-family: serif; }
+.spotlay i { position: absolute; background: rgba(4,3,2,0.66); pointer-events: auto; }
+.spotlay .ring { position: absolute; border: 3px solid #ffd060; border-radius: 8px; box-sizing: border-box; animation: coachring 0.8s ease-in-out infinite alternate; }
+.spotlay .say { position: absolute; pointer-events: auto; display: flex; align-items: center; gap: 10px; max-width: 92vw; box-sizing: border-box; padding: 8px 12px; background: #17110d; border: 1px solid #a07838; border-radius: 8px; color: #f0e0c0; font-size: 16px; }
+.spotlay .say b { color: #ffd060; }
+.spotlay .say button { flex: none; font-family: serif; font-size: 14px; color: #b0a090; background: #241a13; border: 1px solid #5a4430; border-radius: 6px; padding: 6px 10px; }
+.spotlay .say .go { color: #1a1008; background: #e0a848; font-weight: bold; }
+.spotlay .cover { position: absolute; inset: 0; pointer-events: auto; }
+.spotlay .finger { position: absolute; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(255,224,160,0.55); border: 2px solid #ffe0a0; box-sizing: border-box; animation: spotdrag 1.5s ease-in-out infinite; }
+@keyframes spotdrag { 0% { transform: scale(1.3); opacity: 0; } 20% { transform: scale(1); opacity: 1; } 75% { transform: translateX(var(--go)); opacity: 1; } 100% { transform: translateX(var(--go)); opacity: 0; } }
 @keyframes coachring { from { box-shadow: 0 0 4px 1px rgba(255,190,60,0.5); opacity: 0.65; } to { box-shadow: 0 0 20px 6px rgba(255,190,60,0.95); opacity: 1; } }
 /* 내 직업 스킬 옵션이 붙은 아이템 ★ (왼쪽 위) */
 .overlay .cell .mine { position: absolute; left: 3px; top: 1px; color: #ffd060; font-size: 15px; text-shadow: 0 0 3px #000, 0 0 6px #ff9020; }
@@ -551,7 +554,7 @@ export const MENU_CSS = `
 #title.camp .pick .diff button { min-height: 22px; padding: 0 6px; font-size: 12px; border-width: 5px; border-image-width: 5px; }
 #title.camp .pick .start { min-width: 84px; font-size: 15px; }
 #title.camp .pick .del { color: #a09080; font-size: 12px; }
-#title.camp .hint2 { position: absolute; right: 10px; bottom: 4px; font-size: 12px; text-shadow: 0 1px 2px #000; }
+#title.camp .hint2 { position: absolute; right: 10px; top: 8px; font-size: 12px; text-shadow: 0 1px 2px #000; }
 #title.camp.solid { background: rgba(4, 3, 3, 0.9); pointer-events: auto; justify-content: safe center; overflow-y: auto; }
 #title.camp.solid .grow { display: none; }
 `;

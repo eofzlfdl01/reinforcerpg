@@ -11,6 +11,7 @@ import { riftGift } from '../core/riftGift';
 import { RIFT_KEY } from '../data/riftKey';
 import { GUIDE_CHECK_SEC } from '../data/guide';
 import { claimGuide, nextGuide } from '../core/guide';
+import { COACHED } from '../data/guide';
 import { showGuidePopup } from '../ui/Tutorial';
 import { fullSetLevel } from '../core/enhance';
 import { GOLD_STONE, NINE_PREVIEW_SEC, PROTECT_SCROLL } from '../data/enhance';
@@ -3008,11 +3009,12 @@ export class WorldScene extends Phaser.Scene {
       // 해냈다 → 보상 + 다음 할 일 (팝업 한 장에)
       sfx.portal?.();
       void Game.persist();
-      showGuidePopup(this, '✔ 안내 완료', [`<b>${g.text}</b>`, `<span class="up">보상: ${rw(g.reward)}</span>`, ...(n ? ['<div class="sep"></div>', `<span class="dim">다음 할 일</span>`, n.text, `<span class="dim small">보상: ${rw(n.reward)}</span>`] : ['모든 안내를 마쳤어요!'])]);
+      showGuidePopup(this, '✔ 잘했어요!', [`<span class="up">보상: ${rw(g.reward)}</span>`, ...(n ? ['<div class="sep"></div>', `<span class="dim">다음 할 일</span>`, n.text] : ['모든 안내를 마쳤어요!'])]);
       this.guideShown = n?.id ?? null;
     } else if (n && this.guideShown !== n.id) {
       // 처음 보는 할 일 → 알려 주기
-      showGuidePopup(this, '안내', [n.text, `<span class="dim small">해내면 보상: ${rw(n.reward)}</span>`]);
+      // 마을에서 누를 곳을 짚어 주는 동안은 글 팝업 없이
+      if (!COACHED.includes(n.id) || this.character.coachOff || !this.isTown) showGuidePopup(this, '다음 할 일', [n.text, `<span class="dim small">해내면 보상: ${rw(n.reward)}</span>`]);
       this.guideShown = n.id;
     }
   }

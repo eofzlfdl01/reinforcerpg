@@ -4,7 +4,7 @@
 import Phaser from 'phaser';
 import { UI_ART } from '../data/art';
 import { POTION_COOLDOWN } from '../data/potions';
-import { showTutorial } from '../ui/Tutorial';
+import { showSpots } from '../ui/Tutorial';
 import { startCoach } from '../ui/Coach';
 import { sfx } from '../audio/sfx';
 import { music } from '../audio/music';
@@ -40,6 +40,10 @@ const SKILL_ARC = 175;
 const SKILL_ANGLES = [166, 206, 246, 286];
 /** 공격 버튼 가운데에서 화면 오른쪽 끝까지 (SIDE_PAD 더하기) */
 const ATTACK_IN = 125;
+/** 물약 칸을 누를 수 있는 크기 (가운데에서) */
+const BELT_R = 38;
+/** 첫 사냥터에서 버튼 설명이 뜨기까지 (화면이 밝아진 뒤, ms) */
+const FIELD_TIPS_MS = 900;
 /** 왼쪽 위 바로가기 (가방·상태·스킬·설정) 간격 */
 const QUICK_GAP = 100;
 /** 왼쪽 위 바로가기 버튼 반지름 */
@@ -251,6 +255,7 @@ export class UIScene extends Phaser.Scene {
     this.game.events.on('toast', (msg: string, color: string) => this.toast(msg, color));
     this.game.events.on('big-title', (sub: string, title: string) => this.showRegionTitle(sub, title));
     this.clockText = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '18px', color: '#d8b8f0', stroke: '#000', strokeThickness: 4 }).setOrigin(0.5, 0).setDepth(6);
+    this.game.events.on('show-tips', () => this.showTips(true));
     this.game.events.on('changed', () => this.menu.render());
     this.game.events.on('open-panel', (kind: PanelKind, name?: string, hero?: PodiumView, npc?: TalkNpc) => {
       this.releaseAll();
@@ -281,7 +286,8 @@ export class UIScene extends Phaser.Scene {
     this.lastDrawKey = '';
     this.showRegionTitle(w.area.subtitle, w.area.name);
     this.startMusic();
-    if (!w.character.tutorialDone) showTutorial(w);
+    if (w.isTown) this.showTips(false);
+    else if (!w.character.fieldTips) this.waitFieldTips();
     // 처음 안내 따라 하기 (새 캐릭터마다, 마을에서만)
     const toPage = this.toPage;
     startCoach(w, {
@@ -294,6 +300,58 @@ export class UIScene extends Phaser.Scene {
         return r && toPage(r.x, r.y, r.w, r.h);
       },
     });
+  }
+
+  /** 화면이 밝아지고 다른 창이 없을 때 버튼 설명을 띄움 */
+  private waitFieldTips(): void {
+    this.time.delayedCall(FIELD_TIPS_MS, () => {
+      const w = this.world;
+      if (w.isTown || w.character.fieldTips) return;
+      if (w.paused || !w.player?.alive) this.waitFieldTips();
+      else this.showTips(false);
+    });
+  }
+
+  /** 처음 조작 설명: 마을 = 걷는 법, 사냥터 = 진짜 버튼을 하나씩 (마을에는 공격·스킬 버튼이 없음). again = 설정에서 다시 보기 */
+  private showTips(again: boolean): void {
+    const w = this.world;
+    const c = w.character;
+    const at = (b: { x: number; y: number }, r: number) => () => this.toPage(b.x - r, b.y - r, r * 2, r * 2);
+    if (w.isTown) {
+      if (c.tutorialDone && !again) return;
+      const keys = window.matchMedia('(pointer: fine)').matches ? ' <span class="dim">(키보드는 WASD)</span>' : '';
+      const left = () => this.toPage(this.scale.width * 0.05, this.scale.height * 0.36, this.scale.width * 0.28, this.scale.height * 0.4);
+      showSpots(w, [{ rect: left, text: `화면 <b>왼쪽</b>을 누른 채 끌면 걸어요${keys}`, drag: true }], () => {
+        c.tutorialDone = true;
+        if (again) {
+          c.fieldTips = false;
+          this.toast('공격·스킬 버튼 설명은 사냥터에 가면 나와요', '#ffd890');
+        }
+        void Game.persist();
+      });
+      return;
+    }
+    if (c.fieldTips && !again) return;
+    const [atk, skill] = this.buttons;
+    const [hp, mp, town] = (['hp', 'mp', 'town'] as const).map((k) => this.belt.find((b) => b.kind === k)!);
+    const two = () => {
+      const a = at(hp, BELT_R)();
+      const b = at(mp, BELT_R)();
+      return new DOMRect(a.left, a.top, b.right - a.left, a.height);
+    };
+    showSpots(
+      w,
+      [
+        { rect: at(atk, atk.r), text: '<b>공격</b> · 누르고 있으면 계속 때려요' },
+        { rect: at(skill, skill.r), text: '<b>스킬</b> · 톡 누르면 가까운 적에게, 누른 채 끌면 원하는 곳에 써요' },
+        { rect: two, text: '<b>물약</b> · 체력과 마나가 적어지면 저절로 마셔요. 눌러서 마셔도 돼요' },
+        { rect: at(town, BELT_R), text: '<b>귀환 주문서</b> · 마을로 가요. 포탈로 돌아오면 바로 이 자리예요' },
+      ],
+      () => {
+        c.fieldTips = true;
+        void Game.persist();
+      },
+    );
   }
 
   private startMusic(): void {
@@ -397,7 +455,7 @@ export class UIScene extends Phaser.Scene {
   }
 
   private beltAt(x: number, y: number): BeltSlot | null {
-    for (const b of this.belt) if (Math.abs(x - b.x) < 38 && Math.abs(y - b.y) < 38) return b;
+    for (const b of this.belt) if (Math.abs(x - b.x) < BELT_R && Math.abs(y - b.y) < BELT_R) return b;
     return null;
   }
 

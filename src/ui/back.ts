@@ -23,7 +23,7 @@ function shown(id: string): HTMLElement | null {
 export function closeTop(): boolean {
   const WINDOWS: [id: string, buttons: string[]][] = [
     ['guidepop', ['[data-t="later"]', '[data-t="ok"]']],
-    ['tutorial', ['[data-t="prev"]', '[data-t="skip"]']],
+    ['tutorial', ['[data-t="next"]']],
     ['townpanel', ['button[data-a="closePopup"]', 'button[data-a="backTalk"]', '[data-a="close"]']],
     ['menu', ['button[data-a="closePopup"]', '[data-a="close"]']],
   ];

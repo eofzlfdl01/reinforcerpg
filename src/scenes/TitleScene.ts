@@ -1,4 +1,4 @@
-// 타이틀: 캐릭터 3슬롯 선택·생성·삭제 (설계서 4장, 16장)
+// 타이틀: 캐릭터 5칸 선택·생성·삭제 (설계서 4장, 16장)
 // 유저 결정: 밤의 모닥불 야영지에 내 캐릭터들이 서 있고, 고른 캐릭터만 밝아지며 공격 동작을 한 번 → 숨쉬며 서 있음.
 // 사람 모델 그림(정면 초상화)이 없는 직업은 예전 초상화 그림으로 세운다.
 
@@ -29,11 +29,11 @@ import { TOWN_CSS } from '../ui/townStyle';
 
 /** show = 고르기 그림에 입혀 보여 주는 장비 (직업 느낌이 나게) */
 const CLASS_LIST: { id: ClassId; desc: string; show: string[] }[] = [
-  { id: 'berserker', desc: '근접 광역 · 회전베기', show: ['greataxe3'] },
-  { id: 'paladin', desc: '방패·오라 · 생존 최강', show: ['mace3', 'shield3'] },
-  { id: 'mage', desc: '원거리 마법 · 광역 최강', show: ['staff3', 'orb3'] },
-  { id: 'archer', desc: '원거리 화살 · 단일 딜 최강', show: ['bow3', 'quiver3'] },
-  { id: 'necromancer', desc: '해골 군단 소환 · 저주 · 시체 폭발', show: ['bonedagger3', 'skull3'] },
+  { id: 'berserker', desc: '큰 무기를 휘둘러 가까운 적을 한꺼번에 쓸어요', show: ['greataxe3'] },
+  { id: 'paladin', desc: '방패와 오라로 버텨요. 가장 잘 안 죽어요', show: ['mace3', 'shield3'] },
+  { id: 'mage', desc: '멀리서 불·얼음·번개로 여럿을 한꺼번에 잡아요', show: ['staff3', 'orb3'] },
+  { id: 'archer', desc: '멀리서 화살을 쏴요. 적 하나를 가장 세게 때려요', show: ['bow3', 'quiver3'] },
+  { id: 'necromancer', desc: '해골을 여럿 불러 대신 싸우게 해요', show: ['bonedagger3', 'skull3'] },
 ];
 /** 고르기 그림의 장비 (그림만 쓰니 번호와 강화만 있으면 됨) */
 function showGear(show: string[]): Record<string, Item | null> {
@@ -46,7 +46,7 @@ const CAMP = {
   /** 모닥불 자리 */
   fire: { x: 0.5, y: 0.68 },
   /** 캐릭터 자리 (불 뒤로 둥글게) */
-  stand: [{ x: 0.3, y: 0.6 }, { x: 0.5, y: 0.54 }, { x: 0.7, y: 0.6 }],
+  stand: [{ x: 0.13, y: 0.61 }, { x: 0.31, y: 0.57 }, { x: 0.5, y: 0.54 }, { x: 0.69, y: 0.57 }, { x: 0.87, y: 0.61 }],
   /** 캐릭터 키 = 화면 높이 × */
   height: 0.35,
   /** 고르지 않은 캐릭터 색 (어둡고 잿빛) */
@@ -491,7 +491,7 @@ export class TitleScene extends Phaser.Scene {
     const gy = overFire ? Math.max(f.label.y + f.label.height, H * CAMP.fireBottom) : f.label.y + f.label.height;
     const y = cv.top - rr.top + gy * k + 4;
     el.style.left = `${Math.round(Math.max(half + 6, Math.min(rr.width - half - 6, x)))}px`;
-    el.style.top = `${Math.round(Math.max(0, Math.min(rr.height - el.offsetHeight - 22, y)))}px`;
+    el.style.top = `${Math.round(Math.max(0, Math.min(rr.height - el.offsetHeight - 6, y)))}px`;
   }
 
   private onClick(e: Event): void {

@@ -8,7 +8,6 @@ import { sfx } from '../audio/sfx';
 import { TEST_TOOLS } from '../game/env';
 import { errorReport, readErrors } from '../game/errorLog';
 import { AUTO_POTION } from '../data/potions';
-import { showTutorial } from './Tutorial';
 import { GRADES, type EquipSlotKey, type ItemGrade } from '../data/items';
 import { SKILL_TRAIT, TRAIT_TEXT } from '../data/elements';
 import { SKILL_BALANCE, SKILL_MAX_LEVEL, SKILL_TREES, SKILLS, SYNERGIES, isToggleSkill, LEARNABLE_SKILLS, type LearnableSkillId } from '../data/skills';
@@ -517,7 +516,7 @@ export class Menu {
           ${row('fps 표시', sw('showFps'))}
           ${Cloud.user ? row('구글 로그인', `<button class="mini${this.outAsk ? ' bad' : ''}" data-a="logout">${this.outAsk ? '정말?' : '로그아웃'}</button>`, cloudStatus() || esc(Cloud.user.label)) : ''}
           <div class="btns setfoot"><button class="mini" data-a="toTitle">캐릭터 선택으로</button>${more('help', '도움말')}${TEST_TOOLS ? more('test', '테스트 도구') : ''}</div>
-          ${this.setMore === 'help' ? `<div class="btns"><button class="mini" data-a="tutorial">처음 안내 다시 보기</button></div>
+          ${this.setMore === 'help' ? `<div class="btns"><button class="mini" data-a="tutorial">조작 설명 다시 보기</button></div>
           <div class="dim small">PC: WASD 이동 · J/스페이스 공격 · K L U I 스킬 1~4번 · M 메뉴 · 1 2 물약 · 3 귀환 주문서</div>` : ''}
           ${TEST_TOOLS && this.setMore === 'test' ? `<div class="dim small">확인용이에요. 스토어 앱에는 나오지 않아요. 쓴 캐릭터는 균열 순위에 오르지 못해요.</div>
           <div class="btns">
@@ -673,7 +672,7 @@ export class Menu {
         break;
       case 'tutorial':
         this.close();
-        showTutorial(this.w);
+        this.w.game.events.emit('show-tips');
         break;
       case 'lootHide':
       case 'lootHideJewel':

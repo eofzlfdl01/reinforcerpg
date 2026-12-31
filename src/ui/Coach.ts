@@ -8,13 +8,13 @@ import { guideDone, nextGuide } from '../core/guide';
 import { upgradeMark } from '../core/compare';
 import { canLearn } from '../core/character';
 import { firstEnhanceReady } from '../core/enhance';
+import { COACHED } from '../data/guide';
+import { placeSpot, SPOT_HTML } from './spot';
 
 /** 누를 곳을 다시 찾는 간격 (ms) */
 const TICK_MS = 120;
 /** 대장장이 선택창의 '강화' */
 const ENHANCE_OPT = '[data-a="go"][data-v="enhance"]';
-/** 구멍 둘레 여유 (px) */
-const PAD = 6;
 
 export interface CoachHud {
   /** 필드 화면의 바로가기 버튼 자리 (화면 px) */
@@ -68,7 +68,7 @@ function inside(el: HTMLElement, sel: string): DOMRect | null {
 function findStep(w: WorldScene, hud: CoachHud): Step | null {
   const c = w.character;
   const g = nextGuide(c);
-  if (!g || (g.id !== 'equip' && g.id !== 'skill' && g.id !== 'enhance' && g.id !== 'preview9')) return null;
+  if (!g || !COACHED.includes(g.id)) return null;
   const menu = shown('menu');
   const panel = shown('townpanel');
   const close = (el: HTMLElement): Step => ({ rect: inside(el, '[data-a="close"]'), text: '잘했어요! 창을 닫아요' });
@@ -88,7 +88,7 @@ function findStep(w: WorldScene, hud: CoachHud): Step | null {
 
   if (g.id === 'skill') {
     if (panel) return close(panel);
-    if (!menu) return { rect: hud.quickRect('skills'), text: '<b>스킬</b>을 배울 차례예요' };
+    if (!menu) return { rect: hud.quickRect('skills'), text: '<b>스킬</b>을 눌러요' };
     if (!menu.querySelector('.skills')) return { rect: inside(menu, '[data-a="tab"][data-v="skills"]'), text: '<b>스킬</b> 탭을 눌러요' };
     const slot = inside(menu, '[data-a="slot"]');
     if (slot) return { rect: slot, text: '<b>버튼 칸</b>에 넣어야 싸울 때 쓸 수 있어요' };
@@ -139,7 +139,8 @@ function draw(st: Step): void {
   if (!root) {
     root = document.createElement('div');
     root.id = 'coach';
-    root.innerHTML = '<i></i><i></i><i></i><i></i><div class="ring"></div><div class="say"><div class="tx"></div><button class="go"></button><button class="skip">건너뛰기</button></div>';
+    root.className = 'spotlay';
+    root.innerHTML = SPOT_HTML + '<div class="say"><div class="tx"></div><button class="go"></button><button class="skip">건너뛰기</button></div>';
     for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'click']) {
       root.addEventListener(ev, (e) => {
         e.stopPropagation();
@@ -148,45 +149,17 @@ function draw(st: Step): void {
     }
     document.body.appendChild(root);
   }
-  const W = window.innerWidth;
-  const H = window.innerHeight;
   const r = st.rect;
-  const x0 = r ? Math.max(0, r.left - PAD) : 0;
-  const y0 = r ? Math.max(0, r.top - PAD) : 0;
-  const x1 = r ? Math.min(W, r.right + PAD) : 0;
-  const y1 = r ? Math.min(H, r.bottom + PAD) : 0;
-  const key = [x0, y0, x1, y1, W, H, st.text].map((v) => (typeof v === 'number' ? Math.round(v) : v)).join();
+  const key = [r?.left, r?.top, r?.right, r?.bottom, window.innerWidth, window.innerHeight, st.text].map((v) => (typeof v === 'number' ? Math.round(v) : v)).join();
   if (root.dataset.key === key) return;
   root.dataset.key = key;
-  // 구멍 둘레 네 조각이 다른 곳을 못 누르게 막음 (구멍은 비어 있어서 그대로 눌림)
-  const box = (el: HTMLElement, l: number, t: number, w: number, h: number) => {
-    el.style.cssText = `left:${l}px;top:${t}px;width:${Math.max(0, w)}px;height:${Math.max(0, h)}px`;
-  };
-  const b = root.querySelectorAll<HTMLElement>('i');
-  box(b[0], 0, 0, W, r ? y0 : H);
-  box(b[1], 0, y1, W, r ? H - y1 : 0);
-  box(b[2], 0, y0, x0, y1 - y0);
-  box(b[3], x1, y0, W - x1, y1 - y0);
-  const ring = root.querySelector<HTMLElement>('.ring')!;
-  box(ring, x0, y0, x1 - x0, y1 - y0);
-  ring.style.display = r ? 'block' : 'none';
   root.querySelector('.tx')!.innerHTML = st.text;
   const go = root.querySelector<HTMLButtonElement>('.go')!;
   go.style.display = st.btn ? 'block' : 'none';
   go.textContent = st.btn?.label ?? '';
   go.onclick = () => st.btn?.run();
-  // 말풍선: 구멍 아래, 자리가 없으면 위, 그것도 없으면 옆
-  const say = root.querySelector<HTMLElement>('.say')!;
-  const s = say.getBoundingClientRect();
-  let sx = r ? (x0 + x1) / 2 - s.width / 2 : (W - s.width) / 2;
-  let sy = r ? y1 + 12 : (H - s.height) / 2;
-  if (r && sy + s.height > H - 6) sy = y0 - 12 - s.height;
-  if (r && sy < 6) {
-    sy = Math.min(H - s.height - 6, Math.max(6, (y0 + y1) / 2 - s.height / 2));
-    sx = x0 > W - x1 ? x0 - 12 - s.width : x1 + 12;
-  }
-  say.style.left = `${Math.min(W - s.width - 6, Math.max(6, sx))}px`;
-  say.style.top = `${sy}px`;
+  // 둘레 네 조각이 다른 곳을 못 누르게 막음 (구멍은 비어 있어서 그대로 눌림)
+  placeSpot(root, r);
 }
 
 /** 지역에 들어올 때마다 부름. 마을이 아니거나 이미 끝냈으면 아무것도 안 함 */
@@ -203,7 +176,7 @@ export function startCoach(w: WorldScene, hud: CoachHud): void {
       root?.remove();
       root = null;
       const g = nextGuide(w.character);
-      if (!g || !['equip', 'skill', 'enhance', 'preview9'].includes(g.id)) stopCoach();
+      if (!g || !COACHED.includes(g.id)) stopCoach();
     }
   }, TICK_MS);
 }

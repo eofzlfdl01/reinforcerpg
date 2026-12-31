@@ -62,7 +62,7 @@ describe('주간 보스', () => {
     const save = { ...createEmptySave(), characters: [createCharacter('a'), createCharacter('b'), null], lastSlot: 1 };
     const load = (weekly: unknown) => normalizeSave(JSON.parse(JSON.stringify({ ...save, characters: [{ ...save.characters[0]!, weekly }, null, null] }))).characters[0]!.weekly;
     const old = normalizeSave(JSON.parse(JSON.stringify({ ...save, version: 16, weekly: { got: WEEK } })));
-    expect(old.characters.map((x) => x?.weekly)).toEqual([undefined, { got: WEEK }, undefined]);
+    expect(old.characters.slice(0, 3).map((x) => x?.weekly)).toEqual([undefined, { got: WEEK }, undefined]);
     expect(load({ won: WEEK, got: WEEK - 1 })).toEqual({ won: WEEK, got: WEEK - 1 });
     expect(load({ got: WEEK })).toEqual({ got: WEEK });
     for (const bad of [undefined, null, 5, {}, { won: 'x' }, { got: 1.5 }]) expect(load(bad)).toBeUndefined();

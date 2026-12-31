@@ -61,6 +61,6 @@ describe('상점·저장', () => {
     expect(loaded.characters[0]!.waypoints).toEqual([]);
     expect(loaded.stash.length).toBe(100); // 창고가 나뉘기 전 저장
     expect(save.stash.length).toBe(25);
-    expect(loaded.characters.length).toBe(3);
+    expect(loaded.characters.length).toBe(5);
   });
 });
