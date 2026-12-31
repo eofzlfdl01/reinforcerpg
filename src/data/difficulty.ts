@@ -19,13 +19,15 @@ export const DIFFICULTY: Record<Difficulty, {
   riftUniqueMul: number;
   /** 균열 안에서 노말·레어 무기와 방어구가 떨어지는 비율 (유저 결정 12-31: 어려움 균열 한 판에 레어 80개는 너무 많음. 장신구·세트·유니크는 그대로) */
   riftPlainGearMul: number;
+  /** 균열 안에서 나오는 강화석 배율 (유저 결정 12-31: 한 바퀴면 +8 까지 바로 도전할 만큼 나와서 절반으로. 강화 확률은 그대로). 첫 클리어 보상은 안 줄임 */
+  riftStoneMul: number;
   /** 균열의 몹 레벨 = 이 난이도의 최고 레벨 */
   riftLevel: number;
   /** 몹 골드 배율 (유저 결정: 어려움 골드가 너무 적어서 고강을 몇 번 못 함) */
   goldMul: number;
 }> = {
-  normal: { name: '일반', hpMul: 1, damageMul: 1, bossHpMul: 1, bossDamageMul: 1, resistPenalty: 0, rareMul: 1, uniqueMul: 1, riftUniqueMul: 1, riftPlainGearMul: 1, riftLevel: 30, goldMul: 1 },
-  hard: { name: '어려움', hpMul: 3.0, damageMul: 2.2, bossHpMul: 4, bossDamageMul: 0.45, resistPenalty: 30, rareMul: 1.6, uniqueMul: 2.2, riftUniqueMul: 0.5, riftPlainGearMul: 0.5, riftLevel: 50, goldMul: 1.5 },
+  normal: { name: '일반', hpMul: 1, damageMul: 1, bossHpMul: 1, bossDamageMul: 1, resistPenalty: 0, rareMul: 1, uniqueMul: 1, riftUniqueMul: 1, riftPlainGearMul: 1, riftStoneMul: 1, riftLevel: 30, goldMul: 1 },
+  hard: { name: '어려움', hpMul: 3.0, damageMul: 2.2, bossHpMul: 4, bossDamageMul: 0.45, resistPenalty: 30, rareMul: 1.6, uniqueMul: 2.2, riftUniqueMul: 0.5, riftPlainGearMul: 0.5, riftStoneMul: 0.5, riftLevel: 50, goldMul: 1.5 },
 };
 
 /**

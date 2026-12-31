@@ -15,7 +15,7 @@ import { ENHANCE_FX, ENHANCE_GUARD, ENHANCE_MAX, ENHANCE_TABLE, FIRST_ENHANCE_TO
 import { EQUIP_SLOT_KEYS, GRADES, type EquipSlotKey, JEWEL_SLOTS } from '../data/items';
 import { INVENTORY } from '../data/player';
 import { addToInventory, respecSkills, respecStats, slotKeyFor, wpKey } from '../core/character';
-import { buyPrice, gamble, gamblePrice, respecPrice, sellPrice, stonePrice, type GambleKind } from '../core/economy';
+import { potionPrice, buyPrice, gamble, gamblePrice, respecPrice, sellPrice, stonePrice, type GambleKind } from '../core/economy';
 import { GAMBLE } from '../data/economy';
 import { upgradeMark } from '../core/compare';
 import { applyFirstEnhance, canGuard, canPayEnhance, enhanceCost, firstEnhanceReady, fullSetLevel, fullSetOf, tryEnhance, type EnhanceGuard, type EnhanceOutcome } from '../core/enhance';
@@ -96,10 +96,10 @@ const TITLES: Record<PanelKind, string> = {
   hero: '명예의 단상',
 };
 
-const GENERAL_GOODS: { id: 'hp' | 'mp' | 'town'; name: string; price: number; icon: MiscIcon }[] = [
-  { id: 'hp', name: '체력 물약', price: PRICES.hpPotion, icon: 'hp' },
-  { id: 'mp', name: '마나 물약', price: PRICES.mpPotion, icon: 'mp' },
-  { id: 'town', name: '마을 귀환 주문서', price: PRICES.townScroll, icon: 'town' },
+const GENERAL_GOODS: { id: 'hp' | 'mp' | 'town'; name: string; price: (level: number) => number; icon: MiscIcon }[] = [
+  { id: 'hp', name: '체력 물약', price: potionPrice, icon: 'hp' },
+  { id: 'mp', name: '마나 물약', price: potionPrice, icon: 'mp' },
+  { id: 'town', name: '마을 귀환 주문서', price: () => PRICES.townScroll, icon: 'town' },
 ];
 
 export class TownPanel {
@@ -391,7 +391,7 @@ export class TownPanel {
     const goods = GENERAL_GOODS.map((g) => {
       const have = c.belt[g.id];
       const max = this.goodMax(g.id);
-      return `<div class="goods"><img src="${miscIconUrl(g.icon)}"><div><b>${g.name}</b><div class="dim small">${g.price} 골드 · 보유 ${have}/${max}</div></div>
+      return `<div class="goods"><img src="${miscIconUrl(g.icon)}"><div><b>${g.name}</b><div class="dim small">${g.price(c.level).toLocaleString()} 골드 · 보유 ${have}/${max}</div></div>
         <button data-a="buyGood" data-v="${g.id}:1">1개</button><button data-a="buyGood" data-v="${g.id}:5">5개</button>${g.id === 'town' ? '' : `<button data-a="buyGood" data-v="${g.id}:${max}">가득</button>`}</div>`;
     }).join('');
     return `<div class="col">${goods}
@@ -1138,10 +1138,11 @@ export class TownPanel {
       case 'buyGood': {
         const [id, n] = v.split(':');
         const good = GENERAL_GOODS.find((g) => g.id === id)!;
+        const cost = good.price(c.level);
         let bought = 0;
         for (let i = 0; i < Number(n); i++) {
-          if (c.gold < good.price || c.belt[good.id] >= this.goodMax(good.id)) break;
-          c.gold -= good.price;
+          if (c.gold < cost || c.belt[good.id] >= this.goodMax(good.id)) break;
+          c.gold -= cost;
           c.belt[good.id]++;
           bought++;
         }

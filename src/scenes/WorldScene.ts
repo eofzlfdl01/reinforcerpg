@@ -3208,7 +3208,7 @@ export class WorldScene extends Phaser.Scene {
         uniqueMul: DIFFICULTY[c.difficulty].uniqueMul * (this.area.kind === 'field' && this.area.rift ? DIFFICULTY[c.difficulty].riftUniqueMul : 1) * more,
         setMul: more,
         itemRateMul: (this.area.kind === 'field' && this.area.rift ? this.area.rift.itemRateMul : 1) * (m.elite ? (m.elite.leader ? ELITE.leader.itemRateMul : ELITE.minion.itemRateMul) : 1),
-        stoneRateMul: this.area.kind === 'field' && this.area.rift ? this.area.rift.stoneRateMul * more : 1,
+        stoneRateMul: this.area.kind === 'field' && this.area.rift ? this.area.rift.stoneRateMul * DIFFICULTY[c.difficulty].riftStoneMul * more : 1,
         potionMul: this.area.kind === 'field' && this.area.rift ? 0 : c.difficulty === 'hard' ? DROPS.potionHardMul : 1,
         guaranteedRare: !!m.elite?.leader,
         plainGearMul: this.area.kind === 'field' && this.area.rift ? DIFFICULTY[c.difficulty].riftPlainGearMul : 1,
@@ -3241,7 +3241,7 @@ export class WorldScene extends Phaser.Scene {
       for (let i = n(RIFT.lordUniques[c.difficulty]); i > 0; i--) drops.push({ kind: 'item', item: generateItem(m.level, 'unique', this.rng) });
       for (let i = n(RIFT.bossSetChance); i > 0; i--) drops.push({ kind: 'item', item: generateItem(m.level, 'set', this.rng) });
       for (let i = n(RIFT.bossGoldStoneChance[c.difficulty] ?? 0); i > 0; i--) drops.push({ kind: 'goldStone', count: 1 });
-      for (let i = n(RIFT.bossStones); i > 0; i--) drops.push({ kind: 'stone', count: 1 });
+      for (let i = n(RIFT.bossStones * DIFFICULTY[c.difficulty].riftStoneMul); i > 0; i--) drops.push({ kind: 'stone', count: 1 });
       // 군주 층은 난입이 없는 대신 난입 덤이 같은 확률로 (보호 주문서가 다른 층과 똑같이 귀하게)
       if (this.lordFloor && rollIntruder(this.rng)) this.lordBonus(drops, m.level);
       // 균열 클리어 골드 (유저 결정) // [ONLINE] 보상 지급은 서버가 확정
@@ -3273,7 +3273,7 @@ export class WorldScene extends Phaser.Scene {
     const R = RIFT_INTRUDER.reward;
     const n = (x: number) => rollCount(this.rng, x * floorMul(this.riftFloor).reward);
     for (let i = n(R.uniques); i > 0; i--) drops.push({ kind: 'item', item: generateItem(level, 'unique', this.rng) });
-    for (let i = n(R.stones); i > 0; i--) drops.push({ kind: 'stone', count: 1 });
+    for (let i = n(R.stones * DIFFICULTY[this.character.difficulty].riftStoneMul); i > 0; i--) drops.push({ kind: 'stone', count: 1 });
     for (let i = n(R.protectChance[this.character.difficulty] ?? 0); i > 0; i--) drops.push({ kind: 'protect', count: 1 });
   }
 

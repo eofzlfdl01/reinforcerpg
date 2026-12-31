@@ -3,6 +3,7 @@
 
 import { GAMBLE, ITEM_VALUE, PRICES, RESPEC, SHOP } from '../data/economy';
 import type { ItemGrade } from '../data/items';
+import { PROGRESSION } from '../data/player';
 import type { ClassId } from '../data/classes';
 import { generateItem, type Item } from './items';
 import { randInt, weightedPick, type Rng } from './rng';
@@ -23,6 +24,12 @@ export function sellPrice(item: Item): number {
 
 export function buyPrice(item: Item): number {
   return Math.round(itemValue(item) * SHOP.buyMul);
+}
+
+/** 물약 1개 가격 (체력·마나 같음) */
+export function potionPrice(level: number): number {
+  const P = PRICES.potion;
+  return Math.max(P.min, Math.round((P.atMax * (level / PROGRESSION.maxLevel) ** P.exp) / 10) * 10);
 }
 
 /** 강화석 1개 가격 (레벨 비례) */
