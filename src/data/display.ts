@@ -74,6 +74,9 @@ export const COMPARE = {
   resistWeight: 0.4,
 };
 
+/** 추가 옵션이 나올 수 있는 최고의 이만큼(비율) 이상이면 "(최고 N)" 글자를 금색으로 (유저 결정 12-31) */
+export const GOOD_ROLL = 0.8;
+
 /** 지옥문 (다음 장 문) 화면 크기 배율 (유저: 너무 큼 → 60%, 캐릭터 키의 2.5배쯤) */
 export const ACT_GATE_SCALE = 0.38;
 /** 소품 그림에서 발이 놓이는 높이 (위에서부터 비율). tools/blender/dark_props.py 의 넷째 값. 모두 2배로 찍어 절반으로 */
