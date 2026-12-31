@@ -4,6 +4,7 @@ import { installErrorLog } from './game/errorLog';
 import { onSettingsChange, Settings } from './game/settings';
 import { Game } from './game/state';
 import { Cloud } from './game/cloud';
+import { fitScreen, watchFit } from './game/screenFit';
 import { installBack } from './ui/back';
 import { BootScene } from './scenes/BootScene';
 import { TitleScene } from './scenes/TitleScene';
@@ -71,12 +72,9 @@ window.setInterval(applyFpsLimit, 250);
 let resizeTimer = 0;
 window.addEventListener('resize', () => {
   window.clearTimeout(resizeTimer);
-  resizeTimer = window.setTimeout(() => {
-    const s = logicalSize();
-    if (s.width !== game.scale.width) game.scale.setGameSize(s.width, s.height);
-    game.scale.refresh();
-  }, 150);
+  resizeTimer = window.setTimeout(() => fitScreen(game, logicalSize()), 150);
 });
+window.setInterval(watchFit(game, logicalSize), 500);
 
 // 안드로이드: 첫 터치에 전체화면 + 가로 고정. (아이폰 사파리는 지원하지 않아 무시됨)
 function enterFullscreen(e: PointerEvent): void {
