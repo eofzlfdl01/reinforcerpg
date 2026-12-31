@@ -201,14 +201,27 @@ export class BossSkills {
       const t = Math.max(0, Math.min(n.range, dx * dir.x + dy * dir.y));
       hit = Math.hypot(dx - dir.x * t, dy - dir.y * t) <= (n.size ?? 1) / 2 + p.radius;
       const hands = n.fx === 'poison';
-      for (let k = 1; k <= n.range; k += hands ? 1.15 : 0.8) {
+      const roots = n.fx === 'wood';
+      // 나무: 두 팔이 땅을 찍은 자리에서 뿌리가 앞으로 번져 간다
+      if (roots) {
+        const at = { x: m.x + dir.x * 1.5, y: m.y + dir.y * 1.5 };
+        e.shockwave(isoX(at.x, at.y), isoY(at.x, at.y), 1, color, 0.3);
+        e.dent(isoX(at.x, at.y), isoY(at.x, at.y), 0.8, 2.5);
+        this.h.shake(false);
+      }
+      for (let k = roots ? 1.7 : 1; k <= n.range; k += hands ? 1.15 : 0.8) {
         const x = m.x + dir.x * k;
         const y = m.y + dir.y * k;
         if (!this.ok(x, y)) break;
         if (hands) this.fx.rise('hand', 'one', x, y, { ...F.hand, stay: 0.3, peak: 4, size: 0.72 + 0.04 * k, delay: k * 0.03 });
+        if (roots) {
+          // 가지런하면 울타리 같아서 좌우로 엇갈리고 크기도 들쭉날쭉하게, 갈수록 크게
+          const side = (Math.round(k / 0.8) % 2 ? 1 : -1) * (0.12 + Math.random() * 0.16);
+          this.fx.rise('root', 'up', x - dir.y * side, y + dir.x * side, { ...F.root, stay: 0.3, size: (n.size ?? 1) * (0.26 + 0.035 * k + Math.random() * 0.1), delay: (k - 1.7) * 0.045 });
+        }
         this.burst(x, y, n.fx ?? 'blood', 4);
       }
-      if (!hands) e.slash(isoX(m.x + dir.x * n.range * 0.6, m.y + dir.y * n.range * 0.6), isoY(m.x + dir.x * n.range * 0.6, m.y + dir.y * n.range * 0.6) - 26, a, n.range * 0.45, color, 0.16);
+      if (!hands && !roots) e.slash(isoX(m.x + dir.x * n.range * 0.6, m.y + dir.y * n.range * 0.6), isoY(m.x + dir.x * n.range * 0.6, m.y + dir.y * n.range * 0.6) - 26, a, n.range * 0.45, color, 0.16);
     } else if (n.shape === 'spot') {
       const x = m.x + dir.x * (n.range - (n.size ?? 1) * 0.6);
       const y = m.y + dir.y * (n.range - (n.size ?? 1) * 0.6);

@@ -18,7 +18,7 @@ describe('필드 보스', () => {
   it('1장은 나무, 2~5장은 사람꼴. 수치는 자리를 따라간다', () => {
     const acts = [1, 2, 3, 4, 5].map((a) => AREAS[`act${a}Field`] as FieldAreaData);
     expect(acts.map((a) => a.boss!.id)).toEqual(FIELD);
-    expect(acts.map((a) => MONSTERS[a.boss!.id].hp)).toEqual([900, 1100, 1250, 1400, 1600]);
+    expect(acts.map((a) => MONSTERS[a.boss!.id].hp)).toEqual([1300, 1100, 1250, 1400, 1600]);
     for (const a of acts) {
       expect(MONSTERS[a.boss!.id].rank).toBe('boss');
       for (const s of a.subbosses) expect(MONSTERS[s.id].rank, s.id).toBe('subboss');

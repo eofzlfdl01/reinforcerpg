@@ -69,6 +69,8 @@ export interface MonsterData {
   normals?: BossNormal[];
   /** 이 보스 그림 묶음을 씀 (없으면 id) */
   sheet?: MonsterId;
+  /** 어려움에서만 체력·피해에 더 곱함 (박자는 일반과 같게 두고 세기만 맞출 때) */
+  hardMul?: { hp: number; damage: number };
   /** 보스 체력의 %로 정하는 가짜 여왕·얼음 벽의 체력에 곱함 (체력만 늘린 주간 보스에서 벽까지 두꺼워지지 않게) */
   partHpMul?: number;
   /** 보스 기술로 생긴 것 (가짜 여왕·얼음 벽·석관): 경험치·드랍·처치 수에 안 들어감 */
@@ -394,7 +396,8 @@ const BOSS_TUNING: Record<MonsterId, Partial<MonsterData>> = {
   butcher: { hp: 360, damage: { min: 10, max: 16 }, patterns: [{ id: 'charge', weight: 3 }, { id: 'pull', weight: 3 }, { id: 'slam', weight: 2 }] },
   wolfLord: { hp: 300, damage: { min: 8, max: 13 }, patterns: [{ id: 'leapAt', weight: 3 }, { id: 'summon', weight: 3 }, { id: 'slam', weight: 1 }] },
   witch: { hp: 260, patterns: [{ id: 'blink', weight: 3 }, { id: 'volley', weight: 3 }, { id: 'summon', weight: 2 }, { id: 'pools', weight: 1 }] },
-  forestHorror: { hp: 900, damage: { min: 13, max: 20 }, patternInterval: 3.2, patterns: [{ id: 'rootLine', weight: 3 }, { id: 'pools', weight: 2 }, { id: 'slam', weight: 2 }, { id: 'summon', weight: 2 }] },
+  // 유저 01-01: 준보스보다 쉽다 (평타가 짧고 공격 사이가 길어 편하게 잡힘) → 준보스 때 박자를 필드 보스답게. 한 대의 아픔은 그대로
+  forestHorror: { hp: 1300, damage: { min: 13, max: 20 }, patternInterval: 2.4, patterns: [{ id: 'rootLine', weight: 3 }, { id: 'pools', weight: 2 }, { id: 'slam', weight: 2 }, { id: 'summon', weight: 2 }] },
   // 2장 늪 — 잠수·알
   giantToad: { hp: 380, patterns: [{ id: 'pull', weight: 3 }, { id: 'leapAt', weight: 2 }, { id: 'pools', weight: 2 }] },
   plagueLord: { hp: 400, patterns: [{ id: 'charge', weight: 2 }, { id: 'pools', weight: 2 }, { id: 'eggs', weight: 2 }] },
@@ -559,7 +562,8 @@ const BODIES: Record<MonsterId, Partial<MonsterData>> = {
 };
 for (const [id, b] of Object.entries(BODIES)) Object.assign(MONSTERS[id], b, { normals: BOSS_NORMALS[id], ranged: undefined, pool: undefined, summon: undefined, knockbackResist: 1, movement: 'chase' });
 // 숲의 타락자: 제자리에 뿌리박고 싸우다가 절반 아래에서 뿌리를 뽑고 기어온다. 붙으면 두 가지 일반 공격
-Object.assign(MONSTERS.forestHorror, { normals: BOSS_NORMALS.forestHorror, knockbackResist: 1 });
+// (공격 사이 쉬는 시간이 짧은 것은 제자리에 박혀 있어서. 주간 보스일 때는 따로: data/weeklyBoss.ts form)
+Object.assign(MONSTERS.forestHorror, { normals: BOSS_NORMALS.forestHorror, knockbackResist: 1, attackInterval: 0.9, hardMul: { hp: 0.77, damage: 0.75 } });
 
 // 보스 기술로 생기는 것들
 MONSTERS.coffin = { ...MONSTERS.egg, id: 'coffin', name: '석관', texture: 'bl_fx_coffin', scale: 0.62, tint: undefined, hp: 60, exp: 0, radius: 0.5, prop: 'coffin', hatch: { after: 6, count: 2 } };

@@ -2,7 +2,7 @@
 // 규칙은 core/weeklyBoss.ts, 결투장은 data/areas.ts AREAS.weekly, 들어가는 곳은 5장 마을 균열 문 (ui/TownPanel.ts)
 
 import type { Difficulty } from './difficulty';
-import type { MonsterId } from './monsters';
+import type { MonsterData, MonsterId } from './monsters';
 
 /** 고를 수 있는 보상 */
 export type WeeklyPick = 'protect' | 'gold';
@@ -14,6 +14,16 @@ export const WEEKLY_BOSS = {
   difficulty: 'hard' as Difficulty,
   /** 누가 나와도 방어·피해는 균열 보스와 같고, 체력만 이만큼 더 */
   hpMul: 1.5,
+  /** 결투장에서만 다른 것. 숲의 타락자는 1장에서 더 자주·멀리 때리게 바뀌었지만 (01-01) 여기서는 그 전 그대로 */
+  form: {
+    forestHorror: {
+      attackInterval: 1.6,
+      normals: [
+        { anim: 'a1', windup: 0.7, recover: 0.45, shape: 'arc', range: 2.7, size: 140, damageMul: 0.9, fx: 'wood' },
+        { anim: 'a2', windup: 0.8, recover: 0.5, shape: 'spot', range: 2.5, size: 1.4, damageMul: 1.15, fx: 'wood' },
+      ],
+    },
+  } as Partial<Record<MonsterId, Partial<MonsterData>>>,
   /** 들어가서 몇 초 뒤에 깨어나기 시작하는지 / 깨어나는 데 걸리는 시간 / 노려보다가 싸우기 시작할 때까지 */
   delay: 1.2,
   wake: 1.6,

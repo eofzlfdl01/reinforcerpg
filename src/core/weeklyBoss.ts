@@ -34,7 +34,7 @@ export function weeklyBoss(week: number, id = WEEKLY_BOSS.order[turn(week, WEEKL
 
 export function weeklyBossData(b: WeeklyBoss): MonsterData {
   const d = riftBossData({ id: b.id, steal: b.steal, hp: 1 });
-  return { ...d, hp: d.hp * WEEKLY_BOSS.hpMul, partHpMul: 1 / WEEKLY_BOSS.hpMul };
+  return { ...d, ...WEEKLY_BOSS.form[b.id], hp: d.hp * WEEKLY_BOSS.hpMul, partHpMul: 1 / WEEKLY_BOSS.hpMul };
 }
 
 /** 결투장: 그 보스가 살던 땅과 이름으로 */

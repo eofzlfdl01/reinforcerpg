@@ -1566,7 +1566,10 @@ export class WorldScene extends Phaser.Scene {
   /** 장 보스 (제단). 포탈로 돌아오면 남은 체력으로 */
   private spawnBoss(id: MonsterId, pos: Vec2, hpPct = 1): void {
     const m = this.getMonster();
-    m.spawn(MONSTERS[id], pos.x, pos.y, -1, this.levelRange().max + 2, this.diffMods(true));
+    const mods = this.diffMods(true);
+    const own = this.character.difficulty === 'hard' ? MONSTERS[id].hardMul : undefined;
+    if (own) Object.assign(mods, { hpMul: mods.hpMul! * own.hp, damageMul: mods.damageMul! * own.damage });
+    m.spawn(MONSTERS[id], pos.x, pos.y, -1, this.levelRange().max + 2, mods);
     m.tag = id;
     m.hp = Math.max(1, m.maxHp * hpPct);
     m.alert();

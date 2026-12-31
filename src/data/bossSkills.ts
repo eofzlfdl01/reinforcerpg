@@ -26,8 +26,8 @@ export interface BossNormal {
 /** 보스마다 두 가지 일반 공격 (거리에 맞는 것 중에서 번갈아) */
 export const BOSS_NORMALS: Record<MonsterId, BossNormal[]> = {
   forestHorror: [
-    { anim: 'a1', windup: 0.7, recover: 0.45, shape: 'arc', range: 2.7, size: 140, damageMul: 0.9, fx: 'wood' }, // 가지 팔로 후려치기
-    { anim: 'a2', windup: 0.8, recover: 0.5, shape: 'spot', range: 2.5, size: 1.4, damageMul: 1.15, fx: 'wood' }, // 두 팔로 내려찍기
+    { anim: 'a1', windup: 0.7, recover: 0.45, shape: 'arc', range: 3.2, size: 140, damageMul: 0.9, fx: 'wood' }, // 가지 팔로 후려치기
+    { anim: 'a2', windup: 0.8, recover: 0.5, shape: 'line', range: 5.0, size: 1.2, damageMul: 1.15, fx: 'wood' }, // 두 팔로 내려찍으면 앞으로 뿌리가 줄지어 솟음
   ],
   butcher: [
     { anim: 'a1', windup: 0.7, recover: 0.45, shape: 'spot', range: 2.3, size: 1.1, damageMul: 1.15, fx: 'blood' }, // 식칼로 내려찍기

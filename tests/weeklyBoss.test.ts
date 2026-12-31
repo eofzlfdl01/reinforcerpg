@@ -30,6 +30,10 @@ describe('주간 보스', () => {
       expect([d.id, d.rank, d.hp, d.defense, d.damage]).toEqual([b.id, 'boss', RIFT_BOSS.hp * WEEKLY_BOSS.hpMul, RIFT_BOSS.defense, RIFT_BOSS.damage]);
       expect(d.hp * d.partHpMul!).toBeCloseTo(RIFT_BOSS.hp); // 얼음 벽·가짜 여왕은 균열에서만큼만 단단하게
     }
+    // 숲의 타락자: 1장에서는 더 자주·멀리 때리지만 결투장에서는 예전 박자 그대로
+    const tree = weeklyBossData({ id: 'forestHorror', steal: stealable('forestHorror')[0] });
+    expect([tree.attackInterval, tree.normals!.map((n) => n.range)]).toEqual([1.6, [2.7, 2.5]]);
+    expect(MONSTERS.forestHorror.attackInterval).toBeLessThan(tree.attackInterval);
   });
 
   it('몇 번을 이겨도 보상은 캐릭터마다 일주일에 한 번, 안 고르고 주가 바뀌어도 사라지지 않는다', () => {
