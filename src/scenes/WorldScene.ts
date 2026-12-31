@@ -21,6 +21,8 @@ import { ECHO, FUSE, RAGE_END, SPIRIT } from '../data/awakenings';
 import { awakeningOf, fusePartner, lastSkills } from '../core/awaken';
 import { awakenStart, graceTouch, mergeBurst, mergeGather, rageBurst, rageGather, soulDrain, spiritBurst, spiritSplit, spiritSweep } from '../render/awakenFx';
 import { mobSheetKey } from '../data/mobArt';
+import { PETS, type PetId } from '../data/pets';
+import { petBlocked, petTakes } from '../core/petPick';
 import { MINIONS, type MinionKind } from '../data/minions';
 import { armorLookOf } from '../data/armorLooks';
 import { GROUND_ART, heroHelmOf, heroLooksOf } from '../data/art';
@@ -98,6 +100,7 @@ import { normalize, type Vec2 } from '../core/vec';
 import { GroundItems, type GroundEntry, type GroundSnapshot, type PickupHandlers } from '../entities/GroundItems';
 import { Hazards } from '../entities/Hazards';
 import { Monster, type MonsterWorld, type PatternMotion, type SpawnMods } from '../entities/Monster';
+import { Pet } from '../entities/Pet';
 import { Player, type MeleeSpec, type PlayerWorld } from '../entities/Player';
 import { PlayerAttacks, type HitSpec } from '../entities/PlayerAttacks';
 import { Game } from '../game/state';
@@ -190,6 +193,11 @@ export class WorldScene extends Phaser.Scene {
   private minions!: MinionManager;
   private spawner: Spawner | null = null;
   private groundItems!: GroundItems;
+  private pet: Pet | null = null;
+  /** 가방 때문에 펫이 못 줍는다고 이 구역에서 이미 알린 것 */
+  private petTold = new Set<string>();
+  private petTellT = 0;
+  private petAsked: PetId | null = null;
   private fog: { img: Phaser.GameObjects.Image; x: number; y: number; vx: number; vy: number }[] = [];
   /** 스킬을 겨눈 자리 (바닥 그림) */
   private aimLayer!: GroundLayer;
@@ -340,6 +348,9 @@ export class WorldScene extends Phaser.Scene {
     // 장면을 다시 시작하면 필드 값이 남아 있으므로 초기화
     this.monsters = [];
     this.spawner = null;
+    this.pet = null;
+    this.petTold.clear();
+    this.petAsked = null;
     this.fog = [];
     this.interactables.length = 0;
     this.gateFires = [];
@@ -375,6 +386,7 @@ export class WorldScene extends Phaser.Scene {
     queueHeroAtlases(this, this.character.className, false);
     // 가방 초상화: 부위마다 갈아입을 수 있으니 네 벌 다
     queuePortraitParts(this, this.character.className);
+    if (Settings.pet !== 'none') this.queuePet(Settings.pet);
     const A = this.area;
     // 마을 물건: 이 마을 것만
     if (A.kind === 'town') {
@@ -3448,6 +3460,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private onPlayerDeath(): void {
+    this.pet?.putBack(this.groundItems); // 쓰러진 뒤 가방에 들어가면 바닥 것과 두 개가 된다
     this.buffs.clear();
     this.potionEffects.clear();
     this.potionCooldown.hp = this.potionCooldown.mp = 0;
@@ -3912,6 +3925,39 @@ export class WorldScene extends Phaser.Scene {
     this.goTo(this.area.town, 'portal');
   }
 
+  // ───────────── 펫 ─────────────
+
+  private queuePet(id: PetId): void {
+    const f = PETS[id].file;
+    const url = `${import.meta.env.BASE_URL}art/pets/${f}`;
+    if (!this.textures.exists(f)) this.load.atlas(f, `${url}.webp?v=${__ASSET_V__}`, `${url}.json?v=${__ASSET_V__}`);
+  }
+
+  /** 고른 펫을 데리고 다닌다. 설정에서 바꾸면 그림을 불러온 뒤 바뀐다 */
+  private tickPet(dt: number): void {
+    const id = Settings.pet;
+    if ((this.pet?.id ?? 'none') !== id) {
+      if (id === 'none' || this.textures.exists(PETS[id].file)) {
+        this.pet?.destroy(this.groundItems);
+        this.pet = id === 'none' ? null : new Pet(this, id);
+      } else if (this.petAsked !== id) {
+        this.petAsked = id; // 못 불러오면 이 구역에서는 다시 시도하지 않음
+        this.queuePet(id);
+        this.load.start();
+      }
+    }
+    if (!this.pet) return;
+    const free = this.character.inventory.filter((it) => !it).length;
+    this.pet.update(dt, this.player, this.groundItems, this.pickupHandlers, (item, carry) => petTakes(item.grade, Settings.petPick, free - carry));
+    this.petTellT -= dt;
+    if (this.petTellT > 0) return;
+    this.petTellT = 1;
+    const why = petBlocked(this.groundItems.seenGrades(), Settings.petPick, free);
+    if (!why || this.petTold.has(why)) return;
+    this.petTold.add(why);
+    this.toast(why === 'full' ? '가방이 가득 차서 펫이 줍지 못해요' : '가방이 거의 찼어요. 펫이 유니크·세트만 주워요', '#c0a080');
+  }
+
   // ───────────── 상호작용 (NPC·시설) ─────────────
 
   tryTapLabel(screenX: number, screenY: number): boolean {
@@ -4112,6 +4158,7 @@ export class WorldScene extends Phaser.Scene {
   private leaveRift(): void {
     if (this.area.kind !== 'field') return;
     const town = this.area.town;
+    this.pet?.handAll(this.groundItems, this.pickupHandlers);
     const left = this.groundItems.snapshot();
     const guard = left.some((g) => g.drop.kind === 'protect') ? PROTECT_SCROLL : left.some((g) => g.drop.kind === 'goldStone') ? GOLD_STONE : null;
     const good = left.filter((g) => g.drop.kind === 'item' && (g.drop.item.grade === 'unique' || g.drop.item.grade === 'set')).length;
@@ -4200,6 +4247,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** 포탈로 잠깐 떠날 때 필드 상태 저장 */
   private saveFieldSnapshot(): void {
+    this.pet?.handAll(this.groundItems, this.pickupHandlers); // 바닥 목록을 적기 전에
     if (this.area.kind !== 'field' || !this.spawner) return;
     // 살아 있는 준보스·보스는 지금 자리·남은 체력까지 (벽 위로 뛰는 중이면 원래 자리)
     const at = (m: Monster, home: Vec2): Vec2 => (isWalkable(this.map, m.x, m.y) ? { x: m.x, y: m.y } : home);
@@ -4225,6 +4273,7 @@ export class WorldScene extends Phaser.Scene {
 
   goTo(area: AreaId, entry: Entry): void {
     if (this.transitioning) return;
+    if (entry !== 'death') this.pet?.handAll(this.groundItems, this.pickupHandlers);
     if (this.areaId === 'rift') this.character.riftRun = null; // 나가면 균열이 닫힘
     const keep: Partial<Record<MinionKind, number>> = {};
     if (entry !== 'death' && this.minions) for (const k of Object.keys(MINIONS) as MinionKind[]) keep[k] = this.minions.count(k) + (this.merged?.filter((m) => m.kind === k).length ?? 0);
@@ -4449,6 +4498,7 @@ export class WorldScene extends Phaser.Scene {
     this.tickLeech(simDt);
     this.hazards.update(simDt, this.map, { x: this.player.x, y: this.player.y, radius: this.player.radius, alive: this.player.alive, invulnerable: this.player.isAirborne }, (dmg, el, src, pool) => this.onHazardHit(dmg, el, src, pool), this.lighting);
     this.groundItems.update(dt, this.player.x, this.player.y, this.player.alive, this.lighting, this.pickupHandlers, this.elapsed, this.monsters.filter((m) => m.alive));
+    this.tickPet(dt);
     this.effects.update(dt);
     this.updateSkillLooks(dt);
     this.fadeGates(dt);

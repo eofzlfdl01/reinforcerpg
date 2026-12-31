@@ -30,6 +30,7 @@ import { MONSTERS, type MonsterId } from '../data/monsters';
 import { WEEKLY_BOSS } from '../data/weeklyBoss';
 import { STAT_EFFECTS } from '../data/player';
 import { Settings, saveSettings } from '../game/settings';
+import { PET_IDS, PETS } from '../data/pets';
 import { Cloud, cloudStatus } from '../game/cloud';
 import { riftKeyCount } from '../core/riftKey';
 import { RIFT_KEY } from '../data/riftKey';
@@ -506,6 +507,9 @@ export class Menu {
           ${row('장신구 숨기기', pick('lootHideJewel', Settings.lootHideJewel, HIDE), '반지 · 목걸이 · 허리띠')}
         </div>
         <div>
+          <div class="h2">펫</div>
+          ${row('데려갈 펫', pick('pet', Settings.pet, [['none', '없음'], ...PET_IDS.map((id) => [id, PETS[id].short] as [string, string])]))}
+          ${Settings.pet === 'none' ? '' : row('줍는 장비', pick('petPick', Settings.petPick, [['good', '유니크·세트'], ['rare', '레어까지'], ['all', '전부']]))}
           <div class="h2">화면</div>
           ${row('그래픽', pick('quality', Settings.quality, [['high', '높음'], ['low', '낮음']]), '다음 지역부터 바뀌어요')}
           ${row('화면 속도', pick('fpsCap', Settings.fpsCap, FPS_CAPS.map((f) => [f, f === 0 ? '최대' : String(f)] as [number, string])), '최대 말고는 마을에서 30')}
@@ -674,6 +678,14 @@ export class Menu {
       case 'lootHide':
       case 'lootHideJewel':
         Settings[a] = v as typeof Settings.lootHide;
+        saveSettings();
+        break;
+      case 'pet':
+        Settings.pet = v as typeof Settings.pet;
+        saveSettings();
+        break;
+      case 'petPick':
+        Settings.petPick = v as typeof Settings.petPick;
         saveSettings();
         break;
       case 'loSave':

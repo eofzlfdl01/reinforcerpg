@@ -9,7 +9,7 @@ import { GROUND_ART, GROUND_ITEM_SIZE, GROUND_LOOK } from '../data/art';
 import { itemArtFile } from '../render/icons';
 import { DROPS } from '../data/drops';
 import { GOLD_STONE, PROTECT_SCROLL } from '../data/enhance';
-import { ENHANCE_STONE, GRADES } from '../data/items';
+import { ENHANCE_STONE, GRADES, type ItemGrade } from '../data/items';
 import type { DropResult } from '../core/drops';
 import type { Item } from '../core/items';
 import { isHidden } from '../core/inventory';
@@ -37,10 +37,16 @@ export interface GroundEntry {
   noMagnet?: boolean;
   /** 아직 불러오는 중인 장비 그림 */
   wait?: string;
+  /** 펫이 들고 있음: 자리는 펫이 잡는다 */
+  held?: boolean;
+  /** 펫이 한 번 본 것: 걸어서 지나쳐도 가지러 간다 */
+  seen?: boolean;
+  /** 가방에서 직접 버린 것: 펫이 도로 물어 오지 않음 */
+  noFetch?: boolean;
 }
 
 /** 포탈로 다녀오는 동안 기억하는 바닥 아이템 */
-export type GroundSnapshot = Pick<GroundEntry, 'drop' | 'x' | 'y' | 'life'>;
+export type GroundSnapshot = Pick<GroundEntry, 'drop' | 'x' | 'y' | 'life' | 'noFetch'>;
 
 export interface PickupHandlers {
   onGold(amount: number): void;
@@ -102,12 +108,12 @@ export class GroundItems {
     for (const d of drops) {
       const ox = x + randRange(this.rng, -0.7, 0.7);
       const oy = y + randRange(this.rng, -0.7, 0.7);
-      this.add(d, ox, oy);
+      this.add(d, ox, oy).noFetch = mine || undefined;
     }
     this.layoutLabels();
   }
 
-  private add(d: DropResult, ox: number, oy: number, life: number = DROPS.groundItemLife): void {
+  private add(d: DropResult, ox: number, oy: number, life: number = DROPS.groundItemLife): GroundEntry {
     let key: string = TEX.coin;
     if (d.kind === 'item') key = itemTexture(d.item);
     else if (d.kind === 'stone') key = TEX.stone;
@@ -138,6 +144,7 @@ export class GroundItems {
     const e: GroundEntry = { id: this.nextId++, drop: d, x: ox, y: oy, life, img, scale, label, popT: 0, magnet: false };
     this.entries.push(e);
     if (d.kind === 'item') this.wantItemArt(e, d.item);
+    return e;
   }
 
   /** 장비는 가방 아이콘 그대로 보인다. 처음 나온 종류만 그때 불러옴 */
@@ -162,17 +169,49 @@ export class GroundItems {
 
   /** 포탈로 떠날 때: 바닥에 남은 것들 (돌아오면 restore 로 그대로) */
   snapshot(): GroundSnapshot[] {
-    return this.entries.map((e) => ({ drop: e.drop, x: e.x, y: e.y, life: e.life }));
+    return this.entries.map((e) => ({ drop: e.drop, x: e.x, y: e.y, life: e.life, ...(e.noFetch ? { noFetch: true } : {}) }));
   }
 
   restore(list: GroundSnapshot[]): void {
-    for (const g of list) this.add(g.drop, g.x, g.y, g.life);
+    for (const g of list) this.add(g.drop, g.x, g.y, g.life).noFetch = g.noFetch;
     this.layoutLabels();
   }
 
   /** 이 자리 둘레에 아직 안 주운 장비 수 */
   gearNear(x: number, y: number, r: number): number {
     return this.entries.filter((e) => e.drop.kind === 'item' && Math.hypot(e.x - x, e.y - y) <= r).length;
+  }
+
+  /** 펫 눈에 든 장비를 기억한다: (x, y) 둘레 r 칸 */
+  notice(x: number, y: number, r: number): void {
+    for (const e of this.entries) if (!e.seen && e.drop.kind === 'item' && Math.hypot(e.x - x, e.y - y) <= r) e.seen = true;
+  }
+
+  /** 펫이 물어 올 장비: 본 것 중 far 칸 안, 떨어진 지 wait 초 지난 것 */
+  fetchable(x: number, y: number, far: number, wait: number, want: (item: Item) => boolean): GroundEntry[] {
+    return this.entries.filter((e) => e.drop.kind === 'item' && e.seen && !e.held && !e.noFetch && e.popT >= wait && Math.hypot(e.x - x, e.y - y) <= far && want(e.drop.item));
+  }
+
+  /** 펫이 본 바닥 장비들의 등급 */
+  seenGrades(): ItemGrade[] {
+    return this.entries.flatMap((e) => (e.drop.kind === 'item' && e.seen && !e.held && !e.noFetch ? [e.drop.item.grade] : []));
+  }
+
+  /** 펫이 집어 들었다 */
+  hold(e: GroundEntry): void {
+    e.held = true;
+    e.label?.setVisible(false);
+  }
+
+  /** 펫이 (x, y)에 도로 내려놓았다 */
+  letGo(e: GroundEntry, x: number, y: number): void {
+    e.held = false;
+    e.x = x;
+    e.y = y;
+    e.popT = 0;
+    e.img.setScale(e.scale).setDepth(LAYER.drop);
+    e.label?.setVisible(true);
+    this.layoutLabels();
   }
 
   /** 이름표가 캐릭터·몹 몸을 가리면 흐리게 (글자는 늘 맨 위에 그려져서 그대로 두면 싸우는 게 안 보임) */
@@ -194,7 +233,7 @@ export class GroundItems {
   /** 라벨이 겹치지 않게 위로 쌓기 */
   private layoutLabels(): void {
     const placed: Phaser.Geom.Rectangle[] = [];
-    const withLabels = this.entries.filter((e) => e.label).sort((a, b) => isoY(b.x, b.y) - isoY(a.x, a.y));
+    const withLabels = this.entries.filter((e) => e.label && !e.held).sort((a, b) => isoY(b.x, b.y) - isoY(a.x, a.y));
     for (const e of withLabels) {
       const l = e.label!;
       const sx = isoX(e.x, e.y);
@@ -257,6 +296,7 @@ export class GroundItems {
     for (let i = this.entries.length - 1; i >= 0; i--) {
       const e = this.entries[i];
       if (e.wait && e.drop.kind === 'item' && this.scene.textures.exists(e.wait)) this.showItemArt(e, e.drop.item);
+      if (e.held) continue;
       e.life -= dt;
       if (e.life <= 0) {
         this.remove(i);

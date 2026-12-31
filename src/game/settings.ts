@@ -1,6 +1,8 @@
 // 설정 (설계서 Phase 7: 사운드·진동). 이 기기에만 저장된다.
 
 import type { HideGrade } from '../core/inventory';
+import type { PetPick } from '../core/petPick';
+import type { PetId } from '../data/pets';
 
 export interface GameSettings {
   /** 효과음 크기 0~1 */
@@ -17,6 +19,9 @@ export interface GameSettings {
   /** 드랍 필터: 이 등급 이하 아이템은 바닥에 떨어지지 않는다 ('none' = 모두 보임). 무기·방어구와 장신구(반지·목걸이·허리띠)를 따로 (유저 요청 12-30) */
   lootHide: HideGrade;
   lootHideJewel: HideGrade;
+  /** 데리고 다니는 펫과 펫이 줍는 것. [ONLINE] 가진 펫인지는 서버가 확정 */
+  pet: PetId | 'none';
+  petPick: PetPick;
   /** 자동 물약: 체력·마나가 일정 비율 아래로 떨어지면 알아서 마신다 (기준은 data/potions.ts) */
   autoPotion: boolean;
   /** 화면 속도 (유저: 폰 발열 — 고르게): 0 = 최대 (화면 주사율 그대로), 60, 30 */
@@ -27,7 +32,7 @@ export interface GameSettings {
 
 const KEY = 'darkreinforce_settings';
 
-const DEFAULTS: GameSettings = { sfx: 1, music: 0.8, vibration: true, shake: true, quality: 'high', showFps: false, lootHide: 'none', lootHideJewel: 'none', autoPotion: true, fpsCap: 60, v: 3 };
+const DEFAULTS: GameSettings = { sfx: 1, music: 0.8, vibration: true, shake: true, quality: 'high', showFps: false, lootHide: 'none', lootHideJewel: 'none', pet: 'crow', petPick: 'rare', autoPotion: true, fpsCap: 60, v: 3 };
 
 function load(): GameSettings {
   try {

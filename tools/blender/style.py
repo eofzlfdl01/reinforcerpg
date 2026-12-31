@@ -171,9 +171,13 @@ def render_to(path, border_fade=0.12, final_scale=1.0):
         # 비치는 불길에는 테두리를 두르지 않는다 (sc['flame'] 을 켠 몹만: 균열의 군주의 보랏빛 불, 'green' = 마검사의 초록 불)
         if sc.get('flame') == 'green':
             hue = (px[..., 1] > px[..., 0] * 1.25) | (lum > 0.9)
+        elif sc.get('flame') == 'blue':     # 불타는 해골 펫: 푸른 불
+            hue = px[..., 2] > px[..., 0] * 1.3
         else:
             hue = px[..., 2] > px[..., 1] * 1.4
         fire = solid & (px[..., 3] < 0.93) & hue if sc.get('flame') else np.zeros_like(solid)
+        if sc.get('flame') == 'blue':       # 겹쳐서 진해진 불꽃도 불꽃
+            fire |= solid & (px[..., 2] > px[..., 0] * 2.2) & (lum > 0.25)
         obj = (solid & ~fire).astype(np.float32)
         r = max(1, int(round(STYLE['outline']['thickness'] * sc.get('res_scale', 1.0) / 2 + 0.5)))
         pad = np.pad(obj, r)
