@@ -1,6 +1,5 @@
 // 메뉴·상점 화면 공통 조각: 아이템 아이콘 칸, 툴팁, 비교, 팝업.
 
-import { AFFIX_TIERS } from '../data/affixes';
 import { CLASSES } from '../data/classes';
 import { ENHANCE_ARMOR_PEN } from '../data/enhance';
 import { GRADES, JEWEL_SLOTS, SLOT_NAMES, UNIQUE_QUALITY } from '../data/items';
@@ -131,10 +130,10 @@ export function tooltip(item: Item, c: Character, s: DerivedStats, title = ''): 
   if (req.length) lines.push(`<div>${req.join(' · ')}</div>`);
   if (item.affixes.length) lines.push('<div class="sep"></div>');
   for (const a of item.affixes) {
-    // 옆에 나올 수 있는 최고 값 (유저 12-29). 최고가 붙었으면 금색으로 빛남
+    // 옆에 나올 수 있는 최고 값 (유저 12-29). 최고가 붙었으면 금색으로 빛남. 단계(Ⅰ~Ⅲ)는 안에서만 쓰고 안 보여 준다 (유저 12-31)
     const max = affixMax(item, a);
     const best = max !== null && affixValue(a) >= max;
-    const side = max === null ? '' : ` <span class="tier">${AFFIX_TIERS.names[a.tier]}</span> <span class="amax">${best ? '★ 최고' : `(최고 ${max})`}</span>`;
+    const side = max === null ? '' : ` <span class="amax">${best ? '★ 최고' : `(최고 ${max})`}</span>`;
     lines.push(`<div class="aff ${affixClass(affixDef(a.id).stat)}${best ? ' a-best' : ''}">${esc(affixText(a))}${side}</div>`);
   }
   const set = item.setId ? setById(item.setId) : undefined;
