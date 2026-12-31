@@ -453,6 +453,9 @@ SKILLS.multishot.params.spreadPerArrow = { base: 7 };
 // 유저: 붙어서 쏘면 화살이 전부 한 몹에게 박힘 → 같은 몹에게는 두 번째 화살부터 이만큼만
 // 12-25: 보스에게 너무 약함 → 30%에서 45%로
 SKILLS.multishot.params.repeatMul = { base: 0.45 };
+// 전격: 구슬 13개쯤이 보스 하나에 다 꽂혀서 첫 스킬인데 다른 직업 첫 스킬의 두 배가 넘었음 (유저 결정 12-31).
+// 0.4 면 50레벨에 바로 앞 15,400 · 떨어져서 11,100 = 내려찍기 15,500 · 파이어볼트 11,900 과 비슷
+SKILLS.chargedBolt.params.repeatMul = { base: 0.4 };
 SKILLS.meteor.params.count = { base: 1 };
 SKILLS.meteor.params.burnMul = { base: 0.08 };
 SKILLS.chainLightning.params.bounceGrow = { base: 0 };

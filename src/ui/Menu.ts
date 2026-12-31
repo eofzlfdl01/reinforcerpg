@@ -59,7 +59,7 @@ const DOLL_RIGHT: EquipSlotKey[] = ['weapon', 'offhand', 'amulet', 'ring1', 'rin
 const DOLL_BOTTOM: EquipSlotKey = 'belt';
 
 const PARAM_LABELS: Record<string, (v: number) => string> = {
-  repeatMul: (v) => `같은 적에게 여러 발 맞으면 두 발째부터 피해 ${Math.round(v * 100)}%`,
+  repeatMul: (v) => `같은 적에게 여러 번 맞으면 두 번째부터 피해 ${Math.round(v * 100)}%`,
   damage: (v) => (v > 0 ? `피해 ${Math.round(v * 100)}%` : ''),
   bossMul: (v) => (v >= 1 ? `보스·정예에게 ${v}배 피해` : `보스·정예에게 ${Math.round(v * 100)}% 피해`),
   defIgnorePct: (v) => `몹 방어 ${Math.round(v)}% 무시`,

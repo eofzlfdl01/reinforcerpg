@@ -73,5 +73,7 @@ describe('초반 손보기', () => {
     const P = skillValues('multishot', 1).p;
     expect(P.spreadDeg).toBe(24);
     expect(P.repeatMul).toBeCloseTo(0.45);
+    // 전격도 같은 규칙 (유저 결정 12-31)
+    expect(skillValues('chargedBolt', 10).p.repeatMul).toBeCloseTo(0.4);
   });
 });
