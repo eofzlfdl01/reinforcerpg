@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fmtRiftTime, recordRift, riftBossData, riftMod, riftWeek, riftWeekDaysLeft, rollRiftBosses, weekTime, type RiftRecords } from '../src/core/riftWeek';
+import { fmtRiftRecord, fmtRiftTime, recordRift, riftBossData, riftMod, riftWeek, riftWeekDaysLeft, rollRiftBosses, weekTime, type RiftRecords } from '../src/core/riftWeek';
 import { SeededRng } from '../src/core/rng';
 import { AREAS } from '../src/data/areas';
 import { BOSS_SHEETS } from '../src/data/bossArt';
@@ -57,13 +57,22 @@ describe('균열 보스 랜덤 · 이번 주의 균열', () => {
     const r: RiftRecords = {};
     const t = (sec: number) => ({ sec, bosses: ['iceHeart'] });
     expect(recordRift(r, 'hard', t(700), 10, 10)).toEqual({ best: true, week: true, prev: undefined });
-    expect(recordRift(r, 'hard', t(800), 10, 10)).toEqual({ best: false, week: false, prev: 700 });
+    expect(recordRift(r, 'hard', t(800), 10, 10)).toEqual({ best: false, week: false, prev: t(700) });
     expect(weekTime(r, 'hard', 11)).toBeNull();
-    expect(recordRift(r, 'hard', t(750), 11, 11)).toEqual({ best: false, week: true, prev: 700 });
+    expect(recordRift(r, 'hard', t(750), 11, 11)).toEqual({ best: false, week: true, prev: t(700) });
     // 지난주에 시작한 균열은 최고 기록만
-    expect(recordRift(r, 'hard', t(600), 11, 12)).toEqual({ best: true, week: false, prev: 700 });
+    expect(recordRift(r, 'hard', t(600), 11, 12)).toEqual({ best: true, week: false, prev: t(700) });
     expect(r.best!.hard!.sec).toBe(600);
     expect(weekTime(r, 'normal', 11)).toBeNull();
     expect(fmtRiftTime(725.9)).toBe('12:05');
+  });
+
+  it('층이 먼저, 같은 층이면 빠른 쪽 (층이 없는 옛 기록은 1층)', () => {
+    const r: RiftRecords = { best: { hard: { sec: 200, bosses: [] } } };
+    expect(recordRift(r, 'hard', { sec: 250, floor: 1, bosses: [] }, 1, 1)).toMatchObject({ best: false, week: true });
+    expect(recordRift(r, 'hard', { sec: 900, floor: 2, bosses: [] }, 1, 1)).toMatchObject({ best: true, week: true, prev: { sec: 200 } });
+    expect(recordRift(r, 'hard', { sec: 180, floor: 1, bosses: [] }, 1, 1)).toMatchObject({ best: false, week: false });
+    expect(recordRift(r, 'hard', { sec: 800, floor: 2, bosses: [] }, 1, 1)).toMatchObject({ best: true, week: true });
+    expect([fmtRiftRecord(r.best!.hard!), fmtRiftRecord({ sec: 245 })]).toEqual(['2층 13:20', '4:05']);
   });
 });

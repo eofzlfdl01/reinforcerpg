@@ -84,6 +84,11 @@ export interface Character {
   tested?: boolean;
   /** 균열 시간 기록 (최고·이번 주) — core/riftWeek.ts */
   riftRecords?: import('./riftWeek').RiftRecords;
+  /** 어려움 균열에서 깬 가장 깊은 층 / 균열 문에서 고른 층 — core/riftFloor.ts */
+  riftCleared?: number;
+  riftPick?: number;
+  /** 주간 보스를 이긴 주와 보상을 받은 주 (유저 결정 12-31: 부캐도 키울 맛이 나게 캐릭터마다) — core/weeklyBoss.ts */
+  weekly?: import('./weeklyBoss').WeeklyDone;
   /** 장별 의뢰 상태 (키: "normal:1", 없으면 받은 상태) — core/quests.ts */
   quests?: Record<string, 'ready' | 'done'>;
   difficulty: Difficulty;

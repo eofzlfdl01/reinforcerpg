@@ -18,6 +18,7 @@ export interface RankRow {
   name: string;
   cls: ClassId;
   lv: number;
+  floor: number;
   sec: number;
   gear: RankGear;
 }
@@ -26,9 +27,13 @@ export interface RankEntry {
   name: string;
   cls: ClassId;
   lv: number;
+  floor: number;
   sec: number;
   gear: string;
 }
+
+/** 줄 세우는 점수: 층이 먼저, 같은 층이면 빠른 쪽 (유저 결정). 클수록 위. 서버가 한 줄로 세울 수 있게 숫자 하나로 */
+export const rankScore = (r: Pick<RankEntry, 'floor' | 'sec'>): number => r.floor * RANK.floorScore - r.sec;
 
 const BASES = new Map(ITEM_BASES.map((b) => [b.id, b.slot]));
 const slotOf = (k: string): EquipSlot => (k.startsWith('ring') ? 'ring' : k) as EquipSlot;
@@ -82,7 +87,7 @@ export function podiumLine(row: RankRow, place: number, opts: { me: boolean; las
   const L = PODIUM_LINES;
   const pool = opts.me ? L.me : [...(L.place[place] ?? []), ...L.cls[row.cls], ...(opts.last ? L.last : [])];
   const s = Math.floor(row.sec);
-  return pool[Math.min(pool.length - 1, Math.floor(rnd * pool.length))].replace('{t}', `${Math.floor(s / 60)}분 ${s % 60}초`);
+  return pool[Math.min(pool.length - 1, Math.floor(rnd * pool.length))].replace('{t}', `${row.floor}층, ${Math.floor(s / 60)}분 ${s % 60}초`);
 }
 
 /** 순위에 보이는 이름: 이상한 글자를 빼고, 나쁜 말이면 가림 */
@@ -94,16 +99,17 @@ export function rankName(raw: string): string {
 }
 
 /** 서버에서 받은 기록 하나. 모양이 이상하면 버림 */
-export function readRow(uid: string, d: { name?: unknown; cls?: unknown; lv?: unknown; sec?: unknown; gear?: unknown }): RankRow | null {
+export function readRow(uid: string, d: { name?: unknown; cls?: unknown; lv?: unknown; floor?: unknown; sec?: unknown; gear?: unknown }): RankRow | null {
   if (typeof d.name !== 'string' || typeof d.cls !== 'string' || !Object.keys(CLASSES).includes(d.cls)) return null;
   if (typeof d.sec !== 'number' || !(d.sec >= RANK.minSec) || typeof d.lv !== 'number') return null;
-  return { uid, name: rankName(d.name), cls: d.cls as ClassId, lv: Math.floor(d.lv), sec: d.sec, gear: readGear(typeof d.gear === 'string' ? d.gear : '') };
+  if (typeof d.floor !== 'number' || !(d.floor >= 1 && d.floor <= RANK.maxFloor)) return null;
+  return { uid, name: rankName(d.name), cls: d.cls as ClassId, lv: Math.floor(d.lv), floor: Math.floor(d.floor), sec: d.sec, gear: readGear(typeof d.gear === 'string' ? d.gear : '') };
 }
 
 /** 이 캐릭터가 지금 깬 기록은 순위에 못 오르나 (테스트 도구를 썼거나, 테스트로 받은 장비를 꼈거나) */
 export const usedTest = (c: Character): boolean => !!c.tested || Object.values(c.equipment).some((it) => it?.test);
 
-/** 이번 주에 올릴 기록 (캐릭터 셋 중 가장 빠른 것). 올릴 게 없거나 이미 올렸으면 null */
+/** 이번 주에 올릴 기록 (캐릭터 셋 중 가장 깊이, 같은 층이면 가장 빨리 간 것). 올릴 게 없거나 이미 올렸으면 null */
 export function rankEntry(save: SaveData, week: number): RankEntry | null {
   if (save.edited) return null; // 밖에서 고친 저장
   let best: RankEntry | null = null;
@@ -112,9 +118,10 @@ export function rankEntry(save: SaveData, week: number): RankEntry | null {
     if (!c || !t || t.week !== week || t.test) continue;
     const sec = Math.round(t.sec * 100) / 100;
     const lv = Math.max(t.lv ?? c.level, 0);
-    if (!(sec >= RANK.minSec && sec <= RANK.maxSec) || lv < RANK.minLevel || (best && best.sec <= sec)) continue;
-    best = { name: rankName(c.name), cls: c.className, lv, sec, gear: t.gear ?? packGear(c.equipment) };
+    const floor = t.floor ?? 1;
+    if (!(sec >= RANK.minSec && sec <= RANK.maxSec) || floor > RANK.maxFloor || lv < RANK.minLevel || (best && rankScore(best) >= rankScore({ floor, sec }))) continue;
+    best = { name: rankName(c.name), cls: c.className, lv, floor, sec, gear: t.gear ?? packGear(c.equipment) };
   }
   const sent = save.rankSent;
-  return best && sent?.week === week && sent.sec <= best.sec ? null : best;
+  return best && sent?.week === week && sent.score >= rankScore(best) ? null : best;
 }

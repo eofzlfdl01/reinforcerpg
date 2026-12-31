@@ -128,6 +128,18 @@ export const TOWN_CSS = `
 @keyframes tpspin { to { transform: rotate(-360deg); } }
 #townpanel .rift .rule { position: absolute; left: 0; right: 0; top: calc(8 * var(--u)); text-align: center; text-shadow: 0 0 14px #a040ff, 0 1px 3px #000; font-size: max(13px, calc(13.5 * var(--u))); color: #cdbfd8; line-height: 1.35; }
 #townpanel .rift .rule b { display: block; font-size: calc(23 * var(--u)); color: #e6c8ff; letter-spacing: 3px; }
+#townpanel .rift .floor { position: absolute; left: 50%; top: calc(118 * var(--u)); width: calc(372 * var(--u)); height: calc(124 * var(--u)); transform: translateX(-50%); display: flex; align-items: center; justify-content: space-between; }
+#townpanel .rift .floor > div { flex: 1; text-align: center; text-shadow: 0 0 12px #000, 0 0 5px #000, 0 2px 3px #000; line-height: 1.25; }
+#townpanel .rift .floor b { display: block; font-size: calc(46 * var(--u)); line-height: 1.1; color: #fff0d8; }
+#townpanel .rift .floor span { display: block; color: #ffc4b4; font-weight: bold; font-size: max(13px, calc(15 * var(--u))); letter-spacing: 1px; }
+#townpanel .rift .floor small { display: block; color: #ffd98a; font-size: max(13px, calc(14 * var(--u))); }
+#townpanel .rift .floor.lord b { color: #ffb0a0; }
+#townpanel .rift .floor button { flex: none; margin: 0; padding: 0; width: max(44px, calc(46 * var(--u))); height: max(44px, calc(46 * var(--u))); font-size: calc(17 * var(--u)); border-radius: 50%; }
+#townpanel .rift .floor button:disabled { opacity: 0.25; }
+#townpanel .rift .side h4.fp { margin-top: calc(22 * var(--u)); }
+#townpanel .rift .prizes { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 6px 16px; color: #f2dfb4; }
+#townpanel .rift .prizes span { display: flex; align-items: center; gap: 6px; }
+#townpanel .rift .prizes img { width: calc(24 * var(--u)); height: calc(24 * var(--u)); object-fit: contain; flex: none; }
 #townpanel .rift .keys { position: absolute; left: 50%; top: calc(266 * var(--u)); transform: translateX(-50%); display: flex; gap: calc(9 * var(--u)); }
 #townpanel .rift .ks { width: calc(50 * var(--u)); height: calc(50 * var(--u)); border-radius: 50%; background: radial-gradient(circle, #0a0710 55%, #1b1420); border: 2px solid #4d3f33; box-shadow: inset 0 0 10px #000, 0 2px 5px #000; display: grid; place-items: center; }
 #townpanel .rift .ks img { width: 76%; height: 76%; filter: grayscale(1) brightness(0.22); opacity: 0.75; }

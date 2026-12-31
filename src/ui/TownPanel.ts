@@ -28,7 +28,8 @@ import { affixSkillId, donorAffix, moveChance, moveGold, receiveBlock, skillAffi
 import { mathRng } from '../core/rng';
 import { claimQuest, questState, questText } from '../core/quests';
 import { riftCondText, riftKey, riftKeyCount, riftKeyReady } from '../core/riftKey';
-import { fmtRiftTime, riftMod, riftWeek, riftWeekDaysLeft, weekTime } from '../core/riftWeek';
+import { firstPrize, floorMul, floorsIn, isLordFloor, openFloor, pickedFloor } from '../core/riftFloor';
+import { fmtRiftRecord, riftMod, riftWeek, riftWeekDaysLeft, weekTime, type RiftTime } from '../core/riftWeek';
 import { RIFT_KEY } from '../data/riftKey';
 import { weeklyBoss, weeklyState, weeklyTake } from '../core/weeklyBoss';
 import { MONSTERS } from '../data/monsters';
@@ -756,7 +757,7 @@ export class TownPanel {
     else if (!list.length) body = '<div class="dim">아직 기록이 없어요. 첫 번째가 되어 보세요!</div>';
     else
       body = list
-        .map((r, i) => `<div class="rankrow${r.uid === me ? ' me' : ''}${i < 3 ? ' top3' : ''}" style="--m:${STATUES.label[i] ?? '#6b5a44'}"><b class="no">${i + 1}</b><span class="nm">${esc(r.name)}<small>${CLASSES[r.cls].name} Lv ${r.lv}</small></span>${r.gear.weapon ? `<span class="wpn"><img src="${itemIconUrl(r.gear.weapon)}" alt="">${r.gear.weapon.enhance ? `+${r.gear.weapon.enhance}` : ''}</span>` : ''}<b class="tm">${fmtRiftTime(r.sec)}</b></div>`)
+        .map((r, i) => `<div class="rankrow${r.uid === me ? ' me' : ''}${i < 3 ? ' top3' : ''}" style="--m:${STATUES.label[i] ?? '#6b5a44'}"><b class="no">${i + 1}</b><span class="nm">${esc(r.name)}<small>${CLASSES[r.cls].name} Lv ${r.lv}</small></span>${r.gear.weapon ? `<span class="wpn"><img src="${itemIconUrl(r.gear.weapon)}" alt="">${r.gear.weapon.enhance ? `+${r.gear.weapon.enhance}` : ''}</span>` : ''}<b class="tm">${fmtRiftRecord(r)}</b></div>`)
         .join('');
     return `<div class="wplist rank">
       <div class="h">이번 주 어려움 균열 <span class="dim small">${riftWeekDaysLeft(now)}일 뒤 새로 시작</span></div>
@@ -773,7 +774,7 @@ export class TownPanel {
     return `<div class="phero">
       ${portraitHtml({ ...row.gear }, row.cls, 'portrait')}
       <div class="col">
-        <div class="h"><b style="color:${STATUES.label[place]}">${last ? '지난주 ' : ''}${place + 1}등</b> ${esc(row.name)} <span class="dim small">${CLASSES[row.cls].name} Lv.${row.lv}</span> <b>${fmtRiftTime(row.sec)}</b></div>
+        <div class="h"><b style="color:${STATUES.label[place]}">${last ? '지난주 ' : ''}${place + 1}등</b> ${esc(row.name)} <span class="dim small">${CLASSES[row.cls].name} Lv.${row.lv}</span> <b>${fmtRiftRecord(row)}</b></div>
         <div class="say">“${esc(h.say)}”</div>
         <div class="pgear">${items.map((it) => `<div><img src="${itemIconUrl(it)}" alt=""><span style="color:${GRADES[it.grade].color}">${esc(it.name)}${it.enhance ? ` +${it.enhance}` : ''}</span></div>`).join('')}</div>
         <div class="btns"><button data-a="rank">순위 보기</button></div>
@@ -795,24 +796,43 @@ export class TownPanel {
     const slots = Array.from({ length: RIFT_KEY.maxKeys }, (_, i) => `<div class="ks ${i < keys ? 'on' : ''}"><img src="${miscIconUrl('essence')}" alt=""></div>`).join('');
     const now = Date.now(); // [ONLINE] 서버 시간으로
     const mod = riftMod(riftWeek(now));
-    const time = (t: { sec: number } | null | undefined) => (t ? `<b>${fmtRiftTime(t.sec)}</b>` : '<span class="dim">없음</span>');
+    const floors = floorsIn(c.difficulty);
+    const time = (t: RiftTime | null | undefined) => (t ? `<b>${fmtRiftRecord(floors ? { floor: 1, ...t } : t)}</b>` : '<span class="dim">없음</span>');
     return `<div class="rift"><div class="glow"></div>
       <div class="gate"><div class="hole"><div><img src="${riftArtUrl('rift_swirl')}" alt=""></div></div><img class="g" src="${riftArtUrl('rift_gate')}" alt=""></div>
+      ${floors ? this.floorPick() : ''}
       <div class="rule"><b>${mod.name}</b>${mod.desc} · ${riftWeekDaysLeft(now)}일 남음</div>
       <div class="side l"><h4>기록</h4>
         <div class="row"><span>이번 주</span>${time(weekTime(c.riftRecords, c.difficulty, riftWeek(now)))}</div>
         <div class="row"><span>최고</span>${time(c.riftRecords?.best?.[c.difficulty])}</div>
-        <button class="mini" data-a="rank" style="margin-top:8px">순위</button></div>
+        <button class="mini" data-a="rank" style="margin-top:8px">순위</button>${floors ? this.floorPrize() : ''}</div>
       <div class="side r"><h4>다음 열쇠</h4>${conds}</div>
       <div class="keys">${slots}</div>
       <button class="main go" data-a="openRift" ${ready ? '' : 'disabled'}>${ready ? '균열 열기' : '열쇠가 필요해요'}</button>
     </div>`;
   }
 
+  /** 들어갈 층 고르기 (문 한가운데) */
+  private floorPick(): string {
+    const f = pickedFloor(this.c);
+    const step = (d: number, on: boolean) => `<button data-a="floor" data-v="${f + d}" ${on ? '' : 'disabled'} aria-label="${d < 0 ? '한 층 위' : '한 층 아래'}">${d < 0 ? '◀' : '▶'}</button>`;
+    const more = Math.round((floorMul(f).reward - 1) * 100);
+    return `<div class="floor ${isLordFloor(f) ? 'lord' : ''}">${step(-1, f > 1)}<div><b>${f}층</b>${isLordFloor(f) ? '<span>균열의 군주</span>' : ''}${more ? `<small>보상 +${more}%</small>` : ''}</div>${step(1, f < openFloor(this.c))}</div>`;
+  }
+
+  /** 아직 안 깬 층이면 처음 깨는 보상 */
+  private floorPrize(): string {
+    const f = pickedFloor(this.c);
+    if (f < openFloor(this.c)) return '';
+    const p = firstPrize(f);
+    const it = (icon: MiscIcon, n: number) => (n ? `<span><img src="${miscIconUrl(icon)}" alt="">${n.toLocaleString()}</span>` : '');
+    return `<h4 class="fp">첫 클리어 보상</h4><div class="prizes">${it('goldstone', p.goldStones)}${it('protect', p.protect)}${it('stone', p.stones)}${it('gold', p.gold)}</div>`;
+  }
+
   /** 균열 문 창의 두 쪽. 이번 주 보상이 남아 있으면 주간 보스에 ! */
   private gateTabs(): string {
     if (!this.w.isTown) return '';
-    const left = this.c.difficulty === WEEKLY_BOSS.difficulty && weeklyState(Game.save.weekly, riftWeek(Date.now())) !== 'done';
+    const left = this.c.difficulty === WEEKLY_BOSS.difficulty && weeklyState(this.c.weekly, riftWeek(Date.now())) !== 'done';
     const tab = (k: 'rift' | 'weekly', name: string, mark = '') => `<button class="tab ${this.kind === k ? 'on' : ''}" data-a="gateTab" data-v="${k}">${name}${mark}</button>`;
     return `<span class="gtabs">${tab('rift', '균열')}${tab('weekly', '주간 보스', left ? '<i class="hot">!</i>' : '')}</span>`;
   }
@@ -822,9 +842,9 @@ export class TownPanel {
     const R = WEEKLY_BOSS.reward;
     const now = Date.now(); // [ONLINE] 서버 시간으로
     const week = riftWeek(now);
-    const state = weeklyState(Game.save.weekly, week);
+    const state = weeklyState(this.c.weekly, week);
     const pick = state === 'pick';
-    const b = weeklyBoss(pick ? Game.save.weekly!.won! : week);
+    const b = weeklyBoss(pick ? this.c.weekly!.won! : week);
     const name = MONSTERS[b.id].name;
     const prizes: { id: WeeklyPick; icon: MiscIcon; it: { name: string; color: string }; n: string; does: string }[] = [
       { id: 'protect', icon: 'protect', it: PROTECT_SCROLL, n: `${R.protect}장`, does: '강화 깨짐을 막아요' },
@@ -1297,6 +1317,9 @@ export class TownPanel {
       case 'rank':
         this.open('rank');
         return;
+      case 'floor':
+        c.riftPick = Number(v);
+        break;
       case 'gateTab':
         this.kind = v as 'rift' | 'weekly';
         this.prize = null;
@@ -1307,7 +1330,7 @@ export class TownPanel {
       case 'prizeTake': {
         // [ONLINE] 보상 지급은 서버가 확정
         const p = this.prize;
-        if (!p || !weeklyTake(Game.save, c, p)) break;
+        if (!p || !weeklyTake(c, p)) break;
         this.prize = null;
         sfx.rareDrop(true);
         const it = p === 'protect' ? PROTECT_SCROLL : GOLD_STONE;

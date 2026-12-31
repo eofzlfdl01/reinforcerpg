@@ -17,7 +17,7 @@ import type { WeeklyDone } from './weeklyBoss';
 import { ARMOR_BASE_MUL, CLASS_GEAR, ITEM_BASES, JEWEL_SLOTS, LEGACY_TO, MACE_DAMAGE_MUL, SET_BASE_MUL_V11, GRADE_BASE_MUL, UNIQUE_QUALITY, baseKind } from '../data/items';
 
 /** 예전 저장은 불러올 때 한 번만 고침. 2 = 둔기 피해 1.35배, 3 = 유니크 품질 0.7~1.3배 → 1.0~1.3배, 4 = 고정 방어·체력 옵션 줄임 + 방어구 본체 1.35배, 5 = 처음 안내를 캐릭터마다 기억, 6 = 저장 도장(saveSeal), 7 = 개인창고가 생김 (그전부터 하던 저장은 계정창고 100칸 그대로), 8 = 공격 옵션 줄임, 9 = 스탯 옵션 줄임, 10 = 줄인 옵션을 조금 올림, 11 = 세트 옵션에도 품질, 12 = 레어 < 세트 < 유니크 규칙 (단계·옵션 범위·세트 방어력과 장신구 기본 옵션), 13 = 기본 버프 7개가 없어짐 (아이템의 그 스킬 옵션은 다른 스킬 것으로), 14 = 활은 힘 (궁수의 민첩 → 힘), 15 = 체력·마나 회복 옵션 정리 (흡수 % → 타격 시·처치 시, 반지·목걸이에만), 16 = 초당 체력 회복 옵션 1/3 */
-export const SAVE_VERSION = 16;
+export const SAVE_VERSION = 17;
 export const CHARACTER_SLOTS = 3;
 
 export interface SaveData {
@@ -31,9 +31,7 @@ export interface SaveData {
   /** 밖에서 고친 적이 있는 저장. 게임은 그대로 되지만 [ONLINE] 순위에는 못 올림 */
   edited?: boolean;
   /** 이번 주 순위에 이미 올린 기록 (core/rank.ts) */
-  rankSent?: { week: number; sec: number };
-  /** 주간 보스를 이긴 주와 보상을 받은 주 (core/weeklyBoss.ts). 캐릭터가 아니라 계정에 하나 */
-  weekly?: WeeklyDone;
+  rankSent?: { week: number; score: number };
 }
 
 export interface SaveStore {
@@ -85,6 +83,7 @@ export function normalizeSave(raw: unknown): SaveData {
   if (ver < 15) moveRecovery(r);
   if (ver < 16) for (const it of allItems(r)) for (const a of Array.isArray(it?.affixes) ? it.affixes : []) if (a.id === 'hpRegen') a.roll *= HP_REGEN_MUL;
   const chars = Array.isArray(r.characters) ? r.characters : [];
+  if (ver < 17) weeklyToHero(r);
   base.characters = base.characters.map((_, i) => (chars[i] ? fixCharacter(normalizeCharacter(chars[i] as Character)) : null));
   // 계정창고 칸 수: 나뉘기 전 저장은 100칸, 그 뒤로는 저장된 만큼 (탭 단위) // [ONLINE] 산 칸 수는 결제 기록으로 확인
   const S = ACCOUNT_STASH;
@@ -93,11 +92,16 @@ export function normalizeSave(raw: unknown): SaveData {
   base.stash = Array.from({ length: size }, (_, i) => fixItem(cleanItem(old[i] ?? null)));
   base.stashGold = Math.floor(within(r.stashGold, 0, SAVE_CHECK.maxGold));
   base.lastSlot = typeof r.lastSlot === 'number' ? r.lastSlot : 0;
-  if (typeof r.rankSent?.week === 'number' && typeof r.rankSent.sec === 'number') base.rankSent = { week: r.rankSent.week, sec: r.rankSent.sec };
-  const weekly: WeeklyDone = {};
-  for (const k of ['won', 'got'] as const) if (Number.isInteger(r.weekly?.[k])) weekly[k] = r.weekly![k];
-  if (Object.keys(weekly).length) base.weekly = weekly;
+  // 층이 생기기 전에 올린 기록은 자리가 바뀌어서 다시 올림
+  if (typeof r.rankSent?.week === 'number' && typeof r.rankSent.score === 'number') base.rankSent = { week: r.rankSent.week, score: r.rankSent.score };
   return base;
+}
+
+/** 주간 보스 기록이 계정에 하나이던 저장: 마지막으로 하던 캐릭터가 받은 것으로 */
+function weeklyToHero(r: Partial<SaveData> & { weekly?: WeeklyDone }): void {
+  const list = Array.isArray(r.characters) ? r.characters : [];
+  const c = list[r.lastSlot ?? 0] ?? list.find((x) => x);
+  if (c && r.weekly) c.weekly = r.weekly;
 }
 
 /** 저장 안의 모든 아이템 (창고 + 캐릭터마다 가방·장비 + 하던 균열 바닥) */
@@ -371,6 +375,10 @@ function normalizeCharacter(c: Character): Character {
     merged.inventory = inv;
   }
   merged.inventory = merged.inventory.map(cleanItem);
+  const weekly: WeeklyDone = {};
+  for (const k of ['won', 'got'] as const) if (Number.isInteger(merged.weekly?.[k])) weekly[k] = merged.weekly![k];
+  if (Object.keys(weekly).length) merged.weekly = weekly;
+  else delete merged.weekly;
   const own = Array.isArray(c.stash) ? c.stash : [];
   merged.stash = fresh.stash.map((_, i) => cleanItem(own[i] ?? null));
   // 균열 열쇠 조건이 3 → 2개로 줄었으면 많이 채운 것만 남긴다

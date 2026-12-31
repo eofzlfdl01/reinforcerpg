@@ -32,31 +32,37 @@ describe('주간 보스', () => {
     }
   });
 
-  it('몇 번을 이겨도 보상은 일주일에 한 번, 안 고르고 주가 바뀌어도 사라지지 않는다', () => {
-    const save = createEmptySave();
+  it('몇 번을 이겨도 보상은 캐릭터마다 일주일에 한 번, 안 고르고 주가 바뀌어도 사라지지 않는다', () => {
     const c = createCharacter('t');
+    const alt = createCharacter('a');
     const has = () => [c.protectScrolls, c.goldStones ?? 0];
     const [p0, g0] = has();
-    expect(weeklyState(save.weekly, WEEK)).toBe('fight');
-    expect(weeklyTake(save, c, 'gold')).toBe(false); // 이기지 않으면 못 받음
-    expect([weeklyWin(save, WEEK), weeklyWin(save, WEEK)]).toEqual([true, true]);
-    expect(weeklyState(save.weekly, WEEK)).toBe('pick');
-    expect(weeklyTake(save, c, 'protect')).toBe(true);
-    expect(weeklyTake(save, c, 'protect')).toBe(false);
+    expect(weeklyState(c.weekly, WEEK)).toBe('fight');
+    expect(weeklyTake(c, 'gold')).toBe(false); // 이기지 않으면 못 받음
+    expect([weeklyWin(c, WEEK), weeklyWin(c, WEEK)]).toEqual([true, true]);
+    expect(weeklyState(c.weekly, WEEK)).toBe('pick');
+    expect(weeklyTake(c, 'protect')).toBe(true);
+    expect(weeklyTake(c, 'protect')).toBe(false);
     expect(has()).toEqual([p0 + WEEKLY_BOSS.reward.protect, g0]);
-    expect(weeklyState(save.weekly, WEEK)).toBe('done');
-    expect(weeklyWin(save, WEEK)).toBe(false); // 또 이겨도 그 주 보상은 끝
+    // 부캐도 따로 받는다 (유저 결정)
+    expect(weeklyState(alt.weekly, WEEK)).toBe('fight');
+    expect([weeklyWin(alt, WEEK), weeklyTake(alt, 'gold')]).toEqual([true, true]);
+    expect(weeklyState(c.weekly, WEEK)).toBe('done');
+    expect(weeklyWin(c, WEEK)).toBe(false); // 또 이겨도 그 주 보상은 끝
     // 다음 주에 이기고 안 고른 채로 그다음 주
-    expect(weeklyState(save.weekly, WEEK + 1)).toBe('fight');
-    weeklyWin(save, WEEK + 1);
-    expect(weeklyState(save.weekly, WEEK + 2)).toBe('pick');
-    expect(weeklyTake(save, c, 'gold')).toBe(true);
+    expect(weeklyState(c.weekly, WEEK + 1)).toBe('fight');
+    weeklyWin(c, WEEK + 1);
+    expect(weeklyState(c.weekly, WEEK + 2)).toBe('pick');
+    expect(weeklyTake(c, 'gold')).toBe(true);
     expect(has()).toEqual([p0 + WEEKLY_BOSS.reward.protect, g0 + WEEKLY_BOSS.reward.gold]);
-    expect([weeklyState(save.weekly, WEEK + 1), weeklyState(save.weekly, WEEK + 2)]).toEqual(['done', 'fight']);
+    expect([weeklyState(c.weekly, WEEK + 1), weeklyState(c.weekly, WEEK + 2)]).toEqual(['done', 'fight']);
   });
 
-  it('저장하고 불러와도 그대로고, 이상한 값은 버린다', () => {
-    const load = (weekly: unknown) => normalizeSave(JSON.parse(JSON.stringify({ ...createEmptySave(), weekly }))).weekly;
+  it('저장하고 불러와도 그대로고, 이상한 값은 버린다. 계정에 하나이던 저장은 마지막으로 하던 캐릭터에게', () => {
+    const save = { ...createEmptySave(), characters: [createCharacter('a'), createCharacter('b'), null], lastSlot: 1 };
+    const load = (weekly: unknown) => normalizeSave(JSON.parse(JSON.stringify({ ...save, characters: [{ ...save.characters[0]!, weekly }, null, null] }))).characters[0]!.weekly;
+    const old = normalizeSave(JSON.parse(JSON.stringify({ ...save, version: 16, weekly: { got: WEEK } })));
+    expect(old.characters.map((x) => x?.weekly)).toEqual([undefined, { got: WEEK }, undefined]);
     expect(load({ won: WEEK, got: WEEK - 1 })).toEqual({ won: WEEK, got: WEEK - 1 });
     expect(load({ got: WEEK })).toEqual({ got: WEEK });
     for (const bad of [undefined, null, 5, {}, { won: 'x' }, { got: 1.5 }]) expect(load(bad)).toBeUndefined();

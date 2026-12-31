@@ -19,6 +19,7 @@ import {
   learnSkill, setSlot, slotKeyFor, unequip, type BaseStat,
 } from '../core/character';
 import { averageHit, summaryLines, upgradeMark } from '../core/compare';
+import { openFloor } from '../core/riftFloor';
 import { nextMilestone, skillValues, synergyPct } from '../core/skillcalc';
 import { skillLevelOf, deriveStats, spellPower } from '../core/stats';
 import { Game } from '../game/state';
@@ -521,6 +522,7 @@ export class Menu {
             <button class="mini" data-a="dbgFill">물약·주문서 가득 + 강화석 20 + 보호 3 + 골드 20000</button>
             <button class="mini" data-a="dbgAltar">보스 제단 바로 활성화 (필드에서)</button>
             <button class="mini" data-a="dbgActs">모든 액트 보스 처치 + 정수 5종</button>
+            <button class="mini" data-a="dbgFloor">균열 층 +1 (지금 ${openFloor(this.c)}층까지)</button>
             ${WEEKLY_BOSS.order.map((id) => `<button class="mini" data-a="dbgWeekly" data-v="${id}">주간 보스: ${MONSTERS[id].name}</button>`).join('')}
             <button class="mini" data-a="dbgErrors">오류 기록 복사 (${readErrors().length}개)</button>
           </div>` : ''}
@@ -736,6 +738,11 @@ export class Menu {
         break;
       case 'dbgActs':
         w.debugClearActs();
+        break;
+      case 'dbgFloor':
+        c.tested = true;
+        c.riftCleared = openFloor(c);
+        c.riftPick = openFloor(c);
         break;
       case 'dbgWeekly':
         if (!w.isTown) {

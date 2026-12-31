@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createCharacter } from '../src/core/character';
 import { generateItem, makeBaseItem } from '../src/core/items';
 import { SeededRng } from '../src/core/rng';
-import { packGear, podiumLine, rankEntry, rankName, readGear, readRow, usedTest, type RankEntry } from '../src/core/rank';
+import { packGear, podiumLine, rankEntry, rankName, rankScore, readGear, readRow, usedTest, type RankEntry } from '../src/core/rank';
 import { riftWeek } from '../src/core/riftWeek';
 import { createEmptySave, normalizeSave, type SaveData } from '../src/core/save';
 import { isWalkable } from '../src/core/collision';
@@ -32,8 +32,13 @@ function saveWith(...secs: (number | null)[]): SaveData {
 }
 
 describe('순위에 올릴 기록', () => {
-  it('캐릭터 중 가장 빠른 이번 주 어려움 기록', () => {
-    expect(rankEntry(saveWith(500, 300, null), WEEK)).toMatchObject({ name: '용사1', sec: 300, lv: 38, cls: 'mage' });
+  it('캐릭터 중 가장 깊이, 같은 층이면 가장 빨리 깬 이번 주 어려움 기록', () => {
+    expect(rankEntry(saveWith(500, 300, null), WEEK)).toMatchObject({ name: '용사1', floor: 1, sec: 300, lv: 38, cls: 'mage' });
+    const deep = saveWith(500, 300, 900);
+    deep.characters[2]!.riftRecords!.week!.hard!.floor = 4;
+    expect(rankEntry(deep, WEEK)).toMatchObject({ name: '용사2', floor: 4, sec: 900 });
+    // 아무리 빨라도 한 층 깊은 쪽이 위
+    expect(rankScore({ floor: 5, sec: RANK.maxSec })).toBeGreaterThan(rankScore({ floor: 4, sec: RANK.minSec }));
     expect(rankEntry(saveWith(500), WEEK + 1)).toBeNull();
     expect(rankEntry(saveWith(null), WEEK)).toBeNull();
   });
@@ -47,13 +52,13 @@ describe('순위에 올릴 기록', () => {
     low.characters[0]!.riftRecords!.week!.hard!.lv = 10;
     expect(rankEntry(low, WEEK)).toBeNull();
   });
-  it('이미 올린 것보다 빠를 때만', () => {
+  it('이미 올린 것보다 나을 때만', () => {
     const s = saveWith(300);
-    s.rankSent = { week: WEEK, sec: 300 };
+    s.rankSent = { week: WEEK, score: rankScore({ floor: 1, sec: 300 }) };
     expect(rankEntry(s, WEEK)).toBeNull();
-    s.rankSent = { week: WEEK, sec: 301 };
+    s.rankSent = { week: WEEK, score: rankScore({ floor: 1, sec: 301 }) };
     expect(rankEntry(s, WEEK)).not.toBeNull();
-    s.rankSent = { week: WEEK - 1, sec: 200 };
+    s.rankSent = { week: WEEK - 1, score: rankScore({ floor: 3, sec: 200 }) };
     expect(rankEntry(s, WEEK)).not.toBeNull();
   });
   it('테스트로 받은 장비를 끼면 표시, 저장했다 불러와도 남음', () => {
@@ -63,10 +68,12 @@ describe('순위에 올릴 기록', () => {
     expect(usedTest(c)).toBe(true);
     const s = createEmptySave();
     s.characters[0] = c;
-    s.rankSent = { week: 3, sec: 200 };
+    s.rankSent = { week: 3, score: 9800 };
     const back = normalizeSave(JSON.parse(JSON.stringify(s)));
     expect(usedTest(back.characters[0]!)).toBe(true);
-    expect(back.rankSent).toEqual({ week: 3, sec: 200 });
+    expect(back.rankSent).toEqual({ week: 3, score: 9800 });
+    // 층이 생기기 전에 올린 표시는 버려서 다시 올림
+    expect(normalizeSave(JSON.parse(JSON.stringify({ ...s, rankSent: { week: 3, sec: 200 } }))).rankSent).toBeUndefined();
   });
 });
 
@@ -101,8 +108,8 @@ describe('받은 기록 다듬기', () => {
     expect(longest.length).toBeLessThanOrEqual(RANK.gearMax);
   });
   it('단상에서 하는 말', () => {
-    const row = readRow('u', { name: 'a', cls: 'mage', lv: 40, sec: 245.6, gear: '' })!;
-    expect(podiumLine(row, 0, { me: false, last: false }, 0)).toBe('4분 5초. 따라올 수 있겠나?');
+    const row = readRow('u', { name: 'a', cls: 'mage', lv: 40, floor: 8, sec: 245.6, gear: '' })!;
+    expect(podiumLine(row, 0, { me: false, last: false }, 0)).toBe('8층, 4분 5초. 따라올 수 있겠나?');
     expect(podiumLine(row, 0, { me: true, last: false }, 0.9)).toBe(PODIUM_LINES.me[0]);
     for (const c of Object.keys(CLASSES)) for (let p = 0; p < 3; p++) for (const last of [true, false]) for (const x of [0, 0.5, 0.999]) expect(podiumLine({ ...row, cls: c as 'mage' }, p, { me: false, last }, x)).not.toMatch(/undefined|\{/);
   });
@@ -115,14 +122,15 @@ describe('받은 기록 다듬기', () => {
     expect(rankName('가'.repeat(40)).length).toBe(RANK.nameMax);
   });
   it('이상한 줄은 버림', () => {
-    expect(readRow('u', { name: 'a', cls: 'mage', lv: 40, sec: 300, gear: '' })).not.toBeNull();
-    expect(readRow('u', { name: 'a', cls: 'toString', lv: 40, sec: 300 })).toBeNull();
-    expect(readRow('u', { name: 'a', cls: 'mage', lv: 40, sec: 5 })).toBeNull();
-    expect(readRow('u', { name: 3, cls: 'mage', lv: 40, sec: 300 })).toBeNull();
+    expect(readRow('u', { name: 'a', cls: 'mage', lv: 40, floor: 2, sec: 300, gear: '' })).toMatchObject({ floor: 2, sec: 300 });
+    for (const floor of [undefined, 0, 'x', RANK.maxFloor + 1]) expect(readRow('u', { name: 'a', cls: 'mage', lv: 40, floor, sec: 300 })).toBeNull();
+    expect(readRow('u', { name: 'a', cls: 'toString', lv: 40, floor: 1, sec: 300 })).toBeNull();
+    expect(readRow('u', { name: 'a', cls: 'mage', lv: 40, floor: 1, sec: 5 })).toBeNull();
+    expect(readRow('u', { name: 3, cls: 'mage', lv: 40, floor: 1, sec: 300 })).toBeNull();
   });
 });
 
-/** 가짜 서버: 진짜 규칙처럼 더 느린 기록은 막음 */
+/** 가짜 서버: 진짜 규칙처럼 더 낮은 기록은 막음 */
 class Fake implements RankApi {
   data = new Map<string, RankEntry>();
   reads = 0;
@@ -131,16 +139,17 @@ class Fake implements RankApi {
   async top(week: number, n: number): Promise<RawRow[]> {
     if (this.down) throw new Error('끊김');
     this.reads++;
-    return [...this.data].flatMap(([k, e]) => (k.startsWith(`${week}/`) ? [{ uid: k.split('/')[1], ...e }] : [])).sort((a, b) => a.sec - b.sec).slice(0, n);
+    return [...this.data].flatMap(([k, e]) => (k.startsWith(`${week}/`) ? [{ uid: k.split('/')[1], ...e }] : [])).sort((a, b) => rankScore(b) - rankScore(a)).slice(0, n);
   }
   async mine(week: number, uid: string): Promise<number | null> {
-    return this.data.get(`${week}/${uid}`)?.sec ?? null;
+    const e = this.data.get(`${week}/${uid}`);
+    return e ? rankScore(e) : null;
   }
   async submit(week: number, uid: string, e: RankEntry): Promise<void> {
     if (this.down) throw new Error('끊김');
     this.writes++;
     const old = this.data.get(`${week}/${uid}`);
-    if (old && old.sec <= e.sec) throw new RankDenied('막힘');
+    if (old && rankScore(old) >= rankScore(e)) throw new RankDenied('막힘');
     this.data.set(`${week}/${uid}`, e);
   }
 }
@@ -151,7 +160,7 @@ function setup(save: SaveData, uid: string | null = 'me') {
   const board = new RankBoard(api, { save: () => save, persist: () => {}, who: async () => (uid ? { uid, token: 't' } : null) }, { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => void store.set(k, v) }, () => clock.t);
   return { api, board, clock };
 }
-const other = (sec: number): RankEntry => ({ name: '남', cls: 'archer', lv: 45, sec, gear: '' });
+const other = (sec: number, floor = 1): RankEntry => ({ name: '남', cls: 'archer', lv: 45, floor, sec, gear: '' });
 
 describe('올리고 받기', () => {
   it('올리면 몇 등인지, 다시 안 올림, 더 빨라지면 다시', async () => {
@@ -163,6 +172,10 @@ describe('올리고 받기', () => {
     expect(api.writes).toBe(1);
     s.characters[0]!.riftRecords!.week!.hard!.sec = 150;
     expect(await board.submit()).toBe(1);
+    // 남이 한 층 더 깊이 가면 느려도 위
+    api.data.set(`${WEEK}/y`, other(1500, 2));
+    s.characters[0]!.riftRecords!.week!.hard!.sec = 140;
+    expect(await board.submit()).toBe(2);
   });
   it('게스트는 서버를 안 씀', async () => {
     const { api, board } = setup(saveWith(300), null);
@@ -182,7 +195,7 @@ describe('올리고 받기', () => {
     const a = setup(s);
     a.api.data.set(`${WEEK}/me`, other(250));
     expect(await a.board.submit()).toBeNull();
-    expect(s.rankSent).toEqual({ week: WEEK, sec: 250 });
+    expect(s.rankSent).toEqual({ week: WEEK, score: rankScore({ floor: 1, sec: 250 }) });
     const b = setup(saveWith(300));
     b.api.submit = async () => {
       b.api.writes++;
@@ -208,6 +221,9 @@ describe('서버 규칙과 숫자가 같은지', () => {
   const rules = readFileSync('firestore.rules', 'utf8');
   it('시간·레벨·이름·직업', () => {
     expect(rules).toContain(`d.sec >= ${RANK.minSec} && d.sec <= ${RANK.maxSec}`);
+    expect(rules).toContain(`d.floor >= 1 && d.floor <= ${RANK.maxFloor}`);
+    expect(rules).toContain(`d.score > d.floor * ${RANK.floorScore} - d.sec`);
+    expect(RANK.floorScore).toBeGreaterThan(RANK.maxSec);
     expect(rules).toContain(`d.lv >= ${RANK.minLevel} && d.lv <= ${RANK.maxLevel}`);
     expect(RANK.maxLevel).toBe(PROGRESSION.maxLevel);
     expect(rules).toContain(`d.name.size() <= ${RANK.nameMax}`);

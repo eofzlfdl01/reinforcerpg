@@ -72,6 +72,8 @@ export function riftBossData(b: RiftBoss, twins?: RiftMod['twins']): MonsterData
 export interface RiftTime {
   /** 걸린 시간 (초, 창을 연 시간 제외) */
   sec: number;
+  /** 몇 층 (층이 생기기 전 기록은 1층, 일반 균열은 없음) */
+  floor?: number;
   bosses: MonsterId[];
   /** 깼을 때의 레벨·장비 (순위와 단상, core/rank.ts) */
   lv?: number;
@@ -84,21 +86,27 @@ export interface RiftRecords {
   week?: Partial<Record<Difficulty, RiftTime & { week: number }>>;
 }
 
-/** 기록하기. 이번 주에 시작한 균열만 주간 기록에 들어간다 */
-export function recordRift(rec: RiftRecords, d: Difficulty, t: RiftTime, runWeek: number, nowWeek: number): { best: boolean; week: boolean; prev?: number } {
+/** 층이 먼저, 같은 층이면 빠른 쪽 (유저 결정) */
+export const betterTime = (a: Pick<RiftTime, 'floor' | 'sec'>, b: Pick<RiftTime, 'floor' | 'sec'>): boolean => ((a.floor ?? 1) !== (b.floor ?? 1) ? (a.floor ?? 1) > (b.floor ?? 1) : a.sec < b.sec);
+
+/** 기록하기. 이번 주에 시작한 균열만 주간 기록에 들어간다. prev = 지난 최고 기록 */
+export function recordRift(rec: RiftRecords, d: Difficulty, t: RiftTime, runWeek: number, nowWeek: number): { best: boolean; week: boolean; prev?: RiftTime } {
   const old = rec.best?.[d];
-  const best = !old || t.sec < old.sec;
+  const best = !old || betterTime(t, old);
   if (best) (rec.best ??= {})[d] = t;
   const w = weekTime(rec, d, nowWeek);
-  const week = runWeek === nowWeek && (!w || t.sec < w.sec);
+  const week = runWeek === nowWeek && (!w || betterTime(t, w));
   if (week) (rec.week ??= {})[d] = { ...t, week: nowWeek };
-  return { best, week, prev: old?.sec };
+  return { best, week, prev: old };
 }
 
 export function weekTime(rec: RiftRecords | undefined, d: Difficulty, nowWeek: number): RiftTime | null {
   const w = rec?.week?.[d];
   return w && w.week === nowWeek ? w : null;
 }
+
+/** 기록 글: '8층 4:05' (층이 없는 일반 균열은 시간만) */
+export const fmtRiftRecord = (t: Pick<RiftTime, 'floor' | 'sec'>): string => `${t.floor ? `${t.floor}층 ` : ''}${fmtRiftTime(t.sec)}`;
 
 export function fmtRiftTime(sec: number): string {
   const s = Math.floor(sec);

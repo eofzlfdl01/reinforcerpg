@@ -487,6 +487,12 @@ export const MENU_CSS = `
 /* 첫 강화 선물 */
 .overlay .av-gift { margin: 6px 0; padding: 8px 10px; border: 1px solid #c8963c; border-radius: 6px; background: rgba(200,140,40,0.14); color: #ffd890; text-align: center; }
 /* 처음 안내 따라 하기: 누를 곳만 뚫린 어둠 */
+#floorprize { position: fixed; left: 0; right: 0; top: 34%; z-index: 4; pointer-events: none; padding: 14px 0 12px; text-align: center; font-family: serif; font-size: 18px; color: #ffe2a0; text-shadow: 0 1px 4px #000; background: linear-gradient(90deg, transparent, rgba(8,4,12,0.88) 26%, rgba(8,4,12,0.88) 74%, transparent); opacity: 0; animation: floorprize 4.6s ease both; }
+#floorprize p { display: flex; justify-content: center; gap: 26px; margin: 8px 0; font-size: 24px; color: #fff0d0; }
+#floorprize span { display: flex; align-items: center; gap: 8px; }
+#floorprize img { width: 38px; height: 38px; object-fit: contain; }
+#floorprize small { font-size: 16px; color: #d8b0ff; }
+@keyframes floorprize { 0%, 100% { opacity: 0; } 12%, 84% { opacity: 1; } }
 #coach { position: fixed; inset: 0; z-index: 9; pointer-events: none; font-family: serif; }
 #coach i { position: absolute; background: rgba(4,3,2,0.66); pointer-events: auto; }
 #coach .ring { position: absolute; border: 3px solid #ffd060; border-radius: 8px; box-sizing: border-box; animation: coachring 0.8s ease-in-out infinite alternate; }

@@ -8,7 +8,6 @@ import type { Character } from './character';
 import { isWalkable } from './collision';
 import { TILE_FOREST, type FieldMap } from './mapgen';
 import { riftBossData, stealable } from './riftWeek';
-import type { SaveData } from './save';
 
 export interface WeeklyBoss {
   id: MonsterId;
@@ -63,16 +62,16 @@ export function weeklyState(d: WeeklyDone | undefined, week: number): WeeklyStat
 }
 
 /** 이김 (week = 들어갈 때의 주). 고를 보상이 있으면 true */
-export function weeklyWin(save: Pick<SaveData, 'weekly'>, week: number): boolean {
-  if (weeklyState(save.weekly, week) === 'fight') save.weekly = { ...save.weekly, won: week };
-  return save.weekly?.won !== undefined;
+export function weeklyWin(c: Pick<Character, 'weekly'>, week: number): boolean {
+  if (weeklyState(c.weekly, week) === 'fight') c.weekly = { ...c.weekly, won: week };
+  return c.weekly?.won !== undefined;
 }
 
-/** 보상 하나를 골라 이 캐릭터가 받음 */
-export function weeklyTake(save: Pick<SaveData, 'weekly'>, c: Character, pick: WeeklyPick): boolean {
-  const d = save.weekly;
+/** 보상 하나를 골라 받음 (캐릭터마다 일주일에 한 번) */
+export function weeklyTake(c: Character, pick: WeeklyPick): boolean {
+  const d = c.weekly;
   if (d?.won === undefined) return false;
-  save.weekly = { got: Math.max(d.won, d.got ?? d.won) };
+  c.weekly = { got: Math.max(d.won, d.got ?? d.won) };
   if (pick === 'protect') c.protectScrolls += WEEKLY_BOSS.reward.protect;
   else c.goldStones = (c.goldStones ?? 0) + WEEKLY_BOSS.reward.gold;
   return true;

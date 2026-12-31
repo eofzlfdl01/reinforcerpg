@@ -18,6 +18,8 @@ export interface RiftItem {
 
 export interface RiftRun {
   difficulty: Difficulty;
+  /** 몇 층 (core/riftFloor.ts). 층이 생기기 전 균열은 없음 = 1층 */
+  floor?: number;
   /** 뽑힌 땅·맵·몹 */
   roll?: RiftRoll;
   x: number;

@@ -89,8 +89,15 @@ export function fixCharacter(c: Character): Character {
     c.skillPoints = skill;
   }
   for (const list of [c.riftRecords?.best, c.riftRecords?.week]) {
-    for (const d of Object.keys(list ?? {}) as (keyof NonNullable<typeof list>)[]) if (!((list![d]?.sec ?? 0) >= K.minRiftSec)) delete list![d];
+    for (const d of Object.keys(list ?? {}) as (keyof NonNullable<typeof list>)[]) {
+      const t = list![d];
+      if (!((t?.sec ?? 0) >= K.minRiftSec)) delete list![d];
+      else if (t!.floor !== undefined) t!.floor = whole(t!.floor, 1, K.maxRiftFloor);
+    }
   }
+  if (c.riftCleared !== undefined) c.riftCleared = whole(c.riftCleared, 0, K.maxRiftFloor);
+  if (c.riftPick !== undefined) c.riftPick = whole(c.riftPick, 1, K.maxRiftFloor);
+  if (c.riftRun?.floor !== undefined) c.riftRun.floor = whole(c.riftRun.floor, 0, K.maxRiftFloor);
   c.inventory.forEach(fixItem);
   c.stash.forEach(fixItem);
   Object.values(c.equipment).forEach(fixItem);

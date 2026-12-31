@@ -17,4 +17,6 @@ export const SAVE_CHECK = {
   maxAffixes: 8,
   /** 균열을 이보다 빨리 깬 기록은 지움 (초) */
   minRiftSec: 60,
+  /** 균열 층의 끝 (정상으로는 15층 앞뒤가 한계, data/riftFloor.ts) */
+  maxRiftFloor: 60,
 };

@@ -28,19 +28,22 @@ service cloud.firestore {
         return int((request.time.toMillis() - 313200000) / 604800000);
       }
       function fine(d) {
-        return d.keys().hasOnly(['name', 'cls', 'lv', 'sec', 'gear', 'v', 'at'])
+        return d.keys().hasOnly(['name', 'cls', 'lv', 'floor', 'sec', 'score', 'gear', 'v', 'at'])
           && d.name is string && d.name.size() >= 1 && d.name.size() <= 12
           && d.cls in ['berserker', 'paladin', 'mage', 'archer', 'necromancer']
           && d.lv is int && d.lv >= 30 && d.lv <= 50
+          && d.floor is int && d.floor >= 1 && d.floor <= 30
           && d.sec is number && d.sec >= 120 && d.sec <= 7200
+          // 줄 세우는 점수: 층이 먼저, 같은 층이면 빠른 쪽 (소수점 때문에 조금 봐줌)
+          && d.score is number && d.score > d.floor * 10000 - d.sec - 0.01 && d.score < d.floor * 10000 - d.sec + 0.01
           && d.gear is string && d.gear.size() <= 300
           // 기록이 잘못 나오는 버그가 있던 옛 게임은 이 숫자를 올려서 막는다
-          && d.v is int && d.v >= 1
+          && d.v is int && d.v >= 2
           && d.at == request.time;
       }
-      // 더 빠를 때만 바뀌고, 지난번 기록 뒤로 진짜 그만큼 시간이 지났어야 함
+      // 더 깊거나 같은 층에서 더 빠를 때만 바뀌고, 지난번 기록 뒤로 진짜 그만큼 시간이 지났어야 함 (점수가 없으면 층이 생기기 전 기록)
       function better() {
-        return request.resource.data.sec < resource.data.sec
+        return (!('score' in resource.data) || request.resource.data.score > resource.data.score)
           && request.time >= resource.data.at + duration.value(int(request.resource.data.sec), 's');
       }
       function allowed() {

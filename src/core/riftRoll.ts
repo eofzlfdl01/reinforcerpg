@@ -18,10 +18,10 @@ export interface RiftRoll {
 
 const pick = <T>(rng: Rng, list: T[]): T => list[Math.floor(rng.next() * list.length)];
 
-/** last = 바로 앞에 갔던 균열: 같은 땅·같은 맵 모양이 연달아 나오지 않게 */
-export function rollRift(rng: Rng, last?: Pick<RiftRoll, 'theme' | 'map'> | null): RiftRoll {
+/** last = 바로 앞에 갔던 균열: 같은 땅·같은 맵 모양이 연달아 나오지 않게. only = 땅이 정해진 층 (군주 층) */
+export function rollRift(rng: Rng, last?: Pick<RiftRoll, 'theme' | 'map'> | null, only?: RiftThemeId): RiftRoll {
   const weights = Object.fromEntries(Object.entries(RIFT_THEMES).filter(([id]) => id !== last?.theme).map(([id, t]) => [id, t.weight])) as Record<RiftThemeId, number>;
-  const theme = weightedPick(rng, weights);
+  const theme = only ?? weightedPick(rng, weights);
   const T = RIFT_THEMES[theme];
   const map = pick(rng, Object.keys(RIFT_MAPS).filter((id) => id !== last?.map));
   const M = RIFT_MAPS[map];

@@ -1,7 +1,7 @@
 // 균열 주간 순위 받아 오기·올리기. 서버를 아끼려고 한 번 받은 것은 잠시 다시 쓴다 (data/rank.ts).
 // 로그인한 사람만 (게스트는 서버를 안 씀, 유저 결정)
 
-import { rankEntry, readRow, type RankRow } from '../core/rank';
+import { rankEntry, rankScore, readRow, type RankRow } from '../core/rank';
 import { riftWeek } from '../core/riftWeek';
 import type { SaveData } from '../core/save';
 import { RANK, STATUES } from '../data/rank';
@@ -42,7 +42,7 @@ export class RankBoard {
   }
 
   private rows(raw: RawRow[]): RankRow[] {
-    return raw.flatMap((r) => readRow(r.uid, r) ?? []).sort((a, b) => a.sec - b.sec);
+    return raw.flatMap((r) => readRow(r.uid, r) ?? []).sort((a, b) => rankScore(b) - rankScore(a));
   }
 
   /** key 칸에 받아 둔 게 아직 새것이면 그것을, 아니면 서버에서. 같은 걸 겹쳐 부르면 한 번만 감 */
@@ -92,12 +92,12 @@ export class RankBoard {
       } catch (err) {
         if (!(err instanceof RankDenied)) return null; // 인터넷: 다음에 다시
         this.denied++;
-        // 다른 기기에서 더 빠른 기록을 이미 올렸으면 그걸로 끝
+        // 다른 기기에서 더 좋은 기록을 이미 올렸으면 그걸로 끝
         const had = await this.api.mine(week, me.uid, me.token);
-        if (had !== null && had <= e.sec) this.sent(save, week, had);
+        if (had !== null && had >= rankScore(e)) this.sent(save, week, had);
         return null;
       }
-      this.sent(save, week, e.sec);
+      this.sent(save, week, rankScore(e));
       this.keep('board', undefined);
       this.keep('statue', undefined);
       return (await this.board()).findIndex((r) => r.uid === me.uid) + 1;
@@ -108,8 +108,8 @@ export class RankBoard {
     }
   }
 
-  private sent(save: SaveData, week: number, sec: number): void {
-    save.rankSent = { week, sec };
+  private sent(save: SaveData, week: number, score: number): void {
+    save.rankSent = { week, score };
     this.host.persist();
   }
 }
