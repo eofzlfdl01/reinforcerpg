@@ -4,6 +4,7 @@
 import type { Difficulty } from '../data/difficulty';
 import { MONSTERS, type BossPatternId, type MonsterData, type MonsterId } from '../data/monsters';
 import { RIFT_BOSS, RIFT_INTRUDER, RIFT_MODS, type RiftMod } from '../data/riftWeek';
+import { addPatterns, bossOf, patternIds } from './bossKit';
 import type { Rng } from './rng';
 
 /** 이번 균열의 보스 하나 */
@@ -23,10 +24,8 @@ export const riftWeek = (now: number): number => Math.floor(kstDays(now) / 7);
 export const riftWeekDaysLeft = (now: number): number => Math.max(1, Math.ceil(7 - (kstDays(now) - riftWeek(now) * 7)));
 export const riftMod = (week: number): RiftMod => RIFT_MODS[((week % RIFT_MODS.length) + RIFT_MODS.length) % RIFT_MODS.length];
 
-function ownPatterns(id: MonsterId): Set<BossPatternId> {
-  const m = MONSTERS[id];
-  return new Set([...(m.patterns ?? []), ...(m.stages ?? []).flatMap((s) => [...(s.patterns ?? []), ...(s.add ?? [])])].map((p) => p.id));
-}
+/** 자기 기술 (어려움에서만 쓰는 것까지: 제 기술을 훔쳤다고 하지 않게) */
+const ownPatterns = (id: MonsterId): Set<BossPatternId> => new Set(patternIds(bossOf(id, 'hard')));
 
 /** 그 보스가 훔칠 수 있는 기술: 자기가 원래 쓰는 것과 몸에 안 어울리는 것은 빼고 */
 export function stealable(id: MonsterId): BossPatternId[] {
@@ -51,8 +50,7 @@ export const rollIntruder = (rng: Rng): boolean => rng.next() < RIFT_INTRUDER.ch
 
 /** 균열판 보스: 힘은 모두 같게, 훔친 기술은 어느 단계에서나 */
 export function riftBossData(b: RiftBoss, twins?: RiftMod['twins']): MonsterData {
-  const m = MONSTERS[b.id];
-  const extra = b.steal ? [{ id: b.steal, weight: RIFT_BOSS.stealWeight }] : [];
+  const m = addPatterns(MONSTERS[b.id], b.steal ? [{ id: b.steal, weight: RIFT_BOSS.stealWeight }] : []);
   const dm = twins?.damageMul ?? 1;
   return {
     ...m,
@@ -63,9 +61,6 @@ export function riftBossData(b: RiftBoss, twins?: RiftMod['twins']): MonsterData
     exp: MONSTERS.riftLord.exp,
     patternInterval: RIFT_BOSS.patternInterval * (twins?.intervalMul ?? 1),
     ...(m.normals ? {} : { attackInterval: RIFT_BOSS.hitEvery - m.attackWindup }),
-    patterns: [...(m.patterns ?? []), ...extra],
-    // 단계에서 기술이 통째로 바뀌는 보스(타락의 왕)도 훔친 기술은 계속
-    stages: m.stages?.map((s) => (s.patterns ? { ...s, patterns: [...s.patterns, ...extra] } : s)),
   };
 }
 

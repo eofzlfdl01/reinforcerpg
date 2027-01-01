@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { fmtRiftRecord, fmtRiftTime, recordRift, riftBossData, riftMod, riftWeek, riftWeekDaysLeft, rollRiftBosses, weekTime, type RiftRecords } from '../src/core/riftWeek';
+import { fmtRiftRecord, fmtRiftTime, recordRift, riftBossData, riftMod, riftWeek, riftWeekDaysLeft, rollRiftBosses, stealable, weekTime, type RiftRecords } from '../src/core/riftWeek';
 import { SeededRng } from '../src/core/rng';
 import { AREAS } from '../src/data/areas';
 import { BOSS_SHEETS } from '../src/data/bossArt';
-import { MONSTERS, type BossPatternId } from '../src/data/monsters';
+import { MONSTERS } from '../src/data/monsters';
 import { RIFT_BOSS, RIFT_INTRUDER, RIFT_MODS } from '../src/data/riftWeek';
 
 describe('균열 보스 랜덤 · 이번 주의 균열', () => {
@@ -32,8 +32,7 @@ describe('균열 보스 랜덤 · 이번 주의 균열', () => {
 
   it('훔친 기술마다 어울리는 동작이 정해져 있다 (짐승은 손 쓰는 기술을 안 훔침)', () => {
     for (const id of RIFT_BOSS.pool) {
-      const own = new Set(MONSTERS[id].patterns!.map((p) => p.id));
-      const can = (Object.keys(RIFT_BOSS.steal) as BossPatternId[]).filter((p) => !own.has(p) && !RIFT_BOSS.cant[id]?.includes(p));
+      const can = stealable(id);
       expect(can.length, id).toBeGreaterThanOrEqual(3);
       const S = BOSS_SHEETS[id]!;
       for (const p of can) {

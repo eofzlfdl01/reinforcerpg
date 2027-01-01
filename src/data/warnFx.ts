@@ -21,7 +21,7 @@ export const WARN = {
 };
 
 /** 모양별 한 장 크기 */
-export const WARN_CELL = { disc: { w: 224, h: 224 }, lane: { w: 384, h: 96 }, cone: { w: 160, h: 218 }, fan: { w: 256, h: 256 } };
+export const WARN_CELL = { disc: { w: 224, h: 224 }, lane: { w: 384, h: 96 }, cone: { w: 160, h: 218 }, fan: { w: 256, h: 256 }, gap: { w: 320, h: 320 } };
 export type WarnShape = keyof typeof WARN_CELL;
 
 /** 장 수 (시작 → 터지기 직전). 두 장을 겹쳐 넘기는데, 테두리가 움직이는 불·독은 촘촘해야 두 겹으로 안 보인다 */
@@ -33,6 +33,8 @@ export const WARN_SHEETS: { key: string; shape: WarnShape }[] = [
   ...['slam', 'fire'].map((k) => ({ key: `warn_${k}_lane`, shape: 'lane' as const })),
   ...['fire', 'cold', 'poison'].map((k) => ({ key: `warn_${k}_cone`, shape: 'cone' as const })),
   { key: 'warn_fire_fan', shape: 'fan' },
+  { key: 'warn_slam_ring', shape: 'fan' }, // 안쪽이 빈 고리 (두 겹 내려찍기)
+  { key: 'warn_root_gap', shape: 'gap' }, // 부채꼴 하나가 빠진 큰 원 (뿌리 파도)
 ];
 
 /** 맞은 자리에 남는 흙 자국: 가짓수, 그림 반쪽 = 반지름의 몇 배 */

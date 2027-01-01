@@ -3,9 +3,10 @@
 // [ONLINE] 여럿이 싸울 때는 기술 시작·자리는 서버가 정하고, 화면은 이 대본으로 그린다.
 
 import Phaser from 'phaser';
-import { BOSS_FX as F, bossFxKey } from '../data/bossFx';
+import { BOSS_FX as F, bossFxKey, type BossFxGroup } from '../data/bossFx';
 import { BOSS_SKILLS as K, LASH, type BossNormal } from '../data/bossSkills';
 import { MONSTERS, type BossPatternId, type Element, type MonsterData } from '../data/monsters';
+import { partHp } from '../core/bossKit';
 import { isWalkable, moveWithCollision, type Grid } from '../core/collision';
 import { randRange, type Rng } from '../core/rng';
 import { normalize, type Vec2 } from '../core/vec';
@@ -17,6 +18,7 @@ import { BossFx } from '../render/bossFx';
 import type { Effects } from '../render/effects';
 import { isoX, isoY } from '../render/iso';
 import { LAYER } from '../render/layers';
+import { act1Moves } from './bossMoves/act1';
 
 export interface BossHost {
   scene: Phaser.Scene;
@@ -32,6 +34,8 @@ export interface BossHost {
   chill(pct: number, sec: number): void;
   toast(text: string, color: string): void;
   shake(big: boolean): void;
+  /** 둘레를 어둡게 (0 = 평소, 1 = 횃불이 거의 꺼짐) */
+  dim(k: number): void;
   /** 어둠 속에서 잠깐 밝힘 (화면 좌표, 픽셀) */
   light(sx: number, sy: number, r: number, life: number): void;
 }
@@ -45,8 +49,6 @@ interface Run {
 
 const FX = { wood: 0x9a7a48, blood: 0xc04030, poison: 0x80d060, fire: 0xff7030, cold: 0x90d0ff, sand: 0xd0a860, rift: 0xb070ff };
 const DEG = Math.PI / 180;
-/** 보스 체력의 %로 정하는 가짜 여왕·얼음 벽의 체력 */
-const partHp = (m: Monster, pct: number): number => Math.max(1, Math.round(m.maxHp * pct * (m.data.partHpMul ?? 1)));
 
 export class BossSkills {
   private runs: Run[] = [];
@@ -60,12 +62,20 @@ export class BossSkills {
   /** 서 있는 물건(석관·얼음 벽)의 장면 넘기기. 보스가 죽어도 이어진다 */
   private stood: { m: Monster; draw(age: number): void }[] = [];
 
-  constructor(private h: BossHost) {
+  /** 장마다 따로 둔 새 기술들 (scenes/bossMoves) */
+  private moves: Partial<Record<BossPatternId, (m: Monster) => { duration: number }>>;
+
+  constructor(readonly h: BossHost) {
     this.fx = new BossFx(h.scene, (sx, sy, r, life) => h.light(sx, sy, r, life));
+    this.moves = { ...act1Moves(this) };
   }
 
   update(dt: number, wantTrail: boolean): void {
     this.clock += dt;
+    if (this.dimT > 0) {
+      this.dimT = Math.max(0, this.dimT - dt / 0.5);
+      this.h.dim(this.dimT);
+    }
     this.fx.update(dt);
     this.stood = this.stood.filter((s) => {
       if (!s.m.alive || !s.m.data.prop) return false;
@@ -97,14 +107,22 @@ export class BossSkills {
     this.trail = [];
     this.stood = [];
     this.fx.clear();
+    this.dimT = 0;
+    this.h.dim(0);
   }
 
-  private run(m: Monster, step: (dt: number, t: number) => boolean, end?: () => void): void {
+  /** 어두워졌던 둘레가 천천히 돌아온다 */
+  private dimT = 0;
+  fadeDim(from: number): void {
+    this.dimT = from;
+  }
+
+  run(m: Monster, step: (dt: number, t: number) => boolean, end?: () => void): void {
     this.runs.push({ m, t: 0, step, end });
   }
 
   /** sec초 뒤에 (보스가 살아 있으면) */
-  private after(m: Monster, sec: number, fn: () => void): void {
+  after(m: Monster, sec: number, fn: () => void): void {
     this.run(m, (_dt, t) => {
       if (t < sec) return true;
       fn();
@@ -112,17 +130,17 @@ export class BossSkills {
     });
   }
 
-  private once(key: string, text: string, color: string): void {
+  once(key: string, text: string, color: string): void {
     if (this.told.has(key)) return;
     this.told.add(key);
     this.h.toast(text, color);
   }
 
-  private ok(x: number, y: number): boolean {
+  ok(x: number, y: number): boolean {
     return isWalkable(this.h.grid, x, y);
   }
 
-  private boom(x: number, y: number, r: number, color: number, crack = true): void {
+  boom(x: number, y: number, r: number, color: number, crack = true): void {
     const e = this.h.effects;
     e.shockwave(isoX(x, y), isoY(x, y), r, color, 0.4);
     e.dustBurst(isoX(x, y), isoY(x, y), 12);
@@ -131,7 +149,7 @@ export class BossSkills {
     sfx.heavyHit();
   }
 
-  private burst(x: number, y: number, fx: keyof typeof FX, n = 6): void {
+  burst(x: number, y: number, fx: keyof typeof FX, n = 6): void {
     const e = this.h.effects;
     const sx = isoX(x, y);
     const sy = isoY(x, y) - 12;
@@ -140,9 +158,21 @@ export class BossSkills {
     else e.elementBurst(sx, sy, fx === 'rift' ? 'light' : fx, n);
   }
 
-  private tired(m: Monster, sec: number): void {
+  tired(m: Monster, sec: number): void {
     m.play('tired', sec, true);
     m.hold(sec);
+  }
+
+  /** 물건 하나를 세운다: 장면은 pick 이 고른다 (나이 = 초). 밑에서 자라난다 */
+  stand(e: Monster, g: BossFxGroup, name: string, size: number, tall: number, pick: (age: number, q: { n: number }) => string): void {
+    const q = this.fx.seq(g, name);
+    if (!q) return;
+    const draw = (age: number): void => {
+      const k = Math.min(1, age / 0.18);
+      e.dress(bossFxKey(g), pick(age, q), 1 - q.foot, q.s * size, tall * size, Math.max(0.05, k * (2 - k)));
+    };
+    draw(0);
+    this.stood.push({ m: e, draw });
   }
 
   /** 석관을 세운다: 땅을 뚫고 솟고, 깨어날 때가 되면 뚜껑이 밀려난다 */
@@ -263,7 +293,7 @@ export class BossSkills {
       case 'judgment': return this.judgment(m);
       case 'pastMe': return this.pastMe(m);
       case 'collapse': return this.collapse(m);
-      default: return null;
+      default: return this.moves[id]?.(m) ?? null;
     }
   }
 
@@ -936,6 +966,13 @@ export class BossSkills {
       const dps = ((m.damageMin + m.damageMax) / 2 / c.fakeDamage) * c.poolDps;
       this.burst(x, y, 'poison', 16);
       this.h.hazards.telegraph([{ x, y, r: c.poolRadius }], c.poolWarn, () => this.h.hazards.addPool(x, y, c.poolRadius, c.poolSec, dps, 'poison'), 'poison');
+      sfx.gore();
+    } else if (m.data.prop === 'pot') {
+      // 무쇠솥이 둘로 쪼개지고 독이 쏟아진다 (밟아도 안 아픔)
+      const C = F.pot;
+      this.fx.once('pot', 'break', isoX(x, y), isoY(x, y), C.size, C.crack, C.linger, 0.6);
+      this.h.effects.hitBurst(isoX(x, y), isoY(x, y) - 30, 'goo', 16);
+      sfx.forgeBreak();
       sfx.gore();
     } else {
       this.burst(x, y, m.data.prop === 'wall' ? 'cold' : 'sand', 16);

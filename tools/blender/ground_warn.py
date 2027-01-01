@@ -4,6 +4,7 @@
 # blender -t 1 --background --factory-startup --python tools/blender/ground_warn.py -- <출력폴더> [이름 …]
 #   위에서 똑바로 내려다본 그림. 눕히고 돌리는 것은 게임이 한다 (entities/Hazards.ts). 시작 → 터지기 직전 6장 (3×2), 테두리가 움직이는 불·독은 12장 (4×3).
 #   warn_<종류> 원 224×224 / warn_<종류>_lane 줄 384×96 / warn_<종류>_cone 부채꼴 160×218 / warn_fire_fan 반원 256×256
+#   warn_slam_ring 고리 256×256 (두 겹 내려찍기) / warn_root_gap 틈이 난 큰 원 320×320 (뿌리 파도)
 #   fx_dent: 터진 뒤에 남는 자국 3가지, 256×128 (이미 눕혀져 있음) / fx_wave 충격파, fx_aim 스킬 겨눈 자리 (흰색, 256×256)
 import os
 import sys
@@ -18,6 +19,8 @@ N = {'fire': 12, 'poison': 12}   # 나머지는 6장
 PAD = 1.2       # 그림 반쪽 = 맞는 반지름의 1.2배
 CONE = 42       # 부채꼴 반각 (숨결)
 FAN = 95        # 반원 반각 (왕의 심판)
+RING = .53      # 고리: 안쪽 구멍 (맞는 반지름의 몇 배. data/bossSkills.ts doubleSlam 과 같아야 함)
+GAP = 25        # 뿌리 파도: 비어 있는 틈의 반각 (data/bossSkills.ts rootWave.gapDeg)
 
 
 def gauss(x, w):
@@ -220,6 +223,55 @@ def fan(seed, half, w, h, x0, x1, y0, y1):
     return lambda: Ground(X, Y, np.maximum(r, side), r, seed)
 
 
+def ring_mark(seed):
+    """가운데가 뚫린 고리 (두 겹 내려찍기의 바깥)"""
+    X, Y = grid(256, 256, -PAD, PAD, -PAD, PAD)
+    r = np.hypot(X, Y)
+    inner = 1 - (r - RING) * 2.2      # 안쪽 가장자리도 바깥과 같은 테두리로
+    return lambda: Ground(X, Y, np.maximum(r, inner), (r - RING) / (1 - RING), seed, .09)
+
+
+def roots_wave(g, k):
+    """뿌리 파도: 땅 밑으로 잔뿌리가 바깥까지 뻗는다. 틈 쪽은 맨땅"""
+    rng = np.random.default_rng(g.s + 3)
+    h = np.zeros(g.X.shape, np.float32)
+    x, y = g.X + (g.n(7, 33, 3) - .5) * .05, g.Y + (g.n(7, 37, 3) - .5) * .05
+    reach = .1 + k * .95
+    full = 2 * np.pi - 2 * np.radians(GAP + 5)
+    n = 19
+    for i in range(n):
+        a0 = np.radians(GAP + 5) + (i + .5 + rng.uniform(-.25, .25)) / n * full
+        q = np.array((np.cos(a0), np.sin(a0))) * rng.uniform(.13, .3)
+        thick, dip, turn = rng.uniform(.02, .034), rng.uniform(0, 6), rng.choice((-1, 1)) * rng.uniform(.2, .4)
+        for j in range(16):
+            t = np.hypot(*q)
+            if t > min(reach, .95):
+                break
+            a = a0 + turn * np.sin(j * .9 + i) * .8
+            nq = q + np.array((np.cos(a), np.sin(a))) * .06
+            d = nq - q
+            u = np.clip(((x - q[0]) * d[0] + (y - q[1]) * d[1]) / (d @ d), 0, 1)
+            w = thick * min(1, .4 + (reach - t) * 2.2) * (.6 + .55 * abs(np.sin(j * .7 + dip)))
+            dd = np.hypot(x - q[0] - u * d[0], y - q[1] - u * d[1]) / w
+            h = np.maximum(h, np.sqrt(np.clip(1 - dd * dd, 0, 1)) * w / .05)
+            q = nq
+    g.over((.035, .026, .018), g.inn * (.42 + .2 * k))
+    g.over((.55, .13, .03), gauss(g.e - .93, .06) * g.inn * (.25 + .5 * k) * (.4 + g.n(9, 9)))
+    g.over((.01, .008, .005), g.inn * smooth(.0, .3, np.roll(h, (4, 3), (0, 1))) * .75)
+    g.clods(g.inn * smooth(.02, .2, np.roll(h, (2, -4), (0, 1))), .3, 27)
+    grain = fbm(g.X, g.Y, 30, g.s + 41, 3)
+    g.over(np.array((.235, .175, .11)) * (.65 + .7 * grain)[..., None] * g.relief(h, 3.5), g.inn * smooth(.08, .25, h))
+    g.clods(gauss(g.e - .97, .035), .5 + .4 * k, 21)
+
+
+def gap_mark(seed):
+    """부채꼴 하나가 빠진 큰 원 (빈틈 = 오른쪽)"""
+    X, Y = grid(320, 320, -PAD, PAD, -PAD, PAD)
+    r = np.maximum(np.hypot(X, Y), 1e-3)
+    off = (np.abs(np.arctan2(Y, X)) - np.radians(GAP)) * np.clip(r, .1, 1)      # 틈 가장자리에서 떨어진 거리
+    return lambda: Ground(X, Y, np.maximum(r, 1 - off), r, seed, .05)
+
+
 def save(name, a, q=86):
     h, w = a.shape[:2]
     im = bpy.data.images.new(name, w, h, alpha=True)
@@ -298,6 +350,9 @@ if __name__ == '__main__':
     for i, k in enumerate(('fire', 'cold', 'poison')):
         jobs[f'warn_{k}_cone'] = lambda k=k, i=i: sheet(f'warn_{k}_cone', fan(1200 + i * 31, CONE, 160, 218, -.05, 1.08, -.77, .77), k)
     jobs['warn_fire_fan'] = lambda: sheet('warn_fire_fan', fan(1400, FAN, 256, 256, -PAD, PAD, -PAD, PAD), 'fire')
+    jobs['warn_slam_ring'] = lambda: sheet('warn_slam_ring', ring_mark(1500), 'slam')
+    KINDS['wave'] = roots_wave
+    jobs['warn_root_gap'] = lambda: sheet('warn_root_gap', gap_mark(1600), 'wave')
     jobs['fx_dent'] = dent
     jobs['fx_wave'] = lambda: ring('fx_wave', wave)
     jobs['fx_aim'] = lambda: ring('fx_aim', aim)

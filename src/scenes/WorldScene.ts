@@ -89,6 +89,7 @@ import { Rank } from '../game/rank';
 import { PodiumHero } from '../render/podiumHero';
 import { showFloorPrize, showGift } from '../ui/floorPrize';
 import { clearFloor, floorMul, floorsIn, isLordFloor, pickedFloor, rollCount } from '../core/riftFloor';
+import { bossOf } from '../core/bossKit';
 import { fmtRiftRecord, fmtRiftTime, recordRift, riftBossData, riftMod, riftWeek, rollIntruder, rollRiftBosses, type RiftBoss } from '../core/riftWeek';
 import { RIFT_FLOOR } from '../data/riftFloor';
 import { RIFT_BOSS, RIFT_INTRUDER, type RiftMod } from '../data/riftWeek';
@@ -214,6 +215,8 @@ export class WorldScene extends Phaser.Scene {
   private leechHp = 0;
   /** 타격 시 회복이 이어지는 남은 시간 (초) */
   private hitRecoverT = 0;
+  /** 어둠 사냥: 둘레가 어두워진 정도 (0~1) */
+  private dimK = 0;
   /** 냉기에 맞으면 잠깐 느려짐 */
   chillT = 0;
   chillPct = 0;
@@ -359,6 +362,7 @@ export class WorldScene extends Phaser.Scene {
     this.thief = this.thiefSack = this.cursedFight = null;
     this.townNpcs = [];
     this.subbosses = [];
+    this.dimK = 0;
     this.boss = null;
     this.lightProps = [];
     this.podium = [];
@@ -407,7 +411,7 @@ export class WorldScene extends Phaser.Scene {
     // 보스·준보스: 이번에 싸울 것만
     queueBossSheets(this, bosses);
     // 그 보스들이 쓰는 기술 그림만 (훔친 기술까지)
-    queueBossFx(this, bosses.flatMap((id) => bossFxOf(id, this.weekly?.steal ?? (A.kind === 'field' && A.rift ? this.riftBosses.find((b) => b.id === id)?.steal : undefined))));
+    queueBossFx(this, bosses.flatMap((id) => bossFxOf(id, this.weekly?.steal ?? (A.kind === 'field' && A.rift ? this.riftBosses.find((b) => b.id === id)?.steal : undefined), !this.weekly && !(A.kind === 'field' && A.rift) && this.character.difficulty === 'hard')));
   }
 
   create(): void {
@@ -1546,7 +1550,7 @@ export class WorldScene extends Phaser.Scene {
   private spawnSubboss(slot: SubbossSlot, hpPct = 1): void {
     const m = this.getMonster();
     const rb = this.riftBosses[this.subbosses.indexOf(slot)];
-    m.spawn(rb ? riftBossData(rb, this.riftBosses.length > 1 ? this.riftMod?.twins : undefined) : MONSTERS[slot.id], slot.pos.x, slot.pos.y, -1, slot.level, this.diffMods(true));
+    m.spawn(rb ? riftBossData(rb, this.riftBosses.length > 1 ? this.riftMod?.twins : undefined) : bossOf(slot.id, this.character.difficulty), slot.pos.x, slot.pos.y, -1, slot.level, this.diffMods(true));
     m.tag = slot.id;
     m.hp = Math.max(1, m.maxHp * hpPct);
     slot.monster = m;
@@ -1569,7 +1573,7 @@ export class WorldScene extends Phaser.Scene {
     const mods = this.diffMods(true);
     const own = this.character.difficulty === 'hard' ? MONSTERS[id].hardMul : undefined;
     if (own) Object.assign(mods, { hpMul: mods.hpMul! * own.hp, damageMul: mods.damageMul! * own.damage });
-    m.spawn(MONSTERS[id], pos.x, pos.y, -1, this.levelRange().max + 2, mods);
+    m.spawn(bossOf(id, this.character.difficulty), pos.x, pos.y, -1, this.levelRange().max + 2, mods);
     m.tag = id;
     m.hp = Math.max(1, m.maxHp * hpPct);
     m.alert();
@@ -4565,7 +4569,9 @@ export class WorldScene extends Phaser.Scene {
       this.lighting.addLight(q.sx, q.sy - m.bodyHeight() * (L?.up ?? 0.45), L?.r ?? 170, 0.65);
     }
     if (this.curseT > 0) this.lighting.addLight(sx, sy - 30, 60, 0.3);
-    this.lighting.render(dt, sx, sy - 30, this.isTown ? TOWN.darkness : this.look.darkness);
+    const dark = this.isTown ? TOWN.darkness : this.look.darkness;
+    const dim = this.dimK;
+    this.lighting.render(dt, sx, sy - 30, dark + (LIGHTING.hunt.darkness - dark) * dim, 1 - (1 - LIGHTING.hunt.torch) * dim);
   }
 
   private updateMonsters(dt: number, simDt: number): void {
@@ -4805,6 +4811,9 @@ export class WorldScene extends Phaser.Scene {
       chill: (pct, sec) => this.chillPlayer(pct, sec),
       toast: (text, color) => this.toast(text, color),
       light: (sx, sy, r, life) => this.skillFx.light(sx, sy, r, life),
+      dim: (k) => {
+        this.dimK = k;
+      },
       shake: (big) => {
         const s = big ? FEEL.shake.heavy : FEEL.shake.mySkill;
         this.cameras.main.shake(s.duration, s.intensity);

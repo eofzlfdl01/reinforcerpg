@@ -167,6 +167,7 @@ export class Monster implements Targetable {
   /** 젖혀지는 각도 (보스는 키에 맞춰 작게) */
   private flinchLean = 0;
   private stunT = 0;
+  private anchorT = 0;
   private animT = Math.random() * 10;
   private corpseT = 0;
   /** 강령술사 소환수를 노릴 때 (없으면 플레이어) */
@@ -325,6 +326,22 @@ export class Monster implements Targetable {
   /** 다음 특별 기술까지 적어도 sec초 (오래 남는 기술과 겹치지 않게) */
   rest(sec: number): void {
     this.patternT = Math.max(this.patternT, sec);
+    this.burrowCd = Math.max(this.burrowCd, sec);
+  }
+
+  /** sec초 동안 발이 묶인다 (제자리에서 때리기는 한다). 0 = 풀기 */
+  anchor(sec: number): void {
+    this.anchorT = sec;
+  }
+
+  /** 기술이 깨져 비틀거린다: 때리던 것도 멈추고 sec초 동안 무방비 */
+  stagger(sec: number): void {
+    if (!this.alive) return;
+    if (this.state !== 'pattern') this.state = 'chase';
+    this.normal = null;
+    this.stunT = Math.max(this.stunT, sec);
+    this.rest(sec + 0.5);
+    this.play('tired', sec, true);
   }
 
   /** 보스 그림 묶음의 설정 (동작·빛) */
@@ -420,6 +437,7 @@ export class Monster implements Targetable {
     this.flashT = 0;
     this.flinchT = this.flinchCd = 0;
     this.stunT = 0;
+    this.anchorT = 0;
     this.slowT = this.slowPct = 0;
     resetTraits(this.traits);
     this.lift = 0;
@@ -693,6 +711,7 @@ export class Monster implements Targetable {
     }
     this.blinkCd -= dt;
     this.burrowCd -= dt;
+    this.anchorT -= dt;
     // 불 발자국
     if (this.data.fireTrail && this.state === 'chase') {
       this.trailT -= dt;
@@ -984,7 +1003,7 @@ export class Monster implements Targetable {
       }
     }
 
-    if (this.sheet?.settle && this.act) moveX = moveY = 0;
+    if ((this.sheet?.settle && this.act) || this.anchorT > 0) moveX = moveY = 0;
     if (moveX !== 0 || moveY !== 0) {
       moveWithCollision(w.grid, this, moveX * speed * dt, moveY * speed * dt, this.radius);
       const sd = worldDirToScreen(moveX, moveY);

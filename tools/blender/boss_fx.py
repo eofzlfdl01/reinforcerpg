@@ -745,6 +745,200 @@ def hands(st, t=None):
     B.build('mud', cell=0.0125, mat=mud, ao=(0.04, 0.7), ridge=(0.03, 0.5))
 
 
+# ───────────── 숲의 타락자: 썩은 열매·다리를 감는 덩굴 ─────────────
+ROT = D(skin=(0.105, 0.036, 0.04), mold=(0.13, 0.13, 0.08), goo=(0.12, 0.135, 0.035), glow=(0.34, 0.34, 0.05), flesh=(0.22, 0.085, 0.045))
+
+
+def fruit(st, t, shell=True):
+    """sit: 떨어져 눌린 썩은 열매가 부풀며 껍질이 갈라진다 / pop: 터져서 껍질과 독즙이 튄다"""
+    P = ROT
+    rnd = random.Random(5)
+    B = body()
+    if st == 'sit':
+        r = 0.25 + 0.1 * t
+        mat = P_.cracks(K.flesh_mat('rotskin', noise=7, mix=0.55, bump=1.1, rough=0.45, spec=0.4), P['glow'], strength=0.04 + 0.75 * t * t, scale=3.4, width=0.025 + 0.035 * t)
+        B.ell('b', (0, 0, r * 0.8), (r * (1.12 - 0.06 * t), r * (1.05 - 0.02 * t), r * (0.86 + 0.12 * t)), col=P['skin'])
+        for i in range(6):       # 울퉁불퉁한 골
+            a = i / 6 * W2 + 0.3
+            B.ell('b', (r * 0.5 * math.cos(a), r * 0.5 * math.sin(a), r * (0.72 + 0.1 * math.sin(i * 2.2))), (r * 0.6, r * 0.46, r * 0.68), rot=(0, 0, math.degrees(a)), k=0.05, col=mul(P['skin'], rnd.uniform(0.75, 1.35)))
+        for i in range(9):       # 곰팡이와 물집
+            a, z = rnd.uniform(0, W2), rnd.uniform(0.2, 0.95)
+            q = math.sqrt(max(0.05, 1 - (z * 2 - 1) ** 2))
+            B.ell('b', (r * 1.02 * q * math.cos(a), r * 1.02 * q * math.sin(a), r * (0.06 + z * 1.5)), (r * rnd.uniform(0.12, 0.24) * (0.8 + 0.5 * t),) * 3, k=0.03, col=mul(P['mold'], rnd.uniform(0.8, 1.3)))
+        top = V((0.03, 0.0, r * 1.66))
+        B.ell('b', top, (r * 0.34, r * 0.34, r * 0.16), k=0.03, op='-')
+        B.path('b', [top - V((0, 0, 0.06)), top + V((0.01, 0.0, 0.05)), top + V((0.05, -0.03, 0.11)), top + V((0.12, -0.05, 0.13))], [0.03, 0.022, 0.018, 0.022], k=0.02, col=TREE['bark'])
+        for a in (0.5, 2.4, 4.3):        # 시든 꽃받침
+            d = V((math.cos(a), math.sin(a), 0))
+            B.path('b', [top, top + d * r * 0.4 + V((0, 0, 0.02)), top + d * r * 0.72 - V((0, 0, 0.05))], [0.03, 0.028, 0.008], k=0.012, col=mul(TREE['moss'], 0.8))
+        B.build('fruit', cell=0.0095, mat=mat, ao=(0.03, 1.0), ridge=(0.022, 0.8))
+        J = body()
+        for i in range(11):      # 밑에 배어 나온 즙
+            a = i / 11 * W2
+            q = r * rnd.uniform(0.6, 1.0) * (0.9 + 0.3 * t)
+            J.ell('b', (q * math.cos(a), q * math.sin(a), 0), (0.13, 0.1, 0.02), rot=(0, 0, math.degrees(a)), k=0.07, col=mul(P['goo'], 0.5))
+        J.build('juice', cell=0.0105, mat=K.flesh_mat('juice', noise=9, mix=0.4, bump=0.4, rough=0.15, spec=0.6), ao=(0.03, 0.6), ridge=(0.03, 0.4))
+        return
+    up = math.sin(math.pi * min(1, 0.12 + t * 0.95))
+    goo = style.material('goo', P['goo'], rough=0.14, noise_scale=12, noise_mix=0.5, dark=0.5, bump=0.4)
+    B.col = P['goo']
+    R = 0.3 + 0.5 * ease(t, 0, 0.5)
+    for i in range(15):          # 퍼지는 독즙
+        a = i / 15 * W2 + rnd.uniform(-0.15, 0.15)
+        q = R * rnd.uniform(0.35, 1.05)
+        B.ell('b', (q * math.cos(a), q * math.sin(a), 0), (0.15, 0.11, 0.035 * (1.2 - t * 0.7)), rot=(0, 0, math.degrees(a)), k=0.06)
+    if up > 0.05:
+        s = 0.12 + 0.4 * ease(t, 0, 0.8)
+        for i in range(26):      # 낮게 벌어지는 막
+            a = i / 26 * W2
+            d = V((math.cos(a), math.sin(a), 0))
+            h = (0.2 + 0.09 * math.sin(a * 5 + 1) + 0.05 * math.sin(a * 9)) * up
+            B.path('b', [d * s, d * (s + 0.05) + V((0, 0, h * 0.5)), d * (s + 0.14 + 0.1 * t) + V((0, 0, h))], [0.06 * (1 - 0.6 * t), 0.042 * (1 - 0.6 * t), 0.02 * (1 - 0.6 * t)], k=0.05, col=mul(P['goo'], rnd.uniform(0.8, 1.3)))
+        for i in range(9):       # 막 끝에서 휘어 떨어지는 굵고 가는 줄기
+            a = i / 9 * W2 + rnd.uniform(-0.3, 0.3)
+            d = V((math.cos(a), math.sin(a), 0))
+            h, L = rnd.uniform(0.3, 0.62) * up, rnd.uniform(0.16, 0.38) * (0.5 + t)
+            w = rnd.uniform(0.7, 1.3) * (1 - 0.55 * t)
+            B.path('b', [d * (s + 0.05) + V((0, 0, h * 0.35)), d * (s + 0.08 + L * 0.4) + V((0, 0, h * 0.85)), d * (s + 0.1 + L * 0.8) + V((0, 0, h)), d * (s + 0.1 + L * 1.15) + V((0, 0, h * 0.86))], [0.05 * w, 0.026 * w, 0.02 * w, 0.034 * w], k=0.035, col=mul(P['goo'], rnd.uniform(0.9, 1.5)))
+    B.build('splash', cell=0.0105, mat=goo, ao=(0.03, 0.8), ridge=(0.03, 0.9))
+    for i in range(26):          # 튀는 방울
+        a, v = rnd.uniform(0, W2), rnd.uniform(0.4, 1.0)
+        C.ball(V((math.cos(a) * v * (0.2 + 0.75 * t), math.sin(a) * v * (0.2 + 0.75 * t), 0.15 + rnd.uniform(0.3, 1.0) * up)), rnd.uniform(0.014, 0.038) * (1.1 - 0.6 * t), goo, sub=1)
+    if not shell:                # 솥이 뱉은 독은 껍질이 없다
+        return
+    mat = K.flesh_mat('rotskin', noise=7, mix=0.55, bump=1.1, rough=0.45, spec=0.4)
+    S_ = body()
+    for i in range(8):           # 날아가는 껍질 조각
+        a = i / 8 * W2 + 0.2
+        v = rnd.uniform(0.55, 0.95)
+        c = V((math.cos(a) * (0.2 + 0.62 * t) * v, math.sin(a) * (0.2 + 0.62 * t) * v, 0.08 + rnd.uniform(0.35, 0.8) * up))
+        q = rnd.uniform(0.07, 0.12)
+        S_.ell('b', c, (q, q * 0.8, q * 0.32), rot=(rnd.uniform(-70, 70) + t * 160, rnd.uniform(-60, 60) + t * 90, math.degrees(a)), k=0.008, col=mul(rnd.choice((P['skin'], P['skin'], P['flesh'])), rnd.uniform(0.8, 1.5)))
+    S_.build('shell', cell=0.0095, mat=mat, ao=(0.02, 0.9), ridge=(0.02, 0.9))
+
+
+def blob(i):
+    """솥이 뱉은 독 덩이: 출렁이며 난다"""
+    goo = style.material('goo', (0.12, 0.155, 0.035), rough=0.12, noise_scale=14, noise_mix=0.5, dark=0.5, bump=0.5)
+    w = i / 3 * W2
+    C.ball(V((0, 0, 0.2)), 0.12, goo, scale=(1 + 0.16 * math.sin(w), 1, 1 - 0.16 * math.sin(w)), sub=1)
+    for j in range(4):
+        a = j * 1.7 + w * 0.3
+        C.ball(V((0.11 * math.cos(a), 0.11 * math.sin(a), 0.2 + 0.07 * math.sin(a * 2))), 0.05, goo, sub=1)
+    for j, z in enumerate((0.36, 0.44)):
+        C.ball(V((0.02 * math.sin(w + j), 0, z)), 0.035 - 0.012 * j, goo, sub=1)
+
+
+def coil(t):
+    """발목부터 허리까지 감아 오르는 가시덩굴. 사람 앞에 얹는 그림이라 앞쪽 절반만 굵다"""
+    P = TREE
+    rnd = random.Random(12)
+    B = body()
+    g = 0.18 + 0.82 * t
+    for j, (q0, turns, w, hmax) in enumerate(((0.4, 2.1, 0.052, 0.74), (2.7, 1.7, 0.04, 0.6))):
+        pts, rs = [], []
+        n = 46
+        for i in range(n):
+            u = i / (n - 1)
+            if u > g:
+                break
+            a = q0 + u * turns * W2 * (1 if j == 0 else -1)
+            r = (0.34 - 0.07 * u) * (1.12 - 0.12 * t)
+            p = V((math.cos(a) * r, math.sin(a) * r, 0.03 + hmax * u))
+            front = max(0.0, min(1.0, 0.5 + p.dot(FR) * 4))      # 뒤로 돌아간 쪽은 사라지듯 가늘게
+            pts.append(p)
+            rs.append(w * (1 - 0.55 * (u / g) ** 2) * (0.1 + 0.9 * front) + 0.002)
+        for i in range(0, len(pts) - 1, 2):
+            B.path('b', pts[i:i + 3], rs[i:i + 3], k=0.012, col=mul(P['bark'], rnd.uniform(0.9, 1.5)))
+            d = V((pts[i].x, pts[i].y, 0.1)).normalized()
+            if rs[i] > 0.02:
+                B.cone('b', pts[i] + d * rs[i] * 0.6, pts[i] + d * (rs[i] + 0.085) + V((0, 0, 0.03)), 0.017, 0.001, k=0.008, col=P['light'])
+    for i in range(9):           # 발밑에서 뚫고 나온 흙
+        a = i / 9 * W2
+        B.ell('b', (0.36 * math.cos(a), 0.36 * math.sin(a), 0.0), (rnd.uniform(0.05, 0.1), rnd.uniform(0.05, 0.08), rnd.uniform(0.03, 0.07)), rot=(rnd.uniform(-20, 20), 0, math.degrees(a)), k=0.02, col=mul((0.085, 0.062, 0.042), rnd.uniform(0.8, 1.4)))
+    B.build('coil', cell=0.0095, mat=K.flesh_mat('bark', noise=8, mix=0.6, bump=1.5, rough=0.9, spec=0.12), ao=(0.022, 1.0), ridge=(0.018, 1.0))
+
+
+# ───────────── 썩은 마녀: 끓는 솥 (등에 지고 다니던 그 무쇠솥) ─────────────
+def pot(st, t):
+    P = D(iron=(0.05, 0.05, 0.052), rust=(0.17, 0.08, 0.04), slime=(0.1, 0.14, 0.03))
+    rnd = random.Random(4)
+    iron = K.flesh_mat('ironpot', noise=9, mix=0.55, bump=0.8, rough=0.45, spec=0.55)
+    goo = style.material('goo', P['slime'], rough=0.12, noise_scale=14, noise_mix=0.5, dark=0.5, bump=0.5)
+    R = 0.36
+    c = V((0, 0, 0.5))
+
+    def shell(B, half=0):
+        B.col = P['iron']
+        B.ell('b', c, (R, R, R * 0.94))
+        B.ell('b', c + V((0, 0, 0.05)), (R * 0.86, R * 0.86, R * 0.86), k=0.004, op='-')
+        for i in range(24):      # 두툼한 테
+            a = i / 24 * W2
+            B.ell('b', c + V((R * 0.86 * math.cos(a), R * 0.86 * math.sin(a), R * 0.56)), (0.062, 0.042, 0.036), rot=(0, 0, math.degrees(a)), k=0.02, col=mul(P['iron'], 1.5))
+        B.ell('b', c + V((0, 0, R * 1.14)), (R * 1.2, R * 1.2, R * 0.5), k=0.004, op='-')
+        for i in range(30):      # 녹슨 띠
+            a = i / 30 * W2
+            B.ell('b', c + V((R * math.cos(a), R * math.sin(a), 0)), (0.016, 0.042, 0.02), rot=(0, 0, math.degrees(a)), k=0.01, col=P['rust'])
+        for a in (0.3, 2.4, 4.5):
+            d = V((math.cos(a), math.sin(a), 0))
+            B.cone('b', c + d * R * 0.55 - V((0, 0, R * 0.72)), c + d * R * 0.86 - V((0, 0, 0.48)), 0.055, 0.034, k=0.02, col=P['iron'])
+        if half:                 # 세로로 쪼갠 반쪽
+            for z in (0.15, 0.4, 0.65, 0.9):
+                B.ell('b', c + RT * (-half * (0.62 + 0.05 * math.sin(z * 9))) + V((0, 0, z - 0.5)), (0.62, 0.62, 0.3), k=0.004, op='-')
+    if st == 'boil':
+        B = body()
+        shell(B)
+        B.build('pot', cell=0.0105, mat=iron, ao=(0.04, 1.0), ridge=(0.03, 1.2))
+        z0 = R * 0.5
+        C.limb(c + V((0, 0, z0 - 0.06)), c + V((0, 0, z0)), R * 0.8, R * 0.8, goo, sub=0, verts=28)
+        for i in range(13):      # 부글부글: 저마다 다른 때에 부풀었다 꺼진다
+            a, k, ph = rnd.uniform(0, W2), rnd.uniform(0.1, 0.72), rnd.random()
+            u = (t + ph) % 1.0
+            r = rnd.uniform(0.05, 0.11) * math.sin(math.pi * min(1, u * 1.15)) ** 0.7 if u < 0.87 else 0
+            if r > 0.01:
+                C.ball(c + V((math.cos(a) * R * k, math.sin(a) * R * k, z0 + r * 0.35)), r, goo, scale=(1, 1, 0.85), sub=1)
+        for i in range(4):       # 튀어 오르는 방울
+            ph = rnd.random()
+            u = (t + ph) % 1.0
+            a = rnd.uniform(0, W2)
+            C.ball(c + V((math.cos(a) * (0.1 + 0.28 * u), math.sin(a) * (0.1 + 0.28 * u), z0 + 0.42 * math.sin(math.pi * u))), 0.022, goo, sub=1)
+        for a, L in ((-1.2, 0.3), (-0.5, 0.16), (-0.85, 0.42), (-2.0, 0.24), (0.5, 0.2)):   # 넘쳐흐른 독
+            pts = [c + V((math.cos(a) * rr * R, math.sin(a) * rr * R, z)) for rr, z in ((0.8, z0 + 0.01), (1.0, z0 + 0.045), (1.03, z0 - 0.04), (1.05, z0 - L * 0.55), (1.04 - L * 0.12, z0 - L))]
+            C.chain(pts, [0.03, 0.032, 0.026, 0.02, 0.026], goo)
+        fire = B5.fire_mat()
+        for i in range(15):      # 밑에서 핥는 불
+            a = i / 15 * W2
+            r = 0.13 + 0.12 * (i % 2)
+            flame(fire, KING, (r * math.cos(a), r * math.sin(a), 0.02), (0.4 * math.cos(a), 0.4 * math.sin(a), 1), 0.24 + 0.09 * math.sin(i * 2.1 + t * W2), 0.9, i * 1.7 + math.sin(t * W2) * 0.6, i * 0.8)
+        wood = solid('log', (0.07, 0.045, 0.03), noise_scale=18, bump=1.0)
+        for a in (0.2, 1.3, 2.3):
+            d = V((math.cos(a), math.sin(a), 0)) * 0.42
+            C.limb(-d + V((0, 0, 0.05)), d + V((0, 0, 0.07)), 0.05, 0.04, wood, sub=0, verts=9)
+        return
+    fall = ease(t, 0.05, 0.75)
+    for half in (1, -1):         # 둘로 쪼개져 양옆으로 쓰러진다
+        b0 = fresh()
+        B = body()
+        shell(B, half)
+        B.build('pot', cell=0.0115, mat=iron, ao=(0.04, 1.0), ridge=(0.03, 1.2))
+        ax = FR * half
+        foot = RT * half * 0.2
+        move(b0, Matrix.Translation(RT * half * 0.16 * fall + V((0, 0, -0.1 * fall)) + foot) @ Matrix.Rotation(math.radians(-64 * fall), 4, ax) @ Matrix.Translation(-foot))
+    B = body()
+    k = ease(t, 0.0, 0.8)
+    for i in range(20):          # 쏟아져 퍼지는 독
+        a = i / 20 * W2
+        q = (0.15 + 0.62 * k) * rnd.uniform(0.3, 1.1)
+        B.ell('b', (q * math.cos(a), q * math.sin(a), 0), (0.17, 0.13, 0.05 * (1.2 - 0.6 * k)), rot=(0, 0, math.degrees(a)), k=0.07)
+    lump = 1 - ease(t, 0, 0.6)
+    if lump > 0.05:              # 갈라진 틈으로 무너져 내리는 덩어리
+        B.ell('b', (0, 0, 0.3 * lump), (R * 0.72, R * 0.72, 0.1 + R * 0.75 * lump), k=0.08)
+    B.build('spill', cell=0.0125, mat=goo, ao=(0.04, 0.8), ridge=(0.03, 0.9))
+    for i in range(22):
+        a, v = rnd.uniform(0, W2), rnd.uniform(0.3, 1.0)
+        C.ball(V((math.cos(a) * v * (0.25 + 0.65 * t), math.sin(a) * v * (0.25 + 0.65 * t), 0.1 + rnd.uniform(0.4, 1.0) * math.sin(math.pi * min(1, 0.15 + t * 0.9)))), rnd.uniform(0.018, 0.042) * (1.1 - 0.5 * t), goo, sub=1)
+
+
 # 이름: (만드는 함수, 장면, 폭, 높이, 발밑, 1칸 픽셀)
 SHOTS = {
     'coffin_rise': (coffin, 'rise', 300, 250, 80, 130), 'coffin_stand': (coffin, 'stand', 260, 300, 70, 130), 'coffin_open': (coffin, 'open', 300, 300, 74, 130),
@@ -808,6 +1002,8 @@ SEQ = {
     'hand': {'up': (9, lambda i, t: hands('all', max(0.05, t)), 230, 215, 64, 104, 1.25), 'one': (8, lambda i, t: hands('one', max(0.05, t)), 90, 120, 26, 78, 1.25)},
     'hook': {'meat': (1, lambda i, t: hook('butcher', t_chain=False), 180, 110, 2, 95, 1.4), 'rift': (1, lambda i, t: hook('rift', t_chain=False), 180, 110, 2, 95, 1.4),
              'mlink': (2, lambda i, t: hook('butcher', i), 30, 40, 2, 95, 1.6), 'rlink': (2, lambda i, t: hook('rift', i), 30, 40, 2, 95, 1.6)},
+    'fruit': {'sit': (7, lambda i, t: fruit('sit', t), 110, 100, 26, 84, 1.25), 'pop': (6, lambda i, t: fruit('pop', max(0.06, t)), 230, 180, 56, 84, 1.25), 'coil': (6, lambda i, t: coil(t), 100, 110, 26, 84, 1.25)},
+    'pot': {'boil': (8, lambda i, t: pot('boil', i / 8), 130, 150, 34, 92, 1.25), 'break': (6, lambda i, t: pot('break', max(0.05, t)), 230, 180, 56, 92, 1.25), 'splat': (6, lambda i, t: fruit('pop', max(0.06, t), False), 230, 180, 56, 84, 1.0), 'blob': (3, lambda i, t: blob(i), 50, 60, 8, 92, 1.25)},
 }
 
 

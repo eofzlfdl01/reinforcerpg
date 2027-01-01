@@ -52,8 +52,8 @@ export class Lighting {
     if (this.lights.length < MAX_LIGHTS) this.lights.push({ sx, sy, radius, intensity });
   }
 
-  /** 매 프레임 마지막에 호출 */
-  render(dt: number, torchSx: number, torchSy: number, darkness: number = LIGHTING.darkness): void {
+  /** 매 프레임 마지막에 호출. torch = 내 횃불 크기 (어둠 사냥 때 줄어든다) */
+  render(dt: number, torchSx: number, torchSy: number, darkness: number = LIGHTING.darkness, torch = 1): void {
     const cam = this.scene.cameras.main;
     this.flickerT += dt;
     const flicker = 1 + Math.sin(this.flickerT * 11) * LIGHTING.torchFlicker * 0.6 + Math.sin(this.flickerT * 23.7) * LIGHTING.torchFlicker * 0.4;
@@ -61,8 +61,8 @@ export class Lighting {
     this.rt.clear();
     this.rt.fill(0x000000, darkness);
     this.begin();
-    this.erase(torchSx - cam.scrollX, torchSy - cam.scrollY, LIGHTING.torchRadius * flicker, 1);
-    this.erase(torchSx - cam.scrollX, torchSy - cam.scrollY, LIGHTING.torchRadius * 0.55 * flicker, 0.8);
+    this.erase(torchSx - cam.scrollX, torchSy - cam.scrollY, LIGHTING.torchRadius * torch * flicker, 1);
+    this.erase(torchSx - cam.scrollX, torchSy - cam.scrollY, LIGHTING.torchRadius * 0.55 * torch * flicker, 0.8);
     for (const l of this.lights) this.erase(l.sx - cam.scrollX, l.sy - cam.scrollY, l.radius, l.intensity);
     this.lights.length = 0;
     this.end();

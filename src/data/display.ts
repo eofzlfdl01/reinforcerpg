@@ -36,6 +36,8 @@ export const LIGHTING = {
   stoneGlowRadius: 80,
   /** 스킬 이펙트 발광 반경 */
   effectGlowRadius: 160,
+  /** 어둠 사냥 (늑대 군주): 가장 어두울 때의 짙기와 횃불 크기 배율. 바닥 표시는 제 빛이 있어서 잘 보인다 */
+  hunt: { darkness: 0.985, torch: 0.5 },
 };
 
 /** 마을: 안전 구역 */

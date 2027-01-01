@@ -204,6 +204,78 @@ export class BossFx {
     });
   }
 
+  /** 썩은 열매: land초에 땅에 떨어져 눌리고, 부풀다가 burst초에 터진다 */
+  fruit(x: number, y: number, land: number, burst: number): void {
+    const C = F.fruit;
+    const q = this.seq('fruit', 'sit');
+    if (!q) return;
+    const sx = isoX(x, y);
+    const sy = isoY(x, y);
+    const s = q.s * C.size * rnd(0.9, 1.1);
+    const spin = rnd(-2.4, 2.4);
+    const late = rnd(0, 0.07); // 한꺼번에 터지되 도장 찍은 듯 똑같지는 않게
+    const img = this.image('fruit', 'sit', 0, sx, sy)!.setFlipX(Math.random() < 0.5).setVisible(false);
+    this.play(img, (t, im) => {
+      const left = land - t;
+      if (left > C.fall) return true;
+      im.setVisible(true);
+      if (left > 0) {
+        const k = left / C.fall;
+        // 떨어질수록 빠르게
+        im.setPosition(sx, sy - C.high * (1 - (1 - k) ** 2)).setRotation(spin * k).setScale(s * 0.94, s * 1.06).setAlpha(Math.min(1, (1 - k) * 4));
+        return true;
+      }
+      const a = t - land;
+      if (t >= burst + late) {
+        this.pop(sx, sy, s / q.s);
+        return false;
+      }
+      const k = a / (burst - land);
+      // 떨어져 눌렸다가 되튀고, 터지기 직전에는 떨린다
+      const sq = Math.exp(-a * 9) * Math.cos(a * 26) * 0.24;
+      const shake = k > 0.72 ? Math.sin(t * 62) * (k - 0.72) * 5 : 0;
+      im.setFrame(`sit_${Math.min(q.n - 1, Math.floor(k * k * q.n))}`).setRotation(0).setAlpha(1).setPosition(sx + shake, sy).setScale(s * (1 + sq), s * (1 - sq));
+      return true;
+    });
+  }
+
+  /** 열매가 터지며 독즙과 껍질이 튄다 (솥이 뱉은 독은 껍질 없이) */
+  pop(sx: number, sy: number, size: number, g: BossFxGroup = 'fruit', name = 'pop'): void {
+    const C = F.fruit;
+    const q = this.seq(g, name);
+    if (!q) return;
+    this.play(this.image(g, name, 0, sx, sy, size * C.popSize)!.setFlipX(Math.random() < 0.5), (t, im) => {
+      if (t >= C.pop + C.fade) return false;
+      im.setFrame(`${name}_${Math.min(q.n - 1, Math.floor((t / C.pop) ** 0.8 * q.n))}`).setAlpha(t < C.pop ? 1 : 1 - (t - C.pop) / C.fade);
+      return true;
+    });
+  }
+
+  /** (x0, y0) 화면 자리에서 (x, y) 칸으로 sec초 동안 포물선으로 날아가는 덩이 */
+  lob(g: BossFxGroup, name: string, x0: number, y0: number, x: number, y: number, sec: number, high: number, size = 1): void {
+    const q = this.seq(g, name);
+    if (!q) return;
+    const x1 = isoX(x, y);
+    const y1 = isoY(x, y);
+    this.play(this.image(g, name, 0, x0, y0, size)!.setOrigin(0.5, 0.5), (t, im) => {
+      const k = t / sec;
+      if (k >= 1) return false;
+      im.setFrame(`${name}_${Math.floor(t * 12) % q.n}`).setPosition(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k - Math.sin(k * Math.PI) * high).setDepth(y0 + (y1 - y0) * k + 30);
+      return true;
+    });
+  }
+
+  /** 장면을 sec초에 한 번 넘기고, stay초 남았다가 fade초에 사라진다 (솥이 깨지는 장면) */
+  once(g: BossFxGroup, name: string, sx: number, sy: number, size: number, sec: number, stay: number, fade: number): void {
+    const q = this.seq(g, name);
+    if (!q) return;
+    this.play(this.image(g, name, 0, sx, sy, size), (t, im) => {
+      if (t >= sec + stay + fade) return false;
+      im.setFrame(`${name}_${Math.min(q.n - 1, Math.floor((t / sec) * q.n))}`).setAlpha(1 - Math.max(0, t - sec - stay) / fade);
+      return true;
+    });
+  }
+
   /** 앞쪽 절반을 쓸고 간 불길. a = 월드 방향(라디안), r = 반지름(칸) */
   fan(x: number, y: number, a: number, r: number): void {
     // 화면에서 본 바닥 방향: 0 오른쪽, 90 아래. 왼쪽은 뒤집어서

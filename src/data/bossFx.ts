@@ -2,13 +2,18 @@
 
 import { MONSTERS, type BossPatternId, type Element, type MonsterId } from './monsters';
 
-export type BossFxGroup = 'coffin' | 'meteor' | 'fan' | 'ice' | 'root' | 'hand' | 'hook' | 'tear';
-export const BOSS_FX_GROUPS: BossFxGroup[] = ['coffin', 'meteor', 'fan', 'ice', 'root', 'hand', 'hook', 'tear'];
+export type BossFxGroup = 'coffin' | 'meteor' | 'fan' | 'ice' | 'root' | 'hand' | 'hook' | 'tear' | 'fruit' | 'pot';
+export const BOSS_FX_GROUPS: BossFxGroup[] = ['coffin', 'meteor', 'fan', 'ice', 'root', 'hand', 'hook', 'tear', 'fruit', 'pot'];
 export const bossFxKey = (g: BossFxGroup): string => `bfx_${g}`;
 
 /** 기술 → 쓰는 그림. 같은 기술도 속성에 따라 다르다 (뿌리 줄기 = 얼음 보스는 얼음 기둥) */
 export function fxOfPattern(id: BossPatternId, el: Element): BossFxGroup | null {
   switch (id) {
+    case 'doubleSlam':
+    case 'rootWave': return 'root';
+    case 'rotFruit':
+    case 'bind': return 'fruit';
+    case 'boilPot': return 'pot';
     case 'hook': return 'hook';
     case 'sink': return 'hand';
     case 'sandstorm':
@@ -23,11 +28,11 @@ export function fxOfPattern(id: BossPatternId, el: Element): BossFxGroup | null 
   }
 }
 
-/** 이 보스가 쓰는 그림 묶음들 (체력 단계에서 늘어나는 기술, 균열에서 훔친 기술까지) */
-export function bossFxOf(id: MonsterId, steal?: BossPatternId): BossFxGroup[] {
+/** 이 보스가 쓰는 그림 묶음들 (체력 단계에서 늘어나는 기술, 어려움에서 더 쓰는 기술, 균열에서 훔친 기술까지) */
+export function bossFxOf(id: MonsterId, steal?: BossPatternId, hard = false): BossFxGroup[] {
   const d = MONSTERS[id];
   if (!d) return [];
-  const ids = [...(d.patterns ?? []), ...(d.stages ?? []).flatMap((s) => [...(s.patterns ?? []), ...(s.add ?? [])])].map((p) => p.id);
+  const ids = [...(d.patterns ?? []), ...(d.stages ?? []).flatMap((s) => [...(s.patterns ?? []), ...(s.add ?? [])]), ...(hard ? d.hard ?? [] : [])].map((p) => p.id);
   const out = new Set<BossFxGroup>();
   if (id === 'riftLord') out.add('tear'); // 난입할 때 공간을 가르고 나옴
   for (const p of steal ? [...ids, steal] : ids) {
@@ -49,6 +54,11 @@ export const BOSS_FX = {
   fan: { steps: [0.07, 0.07, 0.09, 0.11, 0.13] },
   root: { up: 0.2, stay: 0.45, down: 0.34, size: 0.74 },
   hand: { up: 0.22, stay: 0.4, down: 0.28 },
+  /** 썩은 열매: 떨어지는 시간, 높이(픽셀), 크기, 터지는 장면이 지나가는 시간, 남았다 사라지는 시간 */
+  fruit: { fall: 0.42, high: 430, size: 0.92, pop: 0.34, fade: 0.4, popSize: 1.05 },
+  /** 몸을 감는 덩굴의 크기, 끓는 솥: 크기·키(픽셀)·장면 빠르기, 깨지는 시간, 뱉은 독이 나는 높이 */
+  coil: { size: 0.95 },
+  pot: { size: 0.92, tall: 96, fps: 9, crack: 0.5, linger: 1.2, lob: 120 },
   coffin: { up: 0.5, down: 0.55, /** 열리기 시작 (깨어나기 몇 초 전) */ open: 0.9, linger: 0.9, size: 0.94, tall: 188 },
   wall: { up: 0.22, size: 0.82, tall: 128 },
   ground: { up: 0.2, stay: 0.7, down: 0.45 },

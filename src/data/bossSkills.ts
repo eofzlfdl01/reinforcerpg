@@ -69,9 +69,21 @@ export const LASH = {
 // 규칙 (유저 결정 2027-01-01: 모바일 게임이니까 이동기가 없어도 피할 수 있게): 어떤 기술이든 서 있다가 보고 나서 걸어도 피할 수 있어야 한다.
 // 예고 시간 = 걸어서 빠져나가는 시간 (기본 이동 속도) + 0.5초쯤. tests/bossDodge.test.ts 가 확인한다.
 export const BOSS_SKILLS = {
+  /** 숲의 타락자 — 두 겹 내려찍기: 안쪽 원이 터지고, 이어서 바깥 고리가 터진다 (나갔다가 다시 들어오기). 안쪽 ÷ 바깥 = 바닥 그림의 구멍 (ground_warn.py RING) */
+  doubleSlam: { inner: 2.5, outer: 4.72, warn: 0.95, /** 바깥 고리가 먼저 비치기 시작 */ early: 0.25, next: 0.85, damageMul: 1.8, outerMul: 1.8, tired: 0.4 },
+  /** 숲의 타락자 — 썩은 열매: 우수수 떨어졌다가 한꺼번에 터진다 (열매 사이에 서기). spacing = 열매 사이, off = 가운데가 빗나가는 정도, land = 떨어지는 때 (처음~끝), burst = 터지는 때. cast 뒤로는 보스가 계속 때린다 */
+  rotFruit: { cast: 0.55, spacing: 3.5, reach: 5.6, off: 0.5, jitter: 0.15, radius: 1.1, land: [0.85, 1.4], burst: 2.55, damageMul: 1.8 },
+  /** 숲의 타락자 — 옭아매는 덩굴: 덩굴이 몸에 이어진다. 보스에게서 멀리 달아나면 끊긴다. min = 적어도 이만큼 떨어져야, more = 이미 멀면 거기서 더, drag = 끌어당기는 힘 (칸/초) */
+  bind: { cast: 0.7, time: 2.5, min: 6, more: 2.5, drag: 0.9, damageMul: 2.0, tired: 1.1 },
+  /** 숲의 타락자 (어려움) — 뿌리 파도: 뿌리가 둥글게 퍼져 나온다. 한 군데만 빈틈, 두 번. turnDeg = 빈틈이 옆으로 도는 각도 */
+  rootWave: { warn: 1.35, radius: 6.5, speed: 9, gapDeg: 25, turnDeg: [50, 80] as [number, number], waves: 2, every: 0.45, damageMul: 2.0, tired: 0.8 },
+  /** 늑대 군주 (어려움) — 어둠 사냥: 어두워지고 눈빛만 맴돌다 덮친다 (눈빛 반대쪽으로 피하기). shift = 덮치는 자리가 눈빛 쪽으로 치우친 만큼 */
+  darkHunt: { howl: 0.7, circle: 1.2, again: 0.6, dist: 4.4, spin: 2.3, lock: 1.0, leap: 0.3, radius: 2.2, shift: 0.7, times: 2, damageMul: 1.8, tired: 1.2 },
+  /** 썩은 마녀 (어려움) — 끓는 솥: 솥이 독을 계속 뿜는다. 부수면 멈춤 */
+  boilPot: { cast: 0.7, dist: 2.8, life: 9, first: 0.7, every: 1.5, blobs: 3, spread: 2.5, radius: 1.15, warn: 1.05, damageMul: 0.9, hpPct: 0.06 },
   /** 도살자 — 갈고리 사슬: 맞으면 끌려가 큰 칼질. 빗나가면 비틀거림 */
   hook: { length: 8.5, width: 1.2, warn: 0.85, damageMul: 0.7, pullTo: 1.6, pullSec: 0.28, chopWarn: 0.75, chopRadius: 2.0, chopMul: 1.8, tired: 1.4 },
-  /** 도살자 — 세 번 찍기: 따라오며 세 번, 마지막에 칼이 땅에 박힘 */
+  /** 도살자 (어려움) — 세 번 찍기: 따라오며 세 번, 마지막에 칼이 땅에 박힘 */
   tripleChop: { hits: 3, warn: 0.95, next: 0.6, step: 2.0, reach: 1.5, radius: 1.7, damageMul: 1.35, tired: 2.2 },
   /** 늪의 여왕 — 가라앉기: 물결이 쫓아오다 멈추면 죽은 손들이 솟구침 */
   sink: { down: 0.6, chase: 1.8, speed: 4.1, lock: 1.1, radius: 2.0, damageMul: 1.9, up: 0.35, tired: 1.2 },

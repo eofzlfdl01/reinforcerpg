@@ -52,6 +52,14 @@ function turnOf(x: number, y: number): number {
   return (v - Math.floor(v)) * Math.PI * 2;
 }
 
+/** 고리를 따라 놓는 불빛 자리 (skip 방향 = 빈틈, 어둡게 둔다) */
+function around(x: number, y: number, r: number, size: number, n: number, skip?: number): Circle[] {
+  const from = skip ?? 0;
+  const out: Circle[] = [];
+  for (let i = skip === undefined ? 0 : 1; i < n; i++) out.push({ x: x + Math.cos(from + (i / n) * Math.PI * 2) * r, y: y + Math.sin(from + (i / n) * Math.PI * 2) * r, r: size });
+  return out;
+}
+
 interface Pool {
   x: number;
   y: number;
@@ -150,6 +158,29 @@ export class Hazards {
     const pr = this.pair('warn_fire_fan');
     for (const i of pr) GroundLayer.disc(i, x, y, r, WARN.pad, a);
     this.warnBy('fire', [pr], [{ x: x + Math.cos(a) * r * 0.5, y: y + Math.sin(a) * r * 0.5, r: r * 0.7 }], warn, onFire);
+  }
+
+  /** 안쪽이 빈 고리 (두 겹 내려찍기의 바깥). r = 바깥 반지름 */
+  telegraphRing(x: number, y: number, r: number, warn: number, onFire: () => void): void {
+    const pr = this.pair('warn_slam_ring');
+    for (const i of pr) GroundLayer.disc(i, x, y, r, WARN.pad, turnOf(x, y));
+    this.warnBy('slam', [pr], around(x, y, r * 0.78, r * 0.32, 6), warn, onFire);
+  }
+
+  /** 한 군데(a 방향)만 빈 큰 원 (뿌리 파도) */
+  telegraphGap(x: number, y: number, r: number, a: number, warn: number, onFire: () => void): void {
+    const pr = this.pair('warn_root_gap');
+    for (const i of pr) GroundLayer.disc(i, x, y, r, WARN.pad, a);
+    this.warnBy('root', [pr], around(x, y, r * 0.66, r * 0.42, 7, a), warn, onFire);
+  }
+
+  /** 여기까지 달아나면 끊긴다는 둘레 (옭아매는 덩굴). 돌려준 것을 부르면 일찍 지운다 */
+  reach(x: number, y: number, r: number, sec: number, tint: number): () => void {
+    const q = { img: GroundLayer.disc(this.ground.take('fx_aim'), x, y, r, WARN.pad).setTint(tint).setAlpha(0), t: sec };
+    this.safes.push(q);
+    return () => {
+      q.t = 0;
+    };
   }
 
   /** 여기로 숨으라는 표시 */
