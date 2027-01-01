@@ -28,7 +28,7 @@ export function act2Moves(s: BossSkills): Partial<Record<BossPatternId, Move>> {
 
   /** 따라오는 독물: 땅속의 죽은 손들이 독을 끌고 쫓아온다. 지나간 자리에 독이 고인다. 부르고 나면 여왕은 계속 싸운다 */
   const creepPool: Move = (m) => {
-    const c = K.creepPool;
+    const c = s.k(m, 'creepPool');
     const p = h.player;
     m.castMove('creepPool', 'a2', c.cast);
     m.rest(c.cast + 1.2); // 독이 쫓아다니는 동안에도 다른 기술을 쓴다
@@ -43,11 +43,14 @@ export function act2Moves(s: BossSkills): Partial<Record<BossPatternId, Move>> {
     s.run(m, (dt, t) => {
       if (t < c.cast) return true;
       if (t > c.cast + c.time || !p.alive) return false;
-      s.once('creepPool', '독이 따라온다! 멈추지 말고 끌고 다녀라!', '#a8c070');
+      s.once('creepPool', c.lead ? '독이 앞을 막아선다! 방향을 꺾어라!' : '독이 따라온다! 멈추지 말고 끌고 다녀라!', '#a8c070');
       const from = { x: head.x, y: head.y };
-      const d = Math.hypot(p.x - head.x, p.y - head.y);
+      // 어려움: 내가 걸어갈 앞을 노린다 (가까우면 나에게)
+      const far = Math.hypot(p.x - head.x, p.y - head.y);
+      const to = c.lead ? s.ahead(c.lead * Math.min(1, far / 2.5)) : p;
+      const d = Math.hypot(to.x - head.x, to.y - head.y);
       const v = caught ? 0 : Math.min(d, c.speed * dt);
-      if (d > 0.05) moveWithCollision(h.grid, head, ((p.x - head.x) / d) * v, ((p.y - head.y) / d) * v, 0.3);
+      if (d > 0.05) moveWithCollision(h.grid, head, ((to.x - head.x) / d) * v, ((to.y - head.y) / d) * v, 0.3);
       const went = Math.hypot(head.x - from.x, head.y - from.y);
       gone += went;
       if (gone >= c.step) {
@@ -75,7 +78,7 @@ export function act2Moves(s: BossSkills): Partial<Record<BossPatternId, Move>> {
 
   /** 여왕의 물거품: 내 둘레에서 떠올라 느리게 쫓아온다. 닿으면 갇히고, 갇혀도 때리거나 굴러서 깰 수 있다 */
   const bubbles: Move = (m) => {
-    const c = K.bubbles;
+    const c = s.k(m, 'bubbles');
     const p = h.player;
     m.castMove('bubbles', 's1', c.cast);
     m.rest(c.cast + 1);
@@ -94,8 +97,11 @@ export function act2Moves(s: BossSkills): Partial<Record<BossPatternId, Move>> {
     if (!spots.length) return { duration: c.cast + 0.3 };
     h.hazards.telegraph(spots.map((q) => ({ ...q, r: 0.7 })), c.cast, () => {
       if (!m.alive) return;
-      s.once('bubbles', '물거품에 닿으면 갇힌다! 때려서 터뜨려라!', '#a8c070');
+      s.once('bubbles', c.dart ? '부푼 물거품이 달려든다! 옆으로 비켜라!' : '물거품에 닿으면 갇힌다! 때려서 터뜨려라!', '#a8c070');
       let trap: Monster | null = null;
+      // 어려움: 하나가 부풀었다가 곧게 달려든다
+      let rush: { b: Monster; t: number; x: number; y: number; stop: () => void } | null = null;
+      let wait = c.dart;
       const all = spots.map((q) => {
         const b = h.spawn(MONSTERS.swampBubble, q.x, q.y, m);
         b.hp = b.maxHp = partHp(m, c.hpPct);
@@ -122,6 +128,30 @@ export function act2Moves(s: BossSkills): Partial<Record<BossPatternId, Move>> {
         if (trap || t < 3) m.rest(0.6); // 갇힌 채로 큰 것을 맞지 않게
         if (!p.alive) return false;
         calm -= dt;
+        if (c.dart) {
+          if (rush && (!mine(rush.b) || trap || m.gone)) {
+            rush.stop();
+            if (mine(rush.b) && rush.b !== trap) rush.b.swell = 1;
+            rush = null;
+            wait = c.dart;
+          }
+          if (!rush && !trap && !m.gone && m.sink === 0 && t < c.life - 1.5) wait -= dt;
+          if (!rush && wait <= 0) {
+            const b = left.reduce((u, o) => (Math.hypot(o.x - p.x, o.y - p.y) < Math.hypot(u.x - p.x, u.y - p.y) ? o : u));
+            const n = normalize(p.x - b.x, p.y - b.y);
+            rush = { b, t: 0, x: n.x, y: n.y, stop: h.hazards.telegraphLane([{ x: b.x, y: b.y, a: Math.atan2(n.y, n.x), len: c.dartLen, half: c.touch + 0.1 }], c.dartWarn, () => sfx.swing()) };
+          }
+          if (rush) {
+            rush.t += dt;
+            rush.b.swell = rush.t < c.dartWarn ? 1 + 0.35 * (rush.t / c.dartWarn) + Math.sin(rush.t * 40) * 0.03 : 1.1;
+            if (rush.t >= c.dartWarn) moveWithCollision(h.grid, rush.b, rush.x * c.dartSpeed * dt, rush.y * c.dartSpeed * dt, 0.3);
+            if (rush.t >= c.dartWarn + c.dartLen / c.dartSpeed) {
+              rush.b.swell = 1;
+              rush = null;
+              wait = c.dart;
+            }
+          }
+        }
         if (trap) {
           held += dt;
           trap.place(p.x + 0.02, p.y + 0.02);
@@ -155,7 +185,7 @@ export function act2Moves(s: BossSkills): Partial<Record<BossPatternId, Move>> {
           const ny = (p.y - b.y) / d;
           // 내가 갇혀 있는 동안, 그리고 풀려난 바로 뒤에는 조금 떨어져서 기다린다
           const go = (trap || calm > 0) && d < 2.3 ? (d < 2 ? -0.9 : 0) : 1;
-          const v = c.speed * dt * Math.min(1, t / 0.6);
+          const v = rush?.b === b ? 0 : c.speed * dt * Math.min(1, t / 0.6);
           moveWithCollision(h.grid, b, (nx * go - ny * sway) * v, (ny * go + nx * sway) * v, 0.3);
           for (const o of left) {
             // 저희끼리는 겹치지 않는다

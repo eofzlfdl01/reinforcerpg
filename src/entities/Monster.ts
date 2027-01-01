@@ -325,6 +325,11 @@ export class Monster implements Targetable {
     if (this.state === 'pattern') this.stateT = sec;
   }
 
+  /** 특별 기술을 쓰는 중인가 */
+  get casting(): boolean {
+    return this.state === 'pattern';
+  }
+
   /** 다음 특별 기술까지 적어도 sec초 (오래 남는 기술과 겹치지 않게) */
   rest(sec: number): void {
     this.patternT = Math.max(this.patternT, sec);

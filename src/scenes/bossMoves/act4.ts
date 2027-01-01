@@ -7,7 +7,7 @@ import { BOSS_FX as F, bossFxKey } from '../../data/bossFx';
 import { BOSS_SKILLS as K } from '../../data/bossSkills';
 import type { BossPatternId } from '../../data/monsters';
 import { sfx } from '../../audio/sfx';
-import { mirrorPath, mirrorSpots, onRay, type Seg } from '../../core/bossKit';
+import { mirrorPath, mirrorSpots, nearSeg, onRay, type Seg } from '../../core/bossKit';
 import { randRange } from '../../core/rng';
 import { normalize, type Vec2 } from '../../core/vec';
 import type { Monster } from '../../entities/Monster';
@@ -29,7 +29,7 @@ export function act4Moves(s: BossSkills): Partial<Record<BossPatternId, Move>> {
 
   /** 쓸어 가는 숨결: 부채꼴 다섯 조각이 한쪽에서 반대쪽으로 차례로 얼어붙는다. 지나간 쪽으로 넘어가면 된다 */
   const sweepBreath: Move = (m) => {
-    const c = K.sweepBreath;
+    const c = s.k(m, 'sweepBreath');
     const p = h.player;
     const half = (c.spanDeg * DEG) / c.wedges / 2;
     const side = h.rng.next() < 0.5 ? 1 : -1;
@@ -37,13 +37,19 @@ export function act4Moves(s: BossSkills): Partial<Record<BossPatternId, Move>> {
     const { x, y } = m;
     const angle = (k: number): number => mid + side * (k - (c.wedges - 1) / 2) * half * 2;
     const total = c.warn + (c.wedges - 1) * c.every;
+    // 얼어 가는 차례. 어려움: 가운데까지 갔다가 되돌아오기도 한다
+    const last = c.wedges - 1;
+    const back = h.rng.next() < c.turnBack;
+    const wedge = (i: number): number => (back ? last / 2 - Math.abs(i - last / 2) : i);
     let hit = false;
     m.castMove('sweepBreath', 's2', c.warn);
     sfx.monsterCast();
-    s.once('sweepBreath', '숨결이 지나간 쪽으로 넘어가라!', TOAST);
+    s.once('sweepBreath', c.turnBack ? '숨결이 되돌아오기도 한다! 끝까지 지켜봐라!' : '숨결이 지나간 쪽으로 넘어가라!', TOAST);
     for (let k = 0; k < c.wedges; k++) {
-      const a = angle(k);
-      s.after(m, 0.01 + k * c.show, () => h.hazards.telegraphCone(x, y, c.length, a, half, c.warn + k * (c.every - c.show), () => {
+      const a = angle(wedge(k));
+      // 같은 조각이 또 얼 때는 먼저 것이 얼고 나서 비친다
+      const show = back && k > last / 2 ? c.warn + (last - k) * c.every + 0.02 : 0.01 + k * c.show;
+      s.after(m, show, () => h.hazards.telegraphCone(x, y, c.length, a, half, c.warn + k * c.every - show, () => {
         if (!m.alive) return;
         const spots: Vec2[] = [];
         for (let d = 1.6; d < c.length; d += 1.15) spots.push({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d });
@@ -60,7 +66,7 @@ export function act4Moves(s: BossSkills): Partial<Record<BossPatternId, Move>> {
     s.run(m, (_dt, t) => {
       // 숨결을 따라 고개를 돌린다
       const k = Math.max(0, Math.min(c.wedges - 1, (t - c.warn) / c.every));
-      const a = angle(t < c.warn ? 0 : k);
+      const a = angle(t < c.warn ? 0 : wedge(k));
       m.look(Math.cos(a), Math.sin(a));
       if (t < total) return true;
       s.tired(m, c.tired);
@@ -71,12 +77,12 @@ export function act4Moves(s: BossSkills): Partial<Record<BossPatternId, Move>> {
 
   /** 얼음 거울: 거울 셋이 솟고, 여왕이 던진 창이 거울에 꺾이며 날아간다. 마지막에는 나를 겨눈다. 두 번째 창은 마지막 거울이 도로 뱉는다 (그동안 여왕은 걸어와 때린다) */
   const iceMirror: Move = (m) => {
-    const c = K.iceMirror;
+    const c = s.k(m, 'iceMirror');
     const p = h.player;
     m.castMove('iceMirror', 's2', c.cast);
     m.rest(c.cast + c.warn + (c.shots - 1) * (c.gap + c.next) + 1.6);
     sfx.monsterCast();
-    s.once('iceMirror', '창이 거울에 꺾인다! 선 밖에 서라!', TOAST);
+    s.once('iceMirror', c.fade ? '선이 곧 사라진다! 창이 올 길을 기억해라!' : '창이 거울에 꺾인다! 선 밖에 서라!', TOAST);
     const spots = mirrorSpots(h.rng, p, m, (x, y) => s.ok(x, y));
     const up = s.fx.seq('mirror', 'up');
     const imgs: (Img | null)[] = spots.map((q, i) => s.fx.image('mirror', 'up', 0, isoX(q.x, q.y), isoY(q.x, q.y), F.mirror.size)?.setDepth(depthOf(q.x, q.y)).setFlipX(i % 2 > 0).setVisible(false) ?? null);
@@ -124,12 +130,22 @@ export function act4Moves(s: BossSkills): Partial<Record<BossPatternId, Move>> {
         m.castMove('iceMirror', 'a1', warn);
       }
       const path = mirrorPath(n ? back[0] ?? m : m, order, p, c.over, (x, y) => s.ok(x, y));
-      h.hazards.telegraphLane(path.map((l) => ({ x: l.x0, y: l.y0, a: Math.atan2(l.y1 - l.y0, l.x1 - l.x0), len: Math.hypot(l.x1 - l.x0, l.y1 - l.y0), half: c.half })), warn, () => {
+      const go = (): void => {
         if (!m.alive) return;
         sfx.bow();
         fly(path, order);
         if (n + 1 < c.shots) s.after(m, c.gap, () => shot(n + 1, c.next));
-      });
+      };
+      const hide = h.hazards.telegraphLane(path.map((l) => ({ x: l.x0, y: l.y0, a: Math.atan2(l.y1 - l.y0, l.x1 - l.x0), len: Math.hypot(l.x1 - l.x0, l.y1 - l.y0), half: c.half })), warn, c.fade ? () => {} : go);
+      if (!c.fade) return;
+      // 어려움: 선이 먼저 사라지고, 창은 그 길로 날아온다
+      const inWay = (x: number, y: number): boolean => path.some((l) => nearSeg({ x, y }, { x: l.x0, y: l.y0 }, { x: l.x1, y: l.y1 }) <= c.half + 0.35);
+      s.after(m, warn * c.fade, hide);
+      s.run(m, (_dt, t) => {
+        if (t >= 0.1) s.danger.add(inWay);
+        return t < warn + 0.7;
+      }, () => s.danger.delete(inWay));
+      s.after(m, warn, go);
     };
     const fly = (path: Seg[], order: Vec2[]): void => {
       const q = s.fx.seq('mirror', 'lance');
@@ -139,6 +155,7 @@ export function act4Moves(s: BossSkills): Partial<Record<BossPatternId, Move>> {
       let hit = false;
       const line = h.scene.add.graphics().setDepth(LAYER.decal + 41); // 창이 아직 지나지 않은 길
       const draw = (): void => {
+        if (s.k(m, 'iceMirror').fade) return;
         line.clear();
         for (let i = leg; i < path.length; i++) {
           const l = path[i];

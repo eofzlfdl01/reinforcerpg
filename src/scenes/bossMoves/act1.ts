@@ -27,20 +27,21 @@ export function act1Moves(s: BossSkills): Partial<Record<BossPatternId, Move>> {
 
   /** 두 겹 내려찍기: 안쪽이 터지고, 한 번 더 찍으면 바깥 고리에서 뿌리가 솟는다 */
   const doubleSlam: Move = (m) => {
-    const c = K.doubleSlam;
+    const c = s.k(m, 'doubleSlam');
+    const swap = h.rng.next() < c.swap; // 어려움: 바깥이 먼저 터지기도 한다
     const p = h.player;
     const { x, y } = m;
     m.castMove('doubleSlam', 'a2', c.warn);
-    s.once('doubleSlam', '안쪽 다음은 바깥쪽! 나갔다가 다시 들어와라!', '#ffd090');
-    h.hazards.telegraph([{ x, y, r: c.inner }], c.warn, () => {
+    s.once('doubleSlam', c.swap ? '어디가 먼저 터지는지 바닥을 봐라!' : '안쪽 다음은 바깥쪽! 나갔다가 다시 들어와라!', '#ffd090');
+    const inner = (warn: number, then: () => void): unknown => h.hazards.telegraph([{ x, y, r: c.inner }], warn, () => {
       if (!m.alive) return;
       s.boom(x, y, c.inner, 0xff6030);
       if (h.inside(x, y, c.inner)) h.hurt(m, c.damageMul, 'physical');
-      m.castMove('doubleSlam', 'a2', c.next);
+      then();
     });
-    s.after(m, c.warn - c.early, () => h.hazards.telegraphRing(x, y, c.outer, c.next + c.early, () => {
+    const outer = (warn: number, then: () => void): void => h.hazards.telegraphRing(x, y, c.outer, warn, () => {
       if (!m.alive) return;
-      s.boom(x, y, c.outer, WOOD, false);
+      s.boomRing(x, y, c.inner, c.outer, WOOD, false);
       const n = Settings.quality === 'low' ? 9 : 14;
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2 + randRange(h.rng, -0.1, 0.1);
@@ -49,49 +50,54 @@ export function act1Moves(s: BossSkills): Partial<Record<BossPatternId, Move>> {
         if (s.ok(q.x, q.y)) s.rootUp(q.x, q.y, randRange(h.rng, 0.75, 1.05));
       }
       if (h.inside(x, y, c.outer) && Math.hypot(p.x - x, p.y - y) > c.inner) h.hurt(m, c.outerMul, 'physical');
-      m.hold(0.25 + c.tired);
-    }));
+      then();
+    });
+    (swap ? outer : inner)(c.warn, () => m.castMove('doubleSlam', 'a2', c.next));
+    s.after(m, c.warn - c.early, () => (swap ? inner : outer)(c.next + c.early, () => m.hold(0.25 + c.tired)));
     return { duration: c.warn + c.next + 0.3 };
   };
 
   /** 썩은 열매: 땅을 쿵 치면 열매가 우수수 떨어지고, 부풀다가 한꺼번에 터진다. 부푸는 동안 보스는 계속 때린다 */
   const rotFruit: Move = (m) => {
-    const c = K.rotFruit;
+    const c = s.k(m, 'rotFruit');
     const spots = fruitSpots(h.rng, h.player, m, (x, y) => s.ok(x, y));
     m.castMove('rotFruit', 'a2', c.cast);
-    m.rest(c.burst + 0.4);
+    m.rest(c.burst + (c.turns - 1) * c.every + 0.4);
     sfx.monsterCast();
     s.after(m, c.cast, () => {
       h.shake(false);
       sfx.heavyHit();
       h.effects.dustBurst(isoX(m.x, m.y), isoY(m.x, m.y), 10);
     });
-    s.once('rotFruit', '열매가 터지기 전에 열매 사이로!', '#d8d080');
+    s.once('rotFruit', c.turns > 1 ? '두 번에 나뉘어 터진다! 터진 자리로 옮겨라!' : '열매가 터지기 전에 열매 사이로!', '#d8d080');
     const [lo, hi] = c.land;
     for (const q of spots) {
       const land = randRange(h.rng, lo, hi);
-      s.fx.fruit(q.x, q.y, land, c.burst);
+      const burst = c.burst + (q.turn % c.turns) * c.every;
+      s.fx.fruit(q.x, q.y, land, burst);
       // 떨어지기 조금 전부터 바닥이 물든다
-      s.after(m, land - 0.25, () => h.hazards.telegraph([{ ...q, r: c.radius }], c.burst - land + 0.25, () => {
+      s.after(m, land - 0.25, () => h.hazards.telegraph([{ x: q.x, y: q.y, r: c.radius }], burst - land + 0.25, () => {
         if (!m.alive) return;
         h.effects.hitBurst(isoX(q.x, q.y), isoY(q.x, q.y), 'goo', 5);
         h.effects.shockwave(isoX(q.x, q.y), isoY(q.x, q.y), c.radius, 0x8a9040, 0.3);
       }, 'poison'));
       s.after(m, land, () => h.effects.dustBurst(isoX(q.x, q.y), isoY(q.x, q.y), 3));
     }
-    s.after(m, c.burst, () => {
+    for (let n = 0; n < c.turns; n++) s.after(m, c.burst + n * c.every, () => {
       h.shake(true);
       sfx.gore();
       sfx.heavyHit();
       // 여러 개에 닿아도 한 번만
-      if (spots.some((q) => h.inside(q.x, q.y, c.radius))) h.hurt(m, c.damageMul, 'poison');
+      if (spots.some((q) => q.turn % c.turns === n && h.inside(q.x, q.y, c.radius))) h.hurt(m, c.damageMul, 'poison');
     });
     return { duration: c.cast + 0.25 };
   };
 
   /** 옭아매는 덩굴: 덩굴이 몸에 감긴다. 둘레 밖까지 달아나면 끊기고, 못 끊으면 조여든다. 묶인 동안 보스는 계속 때린다 */
   const bind: Move = (m) => {
-    const c = K.bind;
+    const c = s.k(m, 'bind');
+    let open: number | null = null; // 어려움: 이쪽 둘레로만 끊긴다 (방향)
+    let arc: Phaser.GameObjects.Graphics | null = null;
     const p = h.player;
     const g = h.scene.add.graphics().setDepth(LAYER.decal + 40);
     let coil: Phaser.GameObjects.Image | null = null;
@@ -118,14 +124,46 @@ export function act1Moves(s: BossSkills): Partial<Record<BossPatternId, Move>> {
           for (let r = 0.5; r <= 9 && s.ok(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r); r += 0.5) room = Math.max(room, Math.hypot(p.x + Math.cos(a) * r - m.x, p.y + Math.sin(a) * r - m.y));
         }
         snap = snapDist(d, room);
-        clear = h.hazards.reach(m.x, m.y, snap, c.time, 0xc8b070);
+        if (c.openDeg) {
+          const from = Math.atan2(p.y - m.y, p.x - m.x);
+          const side = h.rng.next() < 0.5 ? 1 : -1;
+          for (const k of [1, -1, 0.75, -0.75, 1.4, -1.4]) {
+            const a = from + side * k * c.asideDeg * DEG;
+            const to = { x: m.x + Math.cos(a) * (snap + 0.3), y: m.y + Math.sin(a) * (snap + 0.3) };
+            if (!s.ok(to.x, to.y) || !s.ok((to.x + p.x) / 2, (to.y + p.y) / 2)) continue;
+            open = a;
+            break;
+          }
+        }
+        clear = h.hazards.reach(m.x, m.y, snap, c.time, open === null ? 0xc8b070 : 0x4a4038);
+        if (open !== null) arc = h.scene.add.graphics().setDepth(LAYER.decal + 41);
         coil = s.fx.image('fruit', 'coil', 0, 0, 0, F.coil.size);
-        s.once('bind', '덩굴에 묶였다! 멀리 달아나면 끊긴다!', '#d8c080');
+        s.once('bind', open === null ? '덩굴에 묶였다! 멀리 달아나면 끊긴다!' : '덩굴에 묶였다! 빛나는 쪽으로만 끊긴다!', '#d8c080');
         sfx.playerHurt();
         h.shake(false);
       }
       const u = (t - c.cast) / c.time;
-      if (d >= snap) {
+      if (arc && open !== null) {
+        // 끊기는 쪽 둘레가 빛난다
+        const beat = 0.6 + 0.4 * Math.sin(t * 8);
+        arc.clear();
+        for (const [w, color, al] of [[16, 0xe8b850, 0.16 * beat], [7, 0xe8b850, 0.5], [3, 0xfff0c0, 0.55 + 0.4 * beat]] as const) {
+          arc.lineStyle(w, color, al).beginPath();
+          for (let i = 0; i <= 14; i++) {
+            const a = open + ((i / 14) * 2 - 1) * c.openDeg * DEG;
+            const q = { x: isoX(m.x + Math.cos(a) * snap, m.y + Math.sin(a) * snap), y: isoY(m.x + Math.cos(a) * snap, m.y + Math.sin(a) * snap) };
+            if (i) arc.lineTo(q.x, q.y);
+            else arc.moveTo(q.x, q.y);
+          }
+          arc.strokePath();
+        }
+      }
+      const off = open === null ? 0 : Math.abs(turn(Math.atan2(p.y - m.y, p.x - m.x) - open));
+      if (d > snap && off > c.openDeg * DEG && !p.isAirborne) {
+        // 다른 쪽은 질겨서 안 끊긴다
+        const q = { x: m.x + ((p.x - m.x) / d) * snap, y: m.y + ((p.y - m.y) / d) * snap };
+        if (s.ok(q.x, q.y)) Object.assign(p, q);
+      } else if (d >= snap) {
         // 가운데가 터지고 양 끝이 튕겨 말려 들어간다
         const from = { x: m.x, y: m.y };
         const to = { x: p.x, y: p.y };
@@ -168,6 +206,7 @@ export function act1Moves(s: BossSkills): Partial<Record<BossPatternId, Move>> {
     }, () => {
       g.destroy();
       coil?.destroy();
+      arc?.destroy();
       clear?.();
       m.anchor(0);
     });

@@ -3,6 +3,7 @@
 
 import { BOSS_SKILLS as K } from '../data/bossSkills';
 import type { Difficulty } from '../data/difficulty';
+import { HARD_SKILLS } from '../data/hardSkills';
 import { MONSTERS, type BossPatternId, type MonsterData, type MonsterId } from '../data/monsters';
 import { PLAYER_BASE } from '../data/player';
 import { randRange, type Rng } from './rng';
@@ -23,10 +24,13 @@ export function addPatterns(m: MonsterData, extra: Pattern[]): MonsterData {
 /** 그 난이도의 필드에서 만나는 보스 (유저 결정 2027-01-01: 어려움에서는 보스마다 새 기술이 하나 더, 일반에서는 체력을 normalHp 배로. 얼음 벽·가짜 여왕은 두꺼워지지 않게) */
 export const bossOf = (id: MonsterId, d: Difficulty): MonsterData => {
   const m = MONSTERS[id];
-  if (d === 'hard') return addPatterns(m, m.hard ?? []);
+  if (d === 'hard') return { ...addPatterns(m, m.hard ?? []), more: true };
   const k = m.normalHp ?? 1;
   return { ...m, hp: m.hp * k, partHpMul: (m.partHpMul ?? 1) / k };
 };
+
+/** 그 보스가 쓸 때의 기술 수치 (어려움 필드에서는 피하는 법이 하나 달라진다: data/hardSkills.ts) */
+export const skillOf = <T extends keyof typeof K>(m: { more?: boolean }, id: T): (typeof K)[T] => (m.more ? { ...K[id], ...HARD_SKILLS[id] } : K[id]);
 
 /** 이 보스가 쓰는 기술 모두 (체력 단계에서 늘어나는 것까지) */
 export const patternIds = (m: MonsterData): BossPatternId[] => [...(m.patterns ?? []), ...(m.stages ?? []).flatMap((s) => [...(s.patterns ?? []), ...(s.add ?? [])])].map((p) => p.id);
@@ -34,14 +38,14 @@ export const patternIds = (m: MonsterData): BossPatternId[] => [...(m.patterns ?
 /** 보스 체력의 %로 정하는 가짜 여왕·얼음 벽·솥의 체력 */
 export const partHp = (m: { maxHp: number; data: MonsterData }, pct: number): number => Math.max(1, Math.round(m.maxHp * pct * (m.data.partHpMul ?? 1)));
 
-/** 썩은 열매가 떨어질 자리: 벌집처럼 고르게 놓아서 열매 사이마다 설 자리가 남는다. ok = 걸을 수 있는 곳인가 */
-export function fruitSpots(rng: Rng, at: Vec2, boss: Vec2, ok: (x: number, y: number) => boolean): Vec2[] {
+/** 썩은 열매가 떨어질 자리: 벌집처럼 고르게 놓아서 열매 사이마다 설 자리가 남는다. ok = 걸을 수 있는 곳인가. turn = 한 줄씩 번갈아 0·1 (어려움에서 먼저 터지는 무리와 나중 무리) */
+export function fruitSpots(rng: Rng, at: Vec2, boss: Vec2, ok: (x: number, y: number) => boolean): (Vec2 & { turn: number })[] {
   const c = K.rotFruit;
   const turn = randRange(rng, 0, Math.PI / 3);
   // 플레이어 발밑 가까이에 하나가 오게
   const ox = at.x + randRange(rng, -c.off, c.off);
   const oy = at.y + randRange(rng, -c.off, c.off);
-  const out: Vec2[] = [];
+  const out: (Vec2 & { turn: number })[] = [];
   const n = Math.ceil(c.reach / c.spacing) + 1;
   for (let i = -n; i <= n; i++) {
     for (let j = -n; j <= n; j++) {
@@ -50,10 +54,29 @@ export function fruitSpots(rng: Rng, at: Vec2, boss: Vec2, ok: (x: number, y: nu
       const x = ox + u * Math.cos(turn) - v * Math.sin(turn) + randRange(rng, -c.jitter, c.jitter);
       const y = oy + u * Math.sin(turn) + v * Math.cos(turn) + randRange(rng, -c.jitter, c.jitter);
       if (Math.hypot(x - ox, y - oy) > c.reach || Math.hypot(x - boss.x, y - boss.y) < 1.2 || !ok(x, y)) continue;
-      out.push({ x, y });
+      out.push({ x, y, turn: Math.abs(j) % 2 });
     }
   }
   return out;
+}
+
+/** 돌아오는 도끼가 휘어 오는 길 (어려움): from 에서 나(at)를 지나 past칸 더. side = 어느 쪽으로 배가 부르나 (1·-1) */
+export function bentPath(from: Vec2, at: Vec2, past: number, bend: number, side: number, n = 7): Vec2[] {
+  const d = Math.hypot(at.x - from.x, at.y - from.y) || 1;
+  const q0 = d / (d + past);
+  const swell = Math.min(bend, d * 0.35);
+  let a = Math.atan2(at.y - from.y, at.x - from.x);
+  const point = (q: number): Vec2 => {
+    const u = (d + past) * q;
+    const v = side * swell * Math.sin(Math.PI * q);
+    return { x: from.x + Math.cos(a) * u - Math.sin(a) * v, y: from.y + Math.sin(a) * u + Math.cos(a) * v };
+  };
+  // 휜 길이 내 자리를 지나도록 방향을 맞춘다
+  for (let i = 0; i < 4; i++) {
+    const q = point(q0);
+    a += Math.atan2(at.y - from.y, at.x - from.x) - Math.atan2(q.y - from.y, q.x - from.x);
+  }
+  return [...Array(n + 1)].map((_, i) => point(i / n));
 }
 
 /** 배가 터지며 독 덩이가 떨어질 자리: 터지는 둘레 바깥에 고르게. 멀리 있는 사람(at)에게도 하나 */

@@ -64,6 +64,7 @@ interface TimedSprite {
   maxLife: number;
   kind: 'slash' | 'ring';
   baseScale: number;
+  from: number;
 }
 
 export class Effects {
@@ -251,14 +252,16 @@ export class Effects {
   }
 
   /** 바닥 충격파 고리 */
-  shockwave(sx: number, sy: number, radiusWorld: number, tint: number, life = 0.35): void {
+  /** from: 이 비율 크기에서 퍼지기 시작한다 */
+  shockwave(sx: number, sy: number, radiusWorld: number, tint: number, life = 0.35, from = 0.3): void {
     const s = this.getSprite('fx_wave');
     s.kind = 'ring';
     s.life = s.maxLife = life;
+    s.from = from;
     s.holder.setPosition(sx, sy).setDepth(LAYER.decal + 10).setVisible(true);
     s.holder.setScale(1, 0.5);
     s.baseScale = (radiusWorld * ISO_UNIT * WARN.pad * 2) / s.img.width;
-    s.img.setRotation(Math.random() * Math.PI * 2).setScale(s.baseScale * 0.3).setTint(tint).setAlpha(1);
+    s.img.setRotation(Math.random() * Math.PI * 2).setScale(s.baseScale * from).setTint(tint).setAlpha(1);
     this.sprites.push(s);
   }
 
@@ -267,7 +270,7 @@ export class Effects {
     if (!s) {
       const img = this.scene.add.image(0, 0, key).setBlendMode(Phaser.BlendModes.ADD);
       const holder = this.scene.add.container(0, 0, [img]);
-      s = { holder, img, life: 0, maxLife: 1, kind: 'slash', baseScale: 1 };
+      s = { holder, img, life: 0, maxLife: 1, kind: 'slash', baseScale: 1, from: 0.3 };
     }
     s.img.setTexture(key);
     return s;
@@ -440,7 +443,7 @@ export class Effects {
         s.img.setAlpha(1 - t * t);
         s.img.setScale(s.baseScale * (0.9 + t * 0.2));
       } else {
-        s.img.setScale(s.baseScale * (0.3 + 0.7 * Math.sqrt(t)));
+        s.img.setScale(s.baseScale * (s.from + (1 - s.from) * Math.sqrt(t)));
         s.img.setAlpha(1 - t);
       }
       if (s.life <= 0) {

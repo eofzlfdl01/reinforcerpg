@@ -70,9 +70,9 @@ export function act5Moves(s: BossSkills): Partial<Record<BossPatternId, Move>> {
 
   /** 불타는 돌진: 나를 지나쳐 달리고, 지나간 길이 불탄다. 돌아서서 한 번 더 */
   const fireDash: Move = (m) => {
-    const c = K.fireDash;
+    const c = s.k(m, 'fireDash');
     const p = h.player;
-    s.once('fireDash', '지나간 길이 불탄다! 옆으로 두 번 비켜라!', TOAST);
+    s.once('fireDash', c.spread ? '불길이 양옆으로 번진다! 멀찍이 비켜라!' : '지나간 길이 불탄다! 옆으로 두 번 비켜라!', TOAST);
     const fire = flames();
     const trail = { at: 0 }; // 길 하나로 셈 (겹친 불이 두 번 아프지 않게)
     let over = false;
@@ -110,6 +110,19 @@ export function act5Moves(s: BossSkills): Partial<Record<BossPatternId, Move>> {
           }
           if (k < 1) return true;
           h.effects.dustBurst(isoX(m.x, m.y), isoY(m.x, m.y), 8);
+          if (c.spread) h.hazards.telegraphLane([{ ...from, a: Math.atan2(dir.y, dir.x), len, half: c.spread }], c.spreadWarn, () => {
+            // 어려움: 길의 불이 양옆으로 번진다
+            if (!m.alive) return;
+            sfx.cast('fire');
+            const off = c.spread - 0.7;
+            for (let d = 0.4; d <= len; d += 1.25) for (const side of [-1, 1]) {
+              const x = from.x + dir.x * d - dir.y * off * side;
+              const y = from.y + dir.y * d + dir.x * off * side;
+              if (!s.ok(x, y)) continue;
+              fire.add(x, y, c.burn - c.spreadWarn - 0.3, 0.9);
+              h.hazards.addPool(x, y, 0.8, c.burn - c.spreadWarn - 0.45, midDamage(m) * c.dpsMul, 'fire', trail);
+            }
+          }, 'fire');
           if (n + 1 < c.times) s.after(m, c.gap, () => dash(n + 1));
           else {
             over = true;
@@ -126,7 +139,8 @@ export function act5Moves(s: BossSkills): Partial<Record<BossPatternId, Move>> {
 
   /** 타락한 날갯짓: 내 뒤에 불벽이 솟고, 날갯바람이 그쪽으로 민다. 바람을 거슬러 걸으면 된다 */
   const wingGale: Move = (m) => {
-    const c = K.wingGale;
+    const c = s.k(m, 'wingGale');
+    const flip = c.turnWind ? c.time / 2 : 99; // 어려움: 이때 바람이 뒤집혀 왕 쪽으로 빨아들인다
     const p = h.player;
     const { x, y } = m;
     const mid = Math.atan2(p.y - y, p.x - x);
@@ -141,7 +155,8 @@ export function act5Moves(s: BossSkills): Partial<Record<BossPatternId, Move>> {
     m.anchor(c.warn + c.time);
     sfx.monsterCast();
     s.once('wingGale', '바람을 거슬러 앞으로 걸어라! 뒤는 불벽이다!', TOAST);
-    const danger = (px: number, py: number): boolean => wall.some((q) => Math.hypot(px - q.x, py - q.y) < c.thick + 0.8);
+    let core = false; // 왕 둘레가 불타는 중
+    const danger = (px: number, py: number): boolean => wall.some((q) => Math.hypot(px - q.x, py - q.y) < c.thick + 0.8) || (core && Math.hypot(px - x, py - y) < c.turnWind + 0.9);
     s.danger.add(danger);
     const fire = flames();
     h.hazards.telegraph(wall.map((q) => ({ ...q, r: c.thick })), c.warn, () => {
@@ -159,10 +174,20 @@ export function act5Moves(s: BossSkills): Partial<Record<BossPatternId, Move>> {
       const u = t - c.warn;
       if (u > c.time || !p.alive) return false;
       fire.tick(dt);
+      const way = u < flip ? 1 : -1;
+      if (!core && u >= flip - 1.0) {
+        core = true;
+        s.once('wingTurn', '바람이 뒤집힌다! 왕에게 끌려가지 마라!', TOAST);
+        h.hazards.telegraph([{ x, y, r: c.turnWind }], 1.0, () => {
+          if (!m.alive) return;
+          for (let i = 0; i < 9; i++) fire.add(x + Math.cos(i * 0.698) * (c.turnWind - 0.5), y + Math.sin(i * 0.698) * (c.turnWind - 0.5), c.time - flip + 0.1, 0.9);
+          sfx.cast('fire');
+        }, 'fire');
+      }
       for (let i = streaks.length - 1; i >= 0; i--) {
         const w = streaks[i];
-        w.d += w.v * dt;
-        if (w.d > R + 0.6) {
+        w.d += w.v * dt * way;
+        if (w.d > R + 0.6 || (way < 0 && w.d < 1.1)) {
           w.img.destroy();
           streaks.splice(i, 1);
           continue;
@@ -188,15 +213,15 @@ export function act5Moves(s: BossSkills): Partial<Record<BossPatternId, Move>> {
         const img = h.scene.make.image({ key: TEX.light, add: false }).setBlendMode('ADD').setTint(h.rng.next() < 0.25 ? 0xff8a40 : 0xc8a890);
         img.setScale((randRange(h.rng, 1.4, 2.6) * ISO_UNIT) / img.width, 5 / img.height);
         box.add(img);
-        streaks.push({ img, a, d: 1.1, v: randRange(h.rng, 9, 14) });
+        streaks.push({ img, a, d: way > 0 ? 1.1 : R + 0.5, v: randRange(h.rng, 9, 14) });
       }
       const d = Math.hypot(p.x - x, p.y - y);
       if (p.alive && !p.isAirborne && d > 0.5 && d < R + 2 && Math.abs(turn(Math.atan2(p.y - y, p.x - x) - mid)) < half + 0.1) {
-        const v = c.push * gust * Math.min(1, d / c.calm) * dt; // 날개 바로 밑은 바람이 약하다
+        const v = way * c.push * gust * Math.min(1, d / c.calm) * dt; // 날개 바로 밑은 바람이 약하다
         moveWithCollision(h.grid, p, ((p.x - x) / d) * v, ((p.y - y) / d) * v, p.radius);
       }
       hurtT -= dt;
-      if (hurtT <= 0 && !p.isAirborne && wall.some((q) => h.inside(q.x, q.y, c.thick))) {
+      if (hurtT <= 0 && !p.isAirborne && (wall.some((q) => h.inside(q.x, q.y, c.thick)) || (u >= flip && h.inside(x, y, c.turnWind)))) {
         hurtT = c.again;
         h.hurt(m, c.damageMul, 'fire');
         s.burst(p.x, p.y, 'fire', 8);

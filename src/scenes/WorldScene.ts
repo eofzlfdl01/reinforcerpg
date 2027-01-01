@@ -47,7 +47,8 @@ import { COMBAT, CHEAT_DEATH } from '../data/combat';
 import { DROPS } from '../data/drops';
 import { FEEL } from '../data/feel';
 import { ENHANCE_STONE, GRADES, type ItemGrade } from '../data/items';
-import { BOSS_PATTERNS, boltOf, MONSTERS, type BossPatternId, type Element, type MonsterId, DEATH_BURST_JITTER } from '../data/monsters';
+import { HARD_SHARED } from '../data/hardSkills';
+import { BOSS_PATTERNS, boltOf, MONSTERS, type BossPatternId, type Element, type MonsterData, type MonsterId, DEATH_BURST_JITTER } from '../data/monsters';
 import { DEATH_PENALTY, PLAYER_BASE } from '../data/player';
 import { AUTO_POTION, POTIONS, POTION_COOLDOWN, type PotionKind } from '../data/potions';
 import { BASIC_ATTACK, SKILLS, classSkills, SKILL_BALANCE, SKILL_MAX_LEVEL, isPacedSkill, isToggleSkill, hasOwnButton, type LearnableSkillId } from '../data/skills';
@@ -1646,7 +1647,8 @@ export class WorldScene extends Phaser.Scene {
     showGuidePopup(this, '그만 싸우고 나갈까요?', ['언제든 다시 도전할 수 있어요.'], { ok: '나가기', later: '계속 싸우기', onOk: () => this.goTo(town, 'gate') });
   }
 
-  private summonMinions(m: Monster, id: MonsterId, count: number, max: number): void {
+  /** burst = 쓰러진 자리가 터지는 졸개 (어려움의 보스) */
+  private summonMinions(m: Monster, id: MonsterId, count: number, max: number, burst?: MonsterData['deathBurst']): void {
     const alive = this.monsters.filter((o) => o.alive && o.summoner === m).length;
     const n = Math.min(count, max - alive);
     const { sx, sy } = m.screenPos();
@@ -1656,7 +1658,7 @@ export class WorldScene extends Phaser.Scene {
       const p = { x: m.x + Math.cos(a) * 1.5, y: m.y + Math.sin(a) * 1.5 };
       if (!isWalkable(this.map, p.x, p.y)) continue;
       const s = this.getMonster();
-      s.spawn(MONSTERS[id], p.x, p.y, -1, Math.max(1, m.level - 1), this.diffMods());
+      s.spawn(burst ? { ...MONSTERS[id], deathBurst: burst } : MONSTERS[id], p.x, p.y, -1, Math.max(1, m.level - 1), this.diffMods());
       s.summoner = m;
       s.alert();
       this.effects.dustBurst(isoX(p.x, p.y), isoY(p.x, p.y), 6);
@@ -3595,6 +3597,7 @@ export class WorldScene extends Phaser.Scene {
   private onPattern(m: Monster, id: BossPatternId): { duration: number; motion?: PatternMotion } {
     const p = this.player;
     const P = BOSS_PATTERNS;
+    const hard = m.data.more ? HARD_SHARED : null; // 어려움 필드: 피하는 법이 하나씩 다르다
     const el = m.element;
     const own = this.bossSkills.start(m, id);
     if (own) return own;
@@ -3659,7 +3662,8 @@ export class WorldScene extends Phaser.Scene {
         m.castMove(id, 's1', c.warn);
         this.hazards.telegraph([{ x: m.x, y: m.y, r: 2 }], c.warn, () => {
           sfx.monsterCast();
-          this.summonMinions(m, minion, c.count, 8);
+          this.summonMinions(m, minion, c.count, 8, hard?.summon);
+          if (hard) this.bossSkills.once('volatile', '부하가 쓰러진 자리가 터진다! 물러서라!', '#e0b0a0');
         }, 'rift');
         return { duration: c.warn + 0.2 };
       }
@@ -3675,7 +3679,8 @@ export class WorldScene extends Phaser.Scene {
         const dps = ((m.damageMin + m.damageMax) / 2) * c.dpsMul;
         const pool = el === 'fire' ? 'fire' : 'poison'; // 지옥의 준보스는 독이 아니라 불구덩이
         this.hazards.telegraph(circles, c.warn, () => {
-          for (const ci of circles) this.hazards.addPool(ci.x, ci.y, ci.r, c.duration, dps, pool);
+          const once = hard ? { at: -1 } : undefined; // 모여들어 겹쳐도 한 웅덩이만큼만 아프다
+          for (const ci of circles) this.hazards.addPool(ci.x, ci.y, ci.r, c.duration, dps, pool, once, hard ? { to: p, v: hard.pools.flow } : undefined);
         }, pool);
         return { duration: c.warn * 0.6 };
       }
@@ -3797,9 +3802,11 @@ export class WorldScene extends Phaser.Scene {
         const c = P.meteorRain;
         m.castMove(id, null, 0.6);
         const color = el === 'cold' ? 0x90c8ff : el === 'fire' ? 0xff6020 : 0xc0a070;
+        const turn = randRange(this.rng, 0, Math.PI * 2);
         for (let k = 0; k < c.count; k++) {
-          const a = randRange(this.rng, 0, Math.PI * 2);
-          const d = k === 0 ? 0 : randRange(this.rng, 0.8, c.spread);
+          // 어려움: 둘레를 돌아가며 먼저 떨어지고 한가운데가 마지막 (이미 떨어진 자리로 옮겨 가기)
+          const a = hard ? turn + (k / (c.count - 1)) * Math.PI * 2 : randRange(this.rng, 0, Math.PI * 2);
+          const d = hard ? (k < c.count - 1 ? hard.meteorRain.around : 0) : k === 0 ? 0 : randRange(this.rng, 0.8, c.spread);
           const x = p.x + Math.cos(a) * d;
           const y = p.y + Math.sin(a) * d;
           if (el === 'fire') this.bossSkills.fx.meteor(x, y, c.warn + k * c.step, c.radius);
@@ -3829,9 +3836,14 @@ export class WorldScene extends Phaser.Scene {
             e.spawn(MONSTERS.egg, s.x, s.y, -1, m.level, this.diffMods());
             e.summoner = m;
             e.hatchInto = into;
+            if (hard && s === spots[0]) {
+              // 하나는 다 부풀어 있다
+              e.age = MONSTERS.egg.hatch!.after - hard.eggs.early;
+              e.swell = 1.35;
+            }
           }
         }, warnOf(el));
-        this.toast('알을 깨지 않으면 부화한다!', '#e0d0a0');
+        this.toast(hard ? '부푼 알이 먼저 깨어난다!' : '알을 깨지 않으면 부화한다!', '#e0d0a0');
         return { duration: c.warn + 0.3 };
       }
       case 'rootLine': {

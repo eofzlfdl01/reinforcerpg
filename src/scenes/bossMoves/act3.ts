@@ -8,7 +8,7 @@ import { BOSS_SKILLS as K } from '../../data/bossSkills';
 import type { BossPatternId } from '../../data/monsters';
 import { sfx } from '../../audio/sfx';
 import { bossFxKey } from '../../data/bossFx';
-import { cellOf, netLines, sinkCells, type Seg } from '../../core/bossKit';
+import { bentPath, cellOf, netLines, sinkCells, type Seg } from '../../core/bossKit';
 import { randRange } from '../../core/rng';
 import { normalize, type Vec2 } from '../../core/vec';
 import type { Monster } from '../../entities/Monster';
@@ -36,9 +36,9 @@ export function act3Moves(s: BossSkills): Partial<Record<BossPatternId, Move>> {
 
   /** 잇단 도약: 내가 있는 자리로 세 번 이어서 뛰어든다. 마지막이 가장 크다 */
   const tripleLeap: Move = (m) => {
-    const c = K.tripleLeap;
+    const c = s.k(m, 'tripleLeap');
     const p = h.player;
-    s.once('tripleLeap', '세 번 뛰어든다! 끝까지 움직여라!', '#ffd090');
+    s.once('tripleLeap', c.late ? '마지막 도약은 한 박자 늦다! 그림자가 멈추면 피해라!' : '세 번 뛰어든다! 끝까지 움직여라!', '#ffd090');
     let n = 0;
     const jump = (): void => {
       const last = n === c.hits - 1;
@@ -57,8 +57,15 @@ export function act3Moves(s: BossSkills): Partial<Record<BossPatternId, Move>> {
         s.boom(to.x, to.y, r, 0xffa040);
         s.burst(to.x, to.y, 'sand', last ? 18 : 8);
         if (h.inside(to.x, to.y, r)) h.hurt(m, last ? c.lastMul : c.damageMul, 'physical');
-        if (!last) jump();
-        else s.tired(m, c.tired);
+        if (last) s.tired(m, c.tired);
+        else if (n === c.hits - 1 && c.late) {
+          // 어려움: 마지막은 그림자가 나를 따라다니다가 멈춘다
+          m.hold(c.late + c.lastWarn + 0.3);
+          m.channel('s1', c.late, 0.5);
+          sfx.growl(true);
+          h.hazards.reach(p.x, p.y, c.lastRadius, c.late, 0xd08040, p);
+          s.after(m, c.late, jump);
+        } else jump();
       });
       s.run(m, (_dt, t) => {
         const k = (t - (warn - c.air)) / c.air;
@@ -76,12 +83,12 @@ export function act3Moves(s: BossSkills): Partial<Record<BossPatternId, Move>> {
       });
     };
     jump();
-    return { duration: c.warn * (c.hits - 1) + c.lastWarn + 0.3 };
+    return { duration: c.warn * (c.hits - 1) + c.late + c.lastWarn + 0.3 };
   };
 
   /** 돌아오는 도끼: 모래로 빚은 도끼가 곧게 날아갔다가, 끝에서 맴돌고, 나를 지나 군주에게 돌아온다 */
   const axeBack: Move = (m) => {
-    const c = K.axeBack;
+    const c = s.k(m, 'axeBack');
     const p = h.player;
     const dir = normalize(p.x - m.x, p.y - m.y);
     let len = 2;
@@ -90,7 +97,7 @@ export function act3Moves(s: BossSkills): Partial<Record<BossPatternId, Move>> {
     const end = { x: from.x + dir.x * len, y: from.y + dir.y * len };
     m.castMove('axeBack', 'a1', c.warn);
     m.rest(c.warn + len / c.speed + c.wait + 0.5);
-    s.once('axeBack', '도끼가 되돌아온다! 두 번 비켜서라!', '#ffd090');
+    s.once('axeBack', c.bend ? '도끼가 휘어서 돌아온다! 길을 보고 비켜라!' : '도끼가 되돌아온다! 두 번 비켜서라!', '#ffd090');
     h.hazards.telegraphLane([{ ...from, a: Math.atan2(dir.y, dir.x), len, half: c.half }], c.warn, () => {
       if (!m.alive) return;
       sfx.swing();
@@ -101,7 +108,7 @@ export function act3Moves(s: BossSkills): Partial<Record<BossPatternId, Move>> {
       const at = { ...from };
       let glint = 0;
       let hit = false;
-      let back: { a: number; len: number; from: Vec2; go: number } | null = null;
+      let back: { path: Vec2[]; len: number; go: number } | null = null; // 돌아오는 길 (어려움에서는 휜다)
       const fly = len / c.speed;
       s.run(m, (dt, t) => {
         const cut = (): void => {
@@ -121,14 +128,25 @@ export function act3Moves(s: BossSkills): Partial<Record<BossPatternId, Move>> {
           hit = false;
           const to = { x: p.x - end.x, y: p.y - end.y };
           const d = Math.hypot(to.x, to.y);
-          back = { a: Math.atan2(to.y, to.x), len: Math.min(c.length + 3, d + c.past), from: { ...end }, go: t + c.wait };
-          h.hazards.telegraphLane([{ ...end, a: back.a, len: back.len, half: c.half }], c.wait, () => sfx.swing());
+          const past = Math.min(c.length + 3, d + c.past) - d;
+          const path = c.bend ? bentPath(end, p, past, c.bend, h.rng.next() < 0.5 ? 1 : -1) : [{ ...end }, { x: end.x + (to.x / d) * (d + past), y: end.y + (to.y / d) * (d + past) }];
+          const legs = path.slice(1).map((q, i) => ({ ...path[i], a: Math.atan2(q.y - path[i].y, q.x - path[i].x), len: Math.hypot(q.x - path[i].x, q.y - path[i].y), half: c.half }));
+          back = { path, len: legs.reduce((n, l) => n + l.len, 0), go: t + c.wait };
+          h.hazards.telegraphLane(legs, c.wait, () => sfx.swing());
           h.effects.dustBurst(isoX(end.x, end.y), isoY(end.x, end.y), 8);
         } else if (t > back.go) {
           const d = (t - back.go) * c.speed;
           if (d <= back.len) {
-            at.x = back.from.x + Math.cos(back.a) * d;
-            at.y = back.from.y + Math.sin(back.a) * d;
+            let left = d;
+            for (let i = 1; i < back.path.length; i++) {
+              const a = back.path[i - 1];
+              const b = back.path[i];
+              const n = Math.hypot(b.x - a.x, b.y - a.y);
+              at.x = a.x + ((b.x - a.x) * Math.min(left, n)) / n;
+              at.y = a.y + ((b.y - a.y) * Math.min(left, n)) / n;
+              left -= n;
+              if (left <= 0) break;
+            }
             cut();
           } else {
             // 나를 지난 뒤에는 군주의 손으로

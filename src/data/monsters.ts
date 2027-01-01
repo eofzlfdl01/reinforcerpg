@@ -73,6 +73,8 @@ export interface MonsterData {
   hardMul?: { hp: number; damage: number };
   /** 일반 필드에서만 체력에 더 곱함 (아래 NORMAL_HP. 균열·주간 보스·어려움은 그대로) */
   normalHp?: number;
+  /** 어려움 필드의 보스: 기본 기술마다 피하는 법이 하나씩 달라진다 (data/hardSkills.ts). bossOf 가 붙인다 */
+  more?: boolean;
   /** 어려움에서만 더 쓰는 기술 (core/bossKit.ts bossOf) */
   hard?: { id: BossPatternId; weight: number }[];
   /** 보스 체력의 %로 정하는 가짜 여왕·얼음 벽의 체력에 곱함 (체력만 늘린 주간 보스에서 벽까지 두꺼워지지 않게) */

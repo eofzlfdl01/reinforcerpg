@@ -27,7 +27,11 @@ interface Projectile {
   once?: { hit: boolean };
   element: Element;
   glow: number;
+  turn?: ShotTurn & { t: number };
 }
+
+/** 날아가다 at초에 멈추고, wait초 뒤에 다시 겨눈 쪽으로 speed 로 날아간다 (life초 뒤 사라짐) */
+export interface ShotTurn { at: number; wait: number; speed: number; life: number; aim(x: number, y: number): Vec2 }
 
 type Circle = { x: number; y: number; r: number };
 type Img = Phaser.GameObjects.Image;
@@ -70,6 +74,8 @@ interface Pool {
   imgs: [Img, Img];
   /** 한 줄기로 이어진 웅덩이: 여러 개를 겹쳐 밟아도 하나만 아프다 */
   trail?: { at: number };
+  /** 이것을 따라 천천히 흐른다 (초당 v칸) */
+  flow?: { to: Vec2; v: number };
 }
 
 export interface HazardTarget extends Vec2 {
@@ -95,7 +101,7 @@ export class Hazards {
     this.gfx = scene.add.graphics().setDepth(LAYER.decal + 31);
   }
 
-  shoot(x: number, y: number, dir: Vec2, kind: ProjectileKind, speed: number, damage: number, element: Element, source?: unknown, once?: { hit: boolean }): void {
+  shoot(x: number, y: number, dir: Vec2, kind: ProjectileKind, speed: number, damage: number, element: Element, source?: unknown, once?: { hit: boolean }, turn?: ShotTurn): void {
     const def = PROJECTILES[kind];
     const img = this.pool.pop() ?? this.scene.add.image(0, 0, def.texture);
     // 유저: 형광 구슬이 분위기와 안 맞음 → 일반 섞기 + 눌린 색 (빛은 약하게)
@@ -103,7 +109,7 @@ export class Hazards {
     img.setTexture(def.texture, sheet ? 0 : undefined).setVisible(true).setBlendMode(Phaser.BlendModes.NORMAL).setOrigin(sheet ? 0.82 : 0.5, 0.5).setScale(def.scale).setTint(def.tint ?? 0xffffff);
     const sd = { x: (dir.x - dir.y), y: (dir.x + dir.y) / 2 };
     img.setRotation(Math.atan2(sd.y, sd.x));
-    this.projectiles.push({ img, x, y, vx: dir.x * speed, vy: dir.y * speed, life: def.life, radius: def.radius, damage, element, glow: def.glow, source, once });
+    this.projectiles.push({ img, x, y, vx: dir.x * speed, vy: dir.y * speed, life: turn ? 99 : def.life, radius: def.radius, damage, element, glow: def.glow, source, once, turn: turn && { ...turn, t: 0 } });
   }
 
   private pair(key: string): [Img, Img] {
@@ -133,7 +139,7 @@ export class Hazards {
   }
 
   /** 줄 경고: (x, y) 에서 a 방향(월드 라디안)으로 len 만큼, 반너비 half. 시작 쪽부터 번져 간다 */
-  telegraphLane(lanes: { x: number; y: number; a: number; len: number; half: number }[], warn: number, onFire: () => void, kind: 'slam' | 'fire' = 'slam'): void {
+  telegraphLane(lanes: { x: number; y: number; a: number; len: number; half: number }[], warn: number, onFire: () => void, kind: 'slam' | 'fire' = 'slam'): () => void {
     const lights: Circle[] = [];
     const parts = lanes.map((l) => {
       const dx = Math.cos(l.a);
@@ -147,7 +153,7 @@ export class Hazards {
       }
       return pr;
     });
-    this.warnBy(kind, parts, lights, warn, onFire);
+    return this.warnBy(kind, parts, lights, warn, onFire);
   }
 
   /** 숨결 부채꼴 (a = 월드 방향 라디안, half = 반각 라디안) */
@@ -206,12 +212,12 @@ export class Hazards {
     return { x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, element: p.element };
   }
 
-  addPool(x: number, y: number, r: number, duration: number, dps: number, element: Element, trail?: { at: number }): void {
+  addPool(x: number, y: number, r: number, duration: number, dps: number, element: Element, trail?: { at: number }, flow?: { to: Vec2; v: number }): void {
     const kind = warnOf(element);
     const last = warnFrames(kind) - 1;
     const imgs: [Img, Img] = [this.ground.take(`warn_${kind}`, last), this.ground.take(`warn_${kind}`, last - 1)];
     for (const i of imgs) GroundLayer.disc(i, x, y, r, WARN.pad, turnOf(x, y));
-    this.pools.push({ x, y, r, t: duration, dps, element, imgs, trail });
+    this.pools.push({ x, y, r, t: duration, dps, element, imgs, trail, flow });
   }
 
   clear(): void {
@@ -234,6 +240,22 @@ export class Hazards {
     // 투사체
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
+      const q = p.turn;
+      if (q) {
+        q.t += dt;
+        if (q.t >= q.at) {
+          // 허공에 멈춰 새로 겨눈다
+          const d = q.aim(p.x, p.y);
+          p.img.setRotation(Math.atan2((d.x + d.y) / 2, d.x - d.y));
+          const go = q.t >= q.at + q.wait;
+          p.vx = go ? d.x * q.speed : 0;
+          p.vy = go ? d.y * q.speed : 0;
+          if (go) {
+            p.life = q.life;
+            p.turn = undefined;
+          }
+        }
+      }
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.life -= dt;
@@ -283,6 +305,17 @@ export class Hazards {
         for (const q of p.imgs) this.ground.release(q);
         this.pools.splice(i, 1);
         continue;
+      }
+      if (p.flow) {
+        const dx = p.flow.to.x - p.x;
+        const dy = p.flow.to.y - p.y;
+        const d = Math.hypot(dx, dy);
+        const v = Math.min(d, p.flow.v * dt);
+        if (d > 0.05 && isWalkable(grid, p.x + (dx / d) * v, p.y + (dy / d) * v)) {
+          p.x += (dx / d) * v;
+          p.y += (dy / d) * v;
+          for (const g of p.imgs) g.setPosition(isoX(p.x, p.y), isoY(p.x, p.y) * 2);
+        }
       }
       const fade = Math.min(1, p.t);
       const w = p.r * ISO_UNIT;
