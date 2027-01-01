@@ -99,6 +99,10 @@ export class Player {
   maxMana = 1;
   alive = true;
   facing: Vec2 = { x: 1, y: 0 };
+  /** 지금까지 시작한 공격의 수 (파수꾼의 눈: 석상이 눈을 뜬 동안 때렸는지). 함성·오라는 세지 않는다 */
+  acts = 0;
+  /** 지금까지 제 발로 걸은 거리 (칸). 밀리거나 끌려간 것은 세지 않는다 */
+  walked = 0;
 
   private state: PlayerState = 'normal';
   private action: Action | null = null;
@@ -578,6 +582,7 @@ export class Player {
           const ramp = Math.min(v.p.manaRampMax ?? 1, 1 + (v.p.manaRamp ?? 0) * this.channelT);
           if (w.spendMana((v.mana / v.p.tickRate) * ramp)) {
             this.channelTickT += 1 / v.p.tickRate;
+            this.acts++;
             w.onChannelTick(this.channelId);
           } else stop = true;
         }
@@ -647,6 +652,7 @@ export class Player {
           this.castT = paced ? this.startBeat(w) : (v.p.castTime ?? 0.4) / spd;
           this.walkTo = null;
           this.approach = null;
+          this.acts++;
           w.onShoot(id, aim.dir, aim.focus);
           this.loose(aim.dir);
           this.render();
@@ -657,6 +663,7 @@ export class Player {
       // 돌진·구르기
       if (def.kind === 'dash' && input.skillPressed[i]) {
         if (w.spendMana(v.mana)) {
+          this.acts++;
           let dir: Vec2;
           if (hasMove) dir = normalize(mv.x, mv.y);
           else if (id === 'roll') {
@@ -688,6 +695,7 @@ export class Player {
           this.castT = SKILL_BALANCE.limits.minCast / spd;
           this.walkTo = null;
           this.approach = null;
+          if (def.kind === 'storm' || def.kind === 'hammers') this.acts++;
           w.onInstant(id);
           this.render();
           return;
@@ -696,6 +704,7 @@ export class Player {
       if (def.aim && input.skillReleased[i]) {
         const dest = this.aimTarget(id, v, input, i, w, mv);
         if (dest && w.spendMana(v.mana)) {
+          this.acts++;
           this.walkTo = null;
           this.approach = null;
           if (def.kind === 'leap') {
@@ -737,6 +746,7 @@ export class Player {
       this.castT = paced ? this.startBeat(w) : 1 / w.attacksPerSec;
       this.walkTo = null;
       this.approach = null;
+      this.acts++;
       w.onShoot('basicAttack', aim.dir, aim.focus);
       this.loose(aim.dir);
       this.render();
@@ -899,7 +909,14 @@ export class Player {
 
   private move(grid: Grid, dir: Vec2, speed: number, dt: number) {
     moveWithCollision(grid, this, dir.x * speed * dt, dir.y * speed * dt, this.radius);
+    this.walked += Math.hypot(dir.x, dir.y) * speed * dt;
     this.moving = true;
+  }
+
+  /** 눌러 두었던 공격과 다가가던 것을 잊는다 (손을 뗐는데 뒤늦게 나가지 않게) */
+  forget(): void {
+    this.wish.t = 0;
+    this.approach = null;
   }
 
   private startAction(spec: MeleeSpec, focus: Targetable | null, cost: number, w: PlayerWorld) {
@@ -913,6 +930,7 @@ export class Player {
     }
     if (isPaced(this.cls)) this.startBeat(w);
     if (focus) this.facing = normalize(focus.x - this.x, focus.y - this.y);
+    this.acts++;
     this.action = { spec, t: 0, strikes: 0, focus };
     this.state = 'attack';
   }

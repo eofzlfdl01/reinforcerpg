@@ -1182,6 +1182,115 @@ def sandaxe(t):
 TILE = 1.3     # 꺼지는 칸의 반쪽 (칸 = 게임 한 칸, data/bossSkills.ts sinkFloor.half)
 
 
+def guard(st, t):
+    """파수꾼: 모래에 턱까지 묻힌 거대한 왕의 돌머리. up = 솟는 중 (눈 감음), eye = 눈꺼풀이 올라가며 눈을 뜬다 (t = 뜬 만큼)"""
+    P = TOMB
+    up, op = (t, 0.0) if st == 'up' else (1.0, t)
+    rnd = random.Random(21)
+    stn = (0.36, 0.265, 0.165)
+    stone = K.flesh_mat('guardstone', noise=10, mix=0.5, bump=1.0, rough=0.9, spec=0.15)
+    b0 = fresh()
+    B = body()
+    B.col = stn
+    # 두건: 가로 골이 진 천이 위에서 아래로 넓게 퍼진다
+    wide = lambda z: float(np.interp(z, (-0.1, 0.3, 0.62, 0.9, 1.1, 1.24, 1.34), (0.5, 0.55, 0.53, 0.45, 0.37, 0.27, 0.13)))  # noqa: E731
+    B.ell('b', (-0.13, 0, 1.2), (0.25, 0.3, 0.19), k=0.03)
+    for i in range(16):
+        z = -0.06 + i * 0.085
+        w = wide(z)
+        r = 0.135 if z < 1.2 else 0.11
+        B.cone('b', (-0.05, -w + r, z), (-0.05, w - r, z), r, r, k=0.012, col=mul(stn, (1.1, 0.92)[i % 2]))
+        B.cone('b', (-0.26, -w * 0.75 + r, z), (-0.26, w * 0.75 - r, z), r, r, k=0.03)
+    for y in (1, -1):        # 가슴으로 내려온 두 자락: 앞으로 나와 얼굴 옆을 감싼다
+        for i in range(9):
+            z = 0.02 + i * 0.085
+            B.cone('b', (0.1, (0.27 + 0.02 * (i < 5)) * y, z), (0.07, (wide(z) - 0.09) * y, z), 0.085, 0.08, k=0.01, col=mul(stn, (1.1, 0.92)[i % 2]))
+    for c, r in (((0.05, 0.5, 0.78), (0.2, 0.1, 0.07)), ((0.0, -0.36, 1.2), (0.16, 0.1, 0.06)), ((0.12, -0.5, 0.2), (0.12, 0.09, 0.1))):   # 떨어져 나간 데
+        B.ell('b', c, r, rot=(30, 15, 40), k=0.01, op='-')
+    B.build('hood', cell=0.0115, mat=stone, ao=(0.03, 1.3), ridge=(0.02, 1.0), shade=hood)
+    # 이마 띠와 고개를 든 뱀
+    for z, r in ((1.085, 0.022), (1.12, 0.03), (1.155, 0.022)):
+        B.path('b', [(-0.03 + 0.135 * math.cos(a), 0.355 * math.sin(a), z) for a in (-1.5, -1.1, -0.7, -0.35, 0, 0.35, 0.7, 1.1, 1.5)], [r] * 9, k=0.006, col=mul(P['gold'], 0.62))
+    B.path('b', [(0.1, 0, 1.13), (0.165, 0.0, 1.19), (0.14, 0.0, 1.26), (0.185, 0.0, 1.305)], [0.03, 0.046, 0.034, 0.02], k=0.016, col=mul(P['gold'], 0.7))
+    B.build('band', cell=0.009, mat=K.flesh_mat('guardgold', noise=14, mix=0.55, bump=0.7, rough=0.55, spec=0.45), ao=(0.02, 1.1), ridge=(0.016, 1.0))
+    # 얼굴
+    B.col = mul(stn, 1.15)
+    B.ell('b', (0.07, 0, 0.8), (0.24, 0.285, 0.36), k=0.03)
+    B.ell('b', (0.14, 0, 0.53), (0.17, 0.2, 0.15), k=0.09)                     # 턱
+    for y in (1, -1):
+        B.ell('b', (0.2, 0.175 * y, 0.71), (0.09, 0.085, 0.09), k=0.06)        # 광대
+        B.ell('b', (0.3, 0.13 * y, 0.865), (0.07, 0.098, 0.052), rot=(-9 * y, 0, 0), k=0.014, op='-')     # 눈구멍
+        B.path('b', [(0.3, 0.03 * y, 0.915), (0.305, 0.12 * y, 0.95), (0.235, 0.235 * y, 0.955)], [0.026, 0.028, 0.017], k=0.02, col=mul(stn, 1.25))   # 눈썹: 가운데로 내려앉음
+    B.path('b', [(0.295, 0, 0.93), (0.345, 0, 0.82), (0.375, 0.0, 0.735)], [0.026, 0.032, 0.044], k=0.03)
+    B.ell('b', (0.41, 0.03, 0.72), (0.04, 0.045, 0.04), rot=(20, 10, 30), k=0.008, op='-')   # 깨진 코끝
+    for z, r in ((0.632, 0.02), (0.596, 0.024)):                                # 굳게 다문 입
+        B.path('b', [(0.262, -0.105, z - 0.012), (0.305, 0, z), (0.262, 0.105, z - 0.012)], [r * 0.6, r, r * 0.6], k=0.014, col=mul(stn, 1.1))
+    B.path('b', [(0.285, -0.12, 0.603), (0.33, 0, 0.614), (0.285, 0.12, 0.603)], [0.008, 0.01, 0.008], k=0.005, op='-')
+    B.ell('b', (0.25, 0.21, 0.56), (0.07, 0.05, 0.07), rot=(30, 15, 40), k=0.01, op='-')     # 떨어져 나간 뺨
+    # 눈꺼풀: 감으면 맞닿고, 뜨면 위로 말려 올라간다
+    for y in (1, -1):
+        c = V((0.25, 0.13 * y, 0.865))
+        a = 0.04 * op
+        B.ell('b', c + V((0.004 - 0.012 * op, 0, 0.026 + a)), (0.06, 0.097, 0.031 - 0.008 * op), rot=(-9 * y, 0, 0), k=0.007, col=mul(stn, 1.4))
+        B.ell('b', c + V((0, 0, -0.03 - a * 0.25)), (0.055, 0.093, 0.025), rot=(-9 * y, 0, 0), k=0.007, col=mul(stn, 1.2))
+    B.cone('b', (0.2, 0, 0.47), (0.25, 0, 0.0), 0.06, 0.08, k=0.015, col=mul(P['blue'], 0.9))  # 턱수염
+    for z in (0.38, 0.3, 0.22, 0.14):
+        B.path('b', [(0.24, -0.09, z), (0.3, 0, z), (0.24, 0.09, z)], [0.012] * 3, k=0.006, op='-')
+    B.build('face', cell=0.0085, mat=P_.cracks(stone, P['ember'], strength=0.15 + 0.45 * op, scale=2.4, width=0.014), ao=(0.03, 1.25), ridge=(0.014, 1.1))
+    if op > 0.02:
+        fire = C.emission('eyeguard', (1.0, 0.24, 0.015), 0.4 + 0.55 * op)
+        core = C.emission('eyeguardcore', (1.0, 0.55, 0.13), 0.5 + 0.8 * op)
+        for y in (1, -1):
+            c = V((0.262, 0.13 * y, 0.866))
+            C.ball(c, 0.084, fire, scale=(0.4, 1, 0.1 + 0.36 * op), sub=1)
+            C.ball(c + V((0.022, 0, 0)), 0.034, core, scale=(0.5, 1.15, 0.2 + 0.62 * op), sub=1)
+    q = 1 - (1 - up) ** 1.6
+    move(b0, face(12) @ Matrix.Translation((0, 0, -1.55 * (1 - q) - 0.04)) @ Matrix.Rotation(math.radians(-4 + 9 * (1 - q)), 4, 'X') @ Matrix.Rotation(math.radians(5), 4, 'Y') @ Matrix.Scale(1.08, 4))
+    # 모래 더미와 솟구치는 모래
+    sand = K.flesh_mat('sand', noise=26, mix=0.35, bump=0.7, rough=1.0, spec=0.05)
+    sc = (0.4, 0.27, 0.13)
+    rush = math.sin(math.pi * min(1, up)) ** 0.7 if up < 1 else 0.0
+    B.col = sc
+    for i in range(34):
+        a = i / 34 * W2
+        r = rnd.uniform(0.3, 0.68)
+        h = rnd.uniform(0.06, 0.15) * (1 + 0.5 * rush) * (0.35 + 0.65 * min(1, up * 3))
+        B.ell('b', (r * math.cos(a), r * math.sin(a), 0.0), (rnd.uniform(0.16, 0.26), rnd.uniform(0.14, 0.24), h), rot=(0, 0, rnd.uniform(0, 180)), k=0.1, col=mul(sc, rnd.uniform(0.85, 1.15)))
+    B.build('sand', cell=0.0155, mat=sand, ao=(0.05, 0.8), ridge=(0.03, 0.5), shade=lambda v, n, c: c * (0.9 + 0.16 * np.sin(np.hypot(v[:, 0], v[:, 1]) * 62 + np.sin(np.arctan2(v[:, 1], v[:, 0]) * 5) * 2))[:, None])
+    rocks(lambda a: 0.8, stone, mul(stn, 1.0), rnd, 8, 0.11)
+    if up < 1:
+        for i in range(420):
+            a, k = rnd.uniform(0, W2), rnd.random() ** 0.7
+            r = 0.42 + (0.35 + 0.3 * up) * k + rnd.gauss(0, 0.05)
+            z = 0.05 + (0.05 + 1.0 * k * (1.25 - k) * 1.6 * rnd.uniform(0.35, 1.0)) * rush
+            B.ell('b', (r * math.cos(a), r * math.sin(a), z), (rnd.uniform(0.01, 0.03) * (1.3 - k) * (0.3 + 0.7 * rush),) * 3, k=0.012, col=mul(sc, rnd.uniform(0.8, 1.35)))
+        for i in range(34):
+            a = i / 34 * W2 + rnd.uniform(-0.1, 0.1)
+            h = rnd.uniform(0.25, 0.62) * rush
+            B.path('b', [(0.42 * math.cos(a), 0.42 * math.sin(a), 0.0), (0.53 * math.cos(a), 0.53 * math.sin(a), h * 0.6), (0.66 * math.cos(a), 0.66 * math.sin(a), h)], [0.08, 0.05, 0.008], k=0.05, col=mul(sc, rnd.uniform(0.85, 1.2)))
+        B.build('spray', cell=0.014, mat=sand, ao=(0.03, 0.7), ridge=(0.02, 0.6))
+    else:                    # 두건 주름에서 흘러내리는 모래
+        for y, z0, k in ((0.34, 0.9, 1.0), (-0.4, 0.7, 0.8), (-0.12, 1.25, 0.5)):
+            p = face(12) @ V((0.2 if abs(y) > 0.2 else 0.3, y, z0))
+            n = 10 if abs(y) > 0.2 else 5
+            B.path('b', [p + V((0.012 * math.sin(i * 1.7), 0.01 * math.sin(i * 2.3), -z0 * i / 9)) for i in range(n)], [(0.007 + 0.012 * (i / 9) ** 2) * k for i in range(n)], k=0.012, col=mul(sc, 1.15))
+        B.build('drip', cell=0.0075, mat=sand)
+
+
+def hood(v, n, c):
+    """두건 골마다 번갈아 푸른 칠과 금: 닳아서 군데군데만 남았다"""
+    bl, gl = np.array(K.rgb(TOMB['blue'])), np.array(K.rgb(TOMB['gold']))
+    z, y = v[:, 2], v[:, 1]
+    row = np.round((z + 0.06) / 0.085).astype(int) % 2
+    wear = 0.5 + 0.5 * np.sin(y * 13 + z * 9 + 1) * np.sin(z * 17 - y * 11 + v[:, 0] * 9)
+    fine = 0.5 + 0.5 * np.sin(y * 61 + z * 37) * np.sin(z * 83 - y * 43)
+    k = np.clip((wear * 0.75 + fine * 0.45) * 1.9 - 0.45, 0, 1)
+    lum = np.clip(c.mean(1, keepdims=True) / 0.25, 0.15, 1.7)
+    kb, kg = ((row == 0) * k * 0.85)[:, None], ((row == 1) * k * 0.45)[:, None]
+    c = c * (1 - kb) + bl * lum * 1.35 * kb
+    return c * (1 - kg) + gl * lum * 0.9 * kg
+
+
 def shards(n=15, seed=6):
     """네모 바닥돌을 깨진 조각들로 (가까운 점끼리 나누기)"""
     rnd = random.Random(seed)
@@ -1768,6 +1877,7 @@ def frame(how, px, w, h, foot):
 
 
 SHOTS = {
+    'guard_rise': (lambda st: guard('up', 0.5), '', 300, 280, 80, 130), 'guard_shut': (lambda st: guard('eye', 0.0), '', 300, 280, 80, 130), 'guard_half': (lambda st: guard('eye', 0.4), '', 300, 280, 80, 130), 'guard_open': (lambda st: guard('eye', 1.0), '', 300, 280, 80, 130),
     'coffin_rise': (coffin, 'rise', 300, 250, 80, 130), 'coffin_stand': (coffin, 'stand', 260, 300, 70, 130), 'coffin_open': (coffin, 'open', 300, 300, 74, 130),
     'meteor_fall': (meteor, 'fall', 330, 320, 50, 130), 'meteor_hit': (meteor, 'hit', 320, 260, 90, 130), 'meteor_cool': (meteor, 'cool', 320, 200, 90, 130),
     'hook_butcher': (hook, 'butcher', 400, 190, 10, 130), 'hook_rift': (hook, 'rift', 400, 190, 10, 130),
@@ -1844,6 +1954,7 @@ SEQ = {
     'blaze': {'burn': (8, lambda i, t: blaze('burn', i / 8), 120, 130, 30, 84, 1.0), 'seed': (6, lambda i, t: blaze('seed', i / 6), 100, 150, 10, 84, 1.25)},
     'gate': {'up': (7, lambda i, t: hellgate('up', (i + 1) / 7), 200, 220, 40, 84, 1.0), 'burn': (6, lambda i, t: hellgate('burn', i / 6), 200, 220, 40, 84, 1.0)},
     'edict': {'dim': (1, lambda i, t: edict(False), 164, 164, 82, 51, 1.5), 'lit': (1, lambda i, t: edict(True), 164, 164, 82, 51, 1.5), 'fall': (1, lambda i, t: execution('fall'), 110, 330, 20, 84, 1.25), 'stuck': (1, lambda i, t: execution('stuck'), 130, 290, 36, 84, 1.25)},
+    'guard': {'up': (8, lambda i, t: guard('up', max(0.07, t)), 220, 210, 62, 92, 1.8), 'eye': (7, lambda i, t: guard('eye', t), 220, 210, 62, 92, 1.8)},
     'twister': {'spin': (9, lambda i, t: twister(i / 9), 150, 200, 26, 84, 1.25)},
     'fog': {'puff': (4, lambda i, t: miasma(i), 250, 170, 24, 80, 0.8)},
 }

@@ -145,6 +145,36 @@ export function sinkCells(o: Vec2, at: Vec2, odd: number, ok: (x: number, y: num
   return out;
 }
 
+/** 파수꾼의 눈: 번번이 눈이 뜨이기 시작하는 때·다 뜬 때·감는 때 (기술 시작부터, 초). 감고 있는 시간이 들쭉날쭉해서 외울 수 없다 */
+export function gazeBeats(rng: Rng): { warn: number; open: number; shut: number }[] {
+  const c = K.watcherEyes;
+  let t = c.cast + c.rise;
+  return Array.from({ length: c.looks }, () => {
+    const warn = t + randRange(rng, ...c.calm);
+    const open = warn + c.warn;
+    t = open + c.open;
+    return { warn, open, shut: t };
+  });
+}
+
+/** 석상이 솟을 자리: 화면에서 내 옆 위쪽. 보스의 큰 몸과 안 겹치는 쪽(가로 = x - y)을 고르고, 막힌 데는 피한다. 사방이 막혔으면 null */
+export function guardSpot(at: Vec2, boss: Vec2, ok: (x: number, y: number) => boolean): Vec2 | null {
+  const c = K.watcherEyes;
+  let best: Vec2 | null = null;
+  let top = -Infinity;
+  for (const side of [1, -1]) for (const deg of c.angles) for (const far of [1, 1.15, 0.85]) {
+    const a = ((-135 + side * deg) * Math.PI) / 180;
+    const q = { x: at.x + Math.cos(a) * c.dist * far, y: at.y + Math.sin(a) * c.dist * far };
+    if (!ok(q.x, q.y)) continue;
+    const score = Math.min(c.cover, Math.abs(q.x - q.y - boss.x + boss.y)) * 10 - c.angles.indexOf(deg) - Math.abs(far - 1);
+    if (score > top) {
+      top = score;
+      best = q;
+    }
+  }
+  return best;
+}
+
 export interface Seg { x0: number; y0: number; x1: number; y1: number }
 
 /** 붕대 그물의 줄들: 두 방향으로 나란히. 첫 그물은 내 발밑을 지나고, 다음 그물(k)은 그 사이로 지난다. 막힌 데서 줄이 끊긴다 */

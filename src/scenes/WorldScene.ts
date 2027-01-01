@@ -4827,6 +4827,10 @@ export class WorldScene extends Phaser.Scene {
       hold: (sec) => {
         this.holdT = sec;
       },
+      hush: (sec) => {
+        for (const e of this.monsters) if (e.alive && Math.hypot(e.x - this.player.x, e.y - this.player.y) < 18) e.hush(sec);
+      },
+      busy: (m) => this.hazards.pending || this.monsters.some((e) => e.alive && !!e.data.prop && e.summoner === m),
       strike: (m, amount) => this.dealDamage(m, Math.round(amount), true, 'heavy', normalize(m.x - this.player.x, m.y - this.player.y), 0, 'poison', true),
       toast: (text, color) => this.toast(text, color),
       light: (sx, sy, r, life) => this.skillFx.light(sx, sy, r, life),

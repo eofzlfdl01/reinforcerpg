@@ -2,10 +2,10 @@
 // 서 있는 자리마다 가장 가까운 안전한 곳까지 걷는 시간을 재서, 보고 움직일 시간이 남는지 본다. 새 기술을 만들면 여기에도 넣을 것.
 
 import { describe, expect, it } from 'vitest';
-import { BOSS_SKILLS as K } from '../src/data/bossSkills';
+import { BOSS_NORMALS, BOSS_SKILLS as K } from '../src/data/bossSkills';
 import { BOSS_PATTERNS as P, MONSTERS } from '../src/data/monsters';
 import { PLAYER_BASE } from '../src/data/player';
-import { cellOf, edictOrder, fruitSpots, gapAngle, gatePair, inTriangle, mirrorPath, mirrorSpots, nearSeg, netLines, onRay, scatterSpots, sinkCells, snapDist, soulSpot, trianglePoints, ventSpots } from '../src/core/bossKit';
+import { cellOf, edictOrder, fruitSpots, gapAngle, gatePair, gazeBeats, guardSpot, inTriangle, mirrorPath, mirrorSpots, nearSeg, netLines, onRay, scatterSpots, sinkCells, snapDist, soulSpot, trianglePoints, ventSpots } from '../src/core/bossKit';
 import { randRange, SeededRng } from '../src/core/rng';
 
 const { moveSpeed, radius: body } = PLAYER_BASE;
@@ -161,6 +161,44 @@ describe('보스 기술은 걸어서 피할 수 있다', () => {
     }
     // 그려지는 칸 = 꺼지는 칸
     for (const odd of [0, 1]) for (const q of sinkCells(o, { x: 23, y: 21 }, odd, () => true)) expect(cellOf(o, q.x, q.y, c.edge)).toEqual([odd]);
+  });
+
+  it('파수꾼의 눈: 보고 나서 멈출 시간이 넉넉하고, 눈을 뜨기 전에 군주의 공격이 끝나 있다', () => {
+    const c = K.watcherEyes;
+    const rng = new SeededRng(9);
+    for (let i = 0; i < 40; i++) {
+      const beats = gazeBeats(rng);
+      expect(beats.length).toBe(c.looks);
+      let last = c.cast + c.rise;
+      for (const b of beats) {
+        // 눈을 감은 동안은 마음껏 싸운다
+        expect(b.warn - last).toBeGreaterThanOrEqual(1);
+        expect(b.open - b.warn).toBeCloseTo(c.warn);
+        last = b.shut;
+      }
+    }
+    expect(c.warn + c.grace).toBeGreaterThanOrEqual(REACT * 3);
+    // 눈이 뜨이기 시작하면 군주는 새로 때리지 않는다: 이미 시작한 공격은 눈이 다 뜨이기 전에 떨어져서, 그때까지는 걸어서 피해도 된다
+    for (const n of BOSS_NORMALS.tombLord) expect(n.windup).toBeLessThan(c.warn - 0.3);
+    // 멈추려다 한 걸음 미끄러진 것은 봐준다
+    expect(c.slack / moveSpeed).toBeGreaterThan(0.07);
+  });
+
+  it('파수꾼의 눈: 석상은 보스와 안 겹치고 나를 가리지 않는 옆 위쪽에 솟는다. 벽이 있으면 비켜 솟는다', () => {
+    const c = K.watcherEyes;
+    const at = { x: 20, y: 20 };
+    for (let a = 0; a < 24; a++) for (const d of [1.5, 3, 5]) {
+      const boss = { x: 20 + Math.cos((a * Math.PI) / 12) * d, y: 20 + Math.sin((a * Math.PI) / 12) * d };
+      const q = guardSpot(at, boss, () => true)!;
+      expect(Math.abs(q.x - q.y - boss.x + boss.y), `${a * 15}도 ${d}칸`).toBeGreaterThanOrEqual(c.cover - 0.1);
+      expect(q.x + q.y).toBeLessThan(40.5); // 내 앞을 막지 않고
+      expect(q.x + q.y).toBeGreaterThan(34); // 얼굴이 화면 위로 안 잘린다
+    }
+    for (const boss of [{ x: 17, y: 17 }, { x: 22, y: 18 }, { x: 18, y: 22 }]) for (const ok of [(x: number) => x > 19, (_x: number, y: number) => y > 19, (x: number, y: number) => x + y > 40]) {
+      const q = guardSpot(at, boss, ok)!;
+      expect(ok(q.x, q.y)).toBe(true);
+    }
+    expect(guardSpot(at, at, () => false)).toBeNull();
   });
 
   it('붕대 그물: 두 그물 모두 줄 사이로 걸어갈 수 있다', () => {

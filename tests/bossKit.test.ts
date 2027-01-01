@@ -74,6 +74,6 @@ describe('보스 기술 모으기', () => {
     expect(bossFxOf('rotMother')).not.toContain('spring');
     expect(bossFxOf('rotMother', undefined, true)).toContain('spring');
     expect(bossFxOf('tombLord').sort()).toEqual(['axe', 'coffin']);
-    expect(bossFxOf('tombLord', undefined, true)).toContain('floor');
+    expect(bossFxOf('tombLord', undefined, true)).toContain('guard');
   });
 });

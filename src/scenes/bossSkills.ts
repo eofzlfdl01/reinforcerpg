@@ -39,6 +39,10 @@ export interface BossHost {
   chill(pct: number, sec: number): void;
   /** sec초 동안 걷지 못한다 (때리기·구르기는 됨) */
   hold(sec: number): void;
+  /** 둘레의 적이 모두 sec초 동안 걷지도 새로 때리지도 않는다 */
+  hush(sec: number): void;
+  /** 아직 피해야 할 것이 남아 있나: 터질 자리, 이 보스가 세운 물건 (석관) */
+  busy(m: Monster): boolean;
   /** 보스가 제 기술에 당한다 */
   strike(m: Monster, amount: number): void;
   toast(text: string, color: string): void;
@@ -75,6 +79,9 @@ export class BossSkills {
 
   /** 움직이는 것들이 지금 덮는 자리 (모래공이 구르는 길, 회오리, 꺼지는 칸). 바닥 표시(Hazards)에 없는 위험을 시험용 봇이 본다 */
   readonly danger = new Set<(x: number, y: number) => boolean>();
+
+  /** 석상이 눈을 뜨기까지 남은 시간 (뜨는 중이면 0보다 작음). 시험용 봇이 본다 */
+  gaze: number | null = null;
 
   /** 장마다 따로 둔 새 기술들 (scenes/bossMoves) */
   private moves: Partial<Record<BossPatternId, (m: Monster) => { duration: number }>>;
@@ -139,6 +146,7 @@ export class BossSkills {
     this.trail = [];
     this.stood = [];
     this.danger.clear();
+    this.gaze = null;
     this.opened = [];
     this.fx.clear();
     this.dimT = 0;

@@ -2,8 +2,8 @@
 
 import { MONSTERS, type BossPatternId, type Element, type MonsterId } from './monsters';
 
-export type BossFxGroup = 'coffin' | 'meteor' | 'fan' | 'ice' | 'root' | 'hand' | 'hook' | 'tear' | 'fruit' | 'pot' | 'bubble' | 'spring' | 'fog' | 'axe' | 'floor' | 'ball' | 'twister' | 'wrap' | 'mirror' | 'boulder' | 'ray' | 'blaze' | 'gate' | 'edict';
-export const BOSS_FX_GROUPS: BossFxGroup[] = ['coffin', 'meteor', 'fan', 'ice', 'root', 'hand', 'hook', 'tear', 'fruit', 'pot', 'bubble', 'spring', 'fog', 'axe', 'floor', 'ball', 'twister', 'wrap', 'mirror', 'boulder', 'ray', 'blaze', 'gate', 'edict'];
+export type BossFxGroup = 'coffin' | 'meteor' | 'fan' | 'ice' | 'root' | 'hand' | 'hook' | 'tear' | 'fruit' | 'pot' | 'bubble' | 'spring' | 'fog' | 'axe' | 'floor' | 'ball' | 'twister' | 'wrap' | 'mirror' | 'boulder' | 'ray' | 'blaze' | 'gate' | 'edict' | 'guard';
+export const BOSS_FX_GROUPS: BossFxGroup[] = ['coffin', 'meteor', 'fan', 'ice', 'root', 'hand', 'hook', 'tear', 'fruit', 'pot', 'bubble', 'spring', 'fog', 'axe', 'floor', 'ball', 'twister', 'wrap', 'mirror', 'boulder', 'ray', 'blaze', 'gate', 'edict', 'guard'];
 export const bossFxKey = (g: BossFxGroup): string => `bfx_${g}`;
 
 /** 기술 → 쓰는 그림. 같은 기술도 속성에 따라 다르다 (뿌리 줄기 = 얼음 보스는 얼음 기둥) */
@@ -24,6 +24,7 @@ export function fxOfPattern(id: BossPatternId, el: Element): BossFxGroup | null 
     case 'venomSprings': return 'spring';
     case 'axeBack': return 'axe';
     case 'sinkFloor': return 'floor';
+    case 'watcherEyes': return 'guard';
     case 'sandBall': return 'ball';
     case 'dustDevils': return 'twister';
     case 'bandageNet': return 'wrap';
@@ -93,6 +94,8 @@ export const BOSS_FX = {
   axe: { size: 0.74, fps: 26 },
   floor: { size: 1 },
   ball: { size: 1.1 },
+  /** 파수꾼 석상: 크기, 그림에서 두 눈 사이의 자리와 눈까지의 반 (발밑에서, 픽셀), 내 머리 위에 뜨는 눈의 높이와 반너비 (픽셀) */
+  guard: { size: 1.7, eye: { x: 13, y: 53, half: 12.5 }, mark: { up: 122, w: 21, h: 11 } },
   twister: { size: 1.25, fps: 15 },
   /** 바닥에 깔리는 붕대: 그림 한 장의 길이(칸, boss_fx.py WRAP_LEN), 폭 배율, 조여들 때 떠오르는 높이(픽셀) */
   wrap: { len: 6.5, wide: 1.1, lift: 14 },

@@ -341,6 +341,12 @@ export class Monster implements Targetable {
     this.anchorT = sec;
   }
 
+  /** sec초 동안 걷지도 새로 때리지도 않는다 (이미 시작한 공격은 마저 한다) */
+  hush(sec: number): void {
+    this.anchorT = Math.max(this.anchorT, sec);
+    this.attackCd = Math.max(this.attackCd, sec);
+  }
+
   /** 기술이 깨져 비틀거린다: 때리던 것도 멈추고 sec초 동안 무방비 */
   stagger(sec: number): void {
     if (!this.alive) return;

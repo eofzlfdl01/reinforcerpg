@@ -8,7 +8,7 @@ import { BOSS_SKILLS as K } from '../../data/bossSkills';
 import type { BossPatternId } from '../../data/monsters';
 import { sfx } from '../../audio/sfx';
 import { bossFxKey } from '../../data/bossFx';
-import { bentPath, cellOf, netLines, sinkCells, type Seg } from '../../core/bossKit';
+import { bentPath, cellOf, gazeBeats, guardSpot, netLines, sinkCells, type Seg } from '../../core/bossKit';
 import { randRange } from '../../core/rng';
 import { normalize, type Vec2 } from '../../core/vec';
 import type { Monster } from '../../entities/Monster';
@@ -181,6 +181,137 @@ export function act3Moves(s: BossSkills): Partial<Record<BossPatternId, Move>> {
       });
     });
     return { duration: c.warn + 0.3 };
+  };
+
+  /**
+   * 파수꾼의 눈 (무궁화 꽃, 유저 결정 2027-01-01): 큰 석상 하나가 솟아 (셋에서 하나로: 유저 2027-01-01) 눈을 떴다 감았다 한다. 뜬 동안 걷거나 때리면 들켜서 빛을 맞는다.
+   * 그동안은 군주와 졸개도 멈추므로 가만히 있으면 안전하다. 눈을 감으면 다시 싸운다
+   */
+  const watcherEyes: Move = (m) => {
+    const c = K.watcherEyes;
+    const G = F.guard;
+    const p = h.player;
+    const beats = gazeBeats(h.rng);
+    let over = beats[beats.length - 1].shut;
+    let waited = 0;
+    m.castMove('watcherEyes', 'a2', c.cast);
+    m.rest(over + c.sink);
+    sfx.growl(true);
+    s.once('watcherEyes', '석상이 눈을 뜨면 멈춰라! 걸어도, 때려도 들킨다!', '#ffd090');
+    const up = s.fx.seq('guard', 'up');
+    const eye = s.fx.seq('guard', 'eye');
+    const at = guardSpot(p, m, (x, y) => s.ok(x, y)) ?? { x: m.x, y: m.y };
+    const gx = isoX(at.x, at.y);
+    const gy = isoY(at.x, at.y);
+    const ex = gx + G.eye.x * G.size;
+    const ey = gy - G.eye.y * G.size;
+    const img = s.fx.image('guard', 'up', 0, gx, gy, G.size)?.setVisible(false) ?? null;
+    const glow = h.scene.add.image(ex, ey, 'fx_glow').setBlendMode('ADD').setTint(0xff7018).setDepth(LAYER.glowOverDark).setVisible(false);
+    const rays = h.scene.add.graphics().setDepth(LAYER.glowOverDark).setBlendMode('ADD');
+    const mark = h.scene.add.graphics().setDepth(LAYER.label);
+    let from = { walked: 0, acts: -1 };
+    let caught = -9; // 들킨 때
+    let seen = -1; // 몇 번째에 들켰나 (한 번 뜰 때마다 한 번만)
+    let heard = 0;
+    let dark = 0;
+    s.after(m, c.cast, () => s.boom(at.x, at.y, 1.9, SAND));
+    s.run(m, (dt, t) => {
+      // 피해야 할 것(석관, 터질 자리)이 남아 있으면 그게 끝난 뒤에 눈을 뜬다: 움직여야 사는데 멈추라고 하지 않게
+      const next = beats.find((q) => t < q.warn);
+      if (next && t + dt >= next.warn && waited < c.wait && h.busy(m)) {
+        waited += dt;
+        for (const q of beats) if (q.warn >= next.warn) for (const k of ['warn', 'open', 'shut'] as const) q[k] += dt;
+        over = beats[beats.length - 1].shut;
+      }
+      m.rest(over - t + c.sink); // 체력 단계가 바뀌어도 그동안은 다른 기술을 안 쓴다
+      const b = beats.findIndex((q) => t < q.shut + 0.2);
+      const q = b >= 0 && t >= beats[b].warn ? beats[b] : null;
+      // 뜬 정도: 천천히 실눈을 뜨다가 번쩍, 감을 때는 빠르게
+      const k = q ? Math.min(1, (t - q.warn) / c.warn) : 0;
+      const wide = !q ? 0 : t < q.open ? 0.5 * k ** 1.5 : t < q.shut ? Math.min(1, 0.5 + (t - q.open) * 8) : Math.max(0, 1 - (t - q.shut) / 0.2);
+      const look = !!q && t >= q.open && t < q.shut;
+      s.gaze = q && t < q.shut ? q.open - t : null;
+      if (q && t < q.shut) h.hush(q.shut - t);
+      // 심장 소리 세 번, 점점 빠르게 → 번쩍
+      const beat = !q ? 0 : t >= q.open ? 4 : k > 0.8 ? 3 : k > 0.5 ? 2 : 1;
+      if (beat > heard) {
+        if (beat < 4) sfx.forgeBeat();
+        else {
+          sfx.heavyHit();
+          h.shake(false);
+        }
+      }
+      heard = beat;
+      // 밀린 것은 세지 않고, 손을 떼기 전에 눌러 둔 공격은 잊는다
+      if (look && t < q.open + c.grace) {
+        p.forget();
+        from = { walked: p.walked, acts: p.acts };
+      } else if (look && seen !== b && p.alive && from.acts >= 0 && (p.walked - from.walked > c.slack || p.acts > from.acts)) {
+        seen = b;
+        caught = t;
+        h.hurt(m, c.damageMul, 'fire');
+        s.burst(p.x, p.y, 'fire', 16);
+        h.shake(true);
+        sfx.heavyHit();
+      }
+      if (!look) from.acts = -1;
+
+      const aim = look ? c.dim : q ? c.dim * 0.55 * k : 0;
+      dark += (aim - dark) * Math.min(1, dt * 7);
+      h.dim(dark);
+      const sx = isoX(p.x, p.y);
+      const sy = isoY(p.x, p.y);
+      rays.clear();
+      const hot = Math.max(0, 1 - (t - caught) / 0.32);
+      const r = (t - c.cast) / c.rise;
+      const down = (t - over - 0.25) / (c.sink - 0.1);
+      if (img && up && eye && r >= 0) {
+        img.setVisible(true);
+        if (down > 0) img.setFrame(`up_${Math.max(0, Math.round((1 - down * down) * (up.n - 1)))}`).setAlpha(Math.min(1, Math.max(0, 1 - down) * 2.5));
+        else {
+          img.setFrame(r < 1 ? `up_${Math.min(up.n - 1, Math.floor((1 - (1 - r) ** 2) * up.n))}` : `eye_${Math.round(wide * (eye.n - 1))}`);
+          s.veil(img, at.x, at.y, 84 * G.size, 130 * G.size);
+        }
+      }
+      glow.setVisible(wide > 0.03).setDisplaySize((50 + 80 * wide) * 1.35, (28 + 40 * wide) * 1.35).setAlpha(0.7 * wide);
+      if (wide > 0.03) h.light(ex, ey, 70 + 90 * wide, 0.05);
+      // 두 눈빛이 나에게 모인다. 들키면 그 길로 빛이 쏟아진다
+      for (const side of [-1, 1]) {
+        const x = ex + side * G.eye.half * G.size;
+        if (wide > 0.03 && p.alive) for (const w of [30, 20, 10]) rays.fillStyle(0xe87820, 0.045 * wide).fillTriangle(x, ey, sx - w, sy, sx + w, sy).fillEllipse(sx, sy, w * 2.4, w * 1.2);
+        if (hot > 0) for (const [w, color, a] of [[34, 0x8a2a06, 0.3], [20, 0xc04c0c, 0.35], [8, 0xf0943c, 0.5]]) rays.fillStyle(color, a * hot).fillTriangle(x, ey, sx - w * 0.9, sy - 34, sx + w * 0.9, sy - 34).fillEllipse(sx, sy - 34, w * 2, w * 1.5);
+      }
+      // 내 머리 위의 눈: 화면 밖 석상을 안 봐도 언제 멈출지 보이게
+      mark.clear();
+      if (q && p.alive && t < q.shut + 0.2) {
+        const M = G.mark;
+        const mx = sx;
+        const my = sy - M.up;
+        const show = Math.min(1, (t - q.warn) / 0.15) * (t > q.shut ? 1 - (t - q.shut) / 0.2 : 1);
+        const pop = look ? 1 + 0.25 * Math.max(0, 1 - (t - q.open) / 0.18) : 1;
+        const lid = (side: number, hh: number): { x: number; y: number }[] => Array.from({ length: 13 }, (_, i) => ({ x: mx + (i / 6 - 1) * M.w * pop, y: my + side * Math.sin((i / 12) * Math.PI) * hh * pop }));
+        const hh = Math.max(0.6, M.h * wide);
+        const shape = [...lid(-1, hh), ...lid(1, hh).reverse()] as Phaser.Math.Vector2[];
+        const red = seen === b && look;
+        mark.fillStyle(0x0c0705, 0.72 * show).fillEllipse(mx, my, M.w * 2.9 * pop, M.h * 3.5 * pop);
+        mark.fillStyle(red ? 0x8a1a0c : 0x8a4210, show).fillPoints(shape, true);
+        if (wide > 0.1) {
+          const ir = Math.min(M.h * 0.78, hh * 0.92) * pop;
+          mark.fillStyle(red ? 0xff5030 : 0xffb040, show).fillCircle(mx, my, ir);
+          mark.fillStyle(0x140a05, show).fillCircle(mx, my, ir * 0.42);
+        }
+        mark.lineStyle(2.5, red ? 0xff6040 : 0xe8b068, show).strokePoints(shape, true);
+      }
+      return t < over + c.sink + 0.2;
+    }, () => {
+      s.gaze = null;
+      s.fadeDim(dark);
+      rays.destroy();
+      mark.destroy();
+      img?.destroy();
+      glow.destroy();
+    });
+    return { duration: c.cast + 0.35 };
   };
 
   /** 꺼지는 바닥: 바닥이 바둑판처럼 번갈아 무너졌다가 다시 차오른다. 군주도 박자에 맞춰 안 꺼지는 칸으로 뛴다 */
@@ -517,7 +648,7 @@ export function act3Moves(s: BossSkills): Partial<Record<BossPatternId, Move>> {
     return { duration: c.warn + 0.35 };
   };
 
-  return { tripleLeap, axeBack, sinkFloor, bandageNet, sandBall, dustDevils };
+  return { tripleLeap, axeBack, sinkFloor, watcherEyes, bandageNet, sandBall, dustDevils };
 }
 
 /** 바닥에 깔린 붕대 그물: 늘어져 있다가(lie) 팽팽해지며 튀어 오른다(snap). 땅에 눕힌 그림을 줄마다 둘씩 잇는다 */

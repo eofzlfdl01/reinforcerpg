@@ -105,8 +105,13 @@ export const BOSS_SKILLS = {
   tripleLeap: { /** 어려움: 마지막 그림자가 나를 따라다니는 시간 */ late: 0, hits: 3, warn: 1.0, radius: 1.9, damageMul: 1.4, lastWarn: 1.15, lastRadius: 2.5, lastMul: 1.9, air: 0.42, high: 74, tired: 1.1 },
   /** 무덤의 군주 (체력 절반부터) — 돌아오는 도끼: 곧게 날아갔다가, 끝에서 wait초 맴돌고, 나를 past칸 지나 돌아온다 */
   axeBack: { /** 어려움: 돌아오는 길이 몇 칸 휘나 */ bend: 0, warn: 0.9, length: 8.5, speed: 10.5, half: 1.15, wait: 0.85, past: 1.8, damageMul: 1.5 },
-  /** 무덤의 군주 (어려움) — 꺼지는 바닥: 바둑판 칸이 번갈아 꺼진다 (half = 칸의 반쪽, edge = 몸이 이만큼 걸쳐도 빠짐). 칸 크기를 바꾸면 그림도 다시 (boss_fx.py TILE) */
+  /** 꺼지는 바닥 (무덤의 군주가 쓰던 것. 유저 결정 2027-01-01: 균열의 군주에게 넘긴다): 바둑판 칸이 번갈아 꺼진다 (half = 칸의 반쪽, edge = 몸이 이만큼 걸쳐도 빠짐). 칸 크기를 바꾸면 그림도 다시 (boss_fx.py TILE) */
   sinkFloor: { cast: 0.7, half: 1.3, reach: 2, beats: 5, stomps: 2, every: 1.2, warn: 1.05, edge: 0.15, air: 0.45, fallSec: 0.34, fill: 0.5, damageMul: 2.0, chill: 30, chillSec: 0.6 },
+  /**
+   * 무덤의 군주 (어려움) — 파수꾼의 눈 (무궁화 꽃): 큰 석상 하나가 눈을 떴다 감았다 한다. 뜬 동안 움직이거나 때리면 들킨다. 그동안은 군주와 졸개도 멈춘다.
+   * calm = 눈을 감고 있는 시간 (처음~끝에서 아무거나), warn = 천천히 뜨는 시간, open = 떠 있는 시간, grace = 다 뜬 뒤 봐주는 시간, slack = 이만큼은 움직여도 됨
+   */
+  watcherEyes: { cast: 0.8, rise: 0.75, dist: 5.2, /** 석상이 솟는 쪽: 화면 위에서 옆으로 돌린 각도 (앞의 것부터) */ angles: [50, 58, 42, 66, 75, 30, 90, 15, 110, 140, 180], /** 화면에서 보스와 옆으로 이만큼 벌어지면 안 겹친다 */ cover: 6.5, looks: 3, calm: [1.0, 2.0] as [number, number], warn: 1.3, open: 1.1, grace: 0.2, slack: 0.35, /** 석관 같은 것이 남아 있으면 눈 뜨기를 이만큼까지 미룬다 */ wait: 8, sink: 0.6, damageMul: 1.6, dim: 0.5 },
   /** 미라 왕 (어려움) — 붕대 그물: 바닥의 줄들이 조여든다 (half = 줄 폭의 반쪽, gap = 줄 사이). 두 번째 그물은 줄이 반 칸 어긋난다 */
   bandageNet: { cast: 0.7, nets: 2, warn: 1.25, every: 1.15, warn2: 0.95, gap: 2.6, side: 2, reach: 6.5, crossDeg: 72, half: 0.38, snap: 0.42, damageMul: 1.5, hold: 0.4 },
   /** 거대 스카라브 (어려움) — 모래공 굴리기: 나를 따라 휘며 구르고 벽에 튕긴다. turn = 휘는 빠르기 (라디안/초), straight = 이보다 가까우면 곧게 */

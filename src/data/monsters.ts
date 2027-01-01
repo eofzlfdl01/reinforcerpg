@@ -13,7 +13,7 @@ export type ProjectileKind = 'arrow' | 'darkBolt' | 'poisonBolt' | 'fireBolt' | 
 
 export type BossPatternId = 'slam' | 'charge' | 'leapAt' | 'summon' | 'pools' | 'volley' | 'ring' | 'rootLine' | 'pull' | 'burrow' | 'blink' | 'breath' | 'meteorRain' | 'eggs'
   // 사람꼴 보스의 특별 기술 (data/bossSkills.ts)
-  | 'doubleSlam' | 'rotFruit' | 'bind' | 'rootWave' | 'darkHunt' | 'boilPot' | 'creepPool' | 'bubbles' | 'returnCurse' | 'swell' | 'plagueFog' | 'venomSprings' | 'hook' | 'tripleChop' | 'sink' | 'threeQueens' | 'sandstorm' | 'wakeCoffins' | 'tripleLeap' | 'axeBack' | 'sinkFloor' | 'bandageNet' | 'sandBall' | 'dustDevils' | 'sweepBreath' | 'iceMirror' | 'frostStar' | 'iceBoulder' | 'frostDash' | 'heartBeat' | 'fireDash' | 'wingGale' | 'executionOrder' | 'hellGates' | 'fireTriangle' | 'soulPull' | 'freezeGround' | 'icePrison' | 'skyDrop' | 'judgment' | 'pastMe' | 'collapse';
+  | 'doubleSlam' | 'rotFruit' | 'bind' | 'rootWave' | 'darkHunt' | 'boilPot' | 'creepPool' | 'bubbles' | 'returnCurse' | 'swell' | 'plagueFog' | 'venomSprings' | 'hook' | 'tripleChop' | 'sink' | 'threeQueens' | 'sandstorm' | 'wakeCoffins' | 'tripleLeap' | 'axeBack' | 'sinkFloor' | 'watcherEyes' | 'bandageNet' | 'sandBall' | 'dustDevils' | 'sweepBreath' | 'iceMirror' | 'frostStar' | 'iceBoulder' | 'frostDash' | 'heartBeat' | 'fireDash' | 'wingGale' | 'executionOrder' | 'hellGates' | 'fireTriangle' | 'soulPull' | 'freezeGround' | 'icePrison' | 'skyDrop' | 'judgment' | 'pastMe' | 'collapse';
 
 export interface MonsterData {
   id: MonsterId;
@@ -463,7 +463,7 @@ const BOSS_DESIGN: Record<MonsterId, { movement: BossMovement; patterns: { id: B
   mummyKing: { movement: 'chase', patterns: [P('pull', 3), P('slam', 2)], stages: [{ hpPct: 0.5, add: [P('summon', 3)], shout: '미라 왕이 시종들을 깨운다!' }], hard: [P('bandageNet', 3)] },
   giantScarab: { movement: 'burrow', patterns: [P('burrow', 3), P('leapAt', 2)], stages: [{ hpPct: 0.5, add: [P('summon', 2)] }], hard: [P('sandBall', 3)] },
   sandWitch: { movement: 'blink', patterns: [P('ring', 3), P('volley', 2)], stages: [{ hpPct: 0.5, add: [P('meteorRain', 2)] }], hard: [P('dustDevils', 3)] },
-  tombLord: { movement: 'chase', patterns: [P('sandstorm', 2), P('wakeCoffins', 2), P('tripleLeap', 3)], stages: [{ hpPct: 0.5, add: [P('axeBack', 3)], shout: '무덤의 군주가 모래로 도끼를 빚는다!' }], hard: [P('sinkFloor', 2)] },
+  tombLord: { movement: 'chase', patterns: [P('sandstorm', 2), P('wakeCoffins', 2), P('tripleLeap', 3)], stages: [{ hpPct: 0.5, add: [P('axeBack', 3)], shout: '무덤의 군주가 모래로 도끼를 빚는다!' }], hard: [P('watcherEyes', 2)] },
   // 4장 눈
   yetiKing: { movement: 'chase', patterns: [P('charge', 3), P('volley', 2)], stages: [{ hpPct: 0.5, add: [P('meteorRain', 2)] }], hard: [P('iceBoulder', 3)] },
   frostWolf: { movement: 'circle', patterns: [P('breath', 3), P('leapAt', 2)], stages: [{ hpPct: 0.5, add: [P('summon', 2)] }], hard: [P('frostDash', 3)] },

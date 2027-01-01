@@ -89,6 +89,10 @@ export class Hazards {
   private projectiles: Projectile[] = [];
   private pool: Phaser.GameObjects.Image[] = [];
   private telegraphs: Telegraph[] = [];
+  /** 아직 안 터진 자리가 있나 */
+  get pending(): boolean {
+    return this.telegraphs.some((q) => q.out === undefined);
+  }
   private pools: Pool[] = [];
   /** 여기로 숨으라는 표시 */
   private safes: { img: Img; t: number; on?: Vec2 }[] = [];
