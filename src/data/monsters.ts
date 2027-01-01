@@ -68,7 +68,7 @@ export interface MonsterData {
   /** 일반 공격 여러 가지 (사람꼴 보스, data/bossSkills.ts). 있으면 붙어서 때리는 대신 이 모양대로 */
   normals?: BossNormal[];
   /** 이 보스 그림 묶음을 씀 (없으면 id) */
-  sheet?: MonsterId;
+  sheet?: string;
   /** 어려움에서만 체력·피해에 더 곱함 (박자는 일반과 같게 두고 세기만 맞출 때) */
   hardMul?: { hp: number; damage: number };
   /** 일반 필드에서만 체력에 더 곱함 (아래 NORMAL_HP. 균열·주간 보스·어려움은 그대로) */

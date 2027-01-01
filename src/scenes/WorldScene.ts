@@ -91,7 +91,7 @@ import { PodiumHero } from '../render/podiumHero';
 import { showFloorPrize, showGift } from '../ui/floorPrize';
 import { clearFloor, floorMul, floorsIn, isLordFloor, pickedFloor, rollCount } from '../core/riftFloor';
 import { bossOf } from '../core/bossKit';
-import { fmtRiftRecord, fmtRiftTime, recordRift, riftBossData, riftMod, riftWeek, rollIntruder, rollRiftBosses, type RiftBoss } from '../core/riftWeek';
+import { fmtRiftRecord, fmtRiftTime, isSwallowed, recordRift, riftBossData, riftMod, riftSheet, riftWeek, rollIntruder, rollRiftBosses, type RiftBoss } from '../core/riftWeek';
 import { RIFT_FLOOR } from '../data/riftFloor';
 import { RIFT_BOSS, RIFT_INTRUDER, type RiftMod } from '../data/riftWeek';
 import { placeFires, weeklyArea, weeklyBoss, weeklyBossData, weeklyWin, type WeeklyBoss } from '../core/weeklyBoss';
@@ -235,6 +235,8 @@ export class WorldScene extends Phaser.Scene {
   private riftLeft = -1;
   private riftBossCalled = false;
   private riftBossDone = false;
+  /** 마지막에 쓰러진 몹들의 자리 (새것이 앞): 여기서 빛이 빠져나와 보스를 깨운다 */
+  private riftDead: Vec2[] = [];
   /** 이번 균열의 보스들 (subbosses 와 같은 순서) */
   private riftBosses: RiftBoss[] = [];
   /** 이번(또는 바로 앞) 균열의 땅·맵·몹 */
@@ -323,6 +325,7 @@ export class WorldScene extends Phaser.Scene {
     this.riftLeft = -1;
     this.riftBossCalled = false;
     this.riftBossDone = false;
+    this.riftDead = [];
     this.riftSaveT = 0;
     this.riftBosses = [];
     this.riftSec = null;
@@ -412,9 +415,9 @@ export class WorldScene extends Phaser.Scene {
     queueMobSheets(this, A.kind === 'field' ? fieldMobs(A.spawn, bosses, this.inAct) : [], this.character.className === 'necromancer');
     this.loadAwakening();
     // 보스·준보스: 이번에 싸울 것만
-    queueBossSheets(this, bosses);
+    queueBossSheets(this, this.riftBosses.length ? bosses.map(riftSheet) : bosses);
     // 그 보스들이 쓰는 기술 그림만 (훔친 기술까지)
-    queueBossFx(this, bosses.flatMap((id) => bossFxOf(id, this.weekly?.steal ?? (A.kind === 'field' && A.rift ? this.riftBosses.find((b) => b.id === id)?.steal : undefined), !this.weekly && !(A.kind === 'field' && A.rift) && this.character.difficulty === 'hard')));
+    queueBossFx(this, bosses.flatMap((id) => bossFxOf(id, this.weekly?.steal ?? (A.kind === 'field' && A.rift ? this.riftBosses.find((b) => b.id === id)?.steal : undefined), !this.weekly && this.character.difficulty === 'hard')));
   }
 
   create(): void {
@@ -1550,16 +1553,21 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** hpPct = 남은 체력 비율 (포탈로 돌아왔을 때, 유저 결정: 떠날 때 자리·체력 그대로) */
-  private spawnSubboss(slot: SubbossSlot, hpPct = 1): void {
+  private spawnSubboss(slot: SubbossSlot, hpPct = 1, escort = true): void {
     const m = this.getMonster();
     const rb = this.riftBosses[this.subbosses.indexOf(slot)];
-    m.spawn(rb ? riftBossData(rb, this.riftBosses.length > 1 ? this.riftMod?.twins : undefined) : bossOf(slot.id, this.character.difficulty), slot.pos.x, slot.pos.y, -1, slot.level, this.diffMods(true));
+    m.spawn(rb ? riftBossData(rb, this.riftBosses.length > 1 ? this.riftMod?.twins : undefined, this.character.difficulty === 'hard') : bossOf(slot.id, this.character.difficulty), slot.pos.x, slot.pos.y, -1, slot.level, {
+      ...this.diffMods(true), ...(rb && isSwallowed(rb.id) ? { scaleMul: RIFT_BOSS.size } : {}),
+    });
     m.tag = slot.id;
     m.hp = Math.max(1, m.maxHp * hpPct);
     slot.monster = m;
     slot.respawnAt = null;
-    if (hpPct < 1) return; // 싸우던 준보스는 호위 몹을 다시 부르지 않음
-    // 호위 몹
+    if (hpPct >= 1 && escort) this.callEscort(slot); // 싸우던 준보스는 호위 몹을 다시 부르지 않음
+  }
+
+  /** 준보스의 호위 몹 셋 */
+  private callEscort(slot: SubbossSlot): void {
     const minion = BOSS_PATTERNS.summon.minions[slot.id];
     if (minion) {
       for (let i = 0; i < 3; i++) {
@@ -3155,6 +3163,7 @@ export class WorldScene extends Phaser.Scene {
     sfx.monsterDeath();
     const c = this.character;
     c.kills++;
+    if (this.riftBosses.length && !this.riftBossCalled) this.riftDead = [{ x: m.x, y: m.y }, ...this.riftDead].slice(0, 28);
     // 반지 전용: 처치 시 회복
     if (this.player.alive) {
       if (this.stats.manaOnKill) this.player.mana = Math.min(this.player.maxMana, this.player.mana + this.stats.manaOnKill);
@@ -4711,40 +4720,38 @@ export class WorldScene extends Phaser.Scene {
     // 무리에서 나온 몹이 아직 살아 있으면 기다린다 (소환된 몹은 제외)
     if (this.monsters.some((m) => m.alive && m.pointIndex >= 0)) return;
     const slots = this.subbosses.filter((_, i) => this.riftBosses[i].hp > 0);
-    if (!slots.length) return;
+    if (!slots.length || !this.player.alive) return; // 쓰러져 있으면 일어난 뒤에
     this.riftBossCalled = true;
     if (this.lordFloor) return this.callLord(slots[0]);
-    // 플레이어 앞 몇 칸, 걸을 수 있는 곳
+    // 플레이어에게서 몇 칸, 걸을 수 있는 곳. 아래쪽은 단추와 물약이 가리니 화면 오른쪽 위부터 (둘이면 왼쪽 위에도)
     const p = this.player;
     for (const [k, slot] of slots.entries()) for (let t = 0; t < 24; t++) {
-      const a = (t / 24 + k / slots.length) * Math.PI * 2;
+      const side = k % 2 ? -1 : 1;
+      const turn = (t % 2 ? 1 : -1) * Math.ceil(t / 2) * (Math.PI / 12);
+      const a = -Math.PI * 0.75 + side * (Math.PI * 0.38 + turn);
       const q = { x: p.x + Math.cos(a) * RIFT.bossDist, y: p.y + Math.sin(a) * RIFT.bossDist };
       if (isWalkable(this.map, q.x, q.y)) {
         slot.pos = q;
         break;
       }
     }
-    sfx.bossRoar();
-    this.cameras.main.flash(500, 120, 40, 160);
-    this.cameras.main.shake(900, 0.012);
-    for (const slot of slots) {
-      const sx = isoX(slot.pos.x, slot.pos.y);
-      const sy = isoY(slot.pos.x, slot.pos.y);
-      this.effects.shockwave(sx, sy, 4, 0x8040ff, 0.8);
-      this.time.delayedCall(250, () => this.effects.shockwave(sx, sy, 6, 0x400060, 1.0));
-    }
-    this.toast(`균열이 고요해졌다… ${slots.map((s) => MONSTERS[s.id].name).join(', ')} 등장!`, '#e0a0ff');
-    this.time.delayedCall(RIFT.bossDelay * 1000, () => {
-      if (!this.player.alive) {
-        this.riftBossCalled = false;
-        return;
-      }
-      for (const slot of slots) {
-        const b = this.riftBosses[this.subbosses.indexOf(slot)];
-        this.spawnSubboss(slot, b.hp);
+    this.toast('균열이 고요해졌다… 쓰러진 몹들의 빛이 모여든다', '#e0a0ff');
+    slots.forEach((slot, k) => {
+      const b = this.riftBosses[this.subbosses.indexOf(slot)];
+      // 둘이 나오는 주에는 쓰러진 몹을 나눠 갖는다
+      this.bossSkills.riseUp(slot.pos.x, slot.pos.y, this.riftDead.filter((_, i) => i % slots.length === k), () => {
+        if (!this.player.alive || this.transitioning) {
+          this.riftBossCalled = false;
+          return null;
+        }
+        this.spawnSubboss(slot, b.hp, false); // 호위는 포효할 때
+        if (!k) this.game.events.emit('big-title', RIFT_BOSS.title, slots.map((s) => MONSTERS[s.id].name).join(' · '));
+        return slot.monster;
+      }, () => {
         slot.monster?.alert();
-        if (b.steal && RIFT_BOSS.steal[b.steal]) this.toast(`${MONSTERS[b.id].name}: ${RIFT_BOSS.steal[b.steal]} 기술을 훔쳤다!`, '#ff9070');
-      }
+        if (b.hp >= 1) this.callEscort(slot);
+        if (b.steal && RIFT_BOSS.steal[b.steal]) this.toast(`균열의 군주가 힘을 나눠 주었다: ${RIFT_BOSS.steal[b.steal]}`, '#ff9070');
+      });
     });
   }
 

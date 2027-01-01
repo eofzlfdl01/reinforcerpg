@@ -48,12 +48,18 @@ export function rollRiftBosses(rng: Rng, count: number): RiftBoss[] {
 /** 난입 보스가 나올 균열인가 (들어갈 때 미리 정함: 그림을 그때 불러오려고) */
 export const rollIntruder = (rng: Rng): boolean => rng.next() < RIFT_INTRUDER.chance;
 
-/** 균열판 보스: 힘은 모두 같게, 훔친 기술은 어느 단계에서나 */
-export function riftBossData(b: RiftBoss, twins?: RiftMod['twins']): MonsterData {
-  const m = addPatterns(MONSTERS[b.id], b.steal ? [{ id: b.steal, weight: RIFT_BOSS.stealWeight }] : []);
+/** 균열에 삼켜진 모습으로 나오는 준보스인가 (균열의 군주와 주간 보스는 제 모습 그대로) */
+export const isSwallowed = (id: MonsterId): boolean => RIFT_BOSS.pool.includes(id);
+/** 그 보스의 균열판 그림 (data/bossArt.ts) */
+export const riftSheet = (id: MonsterId): string => (isSwallowed(id) ? `${id}Rift` : id);
+
+/** 균열판 보스: 힘은 모두 같게, 나눠 받은 기술은 어느 단계에서나. hard = 어려움 균열 (어려움 필드에서 쓰는 기술까지, 유저 결정 2027-01-01) */
+export function riftBossData(b: RiftBoss, twins?: RiftMod['twins'], hard = false): MonsterData {
+  const m = addPatterns(hard ? bossOf(b.id, 'hard') : MONSTERS[b.id], b.steal ? [{ id: b.steal, weight: RIFT_BOSS.stealWeight }] : []);
   const dm = twins?.damageMul ?? 1;
   return {
     ...m,
+    ...(isSwallowed(b.id) ? { name: `${RIFT_BOSS.title} ${m.name}`, sheet: riftSheet(b.id) } : {}),
     rank: 'boss', // 준보스도 여기서는 보스 (방어·격노·전리품)
     hp: RIFT_BOSS.hp * (twins?.hpMul ?? 1),
     defense: RIFT_BOSS.defense,

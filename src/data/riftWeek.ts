@@ -6,6 +6,9 @@ import type { BossPatternId, MonsterId } from './monsters';
 const HANDS: BossPatternId[] = ['hook', 'tripleChop', 'judgment'];
 
 export const RIFT_BOSS = {
+  /** 균열에 나온 준보스: 이름 앞에 붙는 말, 몸집 (유저 결정 2027-01-01: 필드보다 크고 어둡게, 찢어진 몸에서 보랏빛이). 그림 = data/bossArt.ts 의 <id>Rift */
+  title: '균열에 삼켜진',
+  size: 1.2,
   /** 이 중 하나가 나온다: 필드 준보스 15종 (유저 결정 12-29: 필드 보스 다섯은 주간 보스로, data/weeklyBoss.ts) */
   pool: [
     'butcher', 'wolfLord', 'witch', 'giantToad', 'plagueLord', 'rotMother', 'mummyKing', 'giantScarab', 'sandWitch',
@@ -21,7 +24,7 @@ export const RIFT_BOSS = {
   hitEvery: 2.25,
   /** 훔친 기술이 나오는 비중 */
   stealWeight: 3,
-  /** 훔칠 수 있는 기술과 이름 (그 보스가 원래 안 쓰는 것 중에서) */
+  /** 균열의 군주가 나눠 준 기술과 이름 (그 보스가 원래 안 쓰는 것 중에서. 주간 보스는 이것을 훔쳐 쓴다) */
   steal: {
     // 다른 보스의 대표 기술 (균열의 군주가 나눠 준 힘)
     hook: '갈고리 사슬', tripleChop: '세 번 찍기', sink: '가라앉기', sandstorm: '모래폭풍', freezeGround: '얼어붙는 땅', skyDrop: '하늘에서 내리꽂기', judgment: '왕의 심판',

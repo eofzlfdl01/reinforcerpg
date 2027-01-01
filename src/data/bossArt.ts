@@ -3,6 +3,7 @@
 // 장면 이름 = <동작>_<방향>_<번호>, f = 오른쪽 아래 앞모습, b = 오른쪽 위 뒷모습 (왼쪽은 뒤집기). death 는 f 만.
 
 import type { BossPatternId } from './monsters';
+import { RIFT_BOSS } from './riftWeek';
 
 export type BossAnim = 'idle' | 'walk' | 'a1' | 'a2' | 's1' | 's2' | 'land' | 'tired' | 'death';
 
@@ -121,6 +122,9 @@ Object.assign(BOSS_SHEETS, {
   fireLord: sub(210, 66, 18, { a2: { n: 12, hit: 0.62 }, s1: { n: 12, hit: 0.66 } }, { ...heavy, skill: { ...steal('s1', 'a2', 's1', 'a1', 's1'), meteorRain: 'a2', ring: 'a2', leapAt: 's1', fireTriangle: 'a2' } }),
   demonWitch: sub(213, 50, 13, { a1: { n: 12, hit: 0.68 }, a2: { n: 12, hit: 0.74 } }, { skill: { ...steal('a2', 'a2', 'a2'), ring: 'a2', volley: 'a1', summon: 'a2', pools: 'a2', blink: 'a1', soulPull: 'a2' } }),
 } satisfies Partial<Record<string, BossSheet>>);
+
+// 균열에 삼켜진 준보스: 동작은 같고 그림만 다르다 (tools/blender/mobs_riftsub.py → art/bosses/boss_<id>Rift). 발밑 기운과 화난 빛은 균열의 군주처럼 보라
+for (const id of RIFT_BOSS.pool) BOSS_SHEETS[`${id}Rift`] = { ...BOSS_SHEETS[id]!, hue: BOSS_SHEETS.riftLord!.hue };
 
 /** 그 동작이 없는 보스는 이걸로 (훔친 기술을 쓸 때) */
 export const BOSS_ANIM_FALLBACK: Partial<Record<BossAnim, BossAnim>> = { s2: 's1', land: 'a2', a2: 'a1', s1: 'a1', tired: 'idle' };

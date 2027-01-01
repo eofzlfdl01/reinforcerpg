@@ -153,6 +153,8 @@ export const BOSS_SKILLS = {
   /** 타락의 왕 — 하늘에서 내리꽂기: 그림자가 쫓아오고, 떨어지면 땅이 갈라짐 */
   /** 균열의 군주 등장: 틈이 뒤로 몇 칸, 걸어 나오는 시간, 한 걸음 묶음, 내리찍기까지, 노려보는 시간, 틈이 닫히기 시작하는 때 (초), 카메라를 위로 올리는 높이 (px) */
   arrive: { back: 1.25, walk: 1.05, stride: 0.9, slam: 0.6, stare: 1.1, stay: 3.6, lift: 150 },
+  /** 균열 준보스의 등장: 쓰러진 몹들의 빛이 모이고(gather) → 땅에서 몸을 일으키고(up) → 포효(roar). souls = 빛의 수, far = 이보다 먼 빛은 이 거리에서 날아온다 (칸) */
+  riftRise: { gather: 1.25, up: 1.2, roar: 0.5, souls: 14, far: 9 },
   skyDrop: { /** 어려움: 금이 한 칸마다 휘는 각도 */ curlDeg: 0, rise: 0.55, chase: 1.6, speed: 4.2, lock: 1.1, radius: 2.4, damageMul: 2.1, cracks: 6, crackLen: 3, crackStep: 1.4, crackRadius: 0.75, crackWarn: 0.7, crackMul: 1.0, tired: 1.4 },
   /** 타락의 왕 — 왕의 심판: 앞쪽 절반을 벤다. 등 뒤로 돌아가야 함 */
   judgment: { /** 어려움: 이어서 등 뒤를 베기까지 (0 = 안 벰) */ behind: 0, warn: 1.45, radius: 6.5, halfDeg: 95, damageMul: 2.5, tired: 1.5 },

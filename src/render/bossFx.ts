@@ -102,6 +102,64 @@ export class BossFx {
     return true;
   }
 
+  /** 쓰러진 몹들에게서 빠져나온 빛이 한곳으로 모여든다 (화면 좌표). sec초 뒤에 done. 바닥의 빛은 stay초 더 */
+  gather(sx: number, sy: number, from: { x: number; y: number }[], sec: number, stay: number, done: () => void): void {
+    from.forEach((a, i) => {
+      const late = (i / from.length) * sec * 0.35;
+      const fly = sec - late;
+      const side = (i % 2 ? 1 : -1) * (30 + ((i * 37) % 50));
+      const len = Math.max(1, Math.hypot(sx - a.x, sy - a.y));
+      const cx = (a.x + sx) / 2 - ((sy - a.y) / len) * side;
+      const cy = (a.y + sy) / 2 + ((sx - a.x) / len) * side - 70;
+      const size = 0.42 + ((i * 29) % 20) / 100;
+      this.play(this.scene.add.image(a.x, a.y, 'fx_wisp').setBlendMode('ADD').setTint(0x9a55f0).setOrigin(0.82, 0.5).setDepth(LAYER.glowOverDark).setAlpha(0), (t, im) => {
+        const k = Math.min(1, Math.max(0, (t - late) / fly));
+        const e = k * k * (1.6 - 0.6 * k);
+        const u = 1 - e;
+        const y0 = a.y - 12 - 16 * Math.min(1, k * 4);
+        const y1 = sy - 22;
+        im.setPosition(u * u * a.x + 2 * u * e * cx + e * e * sx, u * u * y0 + 2 * u * e * cy + e * e * y1);
+        im.setRotation(k < 0.04 ? -Math.PI / 2 : Math.atan2(2 * u * (cy - y0) + 2 * e * (y1 - cy), 2 * u * (cx - a.x) + 2 * e * (sx - cx)));
+        im.setFrame(Math.floor(t * 24 + i * 5) % 24).setScale(size * (1 - 0.35 * e)).setAlpha(Math.min(1, k * 7) * 0.9);
+        if (i % 3 === 0 && k > 0) this.light(im.x, im.y, 70, 0.05);
+        return t < sec;
+      });
+    });
+    let open = true;
+    this.play(this.scene.add.image(sx, sy, 'fx_glow').setBlendMode('ADD').setTint(0x7a30d0).setDepth(LAYER.decal + 6).setAlpha(0), (t, im) => {
+      const o = Math.min(1, t / sec) ** 2;
+      const c = Math.max(0, (t - sec - stay) / 0.5);
+      im.setDisplaySize(90 + o * 300, 40 + o * 130).setAlpha(0.65 * o * (1 - Math.min(1, c)) * (0.9 + Math.sin(t * 11) * 0.1));
+      this.light(sx, sy - 30, 60 + o * 190, 0.08);
+      if (open && t >= sec) {
+        open = false;
+        done();
+      }
+      return c < 1;
+    });
+    // 갈라진 땅: 어두운 구멍이 벌어졌다가 다 솟으면 아문다 (솟는 몸의 잘린 아래를 가린다)
+    const wide = (t: number) => {
+      const k = Math.min(1, Math.max(0, (t - sec * 0.45) / (sec * 0.6)));
+      const c = Math.min(1, Math.max(0, (t - sec - stay) / 0.7));
+      return k * (2 - k) * (1 - c * c);
+    };
+    const pit = (key: string, depth: number, step: (im: Img, w: number, t: number) => void, frame?: number) =>
+      this.play(this.scene.add.image(sx, sy + 2, key, frame).setDepth(depth < 100 ? LAYER.decal + depth : sy + 1).setAlpha(0), (t, im) => {
+        step(im, wide(t), t);
+        return t < sec + stay + 0.75;
+      });
+    pit('fx_glow', 7, (im, w) => im.setTint(0x04010a).setDisplaySize(230 * w, 104 * w).setAlpha(0.96 * Math.min(1, w * 2)));
+    // 몸 앞을 가리는 어두운 김: 다 솟을 때쯤 걷힌다
+    for (const [dx, big] of [[-34, 1], [30, 1.1], [0, 1.35]]) {
+      pit('fx_glow', 100, (im, w, t) => im.setTint(0x140a22).setPosition(sx + dx + Math.sin(t * 2.3 + dx) * 6, sy + 5).setDisplaySize(120 * big, 40 * big).setAlpha(0.95 * w * Math.min(1, Math.max(0, (sec + stay - t) / (stay * 0.35)))));
+    }
+    [0, 2, 3].forEach((f, i) => {
+      const at = (im: Img, w: number) => im.setFlipX(i === 1).setScale((0.95 + i * 0.16) * (0.35 + 0.65 * w));
+      pit('gm_rift', 8, (im, w) => at(im, w).setAlpha(Math.min(1, w * 1.6)), f);
+      pit('gm_rift_glow', 9, (im, w, t) => at(im, w).setBlendMode('ADD').setAlpha(Math.min(1, w * 1.6) * (0.75 + Math.sin(t * 9 + i) * 0.2)), f);
+    });
+  }
+
   update(dt: number): void {
     for (let i = this.live.length - 1; i >= 0; i--) {
       const l = this.live[i];

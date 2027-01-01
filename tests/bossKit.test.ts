@@ -56,11 +56,14 @@ describe('보스 기술 모으기', () => {
     expect(MONSTERS.fallenKing.stages!.map((s) => [s.hpPct, s.add![0].id])).toEqual([[0.66, 'skyDrop'], [0.33, 'wingGale']]);
   });
 
-  it('균열과 주간 보스는 어려움 기술 대신 훔친 기술을 쓴다. 제 기술은 훔치지 않는다', () => {
+  it('어려움 균열에서는 어려움 기술에 나눠 받은 기술을 더 쓴다. 일반 균열과 주간 보스는 나눠 받은(훔친) 기술만. 제 기술은 안 받는다', () => {
     expect(stealable('butcher')).not.toContain('tripleChop');
     const rift = patternIds(riftBossData({ id: 'butcher', steal: 'judgment', hp: 1 }));
     expect(rift).toContain('judgment');
     expect(rift).not.toContain('tripleChop');
+    const hard = riftBossData({ id: 'butcher', steal: 'judgment', hp: 1 }, undefined, true);
+    expect(patternIds(hard)).toEqual(expect.arrayContaining(['judgment', 'tripleChop']));
+    expect(hard.more).toBe(true);
     const week = patternIds(weeklyBossData({ id: 'forestHorror', steal: 'hook' }));
     expect(week).toEqual(expect.arrayContaining(['rootLine', 'doubleSlam', 'rotFruit', 'bind', 'hook']));
     expect(week).not.toContain('rootWave');

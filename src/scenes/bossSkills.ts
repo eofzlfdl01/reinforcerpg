@@ -521,7 +521,7 @@ export class BossSkills {
   /** 날아갔다 돌아오는 사슬과 갈고리 */
   private chain(m: Monster, dir: Vec2, len: number, hit: boolean): void {
     // 도살자는 피 묻은 쇠, 균열의 힘으로 훔쳐 쓰면 보랏빛 금이 간 쇠
-    const own = m.data.id === 'butcher';
+    const own = m.data.id === 'butcher' && !m.data.sheet;
     const tip = this.fx.image('hook', own ? 'meat' : 'rift', 0, 0, 0, F.hook.size)?.setOrigin(0.4, 0.3);
     const links: Phaser.GameObjects.Image[] = [];
     const out = 0.12;
@@ -1316,5 +1316,70 @@ export class BossSkills {
       },
     });
     if (!shown) out();
+  }
+
+  /** 균열 준보스의 등장 (유저 결정 2027-01-01): 쓰러진 몹들(from)의 빛이 모인 자리에서 땅을 뚫고 일어나 포효한다. 공간을 찢고 나오는 것은 균열의 군주만.
+   *  land 가 null 을 돌려주면 (그사이 내가 쓰러짐) 그만둔다 */
+  riseUp(x: number, y: number, from: Vec2[], land: () => Monster | null, ready: () => void): void {
+    const T = K.riftRise;
+    const e = this.h.effects;
+    const p = this.h.player;
+    const sx = isoX(x, y);
+    const sy = isoY(x, y);
+    const souls = Array.from({ length: T.souls }, (_, i) => {
+      const q = from[i];
+      const a = (i / T.souls) * Math.PI * 2 + 0.4;
+      const dx = q ? q.x - p.x : Math.cos(a);
+      const dy = q ? q.y - p.y : Math.sin(a);
+      const d = Math.hypot(dx, dy) || 1;
+      const k = q && d < T.far ? 1 : (T.far * (0.6 + 0.4 * ((i * 7) % 10) / 10)) / d;
+      return { x: isoX(p.x + dx * k, p.y + dy * k), y: isoY(p.x + dx * k, p.y + dy * k) };
+    });
+    sfx.monsterCast();
+    this.fx.gather(sx, sy, souls, T.gather, T.up, () => {
+      const m = land();
+      if (!m) return;
+      m.gone = true;
+      m.sink = 1;
+      m.veil = 0.6;
+      m.look(p.x - x, p.y - y);
+      m.daze(T.up + T.roar + 0.25);
+      sfx.growl(true);
+      let dust = 0;
+      let heave = 0;
+      const ease = (k: number) => Math.sin((Math.min(1, Math.max(0, k)) * Math.PI) / 2);
+      this.run(m, (_dt, t) => {
+        const k = Math.min(1, t / T.up);
+        // 두 번에 나눠 몸을 밀어 올린다
+        m.sink = Math.max(0, 1 - 0.42 * ease(k / 0.4) - 0.58 * ease((k - 0.48) / 0.52));
+        m.veil = Math.max(0, 0.6 * (1 - k * 1.1));
+        if (heave === 0 || (heave === 1 && k > 0.48)) {
+          heave++;
+          this.h.shake(heave === 2);
+          sfx.heavyHit();
+        }
+        if (k < 1 && t > dust) {
+          dust = t + 0.11;
+          const a = this.h.rng.next() * Math.PI * 2;
+          e.dustBurst(sx + Math.cos(a) * 46, sy + Math.sin(a) * 20, 5);
+        }
+        if (k < 1) return true;
+        if (heave < 3) {
+          heave = 3;
+          m.look(p.x - m.x, p.y - m.y);
+          m.strike('a2', T.roar);
+        }
+        if (t < T.up + T.roar) return true;
+        this.boom(x, y, 2.6, 0x9a50ff);
+        this.burst(x, y, 'rift', 20);
+        this.h.light(sx, sy - 50, 280, 0.7);
+        sfx.bossRoar();
+        ready();
+        return false;
+      }, () => {
+        m.sink = m.veil = 0;
+        m.gone = false;
+      });
+    });
   }
 }

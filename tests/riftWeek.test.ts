@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fmtRiftRecord, fmtRiftTime, recordRift, riftBossData, riftMod, riftWeek, riftWeekDaysLeft, rollRiftBosses, stealable, weekTime, type RiftRecords } from '../src/core/riftWeek';
+import { fmtRiftRecord, fmtRiftTime, recordRift, riftBossData, riftMod, riftWeek, riftWeekDaysLeft, riftSheet, rollRiftBosses, stealable, weekTime, type RiftRecords } from '../src/core/riftWeek';
 import { SeededRng } from '../src/core/rng';
 import { AREAS } from '../src/data/areas';
 import { BOSS_SHEETS } from '../src/data/bossArt';
@@ -28,6 +28,17 @@ describe('균열 보스 랜덤 · 이번 주의 균열', () => {
     expect(seen.size).toBe(RIFT_BOSS.pool.length);
     expect(seen.has(RIFT_INTRUDER.id)).toBe(false);
     expect([MONSTERS.butcher.hp, MONSTERS.butcher.rank]).toEqual([360, 'subboss']); // 필드에서 만나는 준보스는 그대로
+  });
+
+  it('준보스는 균열에 삼켜진 모습과 이름으로 나온다. 동작은 필드와 같고, 균열의 군주는 제 모습', () => {
+    for (const id of RIFT_BOSS.pool) for (const hard of [false, true]) {
+      const d = riftBossData({ id, hp: 1 }, undefined, hard);
+      expect([d.id, d.name, d.sheet]).toEqual([id, `균열에 삼켜진 ${MONSTERS[id].name}`, riftSheet(id)]);
+      expect(BOSS_SHEETS[d.sheet!]!.anims, id).toEqual(BOSS_SHEETS[id]!.anims);
+      expect([d.hp, d.defense, d.patternInterval]).toEqual([RIFT_BOSS.hp, RIFT_BOSS.defense, RIFT_BOSS.patternInterval]);
+    }
+    const lord = riftBossData({ id: 'riftLord', hp: 1 }, undefined, true);
+    expect([lord.name, lord.sheet]).toEqual([MONSTERS.riftLord.name, undefined]);
   });
 
   it('훔친 기술마다 어울리는 동작이 정해져 있다 (짐승은 손 쓰는 기술을 안 훔침)', () => {

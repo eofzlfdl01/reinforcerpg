@@ -31,12 +31,14 @@ import mobs_fourblade  # noqa: E402
 import mobs_rift  # noqa: E402
 import mobs_sub1  # noqa: E402
 import mobs_sub_moves  # noqa: E402
+import mobs_riftsub  # noqa: E402
 import mobs_sub5x
 import mobs_sub5
 import mobs_sub4
 import mobs_sub3
 import mobs_sub2
 import necro_minions as NM  # noqa: E402
+import rift_glow  # noqa: E402
 import style  # noqa: E402
 
 V = Vector
@@ -534,7 +536,7 @@ MOBS = {
     'troll_forest': dict(make=troll, pose=troll_pose, tall=80, frame=(230, 190, 60), pal=dict(flesh=(0.19, 0.2, 0.13), belly=(0.3, 0.27, 0.18), back=(0.09, 0.105, 0.06), bone=(0.55, 0.48, 0.33), hide=(0.12, 0.08, 0.05), moss=(0.09, 0.14, 0.04), eye=(1.0, 0.45, 0.05))),
     'skeleton_forest': dict(make=skeleton, pose=skeleton_pose, tall=61, pal=dict(bone=(0.47, 0.375, 0.225), rust=(0.2, 0.135, 0.1), cloth=(0.16, 0.05, 0.035), eye=(1.0, 0.25, 0.04))),
 }
-for m in (mobs_act1, mobs_act2, mobs_act3, mobs_act4, mobs_act5, mobs_rift, mobs_boss1, mobs_boss2, mobs_boss3, mobs_boss4, mobs_boss5, mobs_boss6, mobs_minion, mobs_fourblade, mobs_sub1, mobs_sub2, mobs_sub3, mobs_sub4, mobs_sub5, mobs_sub5x, mobs_sub_moves):
+for m in (mobs_act1, mobs_act2, mobs_act3, mobs_act4, mobs_act5, mobs_rift, mobs_boss1, mobs_boss2, mobs_boss3, mobs_boss4, mobs_boss5, mobs_boss6, mobs_minion, mobs_fourblade, mobs_sub1, mobs_sub2, mobs_sub3, mobs_sub4, mobs_sub5, mobs_sub5x, mobs_sub_moves, mobs_riftsub):
     MOBS.update(m.MOBS)
 ANIMS = [('idle', 1), ('walk', 8), ('a1', 5), ('death', 4)]
 TIMES = {'a1': (0.22, 0.45, 0.6, 0.78, 0.92), 'a2': (0.22, 0.45, 0.6, 0.78, 0.92)}  # 때리기: 앞 두 장이 준비, 넷째 장이 맞는 순간
@@ -675,6 +677,8 @@ def pack_boss(out, name, D, dst):
         w, h = im.size
         px = np.array(im.pixels[:], np.float32).reshape(h, w, 4)[::-1].copy()
         bpy.data.images.remove(im)
+        if D['boss'].endswith('Rift'):
+            px = rift_glow.bloom(px)
         al = px[..., 3]
         if max(al[0].max(), al[-1].max(), al[:, 0].max(), al[:, -1].max()) > 0.2:
             print('CLIP', name, nm)
@@ -727,7 +731,7 @@ def pack_boss(out, name, D, dst):
 
 
 def main():
-    """<임시폴더> <몹> [test[=장면:때,...]] [res=4] [pack=<내보낼 폴더>] [only=장면,...] [add=장면: 묶을 때 그 장면만 새 쪽으로 더하기]"""
+    """<임시폴더> <몹> [test[=장면:때,...]] [res=4] [pack=<내보낼 폴더>] [only=장면,...] [add=장면: 묶을 때 그 장면만 새 쪽으로 더하기] [fast = 네 배 빠르게 (n=4 와 함께, 눈으로는 같다)]"""
     out, name = argv[0], argv[1]
     os.makedirs(out, exist_ok=True)
     opt = {a.split('=')[0]: a.split('=', 1)[1] if '=' in a else '' for a in argv[2:]}
@@ -735,6 +739,9 @@ def main():
     res = float(opt.get('res', D.get('out', 2) * 2))
     if 'packonly' not in opt:
         stage(res, int(opt.get("n", 14)))
+        if 'fast' in opt:
+            bpy.context.scene.cycles.denoising_quality = 'FAST'
+            bpy.context.scene.cycles.denoising_prefilter = 'NONE'
         B = D['make'](D['pal'])
         face = D.get('face')
         K.apply(B, D['pose'](B, 'idle', 0), face)

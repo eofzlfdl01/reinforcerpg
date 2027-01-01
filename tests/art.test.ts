@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BLENDER_PREFIX, BLENDER_PROPS, BLENDER_UI, GROUND_ART } from '../src/data/art';
@@ -26,6 +26,15 @@ describe('그림', () => {
   });
   it('움직이는 몹 그림 파일이 모두 있다', () => {
     for (const t of [...Object.keys(MOB_SHEETS), ...Object.values(MINIONS).map((d) => d.art)].filter((k) => k !== 'art_thief')) for (const e of ['webp', 'json']) expect(file(`mobs/${mobSheetKey(t)}.${e}`), t).toBe(true);
+  });
+  it('움직이는 보스 그림이 모두 있고, 동작마다 장 수가 맞다 (균열에 삼켜진 준보스까지)', () => {
+    for (const [id, S] of Object.entries(BOSS_SHEETS)) {
+      const names = new Set((JSON.parse(readFileSync(join(__dirname, '..', 'public', 'art', `bosses/boss_${id}.json`), 'utf8')) as { textures: { image: string; frames: { filename: string }[] }[] }).textures.flatMap((t) => {
+        expect(file(`bosses/${t.image.split('?')[0]}`), t.image).toBe(true);
+        return t.frames.map((f) => f.filename);
+      }));
+      for (const [a, d] of Object.entries(S!.anims)) for (let i = 0; i < d!.n; i++) expect(names.has(`${a}_f_${i}`), `${id} ${a} ${i}`).toBe(true);
+    }
   });
   it('보스 기술 그림 묶음이 모두 있다 (훔친 기술까지)', () => {
     const ids = Object.keys(MONSTERS).filter((id) => MONSTERS[id].patterns);
