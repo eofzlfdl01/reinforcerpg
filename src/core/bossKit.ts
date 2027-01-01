@@ -4,6 +4,7 @@
 import { BOSS_SKILLS as K } from '../data/bossSkills';
 import type { Difficulty } from '../data/difficulty';
 import { MONSTERS, type BossPatternId, type MonsterData, type MonsterId } from '../data/monsters';
+import { PLAYER_BASE } from '../data/player';
 import { randRange, type Rng } from './rng';
 import type { Vec2 } from './vec';
 
@@ -91,6 +92,169 @@ export function gapAngle(rng: Rng, from: number, clear: (a: number) => boolean):
   const turn = (randRange(rng, lo, hi) * Math.PI) / 180;
   const a = from + side * turn;
   return clear(a) || !clear(from - side * turn) ? a : from - side * turn;
+}
+
+/** 꺼지는 바닥: 이 자리가 어느 무리의 칸인가 (0·1). 몸이 edge 만큼 걸친 옆 칸도 친다. o = 가운데 칸의 가운데 */
+export function cellOf(o: Vec2, x: number, y: number, edge = 0): number[] {
+  const w = K.sinkFloor.half * 2;
+  const out = new Set<number>();
+  for (const [dx, dy] of [[0, 0], [edge, 0], [-edge, 0], [0, edge], [0, -edge]]) out.add(Math.abs(Math.round((x + dx - o.x) / w) + Math.round((y + dy - o.y) / w)) % 2);
+  return [...out];
+}
+
+/** 이번 박자(odd)에 꺼질 칸들의 가운데: at 둘레 reach 칸까지, 걸을 수 있는 곳만 */
+export function sinkCells(o: Vec2, at: Vec2, odd: number, ok: (x: number, y: number) => boolean): Vec2[] {
+  const { half, reach } = K.sinkFloor;
+  const w = half * 2;
+  const ci = Math.round((at.x - o.x) / w);
+  const cj = Math.round((at.y - o.y) / w);
+  const out: Vec2[] = [];
+  for (let i = ci - reach; i <= ci + reach; i++) for (let j = cj - reach; j <= cj + reach; j++) {
+    if (Math.abs(i + j) % 2 !== odd) continue;
+    const q = { x: o.x + i * w, y: o.y + j * w };
+    if (ok(q.x, q.y)) out.push(q);
+  }
+  return out;
+}
+
+export interface Seg { x0: number; y0: number; x1: number; y1: number }
+
+/** 붕대 그물의 줄들: 두 방향으로 나란히. 첫 그물은 내 발밑을 지나고, 다음 그물(k)은 그 사이로 지난다. 막힌 데서 줄이 끊긴다 */
+export function netLines(at: Vec2, base: number, k: number, ok: (x: number, y: number) => boolean): Seg[] {
+  const c = K.bandageNet;
+  const out: Seg[] = [];
+  for (const a of [base, base + (c.crossDeg * Math.PI) / 180]) {
+    const dx = Math.cos(a);
+    const dy = Math.sin(a);
+    for (let i = -c.side; i <= c.side; i++) {
+      const off = (i + (k % 2) / 2) * c.gap;
+      const mid = { x: at.x - dy * off, y: at.y + dx * off };
+      if (!ok(mid.x, mid.y)) continue;
+      const go = (sign: number): number => {
+        let d = 0;
+        while (d < c.reach && ok(mid.x + dx * sign * (d + 0.5), mid.y + dy * sign * (d + 0.5))) d += 0.5;
+        return d * sign;
+      };
+      const [p, q] = [go(-1), go(1)];
+      if (q - p > 1.5) out.push({ x0: mid.x + dx * p, y0: mid.y + dy * p, x1: mid.x + dx * q, y1: mid.y + dy * q });
+    }
+  }
+  return out;
+}
+
+/** 얼음 거울 자리 셋: 첫째와 둘째는 나를 사이에 두고 마주 보고, 셋째는 옆에. 막힌 쪽이면 가까이 */
+export function mirrorSpots(rng: Rng, at: Vec2, boss: Vec2, ok: (x: number, y: number) => boolean): Vec2[] {
+  const c = K.iceMirror;
+  const side = rng.next() < 0.5 ? 1 : -1;
+  // 여왕과 나를 잇는 줄의 옆으로 마주 보게 (창이 여왕에게서 옆 거울로 간다)
+  const a = Math.atan2(at.y - boss.y, at.x - boss.x) + side * randRange(rng, 1.1, 1.6);
+  const out: Vec2[] = [];
+  for (const b of [a, a + Math.PI, a - side * randRange(rng, 1.2, 1.7)]) {
+    for (let r = c.dist; r >= 2.4; r -= 0.4) {
+      const q = { x: at.x + Math.cos(b) * r, y: at.y + Math.sin(b) * r };
+      if (!ok(q.x, q.y) || Math.hypot(q.x - boss.x, q.y - boss.y) < 1.6) continue;
+      out.push(q);
+      break;
+    }
+  }
+  return out;
+}
+
+/** 창이 가는 길: 여왕 → 거울들 → 마지막 거울에서 나를 겨누고 over칸 더 */
+export function mirrorPath(from: Vec2, mirrors: Vec2[], at: Vec2, over: number, ok: (x: number, y: number) => boolean): Seg[] {
+  const pts = [{ x: from.x, y: from.y }, ...mirrors];
+  const last = pts[pts.length - 1];
+  const d = Math.hypot(at.x - last.x, at.y - last.y) || 1;
+  const u = { x: (at.x - last.x) / d, y: (at.y - last.y) / d };
+  let len = d;
+  while (len < d + over && ok(last.x + u.x * (len + 0.5), last.y + u.y * (len + 0.5))) len += 0.5;
+  pts.push({ x: last.x + u.x * len, y: last.y + u.y * len });
+  return pts.slice(1).map((q, i) => ({ x0: pts[i].x, y0: pts[i].y, x1: q.x, y1: q.y }));
+}
+
+/** 서리 눈꽃의 빛줄기(각 a)에 몸이 닿나. (dx, dy) = 여왕에게서, pad = 여유. 여왕 가까이에서는 가늘다 */
+export function onRay(dx: number, dy: number, a: number, pad: number): boolean {
+  const c = K.frostStar;
+  const along = dx * Math.cos(a) + dy * Math.sin(a);
+  const off = Math.abs(dx * Math.sin(a) - dy * Math.cos(a));
+  return along > 0.3 && along < c.length && off < c.half * Math.min(1, along / 2.2) + PLAYER_BASE.radius * 0.75 + pad;
+}
+
+/** 점에서 선분까지의 거리 */
+export function nearSeg(p: Vec2, a: Vec2, b: Vec2): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const k = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(p.x - a.x - dx * k, p.y - a.y - dy * k);
+}
+
+/** 삼각형 안인가 (pad 만큼 바깥까지) */
+export function inTriangle(p: Vec2, v: Vec2[], pad: number): boolean {
+  const s = v.map((a, i) => {
+    const b = v[(i + 1) % 3];
+    return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+  });
+  if (s.every((q) => q >= 0) || s.every((q) => q <= 0)) return true;
+  return v.some((a, i) => nearSeg(p, a, v[(i + 1) % 3]) < pad);
+}
+
+/** 불의 삼각형 꼭짓점 셋: 나를 가운데 두고. 막힌 데가 없게 돌려 보고, 없으면 줄인다 */
+export function trianglePoints(rng: Rng, at: Vec2, ok: (x: number, y: number) => boolean): Vec2[] {
+  const c = K.fireTriangle;
+  const base = randRange(rng, 0, Math.PI * 2);
+  let best: Vec2[] = [];
+  for (let r = c.radius; r >= c.radius * 0.6; r -= 0.4) {
+    for (let k = 0; k < 6; k++) {
+      const v = [0, 1, 2].map((i) => {
+        const a = base + (k * Math.PI) / 9 + (i * Math.PI * 2) / 3;
+        return { x: at.x + Math.cos(a) * r, y: at.y + Math.sin(a) * r };
+      });
+      best = v;
+      if (v.every((q) => ok(q.x, q.y))) return v;
+    }
+  }
+  return best;
+}
+
+/** 지옥문 한 쌍: 나를 사이에 두고 각도 a 로 마주 선다. 막힌 쪽은 당겨 온다 */
+export function gatePair(at: Vec2, a: number, ok: (x: number, y: number) => boolean): [Vec2, Vec2] {
+  const c = K.hellGates;
+  const put = (b: number): Vec2 => {
+    let r = c.dist;
+    while (r > c.least && !ok(at.x + Math.cos(b) * r, at.y + Math.sin(b) * r)) r -= 0.3;
+    return { x: at.x + Math.cos(b) * r, y: at.y + Math.sin(b) * r };
+  };
+  return [put(a), put(a + Math.PI)];
+}
+
+/** 뽑힌 그림자가 튕겨 나가는 자리: 마녀 쪽으로 out칸. 마녀가 코앞이면 마녀에게서 far칸은 떨어지게 옆으로 */
+export function soulSpot(at: Vec2, boss: Vec2, ok: (x: number, y: number) => boolean): Vec2 {
+  const c = K.soulPull;
+  const a = Math.atan2(boss.y - at.y, boss.x - at.x);
+  let best: Vec2 = { x: at.x, y: at.y };
+  let far = -1;
+  for (const k of [0, 0.9, -0.9, 1.5, -1.5, 2.1, -2.1, 2.7, -2.7]) {
+    let r = 0;
+    while (r < c.out && ok(at.x + Math.cos(a + k) * (r + 0.3), at.y + Math.sin(a + k) * (r + 0.3))) r += 0.2;
+    const q = { x: at.x + Math.cos(a + k) * r, y: at.y + Math.sin(a + k) * r };
+    const d = Math.hypot(q.x - boss.x, q.y - boss.y);
+    if (r >= c.out - 0.3 && d >= c.far) return q;
+    if (d > far) {
+      far = d;
+      best = q;
+    }
+  }
+  return best;
+}
+
+/** 처형의 순서: 문장 번호를 섞는다 */
+export function edictOrder(rng: Rng): number[] {
+  const out = [...Array(K.executionOrder.marks).keys()];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rng.next() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
 }
 
 /** 덩굴이 끊어지는 거리 (보스에서 몇 칸). room = 그 자리에서 보스와 가장 멀어질 수 있는 거리 */

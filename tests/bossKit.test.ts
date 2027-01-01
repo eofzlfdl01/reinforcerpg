@@ -6,7 +6,7 @@ import { AREAS, type FieldAreaData } from '../src/data/areas';
 import { bossFxOf } from '../src/data/bossFx';
 import { MONSTERS } from '../src/data/monsters';
 
-const acts = [AREAS.act1Field, AREAS.act2Field] as FieldAreaData[]; // 새 기술을 만든 장
+const acts = [AREAS.act1Field, AREAS.act2Field, AREAS.act3Field, AREAS.act4Field, AREAS.act5Field] as FieldAreaData[]; // 새 기술을 만든 장
 
 describe('보스 기술 모으기', () => {
   it('어려움에서는 보스마다 새 기술이 하나 더 (유저 결정 2027-01-01)', () => {
@@ -31,6 +31,21 @@ describe('보스 기술 모으기', () => {
     expect(patternIds(bossOf('rotMother', 'normal'))).toEqual(['eggs', 'pools', 'meteorRain']);
   });
 
+  it('무덤의 군주: 기본 기술 넷, 돌아오는 도끼는 체력 절반부터', () => {
+    expect(patternIds(bossOf('tombLord', 'normal'))).toEqual(['sandstorm', 'wakeCoffins', 'tripleLeap', 'axeBack']);
+    expect(MONSTERS.tombLord.stages![0]).toMatchObject({ hpPct: 0.5, add: [{ id: 'axeBack' }] });
+  });
+
+  it('서리 여왕: 기본 기술 넷, 얼음 감옥은 체력 70%부터', () => {
+    expect(patternIds(bossOf('frostQueen', 'normal'))).toEqual(['freezeGround', 'sweepBreath', 'iceMirror', 'icePrison']);
+    expect(MONSTERS.frostQueen.stages![0]).toMatchObject({ hpPct: 0.7, add: [{ id: 'icePrison' }] });
+  });
+
+  it('타락의 왕: 체력 66%에 내리꽂기, 33%에 날갯짓', () => {
+    expect(patternIds(bossOf('fallenKing', 'normal'))).toEqual(['judgment', 'fireDash', 'skyDrop', 'wingGale', 'summon']);
+    expect(MONSTERS.fallenKing.stages!.map((s) => [s.hpPct, s.add![0].id])).toEqual([[0.66, 'skyDrop'], [0.33, 'wingGale']]);
+  });
+
   it('균열과 주간 보스는 어려움 기술 대신 훔친 기술을 쓴다. 제 기술은 훔치지 않는다', () => {
     expect(stealable('butcher')).not.toContain('tripleChop');
     const rift = patternIds(riftBossData({ id: 'butcher', steal: 'judgment', hp: 1 }));
@@ -48,5 +63,7 @@ describe('보스 기술 모으기', () => {
     expect(bossFxOf('swampQueen').sort()).toEqual(['bubble', 'hand']);
     expect(bossFxOf('rotMother')).not.toContain('spring');
     expect(bossFxOf('rotMother', undefined, true)).toContain('spring');
+    expect(bossFxOf('tombLord').sort()).toEqual(['axe', 'coffin']);
+    expect(bossFxOf('tombLord', undefined, true)).toContain('floor');
   });
 });

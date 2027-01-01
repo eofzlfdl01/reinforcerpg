@@ -2,8 +2,8 @@
 
 import { MONSTERS, type BossPatternId, type Element, type MonsterId } from './monsters';
 
-export type BossFxGroup = 'coffin' | 'meteor' | 'fan' | 'ice' | 'root' | 'hand' | 'hook' | 'tear' | 'fruit' | 'pot' | 'bubble' | 'spring' | 'fog';
-export const BOSS_FX_GROUPS: BossFxGroup[] = ['coffin', 'meteor', 'fan', 'ice', 'root', 'hand', 'hook', 'tear', 'fruit', 'pot', 'bubble', 'spring', 'fog'];
+export type BossFxGroup = 'coffin' | 'meteor' | 'fan' | 'ice' | 'root' | 'hand' | 'hook' | 'tear' | 'fruit' | 'pot' | 'bubble' | 'spring' | 'fog' | 'axe' | 'floor' | 'ball' | 'twister' | 'wrap' | 'mirror' | 'boulder' | 'ray' | 'blaze' | 'gate' | 'edict';
+export const BOSS_FX_GROUPS: BossFxGroup[] = ['coffin', 'meteor', 'fan', 'ice', 'root', 'hand', 'hook', 'tear', 'fruit', 'pot', 'bubble', 'spring', 'fog', 'axe', 'floor', 'ball', 'twister', 'wrap', 'mirror', 'boulder', 'ray', 'blaze', 'gate', 'edict'];
 export const bossFxKey = (g: BossFxGroup): string => `bfx_${g}`;
 
 /** 기술 → 쓰는 그림. 같은 기술도 속성에 따라 다르다 (뿌리 줄기 = 얼음 보스는 얼음 기둥) */
@@ -22,8 +22,24 @@ export function fxOfPattern(id: BossPatternId, el: Element): BossFxGroup | null 
     case 'returnCurse': return 'bubble';
     case 'plagueFog': return 'fog';
     case 'venomSprings': return 'spring';
+    case 'axeBack': return 'axe';
+    case 'sinkFloor': return 'floor';
+    case 'sandBall': return 'ball';
+    case 'dustDevils': return 'twister';
+    case 'bandageNet': return 'wrap';
     case 'sandstorm':
     case 'wakeCoffins': return 'coffin';
+    case 'fireDash':
+    case 'wingGale':
+    case 'fireTriangle': return 'blaze';
+    case 'hellGates': return 'gate';
+    case 'executionOrder': return 'edict';
+    case 'iceMirror': return 'mirror';
+    case 'iceBoulder': return 'boulder';
+    case 'frostStar': return 'ray';
+    case 'sweepBreath':
+    case 'frostDash':
+    case 'heartBeat':
     case 'freezeGround':
     case 'icePrison': return 'ice';
     case 'judgment': return 'fan';
@@ -73,6 +89,21 @@ export const BOSS_FX = {
   spring: { size: 1.15, jet: 1.35, fps: 7, open: 0.35, rise: 0.6 },
   /** 역병 안개: 뭉치 수, 크기, 짙기, 바닥으로 내리는 높이·떠오르는 높이(픽셀) */
   fog: { puffs: 24, size: 1.7, alpha: 0.62, low: 44, up: 30 },
+  /** 도는 도끼, 꺼지는 바닥 칸, 모래공, 회오리: 크기와 장면 빠르기 */
+  axe: { size: 0.74, fps: 26 },
+  floor: { size: 1 },
+  ball: { size: 1.1 },
+  twister: { size: 1.25, fps: 15 },
+  /** 바닥에 깔리는 붕대: 그림 한 장의 길이(칸, boss_fx.py WRAP_LEN), 폭 배율, 조여들 때 떠오르는 높이(픽셀) */
+  wrap: { len: 6.5, wide: 1.1, lift: 14 },
+  /** 얼음 거울과 꺾이는 창의 크기, 얼음 바위, 빛줄기의 폭 */
+  mirror: { size: 1.05, lance: 0.8 },
+  boulder: { size: 1.05 },
+  ray: { wide: 1.15 },
+  /** 땅불과 떠 있는 불씨, 지옥문, 처형의 문장과 칼 */
+  blaze: { size: 1, seed: 1, fps: 14, tint: 0xd8a890 },
+  gate: { size: 1.1, fps: 11 },
+  edict: { mark: 1.05, sword: 1 },
   coffin: { up: 0.5, down: 0.55, /** 열리기 시작 (깨어나기 몇 초 전) */ open: 0.9, linger: 0.9, size: 0.94, tall: 188 },
   wall: { up: 0.22, size: 0.82, tall: 128 },
   ground: { up: 0.2, stay: 0.7, down: 0.45 },

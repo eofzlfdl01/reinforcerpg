@@ -1144,6 +1144,629 @@ def splash(t):
 
 
 # 이름: (만드는 함수, 장면, 폭, 높이, 발밑, 1칸 픽셀)
+# ───────────── 3장: 모래로 빚은 도끼·꺼지는 바닥·모래공·회오리 ─────────────
+DUST = D(sand=(0.2, 0.14, 0.075), dark=(0.05, 0.034, 0.02), stone=(0.115, 0.085, 0.053), bone=(0.3, 0.26, 0.18), gold=(0.42, 0.24, 0.05), glow=(1.0, 0.5, 0.12))
+
+
+def haze(k, edge=0.2):
+    """뿌연 모래 먼지의 재질: k = 밝기, edge = 가운데의 짙기"""
+    m = B5.fire_mat()
+    [n for n in m.node_tree.nodes if n.type == 'EMISSION'][0].inputs['Strength'].default_value = k
+    [n for n in m.node_tree.nodes if n.type == 'MATH'][0].inputs[2].default_value = edge
+    return m
+
+
+def sandaxe(t):
+    """눕혀서 도는 커다란 도끼: 모래로 빚어 날에만 잔불빛이 돈다. t = 0~1 한 바퀴"""
+    P = DUST
+    before = fresh()
+    B3.crescent(V((0, 0, 0)), D(wood=mul(P['stone'], 0.55), gold=mul(P['gold'], 0.8), bronze=mul(P['sand'], 0.9), wrap=mul(P['bone'], 0.6)))
+    w = -t * W2
+    tilt = Matrix.Rotation(math.radians(14), 4, V((1, 0.4, 0)).normalized())       # 살짝 기울어 돌아서 날이 보인다
+    M = Matrix.Translation((0, 0, 0.5)) @ tilt @ Matrix.Rotation(w, 4, 'Z') @ Matrix.Rotation(math.radians(90), 4, 'X') @ Matrix.Diagonal((0.88, 1.3, 1.25, 1)) @ Matrix.Translation((-0.18, 0, 0))
+    move(before, M)
+    m = haze(0.62, 0.3)
+    rnd = random.Random(4)
+    for i in range(70):      # 날 끝이 지나간 자리에 남는 모래
+        u = rnd.random()
+        a = w + 0.25 + u * 1.9 if i % 3 else w + math.pi + 0.2 + u * 1.3
+        r = (rnd.uniform(0.62, 0.98) if i % 3 else rnd.uniform(0.7, 1.0))
+        at = tilt @ V((math.cos(a) * r, math.sin(a) * r, rnd.uniform(-0.03, 0.03))) + V((0, 0, 0.5))
+        q = 0.14 * (1 - u) ** 0.7 * rnd.uniform(0.6, 1.2) + 0.015
+        puff(m, at, q, lerp(P['sand'], P['dark'], u * 0.8), V((-math.sin(a), math.cos(a), 0)))
+    for i in range(9):
+        a, r = w + 0.2 + rnd.random() * 2.2, rnd.uniform(0.7, 1.08)
+        C.ball(tilt @ V((math.cos(a) * r, math.sin(a) * r, 0)) + V((0, 0, 0.5 + rnd.uniform(-0.05, 0.05))), rnd.uniform(0.006, 0.016), solid('grain', P['sand']), sub=0)
+
+
+TILE = 1.3     # 꺼지는 칸의 반쪽 (칸 = 게임 한 칸, data/bossSkills.ts sinkFloor.half)
+
+
+def shards(n=15, seed=6):
+    """네모 바닥돌을 깨진 조각들로 (가까운 점끼리 나누기)"""
+    rnd = random.Random(seed)
+    h = TILE - 0.05
+    pts = []
+    while len(pts) < n:
+        p = V((rnd.uniform(-h, h), rnd.uniform(-h, h), 0))
+        if all((p - q).length > 0.42 for q in pts):
+            pts.append(p)
+    out = []
+    for p in pts:
+        poly = [V((-h, -h, 0)), V((h, -h, 0)), V((h, h, 0)), V((-h, h, 0))]
+        for q in pts:
+            if q is p:
+                continue
+            mid, d = (p + q) / 2, (q - p)
+            nw = []
+            for a, b in zip(poly, poly[1:] + poly[:1]):
+                sa, sb = (a - mid).dot(d), (b - mid).dot(d)
+                if sa <= 0:
+                    nw.append(a)
+                if sa * sb < 0:
+                    nw.append(a.lerp(b, sa / (sa - sb)))
+            poly = nw
+        c = sum(poly, V()) / len(poly)
+        out.append((c, [v - c for v in poly]))
+    return out
+
+
+def floor(st, t):
+    """crack: 바닥돌에 금이 가고 조각이 들썩인다 / fall: 조각이 캄캄한 구덩이로 쏟아진다 (마지막 장면 = 빈 구덩이)"""
+    P = DUST
+    rnd = random.Random(12)
+    stone = solid('slab', P['stone'], rough=0.95, noise_scale=7, noise_mix=0.65, bump=1.1)
+    side = solid('slabside', mul(P['stone'], 0.45), rough=0.95, noise_scale=9, noise_mix=0.5)
+    sand = solid('sandfall', P['sand'], rough=1.0, noise_scale=20, noise_mix=0.4)
+    for i, (c, poly) in enumerate(shards()):
+        out = c.length / TILE
+        late = rnd.uniform(0, 0.22) + 0.14 * out       # 가운데부터 무너진다
+        spin = (rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-0.3, 0.3))
+        if st == 'crack':
+            gap = 0.985 - 0.085 * t
+            z = -0.1 * ease(t, 0.35, 1) * rnd.uniform(0.2, 1.3) + 0.022
+            turn = [x * 5 * ease(t, 0.3, 1) for x in spin]
+        else:
+            k = max(0.0, t - late) / 0.55
+            gap = 0.9
+            z = -0.1 - 2.6 * k * k
+            turn = [x * (5 + 120 * k) for x in spin]
+        if z < -2.2:
+            continue
+        M = Matrix.Translation(c + V((0, 0, z))) @ Matrix.Rotation(math.radians(turn[0]), 4, 'X') @ Matrix.Rotation(math.radians(turn[1]), 4, 'Y') @ Matrix.Rotation(math.radians(turn[2]), 4, 'Z')
+        n = len(poly)
+        rim = [v * gap for v in poly]
+        top = [v * (gap - 0.055) for v in poly]
+        vs = [M @ v for v in top] + [M @ (v + V((0, 0, -0.03))) for v in rim] + [M @ (v * 0.96 + V((0, 0, -0.16))) for v in rim]
+        NM.mesh('slab', vs[:2 * n], [tuple(range(n))] + [(j, j + n, (j + 1) % n + n, (j + 1) % n) for j in range(n)], stone, smooth=False)
+        NM.mesh('slabside', vs[n:], [(j, j + n, (j + 1) % n + n, (j + 1) % n) for j in range(n)], side, smooth=False)
+    # 구덩이: 위는 흙벽, 아래로 갈수록 캄캄
+    h = TILE - 0.03
+    cs = [V((-h, -h, 0)), V((h, -h, 0)), V((h, h, 0)), V((-h, h, 0))]
+    for z0, z1, k in ((0, -0.16, 0.5), (-0.16, -0.38, 0.28), (-0.38, -0.7, 0.13), (-0.7, -2.4, 0.03)):
+        w = solid(f'wall{k}', mul(P['stone'], k), rough=1.0, noise_scale=9, noise_mix=0.5, bump=0.8)
+        for a, b in zip(cs, cs[1:] + cs[:1]):
+            NM.mesh('wall', [a + V((0, 0, z0)), b + V((0, 0, z0)), b + V((0, 0, z1)), a + V((0, 0, z1))], [(0, 1, 2, 3)], w, smooth=False)
+    NM.mesh('deep', [c + V((0, 0, -2.3)) for c in cs], [(0, 1, 2, 3)], solid('deep', (0.004, 0.003, 0.003), rough=1.0), smooth=False)
+    if st == 'crack':        # 틈으로 새는 모래
+        for i in range(int(4 + 20 * t)):
+            a, r = rnd.uniform(0, W2), TILE * math.sqrt(rnd.random()) * 0.9
+            C.ball((math.cos(a) * r, math.sin(a) * r, 0.03 + 0.14 * t * rnd.random()), rnd.uniform(0.012, 0.035), sand, sub=0)
+    else:                    # 가장자리에서 쏟아지는 모래
+        for i in range(26):
+            e = rnd.randrange(4)
+            p = cs[e].lerp(cs[(e + 1) % 4], rnd.random()) * 0.985
+            L = rnd.uniform(0.3, 0.9) * (1 - 0.6 * ease(t, 0.5, 1))
+            z = -rnd.uniform(0, 0.25) - 0.5 * t * rnd.random()
+            C.limb(p + V((0, 0, z)), p * 0.97 + V((0, 0, z - L)), rnd.uniform(0.012, 0.03), 0.004, sand, sub=0, verts=5)
+    for i in range(20):      # 둘레에 흩어진 부스러기
+        e = rnd.randrange(4)
+        p = cs[e].lerp(cs[(e + 1) % 4], rnd.random()) * rnd.uniform(1.0, 1.05)
+        C.ball(p + V((0, 0, 0.01)), rnd.uniform(0.015, 0.04), stone if i % 2 else sand, scale=(1, 1, 0.6), sub=0)
+    return TILE - 0.02
+
+
+def sandball(phi, t):
+    """뼈와 천 조각이 박힌 커다란 모래공. phi = 굴러가는 쪽 (0 오른쪽, 90 아래), t = 반 바퀴의 몇 %. 반 바퀴마다 같은 모습"""
+    P = DUST
+    rnd = random.Random(50)
+    R = 0.86
+    d = RT * math.cos(math.radians(phi)) + FR * math.sin(math.radians(phi))
+    ax = V((0, 0, 1)).cross(d).normalized()
+    turn = [Matrix.Rotation(t * math.pi + k * math.pi, 4, ax) for k in (0, 1)]
+    c = V((0, 0, R))
+    mat = K.flesh_mat('ball', noise=6, mix=0.55, bump=1.3, rough=0.95, spec=0.1)
+    bone = solid('bone', P['bone'], rough=0.7, noise_scale=12, noise_mix=0.5, bump=0.5)
+    cloth = solid('cloth', mul(P['bone'], 0.55), rough=1.0, noise_scale=18, noise_mix=0.5)
+    peb = solid('pebble', mul(P['stone'], 0.6), rough=0.9, noise_scale=8, noise_mix=0.6, bump=1.0)
+    B = body()
+    B.col = P['sand']
+    B.ell('b', c, (R * 0.95, R * 0.95, R * 0.95), k=0.02)
+    lumps = [(V((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, 1))).normalized(), rnd.uniform(0.16, 0.3), rnd.uniform(0.65, 1.35)) for _ in range(20)]
+    dents = [(V((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, 1))).normalized(), rnd.uniform(0.1, 0.2)) for _ in range(10)]
+    stuck = [(V((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, 1))).normalized(), rnd.randrange(4), rnd.uniform(0, W2)) for _ in range(13)]
+    for M in turn:
+        for v, r, q in lumps:
+            B.ell('b', c + (M @ v) * (R - r * 0.5), (r, r, r * 0.8), k=0.07, col=mul(P['sand'], q))
+        for v, r in dents:
+            B.ell('b', c + (M @ v) * R * 1.02, (r, r, r), k=0.05, op='-', col=P['dark'])
+    B.build('ball', cell=0.019, mat=mat, ao=(0.06, 1.1), ridge=(0.03, 1.0))
+    for M in turn:
+        for v, kind, a in stuck:
+            s = v.orthogonal().normalized()
+            s = Matrix.Rotation(a, 4, v) @ s
+            p = v * R * 0.99
+            g = lambda q: c + (M @ q)
+            if kind == 0:        # 뼈
+                C.limb(g(p - s * 0.15 - v * 0.02), g(p + s * 0.15 + v * 0.05), 0.022, 0.026, bone, sub=0, verts=8)
+                for e in (-1, 1):
+                    C.ball(g(p + s * 0.16 * e + v * (0.05 if e > 0 else -0.02)), 0.038, bone, sub=1)
+            elif kind == 1:      # 반쯤 묻힌 해골: 머리통·광대·이빨, 뻥 뚫린 눈과 코
+                u, hole = v.cross(s), solid('hole', (0.008, 0.006, 0.005))
+                old = solid('skull', mul(P['bone'], 0.6), rough=0.8, noise_scale=10, noise_mix=0.6, bump=0.7)
+                C.ball(g(p - v * 0.045), 0.15, old, sub=2)
+                C.limb(g(p + u * 0.07), g(p + u * 0.2 - v * 0.02), 0.1, 0.07, old, sub=0, verts=9)
+                for e in (-1, 1):
+                    C.ball(g(p + v * 0.07 + s * 0.058 * e + u * 0.045), 0.046, hole, sub=1)
+                C.ball(g(p + v * 0.072 + u * 0.125), 0.02, hole, sub=1)
+                for j in range(5):
+                    C.ball(g(p + v * 0.045 + s * 0.024 * (j - 2) + u * 0.205), 0.014, bone, sub=0)
+            elif kind == 2:      # 돌
+                C.ball(g(p), rnd.uniform(0.05, 0.09), peb, scale=(1, 0.8, 0.9), sub=1)
+            else:                # 감긴 천
+                u = v.cross(s)
+                pts = [g((v + s * (i - 3) * 0.11 + u * 0.05 * math.sin(i * 1.3)).normalized() * (R * 1.005)) for i in range(7)]
+                C.chain(pts, [0.02, 0.034, 0.036, 0.034, 0.036, 0.03, 0.012], cloth, joints=False)
+    m = haze(0.55, 0.28)
+    for i in range(16):          # 밑에서 이는 먼지
+        u = rnd.random()
+        puff(m, d * (-0.35 - 0.55 * u) + ax * rnd.gauss(0, 0.28) + V((0, 0, 0.06 + 0.12 * u)), rnd.uniform(0.09, 0.19) * (1 - 0.3 * u), lerp(P['sand'], P['dark'], rnd.uniform(0.2, 0.7)), d)
+
+
+def twister(t):
+    """떠도는 회오리: 세 갈래로 감기는 모래 바람 (t = 한 바퀴의 1/3). 속에서 돌과 뼛조각이 돈다"""
+    P = DUST
+    rnd = random.Random(61)
+    m = haze(0.7, 0.34)
+    H = 1.85
+    rad = lambda u: 0.1 + 0.09 * math.sin(u * 7 - t * W2) * u + 0.5 * u ** 1.35
+    lean = lambda u: V((0.09 * math.sin(u * 4.2 + t * W2), 0.09 * math.cos(u * 3.6 + t * W2), 0)) * u
+    for i in range(300):
+        u = (i + rnd.random()) / 300
+        arm = i % 3
+        off = rnd.uniform(-0.62, 0.62)       # 감기는 줄무늬: 한쪽은 밝고 한쪽은 어둡다
+        a = arm * W2 / 3 + t * W2 / 3 - u * 5.4 + off
+        r = rad(u) * rnd.uniform(0.82, 1.08)
+        at = lean(u) + V((math.cos(a) * r, math.sin(a) * r, 0.03 + u * H))
+        # 보는 쪽은 밝고 속은 어둡게, 왼쪽 위에서 빛
+        front = (V((math.cos(a), math.sin(a), 0)).dot(FR * 0.6 - RT * 0.8) + 1) / 2
+        puff(m, at, 0.06 + 0.13 * u * rnd.uniform(0.7, 1.3), lerp(mul(P['dark'], 0.8), P['sand'], 0.04 + 0.96 * front ** 0.8 * (0.5 + 0.5 * math.sin(off * 2.5)) * rnd.uniform(0.75, 1.0)), V((-math.sin(a), math.cos(a), 0.12)))
+    for i in range(26):          # 밑동에서 쓸려 도는 먼지
+        a = i * 2.4 + t * W2 / 3
+        r = rnd.uniform(0.15, 0.44)
+        puff(m, V((math.cos(a) * r, math.sin(a) * r, rnd.uniform(0.02, 0.1))), rnd.uniform(0.06, 0.13), lerp(P['dark'], P['sand'], rnd.uniform(0.2, 0.8)), V((-math.sin(a), math.cos(a), 0)))
+    st, bo = solid('chip', mul(P['stone'], 0.7), rough=0.9), solid('bonechip', P['bone'], rough=0.7)
+    for i in range(5):           # 세 갈래가 같은 모습이라 이어진다
+        u, a0, s = rnd.uniform(0.25, 0.95), rnd.uniform(0, W2), rnd.uniform(0.014, 0.028)
+        for k in range(3):
+            a = a0 + k * W2 / 3 + t * W2 / 3
+            p = lean(u) + V((math.cos(a) * rad(u) * 1.05, math.sin(a) * rad(u) * 1.05, 0.05 + u * H))
+            if i % 3:
+                C.ball(p, s, st, scale=(1, 0.7, 0.8), sub=1)
+            else:
+                q = V((math.cos(a + 1), math.sin(a + 1), 0.6)).normalized() * s * 2.2
+                C.limb(p - q, p + q, s * 0.4, s * 0.5, bo, sub=0, verts=6)
+
+
+WRAP_LEN = 6.5      # 붕대 그림 하나의 길이 (칸). 게임에서 두 장을 이어 한 줄로 깐다
+
+
+def wrap(st):
+    """위에서 내려다본 낡은 붕대 한 줄 (가로로 이어 붙일 수 있다). loose: 늘어져 구불거리고 군데군데 뒤집힌 천 / tight: 팽팽하게 당겨져 꼬인 천"""
+    P = TOMB
+    rnd = random.Random(21 if st == 'loose' else 22)
+    tight = st == 'tight'
+    N, M = 260, 8
+    cloth = solid('bandage', tuple(a * b for a, b in zip(P['wrap'], (0.42, 0.46, 0.44) if not tight else (0.6, 0.64, 0.6))), rough=1.0, noise_scale=26, noise_mix=0.55, bump=1.2)
+    k = W2 / WRAP_LEN
+    for layer in range(2):       # 두 가닥이 서로 얽힌다
+        ph = layer * 2.3
+        half = (0.15 if layer == 0 else 0.1) if not tight else (0.1 if layer == 0 else 0.075)
+        vs, fs = [], []
+        fray = [[rnd.uniform(-0.016, 0.016) for _ in range(N + 1)] for _ in range(2)]
+        for e in fray:
+            e[N] = e[0]
+        for i in range(N + 1):
+            x = i / N * WRAP_LEN
+            u = k * x
+            y = (0.13 * math.sin(u * 2 + ph) + 0.06 * math.sin(u * 5 + ph * 2)) if not tight else 0.035 * math.sin(u * 4 + ph * 1.4)
+            # 뒤집히는 곳: 천이 제 축으로 돈다
+            tw = (1.25 * math.sin(u * 3 + ph * 1.7) ** 7 * 1.3) if not tight else 0.55 * math.sin(u * 5 + ph) + 0.25
+            w = half * (1 + 0.14 * math.sin(u * 7 + ph))
+            for j in range(M + 1):
+                v = j / M * 2 - 1
+                e = fray[0][i] if j == 0 else fray[1][i] if j == M else 0
+                fold = 0.034 * math.sin(v * 5 + u * 9 + ph) + 0.022 * math.sin(v * 11 - u * 13)        # 세로 주름
+                vs.append(V((x - WRAP_LEN / 2 + 0.02 * math.sin(v * 3 + u * 4), y + (v * w + e) * math.cos(tw), 0.05 + layer * 0.05 + fold * (1 - abs(tw) * 0.3) + v * w * math.sin(tw) * 0.8)))
+        for i in range(N):
+            for j in range(M):
+                a = i * (M + 1) + j
+                fs.append((a, a + M + 1, a + M + 2, a + 1))
+        o = NM.mesh('band', vs, fs, cloth, smooth=True)
+        o.modifiers.new('S', 'SOLIDIFY').thickness = 0.012
+    thread = solid('thread', mul(P['wrap'], 0.6), rough=1.0)
+    for i in range(16):          # 풀린 실밥
+        x, a, L = rnd.uniform(-WRAP_LEN / 2 + 0.3, WRAP_LEN / 2 - 0.3), rnd.choice((-1, 1)) * rnd.uniform(0.5, 2.6), rnd.uniform(0.08, 0.2)
+        u = k * (x + WRAP_LEN / 2)
+        y = (0.13 * math.sin(u * 2) + 0.06 * math.sin(u * 5)) if not tight else 0
+        p = V((x, y + math.copysign(0.1 if not tight else 0.07, a), 0.06))
+        q = p + V((math.cos(a) * L * 0.5, math.sin(a) * L, 0))
+        C.chain([p, (p + q) / 2 + V((rnd.uniform(-0.03, 0.03), 0, 0)), q], [0.011, 0.009, 0.004], thread, joints=False)
+    return 'top'
+
+
+# ───────────── 4장: 얼음 거울·얼음 창·얼음 바위·얼음 빛줄기 ─────────────
+def glass_mat():
+    """거울 면: 검푸르고 매끈한 얼음에 비스듬한 빛 띠"""
+    m = bpy.data.materials.new('mirror')
+    m.use_nodes = True
+    nt = m.node_tree
+    bs = nt.nodes['Principled BSDF']
+    bs.inputs['Roughness'].default_value = 0.08
+    at = nt.nodes.new('ShaderNodeAttribute')
+    at.attribute_name = 'Col'
+    nt.links.new(at.outputs['Color'], bs.inputs['Base Color'])
+    nt.links.new(at.outputs['Color'], bs.inputs['Emission Color'])
+    bs.inputs['Emission Strength'].default_value = 0.35
+    return m
+
+
+def mirror(st, t):
+    """땅에서 솟은 얼음 거울: 칼날 같은 테두리 속의 매끈한 면. up: 솟는다 / break: 금이 가며 흩어진다"""
+    rnd = random.Random(70)
+    k = ice_kit()
+    B4.SEED.seed(71)
+    before = fresh()
+    W, H = 0.5, 1.5
+    top = lambda x: H * (1 - 0.42 * abs(x / W) ** 1.7)       # 위가 뾰족한 거울
+    n = 15
+    vs, fs, cs = [], [], []
+    for i in range(n):
+        for j in range(13):
+            x = (i / (n - 1) * 2 - 1) * W * (0.82 + 0.18 * min(1, j / 5))
+            z = 0.1 + (top(x) - 0.1) * j / 12
+            vs.append(V((x, 0, z)))
+            band = math.exp(-((x * 1.3 + z * 0.55 - 0.72) / 0.09) ** 2) + 0.7 * math.exp(-((x * 1.3 + z * 0.55 - 0.98) / 0.035) ** 2)
+            deep = lerp((0.012, 0.03, 0.075), (0.05, 0.11, 0.22), j / 12)
+            cs.append(lerp(deep, (0.5, 0.66, 0.85), min(0.85, 0.75 * band)))
+    for i in range(n - 1):
+        for j in range(12):
+            a = i * 13 + j
+            fs.append((a, a + 13, a + 14, a + 1))
+    gone = ease(t, 0, 0.3) if st == 'break' else 0
+    if gone < 0.5:
+        o = NM.mesh('glass', vs, fs, glass_mat(), smooth=True)
+        B4.paint(o, np.array([tuple(v) for v in vs], np.float32), np.array(cs, np.float32))
+        o.modifiers.new('S', 'SOLIDIFY').thickness = 0.05
+        if st == 'break':    # 첫 장면: 쩍 갈라진 금
+            for i in range(9):
+                a, c = rnd.uniform(0, W2), V((0.05, -0.04, 0.8))
+                C.limb(c, c + V((math.cos(a) * rnd.uniform(0.2, 0.5), 0, math.sin(a) * rnd.uniform(0.3, 0.6))), 0.008, 0.002, solid('crackw', (0.6, 0.75, 0.9)), sub=0, verts=4)
+    fly = max(0.0, t - 0.1) if st == 'break' else 0
+    keep = 1 - ease(t, 0.55, 1) if st == 'break' else 1
+    for i in range(30):          # 테두리 칼날
+        u = i / 29 * 2 - 1
+        x = u * W * 1.02
+        if abs(u) > 0.86:        # 옆 기둥
+            z0 = rnd.uniform(0.0, 0.75)
+            a = V((math.copysign(W * 1.0, u), rnd.uniform(-0.04, 0.04), z0))
+            b = a + V((math.copysign(rnd.uniform(0.02, 0.16), u), 0, rnd.uniform(0.35, 0.6)))
+        else:
+            a = V((x, rnd.uniform(-0.04, 0.04), top(x) - 0.16))
+            b = a + V((u * rnd.uniform(0.1, 0.28), rnd.uniform(-0.05, 0.05), rnd.uniform(0.22, 0.5) * (1.15 - 0.5 * abs(u))))
+        out = V((u * 0.9 + rnd.uniform(-0.3, 0.3), rnd.uniform(-0.6, 0.1), rnd.uniform(0.1, 0.9))) * fly * 1.1 - V((0, 0, 1.9)) * fly * fly
+        if keep > 0.05 and (a + out).z > -0.3:
+            B4.shard(a + out, a + out + (b - a) * keep, rnd.uniform(0.045, 0.08) * keep, k, n=rnd.choice([4, 5, 6]), mid=0.3)
+    if st == 'break' and fly > 0:        # 흩어지는 거울 조각
+        gm = glass_mat()
+        for i in range(30):
+            p = V((rnd.uniform(-W, W) * 0.9, 0, rnd.uniform(0.2, 1.3)))
+            p += V((p.x * 1.6 + rnd.uniform(-0.5, 0.5), rnd.uniform(-1.0, 0.2), rnd.uniform(0.2, 1.3))) * fly - V((0, 0, 2.6)) * fly * fly
+            if p.z < 0.02:
+                continue
+            q = rnd.uniform(0.05, 0.13) * keep
+            tri = [p + V((rnd.uniform(-q, q), rnd.uniform(-q, q) * 0.4, rnd.uniform(-q, q) * 1.3)) for _ in range(3)]
+            o = NM.mesh('bit', tri, [(0, 1, 2)], gm, smooth=False)
+            B4.paint(o, np.array([tuple(v) for v in tri], np.float32), np.array([lerp((0.05, 0.11, 0.22), (0.6, 0.75, 0.92), rnd.random())] * 3, np.float32))
+    for i in range(12):          # 밑동의 얼음
+        x = rnd.uniform(-0.62, 0.62)
+        b = V((x, rnd.uniform(-0.16, 0.14), -0.03))
+        B4.shard(b, b + V((x * 0.35, rnd.uniform(-0.12, 0.05), rnd.uniform(0.15, 0.42) * max(0.3, keep))), rnd.uniform(0.04, 0.085), k, n=5)
+    bpy.context.view_layer.update()
+    move(before, face(90 - 12))           # 거울 면이 보는 쪽을 향하게 (살짝 비스듬히)
+    B = body()
+    rime(B, [(S(0.55 * math.cos(a), 0.22 * math.sin(a), 0), rnd.uniform(0.06, 0.13), rnd.uniform(0.012, 0.035)) for a in [j / 30 * W2 for j in range(30)]])
+    if st == 'up':               # 땅속에서 솟는다
+        bpy.context.view_layer.update()
+        move(set(o for o in bpy.context.scene.objects if o.name.startswith('rime')), Matrix.Translation((0, 0, -1.9 * (1 - ease(t, 0, 1)))))
+
+
+def icelance():
+    """날아가는 얼음 창 (화면 오른쪽으로. 게임에서 날아가는 쪽으로 돌린다)"""
+    k = ice_kit()
+    before = fresh()
+    B4.lance(V((0, 0, 0)), k, FROST)
+    for i in range(7):           # 굵은 머리
+        a = i / 7 * W2
+        nv = V((0, math.cos(a), math.sin(a)))
+        B4.shard(V((0.4, 0, 0)) + nv * 0.03, V((1.15 + 0.1 * (i % 3), 0, 0)) + nv * 0.11, 0.05, k, n=5, mid=0.35)
+    move(before, Matrix.Translation(S(0, 0, 0.5)) @ Matrix((RT, FR, V((0, 0, 1)))).transposed().to_4x4() @ Matrix.Diagonal((0.85, 1.6, 1.6, 1)))
+    m = haze(0.8, 0.22)
+    rnd = random.Random(5)
+    for i in range(46):          # 뒤로 흩날리는 서리
+        u = rnd.random()
+        puff(m, S(-0.1 - 1.5 * u, 0, 0.5 + rnd.gauss(0, 0.03 + 0.07 * u)), rnd.uniform(0.04, 0.1) * (0.5 + u), lerp((0.5, 0.7, 0.95), (0.12, 0.22, 0.5), u), RT)
+
+
+def iceboulder(st, t):
+    """설인 왕이 던지는 얼음 바위. fly: 구르며 날아감 / sit: 땅에 박힘 / break: 산산조각"""
+    k = ice_kit()
+    rnd = random.Random(90)
+    B4.SEED.seed(91)
+    B = body()
+    col = (0.11, 0.17, 0.26)
+    mat = B4.ice_mat('icerock')
+    R = 0.62
+    if st == 'break':
+        f = max(0.02, t)
+        for i in range(15):
+            d = V((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.uniform(0.1, 1.2))).normalized()
+            q = rnd.uniform(0.13, 0.27)
+            at = V((0, 0, 0.5)) + d * (0.3 + 1.25 * f) + V((0, 0, 0.5 * f - 2.1 * f * f))
+            if at.z < q * 0.3:
+                at.z = q * 0.3
+            rock(B, at, q * (1 - 0.35 * f), rnd, col, 7)
+        B.build('bits', cell=0.0145, mat=mat, ao=(0.04, 1.0), ridge=(0.025, 1.2))
+        for i in range(22):
+            d = V((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.uniform(0.2, 1.4))).normalized()
+            at = V((0, 0, 0.5)) + d * (0.4 + 1.6 * f) - V((0, 0, 2.0 * f * f))
+            if at.z > 0:
+                B4.shard(at, at + d * 0.2 * (1 - 0.5 * f), 0.035, k, n=4)
+        m = haze(0.7, 0.2)
+        for i in range(34):
+            a, r = rnd.uniform(0, W2), rnd.uniform(0.1, 0.5) + 0.8 * f
+            puff(m, V((math.cos(a) * r, math.sin(a) * r, rnd.uniform(0.05, 0.4))), rnd.uniform(0.1, 0.24) * (1 - 0.6 * f), lerp((0.3, 0.42, 0.62), (0.08, 0.13, 0.26), f), (1, 0, 0))
+        return
+    before = fresh()
+    c = V((0, 0, 0))
+    rock(B, c, R, rnd, col, 16)
+    for i in range(13):          # 크게 깨져 나간 면
+        d = V((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, 1))).normalized()
+        q = d.to_track_quat('Z', 'Y').to_euler()
+        B.ell('b', c + d * R * 1.28, (R * 1.1, R * 1.1, R * 0.44), rot=tuple(math.degrees(x) for x in q), k=0.012, op='-', col=mul(col, rnd.uniform(0.6, 1.5)))
+    B.build('boulder', cell=0.0135, mat=mat, ao=(0.05, 1.05), ridge=(0.028, 1.3))
+    for g in (V((-0.5, 0.2, 0.9)), V((0.9, 0.3, 0.2)), V((-0.3, -0.9, -0.1)), V((0.2, 0.4, -1))):      # 몇 군데에 뭉쳐 튀어나온 얼음 날
+        for i in range(5):
+            d = (g.normalized() + V((rnd.gauss(0, 0.28), rnd.gauss(0, 0.28), rnd.gauss(0, 0.28)))).normalized()
+            B4.shard(d * R * 0.5, d * R * rnd.uniform(0.95, 1.4), rnd.uniform(0.07, 0.15), k, n=rnd.choice([5, 6]), mid=0.45)
+    if st == 'fly':
+        move(before, Matrix.Translation((0, 0, 0.62)) @ Matrix.Rotation(-t * W2, 4, FR))
+        return
+    move(before, Matrix.Translation((0, 0, 0.3)) @ Matrix.Rotation(2.3, 4, V((1, 0.3, 0)).normalized()))
+    for i in range(18):          # 박히며 솟은 얼음과 눈
+        a = i / 18 * W2 + rnd.uniform(-0.15, 0.15)
+        b = V((math.cos(a) * 0.54, math.sin(a) * 0.54, -0.03))
+        B4.shard(b, b + V((math.cos(a) * 0.2, math.sin(a) * 0.2, rnd.uniform(0.12, 0.34))), rnd.uniform(0.04, 0.08), k, n=5)
+    rime(body(), [(V((r * math.cos(a), r * math.sin(a), 0)), rnd.uniform(0.09, 0.18), rnd.uniform(0.03, 0.06)) for a, r in [(j / 44 * W2, rnd.uniform(0.45, 0.78)) for j in range(44)]])
+
+
+RAY_LEN = 8.5      # 얼음 빛줄기 그림의 길이 (칸)
+
+
+def ray():
+    """위에서 내려다본 얼음 빛줄기: 가운데로 푸른 빛이 흐르고 양옆으로 서리 깃이 뻗는다 (왼쪽 끝이 여왕)"""
+    k = ice_kit()
+    B4.SEED.seed(95)
+    rnd = random.Random(96)
+    x0 = -RAY_LEN / 2
+    for i in range(170):         # 깃털 같은 서리 가지: 바깥쪽으로 비스듬히
+        u = (i + rnd.random()) / 170
+        x = x0 + u * RAY_LEN
+        side = 1 if i % 2 else -1
+        L = (0.13 + 0.24 * abs(math.sin(u * 34)) ** 0.7) * min(1, 0.45 + u * 3) * (1 if u < 0.94 else (1 - u) / 0.06 + 0.1)
+        a = V((x, side * 0.02, 0.03 + rnd.uniform(0, 0.05)))
+        B4.shard(a, a + V((L * rnd.uniform(0.9, 1.3), side * L, rnd.uniform(0.0, 0.07))), rnd.uniform(0.022, 0.045), k, n=4, mid=0.3, hot=0.9)
+    for i in range(26):          # 가운데 줄기
+        u = i / 26
+        a = V((x0 + u * RAY_LEN, rnd.uniform(-0.02, 0.02), 0.1))
+        B4.shard(a, a + V((0.5, rnd.uniform(-0.03, 0.03), 0)), 0.05 * min(1, 0.5 + 2 * u), k, n=5, mid=0.5, hot=1.2)
+    m = haze(0.85, 0.16)
+    for i in range(90):          # 둘레의 푸른 기운
+        u = rnd.random() ** 0.9
+        puff(m, V((x0 + 0.1 + u * (RAY_LEN - 0.5), rnd.gauss(0, 0.1), 0.02)), rnd.uniform(0.09, 0.19) * min(1, 0.5 + 2 * u), lerp((0.10, 0.24, 0.6), (0.2, 0.42, 0.8), rnd.random()), (1, 0, 0))
+    return 'top'
+
+
+# ───────────── 5장: 땅불·불씨·지옥문·처형의 문장과 칼 ─────────────
+def blaze(st, phi):
+    """땅에 붙은 불 한 칸(burn), 공중에 떠서 타는 불씨(seed). phi = 되풀이하는 자리 0~1"""
+    P = KING
+    fire = B5.fire_mat()
+    rnd = random.Random(41)
+    w = phi * W2
+    if st == 'burn':
+        for i in range(34):
+            a, r = rnd.uniform(0, W2), 0.5 * math.sqrt(rnd.random())
+            p = rnd.uniform(0, W2)
+            L = rnd.uniform(0.32, 0.85) * (1.2 - r) * (0.78 + 0.3 * math.sin(w + p))
+            flame(fire, P, (r * math.cos(a), r * math.sin(a), 0.02), (0.25 * math.cos(a), 0.25 * math.sin(a), 1), L, 0.8, p + w, rnd.uniform(0, 3))
+        for i in range(16):      # 가장자리의 낮은 불
+            a = i / 16 * W2
+            flame(fire, P, (0.52 * math.cos(a), 0.52 * math.sin(a), 0.0), (0.5 * math.cos(a), 0.5 * math.sin(a), 1), 0.2 + 0.07 * math.sin(w + i * 2.1), 1.0, i * 1.7 + w)
+        pts = []
+        for i in range(26):
+            z = (rnd.random() + phi) % 1
+            pts.append((rnd.gauss(0, 0.26), rnd.gauss(0, 0.26), 0.15 + z * 1.05))
+        sparks('glowspark', pts, (1.0, 0.27, 0.04), 1.0, [0.014 * (1.25 - q[2]) + 0.002 for q in pts])
+        return
+    c = V((0, 0, 0.62 + 0.03 * math.sin(w)))
+    B = body()
+    rock(B, c, 0.2, rnd, (0.045, 0.036, 0.036), 10)
+    B.build('core', cell=0.0095, mat=P_.cracks(K.flesh_mat('hellrock', noise=7, mix=0.55, bump=1.2, rough=0.85, spec=0.25), P['lava'], strength=1.5, scale=5.5, width=0.07), ao=(0.03, 1.0), ridge=(0.02, 1.2))
+    for i in range(38):
+        a, u = rnd.uniform(0, W2), rnd.random()
+        r = 0.2 * math.sqrt(1 - (u * 1.5 - 0.75) ** 2)
+        p = rnd.uniform(0, W2)
+        flame(fire, P, c + V((math.cos(a) * r, math.sin(a) * r, (u - 0.5) * 0.3)), (0.35 * math.cos(a), 0.35 * math.sin(a), 1), rnd.uniform(0.3, 0.72) * (0.8 + 0.25 * math.sin(w + p)), 0.66, p + w, rnd.uniform(0, 3))
+    pts = []
+    for i in range(20):
+        z = (rnd.random() + phi) % 1
+        pts.append((rnd.gauss(0, 0.13), rnd.gauss(0, 0.13), 0.8 + z * 0.8))
+    sparks('glowspark', pts, (1.0, 0.27, 0.04), 1.0, [0.013 * (1.7 - q[2]) + 0.002 for q in pts])
+
+
+def hellgate(st, t):
+    """땅을 찢고 솟은 지옥문: 검은 뿔 기둥 둘이 맞닿고, 그 사이에서 불이 끓는다. up: 솟는다 / burn: 타오른다 (되풀이)"""
+    P = KING
+    rnd = random.Random(61)
+    fire = B5.fire_mat()
+    k = ease(t, 0, 0.8) if st == 'up' else 1.0
+    w = t * W2 if st == 'burn' else 0.0
+    mat = P_.cracks(K.flesh_mat('hellhorn', noise=8, mix=0.55, bump=1.2, rough=0.6, spec=0.4), P['lava'], strength=1.0, scale=3.4, width=0.035)
+    horn = (0.05, 0.04, 0.042)
+    before = fresh()
+    B = body()
+    for s in (1, -1):
+        pts = [(0.56 * s, 0, -0.1), (0.68 * s, 0, 0.35), (0.7 * s, 0, 0.8), (0.55 * s, 0, 1.25), (0.28 * s, 0.0, 1.55), (0.05 * s, -0.02 * s, 1.68)]
+        B.path('b', [V(p) for p in pts], [0.17, 0.15, 0.125, 0.1, 0.075, 0.045], k=0.03, col=horn)
+        for i in range(9):       # 마디
+            u = 0.06 + i * 0.1
+            j = min(4, int(u * 5))
+            q = V(pts[j]).lerp(V(pts[j + 1]), u * 5 - j)
+            d = (V(pts[j + 1]) - V(pts[j])).normalized()
+            r = 0.17 - 0.115 * u
+            e = d.to_track_quat('Z', 'Y').to_euler()
+            B.ell('b', q, (r * 1.18, r * 1.18, 0.028), rot=tuple(math.degrees(x) for x in e), k=0.02, col=mul(horn, 1.5))
+        for i, (z, L) in enumerate(((0.3, 0.3), (0.62, 0.36), (0.95, 0.32), (1.26, 0.26))):      # 바깥으로 뻗은 가시
+            x = (0.7, 0.74, 0.7, 0.56)[i] * s
+            B.cone('b', (x, 0, z), (x + L * s * 0.8, rnd.uniform(-0.06, 0.06), z + L * 0.75), 0.055, 0.006, k=0.02, col=mul(horn, 1.3))
+        for i in range(2):       # 안쪽 이빨
+            z = 0.55 + i * 0.4
+            B.cone('b', (0.64 * s, 0, z), (0.42 * s, 0, z - 0.08), 0.04, 0.004, k=0.015, col=(0.34, 0.27, 0.2))
+    # 꼭대기의 뿔 난 해골
+    bone, c = (0.36, 0.29, 0.22), V((0, -0.06, 1.66))
+    B.ell('b', c, (0.15, 0.13, 0.145), k=0.02, col=bone)
+    B.ell('b', c + V((0, -0.04, -0.13)), (0.085, 0.085, 0.085), k=0.03, col=bone)
+    for s in (1, -1):
+        B.path('b', [c + V((0.1 * s, 0, 0.06)), c + V((0.25 * s, -0.02, 0.1)), c + V((0.34 * s, -0.03, 0.27)), c + V((0.3 * s, -0.03, 0.43))], [0.05, 0.042, 0.027, 0.006], k=0.015, col=mul(horn, 1.6))
+        B.ell('b', c + V((0.06 * s, -0.125, -0.005)), (0.042, 0.05, 0.036), k=0.008, op='-', col=(0.02, 0.01, 0.008))
+    B.ell('b', c + V((0, -0.13, -0.075)), (0.018, 0.04, 0.026), k=0.006, op='-', col=(0.02, 0.01, 0.008))
+    for i in range(5):
+        B.ell('b', c + V(((i - 2) * 0.03, -0.12, -0.185)), (0.005, 0.03, 0.03), k=0.003, op='-', col=(0.02, 0.01, 0.008))
+    B.build('gate', cell=0.0125, mat=mat, ao=(0.04, 1.1), ridge=(0.025, 1.3))
+    for s in (1, -1):
+        C.ball(c + V((0.06 * s, -0.105, -0.005)), 0.02, C.emission('eyegate', (1.0, 0.3, 0.04), 1.3), sub=1)
+    if k > 0.35:                 # 문 안에서 끓는 불
+        for i in range(74):
+            x = rnd.uniform(-0.56, 0.56)
+            z = rnd.random() ** 1.3 * 1.05
+            hi = 1.35 * math.sqrt(max(0.05, 1 - (x / 0.66) ** 2))
+            p = rnd.uniform(0, W2)
+            if z < hi - 0.2:
+                flame(fire, P, (x * (1 - 0.2 * z), rnd.uniform(-0.02, 0.14), z), (-x * 0.35, 0, 1), min(hi - z + 0.1, rnd.uniform(0.4, 0.85)) * (0.8 + 0.22 * math.sin(w + p)) * ease(k, 0.35, 1), 0.72, p + w, rnd.uniform(-0.6, 0.6))
+    bpy.context.view_layer.update()
+    move(before, face(90 - 24) @ Matrix.Translation((0, 0, -1.95 * (1 - k))))
+    gm = P_.cracks(K.flesh_mat('burnt', noise=9, mix=0.5, bump=1.0, rough=0.95, spec=0.1), P['lava'], strength=1.1, scale=2.6, width=0.05)
+    rocks(lambda a: 0.34 + 0.44 * abs(math.cos(a + math.radians(45 - 66))), gm, (0.05, 0.04, 0.037), rnd, 15, 0.12)
+    for i in range(14):
+        a = i / 14 * W2
+        r = 0.4 + 0.42 * abs(math.cos(a - math.radians(21)))
+        flame(fire, P, (r * math.cos(a), r * math.sin(a), 0.02), (0, 0, 1), 0.2 + 0.08 * math.sin(w + i * 2.4), 0.9, i * 1.7 + w)
+
+
+def edict(lit):
+    """위에서 내려다본 처형의 문장: 거꾸로 선 칼과 왕관을 두른 쇠 낙인 (반지름 1.5칸). lit = 달아오른 것"""
+    P = KING
+    rnd = random.Random(77)
+    hot = C.emission('glowbrand', (0.95, 0.14, 0.012), 1.05)
+    mid = C.emission('glowbrand2', (1.0, 0.36, 0.06), 1.3)
+    iron = solid('brand', (0.06, 0.045, 0.045), noise_scale=9, noise_mix=0.7, dark=0.35, rough=0.5, bump=0.8)
+    m = hot if lit else iron
+    line = lambda pts, r, q=None: C.chain([V((x, y, 0.05)) for x, y in pts], r if isinstance(r, list) else [r] * len(pts), q or m, joints=True)  # noqa: E731
+    ring = lambda R, n=72: [(R * math.cos(i / n * W2), R * math.sin(i / n * W2)) for i in range(n + 1)]  # noqa: E731
+    line(ring(1.36), 0.036)
+    line(ring(1.16), 0.018)
+    for i in range(24):          # 테두리의 가시와 눈금
+        a = i / 24 * W2
+        big = i % 6 == 0
+        line([(1.36 * math.cos(a), 1.36 * math.sin(a)), ((1.52 if big else 1.44) * math.cos(a), (1.52 if big else 1.44) * math.sin(a))], [0.036, 0.006])
+        line([(1.2 * math.cos(a + 0.13), 1.2 * math.sin(a + 0.13)), (1.31 * math.cos(a + rnd.uniform(0.05, 0.2)), 1.31 * math.sin(a + rnd.uniform(0.05, 0.2)))], 0.016)
+    up = V((-1, 1, 0)).normalized()          # 화면 위쪽 (땅에서)
+    rt = V((1, 1, 0)).normalized()
+    at = lambda x, y: tuple((rt * x + up * y)[:2])  # noqa: E731
+    line([at(0, 0.34), at(0, -0.72), at(0, -1.02)], [0.075, 0.062, 0.006])      # 날
+    line([at(0, 0.3), at(0, -0.7)], 0.02, mid if lit else None)
+    line([at(-0.38, 0.28), at(-0.2, 0.36), at(0, 0.33), at(0.2, 0.36), at(0.38, 0.28)], [0.014, 0.045, 0.055, 0.045, 0.014])   # 코등이
+    line([at(0, 0.36), at(0, 0.58)], 0.034)
+    line([at(-0.42, 0.66), at(-0.52, 1.0), at(-0.24, 0.8), at(0, 1.08), at(0.24, 0.8), at(0.52, 1.0), at(0.42, 0.66), at(-0.42, 0.66)], 0.038)      # 왕관
+    for s in (1, -1):            # 양옆의 날개
+        for j in range(4):
+            line([at(0.2 * s, 0.1 - j * 0.13), at((0.62 - j * 0.07) * s, 0.16 - j * 0.16), at((0.98 - j * 0.13) * s, -0.02 - j * 0.2)], [0.03, 0.028, 0.005])
+    if lit:
+        h = haze(0.8, 0.18)
+        for i in range(70):
+            a, r = rnd.uniform(0, W2), rnd.choice([1.26, 1.26, 1.3, rnd.uniform(0.1, 0.9)])
+            puff(h, V((r * math.cos(a), r * math.sin(a), 0.01)), rnd.uniform(0.08, 0.17), lerp((0.55, 0.09, 0.01), (0.9, 0.22, 0.03), rnd.random()), (-math.sin(a), math.cos(a), 0))
+    return 'top'
+
+
+def execution(st):
+    """하늘에서 내리꽂히는 왕의 칼. fall: 불을 끌며 떨어짐 / stuck: 땅에 꽂힘"""
+    P = KING
+    rnd = random.Random(83)
+    fire = B5.fire_mat()
+    before = fresh()
+    B5.greatsword(P)
+    bpy.context.view_layer.update()
+    q = 1.75
+    top = B5.BLADE * q - (0.34 if st == 'stuck' else 0)
+    move(before, Matrix.Translation((0, 0, top)) @ Matrix.Rotation(math.radians(-45 + 62), 4, 'Z') @ Matrix.Rotation(math.pi / 2, 4, 'Y') @ Matrix.Diagonal((q, q * 1.3, q * 1.25, 1)))
+    if st == 'fall':
+        for i in range(44):      # 날을 타고 위로 흐르는 불
+            u = rnd.random()
+            z = 0.1 + u * 2.2
+            x = rnd.gauss(0, 0.06 + 0.05 * u)
+            flame(fire, P, S(x, rnd.uniform(-0.08, 0.02), z), S(x * 0.6, 0, 1), rnd.uniform(0.4, 0.95), 0.5, i * 1.3, rnd.uniform(-0.6, 0.6))
+        sparks('glowspark', [S(rnd.gauss(0, 0.17), 0, rnd.uniform(0.3, 3.2)) for _ in range(40)], (1.0, 0.27, 0.04), 1.0, [rnd.uniform(0.005, 0.014) for _ in range(40)])
+        return
+    gm = P_.cracks(K.flesh_mat('burnt', noise=9, mix=0.5, bump=1.0, rough=0.95, spec=0.1), P['lava'], strength=1.2, scale=2.6, width=0.05)
+    rocks(lambda a: 0.25 + 0.05 * math.sin(a * 3), gm, (0.05, 0.04, 0.037), rnd, 9, 0.12)
+    for i in range(18):
+        a, r = rnd.uniform(0, W2), rnd.uniform(0.1, 0.34)
+        flame(fire, P, (r * math.cos(a), r * math.sin(a), 0.02), (0.3 * math.cos(a), 0.3 * math.sin(a), 1), rnd.uniform(0.25, 0.6), 0.8, i * 1.7)
+
+
+def top_camera(px, w, h):
+    """바로 위에서 내려다보기 (바닥에 눕히는 그림)"""
+    sc = bpy.context.scene
+    s = sc['res_scale']
+    sc.render.resolution_x, sc.render.resolution_y = int(w * s), int(h * s)
+    bpy.ops.object.camera_add(location=(0, 0, 30))
+    cam = bpy.context.object
+    cam.data.type = 'ORTHO'
+    cam.data.ortho_scale = max(w, h) / px
+    sc.camera = cam
+
+
+def frame(how, px, w, h, foot):
+    """땅과 카메라. how = 만드는 법이 돌려준 것: 뚫린 네모의 반쪽 / 'top' 위에서"""
+    ground(how)
+    if how == 'top':
+        top_camera(px, w, h)
+    else:
+        mobs.camera(px, w, h, foot)
+
+
 SHOTS = {
     'coffin_rise': (coffin, 'rise', 300, 250, 80, 130), 'coffin_stand': (coffin, 'stand', 260, 300, 70, 130), 'coffin_open': (coffin, 'open', 300, 300, 74, 130),
     'meteor_fall': (meteor, 'fall', 330, 320, 50, 130), 'meteor_hit': (meteor, 'hit', 320, 260, 90, 130), 'meteor_cool': (meteor, 'cool', 320, 200, 90, 130),
@@ -1211,16 +1834,29 @@ SEQ = {
     'bubble': {'float': (8, lambda i, t: bubble('float', i / 8), 100, 110, 14, 92, 1.5), 'trap': (8, lambda i, t: bubble('trap', i / 8), 100, 110, 14, 92, 2), 'pop': (6, lambda i, t: bubble('pop', max(0.08, t)), 180, 150, 44, 92, 1.25),
                'orb': (6, lambda i, t: bubble('orb', i / 6), 90, 120, 6, 92, 1.5), 'splash': (6, lambda i, t: splash(max(0.06, t)), 230, 180, 56, 84, 1.25)},
     'spring': {'hole': (6, lambda i, t: spring('hole', i / 6), 130, 90, 36, 84, 1.25), 'jet': (8, lambda i, t: spring('jet', max(0.07, t)), 150, 200, 44, 84, 1.25)},
+    'axe': {'spin': (10, lambda i, t: sandaxe(i / 10), 250, 170, 50, 95, 1.25)},
+    'floor': {'crack': (7, lambda i, t: floor('crack', t), 220, 160, 82, 51, 1.6), 'fall': (8, lambda i, t: floor('fall', max(0.05, t)), 220, 160, 82, 51, 1.6)},
+    'ball': {f'd{j}': (10, lambda i, t, q=q: sandball(q, i / 10), 140, 130, 26, 51, 1.5) for j, q in enumerate(FANS)},
+    'wrap': {s: (1, lambda i, t, s=s: wrap(s), 332, 56, 28, 332 / WRAP_LEN, 1.5) for s in ('loose', 'tight')},
+    'mirror': {'up': (6, lambda i, t: mirror('up', (i + 1) / 6), 130, 200, 30, 88, 1.25), 'break': (6, lambda i, t: mirror('break', t), 210, 200, 44, 88, 1.25), 'lance': (1, lambda i, t: icelance(), 310, 110, 18, 84, 1.5)},
+    'boulder': {'fly': (8, lambda i, t: iceboulder('fly', i / 8), 130, 130, 16, 70, 1.25), 'sit': (1, lambda i, t: iceboulder('sit', 0), 140, 130, 34, 70, 1.5), 'break': (7, lambda i, t: iceboulder('break', t), 260, 190, 66, 70, 1.25)},
+    'ray': {'glow': (1, lambda i, t: ray(), 434, 60, 30, 434 / RAY_LEN, 1.5)},
+    'blaze': {'burn': (8, lambda i, t: blaze('burn', i / 8), 120, 130, 30, 84, 1.0), 'seed': (6, lambda i, t: blaze('seed', i / 6), 100, 150, 10, 84, 1.25)},
+    'gate': {'up': (7, lambda i, t: hellgate('up', (i + 1) / 7), 200, 220, 40, 84, 1.0), 'burn': (6, lambda i, t: hellgate('burn', i / 6), 200, 220, 40, 84, 1.0)},
+    'edict': {'dim': (1, lambda i, t: edict(False), 164, 164, 82, 51, 1.5), 'lit': (1, lambda i, t: edict(True), 164, 164, 82, 51, 1.5), 'fall': (1, lambda i, t: execution('fall'), 110, 330, 20, 84, 1.25), 'stuck': (1, lambda i, t: execution('stuck'), 130, 290, 36, 84, 1.25)},
+    'twister': {'spin': (9, lambda i, t: twister(i / 9), 150, 200, 26, 84, 1.25)},
     'fog': {'puff': (4, lambda i, t: miasma(i), 250, 170, 24, 80, 0.8)},
 }
 
 
-def ground():
-    bpy.ops.mesh.primitive_plane_add(size=30)        # 땅: 속에 묻힌 것을 가린다
-    o = bpy.context.object
-    o.name = 'ground'
-    o.is_holdout = True
-    o.visible_shadow = o.visible_diffuse = o.visible_glossy = False
+def ground(hole=None):
+    """땅: 속에 묻힌 것을 가린다. hole = 가운데 뚫린 네모의 반쪽 (꺼지는 바닥)"""
+    h = hole if isinstance(hole, float) else 0
+    R = 15
+    for x0, x1, y0, y1 in ((-R, -h, -R, R), (h, R, -R, R), (-h, h, -R, -h), (-h, h, h, R)) if h else ((-R, R, -R, R),):
+        o = NM.mesh('ground', [V((x0, y0, 0)), V((x1, y0, 0)), V((x1, y1, 0)), V((x0, y1, 0))], [(0, 1, 2, 3)], solid('ground', (0, 0, 0)), smooth=False)
+        o.is_holdout = True
+        o.visible_shadow = o.visible_diffuse = o.visible_glossy = False
 
 
 def bake(out, names, skip):
@@ -1235,9 +1871,7 @@ def bake(out, names, skip):
                 mobs.stage(res, 20)
                 style.STYLE['outline']['thickness'] = 0.8      # 작은 그림이라 테두리는 가늘게
                 bpy.context.scene.cycles.transparent_max_bounces = 128
-                fn(i, i / max(1, n - 1))
-                ground()
-                mobs.camera(px, w, h, foot)
+                frame(fn(i, i / max(1, n - 1)), px, w, h, foot)
                 shoot(p, [o for o in bpy.data.objects if o.type == 'MESH' and o.data.materials and o.data.materials[0].name.startswith('glow')])
                 print('OUT', g, s, i, flush=True)
 

@@ -20,6 +20,9 @@ import { isoX, isoY } from '../render/iso';
 import { LAYER } from '../render/layers';
 import { act1Moves } from './bossMoves/act1';
 import { act2Moves } from './bossMoves/act2';
+import { act3Moves } from './bossMoves/act3';
+import { act4Moves } from './bossMoves/act4';
+import { act5Moves } from './bossMoves/act5';
 
 export interface BossHost {
   scene: Phaser.Scene;
@@ -67,12 +70,15 @@ export class BossSkills {
   /** 서 있는 물건(석관·얼음 벽)의 장면 넘기기. 보스가 죽어도 이어진다 */
   private stood: { m: Monster; draw(age: number): void }[] = [];
 
+  /** 움직이는 것들이 지금 덮는 자리 (모래공이 구르는 길, 회오리, 꺼지는 칸). 바닥 표시(Hazards)에 없는 위험을 시험용 봇이 본다 */
+  readonly danger = new Set<(x: number, y: number) => boolean>();
+
   /** 장마다 따로 둔 새 기술들 (scenes/bossMoves) */
   private moves: Partial<Record<BossPatternId, (m: Monster) => { duration: number }>>;
 
   constructor(readonly h: BossHost) {
     this.fx = new BossFx(h.scene, (sx, sy, r, life) => h.light(sx, sy, r, life));
-    this.moves = { ...act1Moves(this), ...act2Moves(this) };
+    this.moves = { ...act1Moves(this), ...act2Moves(this), ...act3Moves(this), ...act4Moves(this), ...act5Moves(this) };
   }
 
   update(dt: number, wantTrail: boolean): void {
@@ -111,6 +117,7 @@ export class BossSkills {
     this.runs = [];
     this.trail = [];
     this.stood = [];
+    this.danger.clear();
     this.fx.clear();
     this.dimT = 0;
     this.h.dim(0);
@@ -124,6 +131,14 @@ export class BossSkills {
 
   run(m: Monster, step: (dt: number, t: number) => boolean, end?: () => void): void {
     this.runs.push({ m, t: 0, step, end });
+  }
+
+  /** 기술로 세운 큰 물건이 나를 가리면 비쳐 보이게 (wide·tall = 그림의 반너비와 키, 픽셀) */
+  veil(img: Phaser.GameObjects.Image, x: number, y: number, wide: number, tall: number): void {
+    const p = this.h.player;
+    const dy = isoY(x, y) - isoY(p.x, p.y);
+    const to = p.alive && dy > 0 && dy < tall && Math.abs(isoX(p.x, p.y) - isoX(x, y)) < wide ? 0.42 : 1;
+    img.setAlpha(img.alpha + (to - img.alpha) * 0.2);
   }
 
   /** sec초 뒤에 (보스가 살아 있으면) */
@@ -979,6 +994,11 @@ export class BossSkills {
       this.h.effects.hitBurst(isoX(x, y), isoY(x, y) - 30, 'goo', 16);
       sfx.forgeBreak();
       sfx.gore();
+    } else if (m.data.prop === 'soul') {
+      // 뽑혀 나온 그림자가 흩어져 나에게 돌아간다
+      this.burst(x, y, 'rift', 16);
+      this.h.effects.shockwave(isoX(x, y), isoY(x, y), 1.1, 0xd04030, 0.3);
+      sfx.teleport();
     } else if (m.data.prop === 'bubble') {
       const B = F.bubble;
       this.fx.once('bubble', 'pop', isoX(x, y), isoY(x, y) - m.rise, B.size * m.swell, B.pop, 0, 0.18);

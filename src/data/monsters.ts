@@ -13,7 +13,7 @@ export type ProjectileKind = 'arrow' | 'darkBolt' | 'poisonBolt' | 'fireBolt' | 
 
 export type BossPatternId = 'slam' | 'charge' | 'leapAt' | 'summon' | 'pools' | 'volley' | 'ring' | 'rootLine' | 'pull' | 'burrow' | 'blink' | 'breath' | 'meteorRain' | 'eggs'
   // 사람꼴 보스의 특별 기술 (data/bossSkills.ts)
-  | 'doubleSlam' | 'rotFruit' | 'bind' | 'rootWave' | 'darkHunt' | 'boilPot' | 'creepPool' | 'bubbles' | 'returnCurse' | 'swell' | 'plagueFog' | 'venomSprings' | 'hook' | 'tripleChop' | 'sink' | 'threeQueens' | 'sandstorm' | 'wakeCoffins' | 'freezeGround' | 'icePrison' | 'skyDrop' | 'judgment' | 'pastMe' | 'collapse';
+  | 'doubleSlam' | 'rotFruit' | 'bind' | 'rootWave' | 'darkHunt' | 'boilPot' | 'creepPool' | 'bubbles' | 'returnCurse' | 'swell' | 'plagueFog' | 'venomSprings' | 'hook' | 'tripleChop' | 'sink' | 'threeQueens' | 'sandstorm' | 'wakeCoffins' | 'tripleLeap' | 'axeBack' | 'sinkFloor' | 'bandageNet' | 'sandBall' | 'dustDevils' | 'sweepBreath' | 'iceMirror' | 'frostStar' | 'iceBoulder' | 'frostDash' | 'heartBeat' | 'fireDash' | 'wingGale' | 'executionOrder' | 'hellGates' | 'fireTriangle' | 'soulPull' | 'freezeGround' | 'icePrison' | 'skyDrop' | 'judgment' | 'pastMe' | 'collapse';
 
 export interface MonsterData {
   id: MonsterId;
@@ -76,7 +76,7 @@ export interface MonsterData {
   /** 보스 체력의 %로 정하는 가짜 여왕·얼음 벽의 체력에 곱함 (체력만 늘린 주간 보스에서 벽까지 두꺼워지지 않게) */
   partHpMul?: number;
   /** 보스 기술로 생긴 것 (가짜 여왕·얼음 벽·석관): 경험치·드랍·처치 수에 안 들어감 */
-  prop?: 'shade' | 'wall' | 'coffin' | 'pot' | 'bubble';
+  prop?: 'shade' | 'wall' | 'coffin' | 'pot' | 'bubble' | 'soul';
   /** 때리지 않고 도망만 다님 (보물 도둑, data/fieldEvents.ts) */
   flees?: boolean;
   /** 지나간 자리에 불 (지옥견): 간격 초 */
@@ -456,26 +456,27 @@ const BOSS_DESIGN: Record<MonsterId, { movement: BossMovement; patterns: { id: B
   swampQueen: { movement: 'chase', patterns: [P('sink', 4), P('creepPool', 2), P('bubbles', 2)], stages: [{ hpPct: 0.7, add: [P('threeQueens', 3)], shout: '늪의 여왕이 셋으로 갈라진다!' }], hard: [P('returnCurse', 3)] },
   rotMother: { movement: 'stationary', patterns: [P('eggs', 3), P('pools', 2)], stages: [{ hpPct: 0.5, add: [P('meteorRain', 3)], shout: '부패의 어머니가 독비를 부른다!' }], hard: [P('venomSprings', 3)] },
   // 3장 사막
-  mummyKing: { movement: 'chase', patterns: [P('pull', 3), P('slam', 2)], stages: [{ hpPct: 0.5, add: [P('summon', 3)], shout: '미라 왕이 시종들을 깨운다!' }] },
-  giantScarab: { movement: 'burrow', patterns: [P('burrow', 3), P('leapAt', 2)], stages: [{ hpPct: 0.5, add: [P('summon', 2)] }] },
-  sandWitch: { movement: 'blink', patterns: [P('ring', 3), P('volley', 2)], stages: [{ hpPct: 0.5, add: [P('meteorRain', 2)] }] },
-  tombLord: { movement: 'chase', patterns: [P('sandstorm', 2), P('wakeCoffins', 2), P('leapAt', 2)], stages: [{ hpPct: 0.5, add: [P('sandstorm', 2)], shout: '무덤의 군주 주위로 모래폭풍이 몰아친다!' }] },
+  mummyKing: { movement: 'chase', patterns: [P('pull', 3), P('slam', 2)], stages: [{ hpPct: 0.5, add: [P('summon', 3)], shout: '미라 왕이 시종들을 깨운다!' }], hard: [P('bandageNet', 3)] },
+  giantScarab: { movement: 'burrow', patterns: [P('burrow', 3), P('leapAt', 2)], stages: [{ hpPct: 0.5, add: [P('summon', 2)] }], hard: [P('sandBall', 3)] },
+  sandWitch: { movement: 'blink', patterns: [P('ring', 3), P('volley', 2)], stages: [{ hpPct: 0.5, add: [P('meteorRain', 2)] }], hard: [P('dustDevils', 3)] },
+  tombLord: { movement: 'chase', patterns: [P('sandstorm', 2), P('wakeCoffins', 2), P('tripleLeap', 3)], stages: [{ hpPct: 0.5, add: [P('axeBack', 3)], shout: '무덤의 군주가 모래로 도끼를 빚는다!' }], hard: [P('sinkFloor', 2)] },
   // 4장 눈
-  yetiKing: { movement: 'chase', patterns: [P('charge', 3), P('volley', 2), P('slam', 1)], stages: [{ hpPct: 0.5, add: [P('meteorRain', 2)] }] },
-  frostWolf: { movement: 'circle', patterns: [P('breath', 3), P('leapAt', 2)], stages: [{ hpPct: 0.5, add: [P('summon', 2)] }] },
-  frostQueen: { movement: 'chase', patterns: [P('freezeGround', 3), P('breath', 2)], stages: [{ hpPct: 0.7, add: [P('icePrison', 3)], shout: '서리 여왕이 얼음 감옥을 세운다!' }] },
-  iceHeart: { movement: 'stationary', patterns: [P('rootLine', 3), P('breath', 3)], stages: [{ hpPct: 0.5, add: [P('pull', 3), P('slam', 3)], shout: '얼음 심장이 모든 것을 끌어당긴다!' }] },
+  yetiKing: { movement: 'chase', patterns: [P('charge', 3), P('volley', 2)], stages: [{ hpPct: 0.5, add: [P('meteorRain', 2)] }], hard: [P('iceBoulder', 3)] },
+  frostWolf: { movement: 'circle', patterns: [P('breath', 3), P('leapAt', 2)], stages: [{ hpPct: 0.5, add: [P('summon', 2)] }], hard: [P('frostDash', 3)] },
+  frostQueen: { movement: 'chase', patterns: [P('freezeGround', 2), P('sweepBreath', 3), P('iceMirror', 2)], stages: [{ hpPct: 0.7, add: [P('icePrison', 3)], shout: '서리 여왕이 얼음 감옥을 세운다!' }], hard: [P('frostStar', 3)] },
+  iceHeart: { movement: 'stationary', patterns: [P('breath', 3), P('slam', 2)], stages: [{ hpPct: 0.5, add: [P('pull', 3)], shout: '얼음 심장이 모든 것을 끌어당긴다!' }], hard: [P('heartBeat', 3)] },
   // 5장 지옥
-  gatekeeper: { movement: 'chase', patterns: [P('charge', 3), P('slam', 2), P('pools', 2)], stages: [{ hpPct: 0.5, add: [P('pull', 2)] }] },
-  fireLord: { movement: 'circle', patterns: [P('meteorRain', 3), P('leapAt', 2)], stages: [{ hpPct: 0.5, add: [P('ring', 2)] }] },
-  demonWitch: { movement: 'blink', patterns: [P('ring', 3), P('volley', 2), P('summon', 1)], stages: [{ hpPct: 0.5, add: [P('pools', 2)] }] },
-  // 타락의 왕: 3단계 (왕의 심판·돌진 → 날아올라 내리꽂기 → 지옥의 바위비·악마)
+  gatekeeper: { movement: 'chase', patterns: [P('charge', 3), P('slam', 2)], stages: [{ hpPct: 0.5, add: [P('pull', 2)] }], hard: [P('hellGates', 3)] },
+  fireLord: { movement: 'circle', patterns: [P('meteorRain', 3), P('leapAt', 2)], stages: [{ hpPct: 0.5, add: [P('ring', 2)] }], hard: [P('fireTriangle', 3)] },
+  demonWitch: { movement: 'blink', patterns: [P('ring', 3), P('summon', 1)], stages: [{ hpPct: 0.5, add: [P('pools', 2)] }], hard: [P('soulPull', 3)] },
+  // 타락의 왕: 3단계 (왕의 심판·불타는 돌진 → 날아올라 내리꽂기 → 날갯짓과 불벽·악마). 어려움에서는 처형의 순서
   fallenKing: {
-    movement: 'chase', patterns: [P('judgment', 3), P('charge', 2)],
+    movement: 'chase', patterns: [P('judgment', 3), P('fireDash', 2)],
     stages: [
       { hpPct: 0.66, add: [P('skyDrop', 3)], shout: '타락의 왕이 날개를 펼친다!' },
-      { hpPct: 0.33, add: [P('meteorRain', 2), P('summon', 1)], shout: '타락의 왕이 지옥의 모든 힘을 끌어올린다!' },
+      { hpPct: 0.33, add: [P('wingGale', 3), P('summon', 1)], shout: '타락의 왕이 지옥의 모든 힘을 끌어올린다!' },
     ],
+    hard: [P('executionOrder', 3)],
   },
   // 균열의 군주 (난입 보스): 자기 기술 둘 + 다섯 보스의 대표 기술을 하나씩 훔쳐 씀
   riftLord: {
@@ -573,6 +574,8 @@ MONSTERS.coffin = { ...MONSTERS.egg, id: 'coffin', name: '석관', texture: 'bl_
 MONSTERS.boilingPot = { ...MONSTERS.egg, id: 'boilingPot', name: '끓는 솥', tint: undefined, hp: 60, exp: 0, radius: 0.5, prop: 'pot', hatch: undefined };
 /** 늪의 여왕의 물거품 */
 MONSTERS.swampBubble = { ...MONSTERS.egg, id: 'swampBubble', name: '물거품', tint: undefined, hp: 10, exp: 0, radius: 0.45, prop: 'bubble', hatch: undefined };
+/** 악마 마녀가 뽑아 낸 내 그림자 (영혼 뽑기) */
+MONSTERS.soulShade = { ...MONSTERS.egg, id: 'soulShade', name: '내 그림자', tint: 0xd04838, hp: 30, exp: 0, radius: 0.4, prop: 'soul', hatch: undefined };
 MONSTERS.iceWall = { ...MONSTERS.egg, id: 'iceWall', name: '얼음 벽', texture: 'bl_fx_icewall_0', scale: 0.62, tint: undefined, hp: 60, exp: 0, radius: 0.55, prop: 'wall', hatch: undefined };
 
 /** 부채꼴·사방으로 쏘는 것의 그림: 그 보스의 속성대로 (예티가 초록 독을, 불의 마녀가 보라 구슬을 던지던 것). 피해·개수는 그대로 */

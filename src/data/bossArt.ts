@@ -111,15 +111,15 @@ Object.assign(BOSS_SHEETS, {
   giantToad: sub(138, 66, 13, { a2: { n: 12, hit: 0.72 }, s1: { n: 12, hit: 0.66 }, s2: { n: 12, hit: 0.75 } }, { ...heavy, skill: { ...steal('a1', 'a1', 's1'), pull: 'a2', leapAt: 's1', pools: 'a1' } }),
   plagueLord: sub(189, 46, 14, { a2: { n: 12, hit: 0.62 } }, { skill: { ...steal('a1', 'a1', 'a1', 'a2'), pools: 'a2', eggs: 'a2', plagueFog: 'a2' } }),
   rotMother: sub(146, 84, 0, { idle: { n: 16, fps: 8 }, a2: { n: 12, hit: 0.74 } }, { skill: { ...steal('a1', 'a1', 'a1'), eggs: 'a2', pools: 'a2', meteorRain: 'a1', venomSprings: 'a1' } }),
-  mummyKing: sub(189, 42, 12, { a2: { n: 12, hit: 0.66, up: 0.5 } }, { skill: { ...steal('a2', 'a2', 'a2', 'a2', 'a2'), pull: 'a2', slam: 'a2', summon: 'a2' } }),
-  giantScarab: sub(117, 80, 20, { s1: { n: 12, hit: 0.66 } }, { skill: { ...steal('a1', 'a1', 's1'), sink: 'walk', leapAt: 's1', burrow: 'walk', summon: 'a1' } }),
-  sandWitch: sub(177, 42, 12, { a1: { n: 12, hit: 0.68 }, a2: { n: 12, hit: 0.74 } }, { skill: { ...steal('a2', 'a2', 'a2'), ring: 'a2', volley: 'a1', meteorRain: 'a2', blink: 'a1' } }),
+  mummyKing: sub(189, 42, 12, { a2: { n: 12, hit: 0.66, up: 0.5 } }, { skill: { ...steal('a2', 'a2', 'a2', 'a2', 'a2'), pull: 'a2', slam: 'a2', summon: 'a2', bandageNet: 'a2' } }),
+  giantScarab: sub(117, 80, 20, { s1: { n: 12, hit: 0.66 } }, { skill: { ...steal('a1', 'a1', 's1'), sink: 'walk', leapAt: 's1', burrow: 'walk', summon: 'a1', sandBall: 'a1' } }),
+  sandWitch: sub(177, 42, 12, { a1: { n: 12, hit: 0.68 }, a2: { n: 12, hit: 0.74 } }, { skill: { ...steal('a2', 'a2', 'a2'), ring: 'a2', volley: 'a1', meteorRain: 'a2', blink: 'a1', dustDevils: 'a2' } }),
   yetiKing: sub(186, 72, 13, { a2: { n: 12, hit: 0.68 } }, { ...heavy, skill: { ...steal('a1', 'a1', 'a1', 'a2'), slam: 'a1', volley: 'a2', meteorRain: 'a2' } }),
-  frostWolf: sub(126, 66, 22, { a2: { n: 14, hit: 0.72 }, s1: { n: 12, hit: 0.66 }, s2: { n: 14, hit: 0.6, up: 0.7 } }, { skill: { ...steal('s2', 's2', 's1'), breath: 'a2', leapAt: 's1', summon: 's2' } }),
-  iceHeart: sub(177, 60, 0, { idle: { n: 16, fps: 13 }, a2: { n: 12, hit: 0.74 } }, { skill: { ...steal('a2', 'a2', 'a1'), rootLine: 'a2', breath: 'a2', pull: 'a2', slam: 'a1' } }),
-  gatekeeper: sub(183, 84, 13, { a2: { n: 12, hit: 0.74 } }, { ...heavy, skill: { ...steal('a1', 'a1', 'a1', 'a2'), slam: 'a1', charge: 'a2', pull: 'a2', pools: 'a1' } }),
-  fireLord: sub(210, 66, 18, { a2: { n: 12, hit: 0.62 }, s1: { n: 12, hit: 0.66 } }, { ...heavy, skill: { ...steal('s1', 'a2', 's1', 'a1', 's1'), meteorRain: 'a2', ring: 'a2', leapAt: 's1' } }),
-  demonWitch: sub(213, 50, 13, { a1: { n: 12, hit: 0.68 }, a2: { n: 12, hit: 0.74 } }, { skill: { ...steal('a2', 'a2', 'a2'), ring: 'a2', volley: 'a1', summon: 'a2', pools: 'a2', blink: 'a1' } }),
+  frostWolf: sub(126, 66, 22, { a2: { n: 14, hit: 0.72 }, s1: { n: 12, hit: 0.66 }, s2: { n: 14, hit: 0.6, up: 0.7 } }, { skill: { ...steal('s2', 's2', 's1'), breath: 'a2', leapAt: 's1', summon: 's2', frostDash: 's2' } }),
+  iceHeart: sub(177, 60, 0, { idle: { n: 16, fps: 13 }, a2: { n: 12, hit: 0.74 } }, { skill: { ...steal('a2', 'a2', 'a1'), rootLine: 'a2', breath: 'a2', pull: 'a2', slam: 'a1', heartBeat: 'a1' } }),
+  gatekeeper: sub(183, 84, 13, { a2: { n: 12, hit: 0.74 } }, { ...heavy, skill: { ...steal('a1', 'a1', 'a1', 'a2'), slam: 'a1', charge: 'a2', pull: 'a2', pools: 'a1', hellGates: 'a1' } }),
+  fireLord: sub(210, 66, 18, { a2: { n: 12, hit: 0.62 }, s1: { n: 12, hit: 0.66 } }, { ...heavy, skill: { ...steal('s1', 'a2', 's1', 'a1', 's1'), meteorRain: 'a2', ring: 'a2', leapAt: 's1', fireTriangle: 'a2' } }),
+  demonWitch: sub(213, 50, 13, { a1: { n: 12, hit: 0.68 }, a2: { n: 12, hit: 0.74 } }, { skill: { ...steal('a2', 'a2', 'a2'), ring: 'a2', volley: 'a1', summon: 'a2', pools: 'a2', blink: 'a1', soulPull: 'a2' } }),
 } satisfies Partial<Record<string, BossSheet>>);
 
 /** 그 동작이 없는 보스는 이걸로 (훔친 기술을 쓸 때) */

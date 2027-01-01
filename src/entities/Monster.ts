@@ -151,7 +151,7 @@ export class Monster implements Targetable {
   /** 알: 부화하면 나올 몹 */
   hatchInto: MonsterId | null = null;
   /** 물건 몹의 그림 (dress) */
-  private art: { scale: number; tall: number; grow: number } | null = null;
+  private art: { scale: number; tall: number; grow: number; flip: boolean } | null = null;
   private patternT = 0;
   private motion: PatternMotion | null = null;
   private kbx = 0;
@@ -1095,7 +1095,7 @@ export class Monster implements Targetable {
 
   /** 부딪혀 밀리지 않는 것 (얼음 벽, 떠다니는 물거품) */
   get passes(): boolean {
-    return this.data.prop === 'wall' || this.data.prop === 'bubble';
+    return this.data.prop === 'wall' || this.data.prop === 'bubble' || this.data.prop === 'soul';
   }
 
   separate(other: Monster, g: Grid): void {
@@ -1255,7 +1255,7 @@ export class Monster implements Targetable {
       lean = this.leanNow;
       scaleY = this.stretchNow;
     }
-    const flip = !this.art && (this.artFacesRight ? this.facingLeft : !this.facingLeft);
+    const flip = this.art ? this.art.flip : this.artFacesRight ? this.facingLeft : !this.facingLeft;
     const F = FEEL.flinch;
     const q = this.flinchNow();
     this.body
@@ -1346,8 +1346,8 @@ export class Monster implements Targetable {
   }
 
   /** 물건 몹(석관·얼음 벽)의 그림: 묶음 그림 한 장, 땅에 닿는 높이, 크기, 키(픽셀), 자란 만큼 */
-  dress(key: string, frame: string, originY: number, scale: number, tall: number, grow = 1): void {
-    this.art = { scale, tall, grow };
+  dress(key: string, frame: string, originY: number, scale: number, tall: number, grow = 1, flip = false): void {
+    this.art = { scale, tall, grow, flip };
     this.body.setTexture(key, frame).setOrigin(0.5, originY);
   }
 

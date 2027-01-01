@@ -101,6 +101,42 @@ export const BOSS_SKILLS = {
   sink: { down: 0.6, chase: 1.8, speed: 4.1, lock: 1.1, radius: 2.0, damageMul: 1.9, up: 0.35, tired: 1.2 },
   /** 늪의 여왕 — 세 명의 여왕: 가짜는 그림자가 없고, 잡으면 독이 터짐 */
   threeQueens: { cast: 0.8, dist: 3.8, fakes: 2, life: 9, hpPct: 0.03, fakeDamage: 0.45, poolRadius: 1.6, poolWarn: 0.6, poolSec: 3.5, poolDps: 0.4 },
+  /** 무덤의 군주 — 잇단 도약: 내가 있는 자리로 세 번 이어서 뛰어든다. air = 떠 있는 시간, high = 높이(픽셀) */
+  tripleLeap: { hits: 3, warn: 1.0, radius: 1.9, damageMul: 1.4, lastWarn: 1.15, lastRadius: 2.5, lastMul: 1.9, air: 0.42, high: 74, tired: 1.1 },
+  /** 무덤의 군주 (체력 절반부터) — 돌아오는 도끼: 곧게 날아갔다가, 끝에서 wait초 맴돌고, 나를 past칸 지나 돌아온다 */
+  axeBack: { warn: 0.9, length: 8.5, speed: 10.5, half: 1.15, wait: 0.85, past: 1.8, damageMul: 1.5 },
+  /** 무덤의 군주 (어려움) — 꺼지는 바닥: 바둑판 칸이 번갈아 꺼진다 (half = 칸의 반쪽, edge = 몸이 이만큼 걸쳐도 빠짐). 칸 크기를 바꾸면 그림도 다시 (boss_fx.py TILE) */
+  sinkFloor: { cast: 0.7, half: 1.3, reach: 2, beats: 5, stomps: 2, every: 1.2, warn: 1.05, edge: 0.15, air: 0.45, fallSec: 0.34, fill: 0.5, damageMul: 2.0, chill: 30, chillSec: 0.6 },
+  /** 미라 왕 (어려움) — 붕대 그물: 바닥의 줄들이 조여든다 (half = 줄 폭의 반쪽, gap = 줄 사이). 두 번째 그물은 줄이 반 칸 어긋난다 */
+  bandageNet: { cast: 0.7, nets: 2, warn: 1.25, every: 1.15, warn2: 0.95, gap: 2.6, side: 2, reach: 6.5, crossDeg: 72, half: 0.38, snap: 0.42, damageMul: 1.5, hold: 0.4 },
+  /** 거대 스카라브 (어려움) — 모래공 굴리기: 나를 따라 휘며 구르고 벽에 튕긴다. turn = 휘는 빠르기 (라디안/초), straight = 이보다 가까우면 곧게 */
+  sandBall: { warn: 1.0, time: 8, speed: 5.2, radius: 0.95, turn: 0.6, turnBack: 1.7, straight: 2.6, damageMul: 1.9, again: 1.2 },
+  /** 모래 마녀 (어려움) — 떠도는 회오리: 내 둘레 roam칸 안을 제멋대로 떠다닌다 */
+  dustDevils: { warn: 1.0, count: 2, dist: 3.4, time: 8, speed: 3.3, roam: 3.2, radius: 0.8, damageMul: 0.9, again: 0.7, chill: 25, chillSec: 0.8 },
+  /** 서리 여왕 — 쓸어 가는 숨결: 부채꼴 조각들이 한쪽에서 차례로 언다. show = 다음 조각이 비치기까지, every = 다음 조각이 얼기까지 */
+  sweepBreath: { warn: 1.2, wedges: 5, spanDeg: 150, show: 0.16, every: 0.36, length: 7.5, damageMul: 1.8, chill: 40, chillSec: 1.5, tired: 0.4 },
+  /** 서리 여왕 — 얼음 거울: 거울 셋에 꺾이는 창을 shots번 던진다. over = 나를 지나 더 가는 거리, gap = 던지고 나서 다음을 겨누기까지 */
+  iceMirror: { cast: 0.8, dist: 4.4, warn: 1.25, gap: 0.5, next: 1.1, shots: 2, half: 0.5, speed: 17, over: 5, damageMul: 1.6, chill: 35, chillSec: 1.2 },
+  /** 서리 여왕 (어려움) — 서리 눈꽃: 여섯 갈래 빛이 spin (라디안/초) 으로 돌다가 중간에 반대로 돈다 */
+  frostStar: { cast: 1.3, time: 5.4, rays: 6, length: 8.5, half: 0.3, spin: 0.42, damageMul: 0.9, again: 0.6, tired: 1.3 },
+  /** 설인 왕 (어려움) — 얼음 바위: 바위를 던지고 돌진한다. 바위에 부딪히면 stun초 기절 */
+  iceBoulder: { rocks: 2, cast: 0.7, air: 0.6, every: 0.95, radius: 1.8, damageMul: 1.3, chargeWarn: 1.0, length: 11, speed: 15, half: 0.9, chargeMul: 1.9, stun: 2.4 },
+  /** 빙결 늑대 (어려움) — 서리 질주: run초 동안 한 바퀴 돌며 가시를 세우고, 닫힌 뒤 burst초에 안쪽이 터진다. thorn = 가시의 반지름 */
+  frostDash: { cast: 0.8, radius: 3.5, run: 2.1, step: 0.72, thorn: 0.3, thornMul: 0.7, burst: 1.4, damageMul: 2.0, chill: 40, chillSec: 1.5 },
+  /** 얼음 심장 (어려움) — 심장 박동: 점점 커지며 세 번. 마지막에 얼음 조각 bolts개가 퍼진다 */
+  heartBeat: { radii: [2.4, 4.0, 5.6], warn: 1.15, every: 0.95, damageMul: [1.3, 1.5, 1.8], chill: 30, chillSec: 0.8, bolts: 16, boltSpeed: 6.5, boltMul: 0.8, tired: 1.3 },
+  /** 타락의 왕 — 불타는 돌진: 나를 past칸 지나쳐 달리고, 지나간 길이 burn초 탄다. 돌아서서 한 번 더 */
+  fireDash: { warn: 1.0, warn2: 1.0, times: 2, gap: 0.25, half: 1.0, length: 12, least: 5, past: 3, speed: 17, step: 0.8, damageMul: 1.8, burn: 4.5, dpsMul: 0.55, tired: 0.7 },
+  /** 타락의 왕 — 타락한 날갯짓: 내 뒤 behind칸에 불벽이 솟고, 바람이 초당 push칸씩 그쪽으로 민다. calm = 이보다 가까우면 바람이 약하다 */
+  wingGale: { warn: 1.2, time: 3.6, behind: 3.4, near: 6, spanDeg: 110, step: 0.85, thick: 0.6, flap: 0.9, push: 3.2, calm: 2.6, damageMul: 0.8, again: 0.6, tired: 1.0 },
+  /** 타락의 왕 (어려움) — 처형의 순서: 문장이 show초씩 차례로 빛나고, 그 순서대로 every초마다 칼이 떨어진다 */
+  executionOrder: { marks: 4, cast: 0.9, show: 0.5, pause: 0.55, every: 1.05, warn: 1.0, radius: 5.6, damageMul: 2.0, rimMul: 0.6, drop: 0.16, linger: 0.9, tired: 1.3 },
+  /** 지옥문 수문장 (어려움) — 마주 선 지옥문: 두 쌍이 엇갈려 솟는다. stream초 동안 사이로 불길이 지나간다 */
+  hellGates: { pairs: 2, every: 1.9, warn: 1.3, dist: 4.4, least: 2.4, half: 1.05, stream: 1.3, speed: 15, damageMul: 1.1, again: 0.45 },
+  /** 불의 군주 (어려움) — 불의 삼각형: 불씨 셋이 link초마다 하나씩 이어지고, 다 이어지면 burst초 뒤 안쪽이 탄다 */
+  fireTriangle: { cast: 0.7, air: 0.5, radius: 4.8, link: 0.65, burst: 1.2, damageMul: 2.2, wallMul: 0.6 },
+  /** 악마 마녀 (어려움) — 영혼 뽑기: 그림자가 walk초 동안 마녀에게 걸어간다. 부수면 마녀가 stun초 휘청, 먼저 닿으면 되찾는다 */
+  soulPull: { cast: 0.8, out: 3, far: 3.4, walk: 3.6, grab: 1.1, touch: 0.6, hpPct: 0.09, damageMul: 2.0, chill: 40, chillSec: 2, stun: 1.2 },
   /** 무덤의 군주 — 모래폭풍: 솟은 석관 뒤에 숨어야 함 */
   sandstorm: { warn: 2.6, coffins: 2, dist: 3.2, behind: 1.25, safe: 1.3, radius: 13, /** 석관을 세울 데가 없는 좁은 곳: 대신 뛰어서 벗어날 수 있는 넓이 */ narrow: 5, damageMul: 2.2, push: 2, tired: 1.4 },
   /** 무덤의 군주 — 석관 깨우기: 빨리 부수지 않으면 미라가 나옴 */
