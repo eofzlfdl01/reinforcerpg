@@ -4,6 +4,8 @@
 // 입은 갑옷·바지·장갑·신발의 모습이 서로 다르면 부위마다 골라 한 장으로 합친 몸 그림을 만든다 (계산 = core/heroMix.ts).
 
 import Phaser from 'phaser';
+import { lowHalf, topHalf } from '../core/heroHalf';
+import { BOW } from '../data/bow';
 import { HERO_PARTS, type HeroLooks, type HeroPart, mixFrame, type MixFrame, type MixSource, PART_NO, partOfColor, sameLook } from '../core/heroMix';
 import { HERO_SHEETS, heroBodyKey, PART_SCALE } from '../data/art';
 
@@ -89,7 +91,7 @@ export function spotOf(fr: Phaser.Textures.Frame): Sss {
 }
 
 /** 부위마다 고른 모습으로 장면들을 합친다. 이름표가 아직 없으면 null */
-function mixAll(scene: Phaser.Scene, cls: string, looks: HeroLooks, portrait: boolean, only?: string): Map<string, MixFrame> | null {
+function mixAll(scene: Phaser.Scene, cls: string, looks: HeroLooks, portrait: boolean, only?: string | string[]): Map<string, MixFrame> | null {
   const src: MixSource[] = [];
   const used = [...new Set(HERO_PARTS.map((p) => looks[p]))];
   for (const L of used) {
@@ -110,7 +112,7 @@ function mixAll(scene: Phaser.Scene, cls: string, looks: HeroLooks, portrait: bo
     };
   }
   const out = new Map<string, MixFrame>();
-  for (const n of only ? [only] : scene.textures.get(heroBodyKey(cls, used[0], portrait)).getFrameNames()) {
+  for (const n of only ? [only].flat() : scene.textures.get(heroBodyKey(cls, used[0], portrait)).getFrameNames()) {
     const f = mixFrame(src, looks, n, portrait ? 2 : 1);
     if (f) out.set(n, f);
   }
@@ -192,14 +194,29 @@ export interface HeroSkin {
   body: string;
   /** 부위별 강화 빛 그림 (만들어 달라고 한 것만) */
   parts: Partial<Record<HeroPart, string>>;
+  /** 윗몸·다리를 따로 떼어 놓은 그림 (걸으면서 쏘는 직업만). 장면 이름은 halfNames */
+  half?: string;
   looks: HeroLooks;
+}
+
+/** 윗몸·다리 그림의 장면 이름 → 원래 장면. top = 쏘는 장면의 윗몸 (hip 없음), low = 걷는 장면의 다리, stand = 서서 쏠 때의 다리 */
+export function halfNames(cls: string): { name: string; from: string; hip: readonly [number, number] | null }[] {
+  const A = HERO_SHEETS[cls]?.anims;
+  if (!A) return [];
+  const out: ReturnType<typeof halfNames> = [];
+  for (const d of ['f', 'b'] as const) {
+    for (let i = 0; i < A.attack.n; i++) out.push({ name: `top_${d}_${i}`, from: `attack_${d}_${i}`, hip: null });
+    for (let i = 0; i < A.walk.n; i++) out.push({ name: `low_${d}_${i}`, from: `walk_${d}_${i}`, hip: BOW.hip[d].walk[i] });
+    out.push({ name: `stand_${d}`, from: `attack_${d}_0`, hip: BOW.hip[d].aim });
+  }
+  return out;
 }
 
 /**
  * 입은 방어구대로의 몸 그림. 네 부위가 같은 모습이면 원래 그림을 그대로 쓴다.
  * shine = 강화 빛이 필요한 부위, only = 이 장면만 (단상처럼 서 있기만 할 때), use = 쓰는 곳 이름 (dropSkins 로 치움)
  */
-export function heroSkin(scene: Phaser.Scene, cls: string, looks: HeroLooks, use: string, opt: { portrait?: boolean; shine?: HeroPart[]; only?: string } = {}): HeroSkin {
+export function heroSkin(scene: Phaser.Scene, cls: string, looks: HeroLooks, use: string, opt: { portrait?: boolean; shine?: HeroPart[]; only?: string; half?: boolean } = {}): HeroSkin {
   const portrait = !!opt.portrait;
   const same = sameLook(looks);
   const id = `hero_${cls}_${portrait ? 'p_' : ''}mix${HERO_PARTS.map((p) => looks[p]).join('')}${opt.only ? '_1' : ''}`;
@@ -208,14 +225,28 @@ export function heroSkin(scene: Phaser.Scene, cls: string, looks: HeroLooks, use
   const shine = (opt.shine ?? []).filter((p) => !T.exists(`${id}_${p}`));
   const keys = inUse.get(use) ?? new Set<string>();
   inUse.set(use, keys);
-  if (!T.exists(body) || shine.length) {
+  const half = opt.half ? `${id}_half` : undefined;
+  const cut = half && !T.exists(half) ? halfNames(cls) : [];
+  if (!T.exists(body) || shine.length || cut.length) {
     const S = HERO_SHEETS[cls];
-    const frames = S?.looks ? mixAll(scene, cls, looks, portrait, opt.only) : null;
+    // 윗몸·다리만 필요하면 그 장면들만
+    const all = !T.exists(body) || shine.length > 0;
+    const frames = S?.looks ? mixAll(scene, cls, looks, portrait, all ? opt.only : [...new Set(cut.map((q) => q.from))]) : null;
     // 이름표를 못 읽었으면 예전처럼 갑옷 모습 한 벌로 (빛 없음)
     if (!frames?.size || !S) return { body: heroBodyKey(cls, looks.armor, portrait), parts: {}, looks };
     const cell = portrait && S.portrait ? { w: S.portrait.frameW, h: S.portrait.frameH } : { w: S.frameW, h: S.frameH };
     if (!T.exists(body)) sheet(scene, body, [...frames].map(([name, f]) => ({ name, ...f })), cell);
     const k = portrait ? PART_SCALE : 1;
+    if (half && cut.length)
+      sheet(
+        scene,
+        half,
+        cut.flatMap((q) => {
+          const f = frames.get(q.from);
+          return f ? [{ name: q.name, ...(q.hip ? lowHalf(f, q.hip) : topHalf(f)) }] : [];
+        }),
+        cell,
+      );
     for (const p of shine) sheet(scene, `${id}_${p}`, [...frames].map(([name, f]) => ({ name, ...shineOf(f, p, portrait) })), { w: cell.w * k, h: cell.h * k });
   }
   if (same === null) keys.add(body);
@@ -224,7 +255,8 @@ export function heroSkin(scene: Phaser.Scene, cls: string, looks: HeroLooks, use
     parts[p] = `${id}_${p}`;
     keys.add(`${id}_${p}`);
   }
-  return { body, parts, looks };
+  if (half) keys.add(half);
+  return { body, parts, half, looks };
 }
 
 /** 이 자리에서 더는 안 쓰는 합친 그림을 치운다. keep = 아직 쓰는 것 */

@@ -2,7 +2,9 @@
 // 피해·마나 계산은 FieldScene(→ src/core)이 맡고, 여기서는 "언제 무엇을 하는지"만 정한다.
 // [ONLINE] 다른 플레이어는 이 클래스를 재사용하되 입력 대신 서버에서 받은 위치·행동으로 움직이게 한다.
 
+import { bowPose } from '../core/heroHalf';
 import { HERO_PARTS, type HeroLooks } from '../core/heroMix';
+import { BOW } from '../data/bow';
 import { dropSkins, heroSkin } from '../render/heroLoad';
 import type { BladeBase } from '../render/bladeTrail';
 import type { BodyLayer } from '../render/skillFx';
@@ -40,9 +42,6 @@ export interface MeleeSpec {
   hits: number;
   hitInterval: number;
 }
-
-/** 원거리 직업이 쏘는 동안 이동속도 배율 */
-const RANGED_CAST_MOVE = 0.6;
 
 export interface PlayerWorld {
   grid: Grid;
@@ -139,6 +138,19 @@ export class Player {
   /** 주문 동작 진행 계산용: 이번 주문의 처음 남은 시간 */
   private heroCastMax = 0;
   private heroPrevState = '';
+  // ── 걸으면서 쏘기 (MOVE_WHILE_CAST 직업): 윗몸은 활, 다리는 걸음. data/bow.ts ──
+  private heroTop: Phaser.GameObjects.Sprite | null = null;
+  private heroLegs: Phaser.GameObjects.Sprite | null = null;
+  private nock: Phaser.GameObjects.Image | null = null;
+  /** 지금 활 자세인지: 쏜 뒤 흐른 시간, 다음 화살을 당긴 정도 (null = 아직), 겨눈 쪽. null = 활을 내리고 있음 */
+  private bow: { since: number; draw: number | null; dir: Vec2 } | null = null;
+  /** 걷는 방향이 겨눈 쪽과 반대면 -1 (뒷걸음) */
+  private bowStep = 1;
+  /** 지금 걷고 있는지 (조이스틱) */
+  private bowMove = false;
+  /** 걸음이 지금까지 나아간 장면 수 (쏘는 동안 느려져도 다리가 튀지 않게 이어서 센다) */
+  private stride = 0;
+  private strideAt = 0;
   /** 쓰러진 순간의 animT (쓰러지는 장면 진행) */
   private deathAt = 0;
   private hurtT = 0;
@@ -186,6 +198,11 @@ export class Player {
       this.heroWeapon = scene.add.sprite(0, 0, `hero_${cls}_w1`, 'idle_f_0').setOrigin(0.5, oy).setScale(0.5).setVisible(false);
       const ok0 = heroOffKey(cls, 1);
       if (ok0 && scene.textures.exists(ok0)) this.heroOff = scene.add.sprite(0, 0, ok0, 'idle_f_0').setOrigin(0.5, oy).setScale(0.5).setVisible(false);
+      if (MOVE_WHILE_CAST.includes(cls)) {
+        this.heroLegs = scene.add.sprite(0, 0, heroBodyKey(cls, 1), 'idle_f_0').setVisible(false);
+        this.heroTop = scene.add.sprite(0, 0, heroBodyKey(cls, 1), 'idle_f_0').setVisible(false);
+        if (scene.textures.exists('fx_arrow')) this.nock = scene.add.image(0, 0, 'fx_arrow').setVisible(false);
+      }
     }
   }
 
@@ -288,10 +305,19 @@ export class Player {
     let old: string[] | null = null;
     if (this.hero && this.heroSheet?.looks) {
       const scene = this.hero.scene;
-      const skin = heroSkin(scene, this.cls, this.heroLooks, 'field', { shine: HERO_PARTS.filter((p) => armorShineOf(this.sweepEnh[p] ?? 0)) });
+      const skin = heroSkin(scene, this.cls, this.heroLooks, 'field', { shine: HERO_PARTS.filter((p) => armorShineOf(this.sweepEnh[p] ?? 0)), half: !!this.heroTop });
       // 앞의 몸 그림은 한 번 더 남겨 둔다 (균열의 군주가 조금 전 내 모습을 불러낼 때 씀)
       old = [skin.body, this.hero.texture.key, ...Object.values(skin.parts)];
       if (scene.textures.exists(skin.body) && this.hero.texture.key !== skin.body) this.hero.setTexture(skin.body, this.hero.frame.name);
+      if (this.heroTop && this.heroLegs) {
+        old.push(this.heroTop.texture.key);
+        this.halfOn = !!skin.half && scene.textures.exists(skin.half);
+        if (this.halfOn) {
+          old.push(skin.half!);
+          this.heroTop.setTexture(skin.half!, 'top_f_4');
+          this.heroLegs.setTexture(skin.half!, 'low_f_0');
+        }
+      }
       for (const p of HERO_PARTS) this.sweepKey[p] = skin.parts[p] ?? null;
     }
     for (const p of ['helm', 'armor', 'gloves', 'boots', 'pants'] as const) this.sweep?.set(p, this.sweepKey[p] ?? null, armorShineOf(this.sweepEnh[p] ?? 0));
@@ -318,6 +344,8 @@ export class Player {
     if (this.heroOff && k && this.heroOff.scene.textures.exists(k) && this.heroOff.texture.key !== k) this.heroOff.setTexture(k, this.heroOff.frame.name);
   }
   private heroOffOn = false;
+  /** 윗몸·다리 그림이 준비됐는지 */
+  private halfOn = false;
 
   /** 입은 방어구 단계에 따라 몸 그림을 바꾼다 */
   setArmorLook(looks: Partial<Record<ArmorPart, ArmorLook | null>>): void {
@@ -453,6 +481,7 @@ export class Player {
       this.walkTo = null;
     }
     const hasMove = mv.x !== 0 || mv.y !== 0;
+    if (this.heroTop) this.tickBow(dt, input, w, mv);
 
     // ── 도약 중 ──
     if (this.state === 'leap' && this.leap) {
@@ -493,8 +522,8 @@ export class Player {
     if (this.state === 'cast') {
       this.castT -= dt;
       this.moving = false;
-      // MOVE_WHILE_CAST 에 있는 직업만 쏘는 동안에도 걸을 수 있다 (느리게). 지금은 없음 = 모두 멈춰서 쏨
-      if (MOVE_WHILE_CAST.includes(this.cls) && hasMove) this.move(w.grid, normalize(mv.x, mv.y), w.moveSpeed * RANGED_CAST_MOVE, dt);
+      // MOVE_WHILE_CAST 에 있는 직업만 쏘는 동안에도 걸을 수 있다 (느리게). 나머지는 멈춰서 쏨
+      if (MOVE_WHILE_CAST.includes(this.cls) && hasMove) this.move(w.grid, normalize(mv.x, mv.y), w.moveSpeed * BOW.walk, dt);
       if (this.castT <= 0) {
         this.state = 'normal';
         this.beatCast = false;
@@ -619,6 +648,7 @@ export class Player {
           this.walkTo = null;
           this.approach = null;
           w.onShoot(id, aim.dir, aim.focus);
+          this.loose(aim.dir);
           this.render();
           return;
         }
@@ -683,6 +713,7 @@ export class Player {
             this.castPose = 'spell';
             this.castT = SKILL_BALANCE.limits.minCast / spd;
             w.onAimCast(id, dest, { x: this.x, y: this.y });
+            if (def.kind === 'area') this.loose(this.facing);
           } else {
             this.facing = normalize(dest.x - this.x, dest.y - this.y);
             this.state = 'cast';
@@ -707,6 +738,7 @@ export class Player {
       this.walkTo = null;
       this.approach = null;
       w.onShoot('basicAttack', aim.dir, aim.focus);
+      this.loose(aim.dir);
       this.render();
       return;
     }
@@ -762,6 +794,38 @@ export class Player {
       }
     }
     this.render();
+  }
+
+  /** 화살을 놓았다 (그림) */
+  private loose(dir: Vec2): void {
+    if (!this.heroTop) return;
+    this.bow = { since: 0, draw: null, dir };
+    this.moving = this.bowMove; // 쏘는 순간에도 다리는 이어서 걷는다 (한 장면만 선 자세가 끼면 깜빡인다)
+  }
+
+  /** 활 자세 (그림만, 쏘는 때와 맞는 때는 그대로): 쏜 뒤 잠깐 겨눈 채로 있고, 계속 쏘는 중이면 다음 화살이 나가기 조금 전부터 당긴다 */
+  private tickBow(dt: number, input: InputState, w: PlayerWorld, mv: Vec2): void {
+    const b = this.bow;
+    const hasMove = mv.x !== 0 || mv.y !== 0;
+    this.bowMove = hasMove;
+    if (b) b.since += dt;
+    if (this.state !== 'normal' && !(this.state === 'cast' && b)) {
+      this.bow = null;
+      return;
+    }
+    const held = (input.attackHeld && w.basicKind === 'arrow') || w.slots.some((id, i) => !!id && input.skillHeld[i] && SKILLS[id].kind === 'projectile' && isPacedSkill(id));
+    const lead = Math.min(BOW.draw, BOW.drawShare / w.attacksPerSec);
+    const left = this.beatT;
+    if (held && left > 0 && left <= lead) {
+      const dir = this.rangedAim(w, mv, 10).dir;
+      this.bow = { since: b?.since ?? 9, draw: 1 - left / lead, dir };
+    } else if (b) {
+      b.draw = null;
+      // 걷는 중에는 쏜 뒤 활을 내리고 달린다. 다시 당길 때까지 잠깐이거나 서 있으면 계속 겨눈다
+      const wait = held && left > 0 && (!hasMove || left - lead < BOW.keep);
+      if (this.state !== 'cast' && !wait) this.bow = null;
+    }
+    if (this.bow) this.bowStep = hasMove && mv.x * this.bow.dir.x + mv.y * this.bow.dir.y < -0.25 * Math.hypot(mv.x, mv.y) ? -1 : 1;
   }
 
   /** 공격 박자: 남은 시간을 줄이고, 기다리는 동안 새로 누른 것을 잠깐 기억한다 */
@@ -868,7 +932,7 @@ export class Player {
   /** 지금 몸 장면 (과거의 나: 균열의 군주 기술) */
   ghost(): { key: string; frame: string | number; flip: boolean; scale: number } | null {
     const h = this.hero;
-    return h?.visible ? { key: h.texture.key, frame: h.frame.name, flip: h.flipX, scale: h.scaleX } : null;
+    return h && (h.visible || this.heroTop?.visible) ? { key: h.texture.key, frame: h.frame.name, flip: h.flipX, scale: h.scaleX } : null;
   }
 
   ghostOrigin(): { x: number; y: number } {
@@ -882,7 +946,7 @@ export class Player {
   /** 지금 보이는 몸 그림 겹들 (잔상용: render/skillFx.ts echo) */
   /** 멈춘 화면에서 캐릭터를 감춘다 (연출이 몸 그림을 따로 그릴 때). 다시 움직이면 저절로 보임 */
   hide(): void {
-    for (const o of [this.hero, this.heroHelm, this.heroWeapon, this.heroOff, this.shadow, this.nineAura]) o?.setVisible(false);
+    for (const o of [this.hero, this.heroTop, this.heroLegs, this.nock, this.heroHelm, this.heroWeapon, this.heroOff, this.shadow, this.nineAura]) o?.setVisible(false);
     this.sweep?.update(null, 0, 0, 1, 0, () => {});
   }
 
@@ -899,7 +963,7 @@ export class Player {
 
   bodyLayers(): BodyLayer[] {
     const out: BodyLayer[] = [];
-    for (const o of [this.hero, this.heroHelm, this.heroWeapon, this.heroOff]) {
+    for (const o of [this.heroLegs, this.hero, this.heroTop, this.heroHelm, this.heroWeapon, this.heroOff]) {
       if (!o?.visible) continue;
       out.push({ key: o.texture.key, frame: o.frame.name, x: o.x, y: o.y, flip: o.flipX, ox: o.originX, oy: o.originY, scaleX: o.scaleX, scaleY: o.scaleY, rot: o.rotation, depth: o.depth });
     }
@@ -953,6 +1017,18 @@ export class Player {
     this.shield.setVisible(false);
     const sx = isoX(this.x, this.y);
     const sy = isoY(this.x, this.y);
+    const aiming = !!this.bow && this.halfOn && (this.state === 'normal' || this.state === 'cast');
+    // 걸음: 쏘는 동안에는 천천히, 뒷걸음이면 거꾸로
+    this.stride += (this.animT - this.strideAt) * (S.anims.walk.fps ?? 12) * (aiming ? this.bowStep * (this.state === 'cast' ? BOW.legs : 1) : 1);
+    this.strideAt = this.animT;
+    this.heroTop?.setVisible(aiming);
+    this.heroLegs?.setVisible(aiming);
+    h.setVisible(!aiming);
+    if (aiming) {
+      this.renderAim(sx, sy);
+      return;
+    }
+    this.nock?.setVisible(false);
     const fs = worldDirToScreen(this.facing.x, this.facing.y);
     let dir: 'f' | 'b' = fs.y < -0.1 ? 'b' : 'f';
     let anim: HeroAnim = 'idle';
@@ -1007,7 +1083,7 @@ export class Player {
     } else if (this.state === 'cast' && this.moving) {
       // 쏘면서 걷는 중: 서서 쏘는 자세로 미끄러지지 않게 걷는 동작으로 (유저: 궁수가 활 쏘는 자세로 미끄러짐)
       anim = 'walk';
-      k = ((this.animT * (S.anims.walk.fps ?? 12)) / S.anims.walk.n) % 1;
+      k = this.walkK;
     } else if (this.state === 'cast') {
       // 주문·활쏘기·함성: 주문 동작이 있으면 그걸로, 없으면 공격 동작을 주문 시간에 맞춰 한 번
       anim = this.castPose === 'throw' && S.anims.bash ? 'bash' : S.anims.cast ? 'cast' : 'attack';
@@ -1027,7 +1103,7 @@ export class Player {
       fixed = 3;
     } else if (this.moving || this.state === 'dash') {
       anim = 'walk';
-      k = ((this.animT * (S.anims.walk.fps ?? 12)) / S.anims.walk.n) % 1;
+      k = this.walkK;
     } else if (this.hurtT > 0) {
       anim = 'hit';
       k = Math.min(0.999, 1 - this.hurtT / PLAYER_BASE.hurtFlash);
@@ -1069,6 +1145,62 @@ export class Player {
       this.heroOff.setVisible(on);
       if (on) this.heroOff.setFrame(name).setPosition(px, py).setDepth(S.offBehind && dir === 'b' ? depth - 0.002 : depth + 0.005).setFlipX(flip);
     }
+  }
+
+  /** 걷는 장면의 진행 (0~1) */
+  private get walkK(): number {
+    const n = this.heroSheet!.anims.walk.n;
+    return (((this.stride % n) + n) % n) / n;
+  }
+
+  /** 활을 겨눈 모습: 다리는 걷는(또는 선) 장면, 윗몸은 쏘는 장면을 엉덩이에 맞춰 겹치고, 윗몸과 든 것을 한 덩어리로 젖혔다 튕긴다 */
+  private renderAim(sx: number, sy: number): void {
+    const S = this.heroSheet!;
+    const b = this.bow!;
+    const fs = worldDirToScreen(b.dir.x, b.dir.y);
+    const d = fs.y < -0.1 ? 'b' : 'f';
+    const flip = fs.x < 0;
+    const side = flip ? -1 : 1;
+    const H = BOW.hip[d];
+    const pose = bowPose(b.since, b.draw);
+    const step = Math.floor(this.walkK * S.anims.walk.n) % S.anims.walk.n;
+    const depth = depthOf(this.x, this.y);
+    const tint = this.hurtT > 0 ? 0xff6060 : null;
+    const paint = (o: Phaser.GameObjects.Sprite) => (tint === null ? o.clearTint() : o.setTint(tint));
+    const foot = S.frameH - S.foot;
+    // 숨긴 온몸 그림도 비슷한 장면으로 맞춰 둔다 (과거의 나 기술이 이 그림을 빌려 쓴다)
+    this.hero!.setFrame(this.moving ? `walk_${d}_${step}` : `attack_${d}_${pose.frame}`).setOrigin(0.5, foot / S.frameH).setScale(0.5).setRotation(0).setPosition(sx, sy).setFlipX(flip);
+    paint(this.heroLegs!.setFrame(this.moving ? `low_${d}_${step}` : `stand_${d}`).setOrigin(0.5, foot / S.frameH).setScale(0.5).setPosition(sx, sy).setRotation(0).setFlipX(flip).setDepth(depth - 0.001));
+    // 윗몸: 엉덩이를 축으로
+    const hip = this.moving ? H.walk[step] : H.aim;
+    const n = Math.hypot(fs.x, fs.y) || 1;
+    const px = sx + side * (hip[0] - S.frameW / 2) * 0.5 + (fs.x / n) * pose.push * 0.5;
+    const py = sy + (hip[1] - foot) * 0.5 + (fs.y / n) * pose.push * 0.5;
+    const rot = side * pose.lean;
+    const name = `attack_${d}_${pose.frame}`;
+    const top = (o: Phaser.GameObjects.Sprite, frame = name) => o.setFrame(frame).setOrigin(H.aim[0] / S.frameW, H.aim[1] / S.frameH).setScale(0.5).setPosition(px, py).setRotation(rot).setFlipX(flip);
+    paint(top(this.heroTop!, `top_${d}_${pose.frame}`).setDepth(depth));
+    const wpn = this.heroWeapon!.setVisible(this.heroTier > 0);
+    if (this.heroTier > 0) top(wpn).setDepth(depth + 0.01);
+    if (this.heroHelm?.setVisible(this.heroHelmLook > 0) && this.heroHelmLook > 0) paint(top(this.heroHelm).setDepth(depth + 0.003));
+    if (this.heroOff?.setVisible(this.heroOffOn) && this.heroOffOn) top(this.heroOff).setDepth(depth + 0.005);
+    this.sweep?.update(this.animT, sx, sy, 100, depth, (s, part) => {
+      if (part === 'pants' || part === 'boots') s.setFrame(this.moving ? `walk_${d}_${step}` : `attack_${d}_0`).setOrigin(0.5, foot / S.frameH).setScale(0.5).setPosition(sx, sy).setRotation(0).setFlipX(flip);
+      else top(s);
+    });
+    // 시위에 얹은 화살
+    const show = pose.arrow && this.heroTier > 0;
+    this.nock?.setVisible(show);
+    if (show && this.nock) {
+      const A = BOW.arrow[d];
+      const ax = side * (A.rest[0] + (A.full[0] - A.rest[0]) * pose.pull - H.aim[0]) * 0.5;
+      const ay = (A.rest[1] + (A.full[1] - A.rest[1]) * pose.pull - H.aim[1]) * 0.5;
+      const c = Math.cos(rot);
+      const s = Math.sin(rot);
+      const a = A.deg * (Math.PI / 180);
+      this.nock.setOrigin(0, 0.5).setScale(BOW.arrow.scale * 0.5).setPosition(px + ax * c - ay * s, py + ax * s + ay * c).setRotation(rot + (flip ? Math.PI - a : a)).setDepth(d === 'b' ? depth - 0.0005 : depth + 0.009);
+    }
+    this.heroPrevState = this.state;
   }
 
   private renderParts() {
