@@ -282,7 +282,7 @@ export const BOSS_PATTERNS = {
   /** 순간이동 후 부채꼴 투사체 */
   blink: { dist: 4.5, warn: 0.45 },
   /** 부채꼴 숨결 (냉기면 느려짐) */
-  breath: { length: 6, spreadDeg: 60, warn: 0.8, damageMul: 1.5, slowPct: 40, slowDur: 2.5 },
+  breath: { length: 6, spreadDeg: 60, warn: 1.15, damageMul: 1.5, slowPct: 40, slowDur: 2.5 },
   /** 하늘에서 떨어지는 바위·운석 여러 개 */
   meteorRain: { count: 6, spread: 4, radius: 1.4, warn: 0.9, step: 0.18, damageMul: 1.5 },
   /** 알 낳기: 일정 시간 안에 못 깨면 부화 */

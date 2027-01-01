@@ -66,13 +66,15 @@ export const LASH = {
   wrap: { from: { x: 48, y: 52 }, w: [6, 7], tip: 0, edge: 0x14100a, body: 0x5e5238, shine: 0x7a6a48, wave: 9, strip: true },
 };
 
+// 규칙 (유저 결정 2027-01-01: 모바일 게임이니까 이동기가 없어도 피할 수 있게): 어떤 기술이든 서 있다가 보고 나서 걸어도 피할 수 있어야 한다.
+// 예고 시간 = 걸어서 빠져나가는 시간 (기본 이동 속도) + 0.5초쯤. tests/bossDodge.test.ts 가 확인한다.
 export const BOSS_SKILLS = {
   /** 도살자 — 갈고리 사슬: 맞으면 끌려가 큰 칼질. 빗나가면 비틀거림 */
   hook: { length: 8.5, width: 1.2, warn: 0.85, damageMul: 0.7, pullTo: 1.6, pullSec: 0.28, chopWarn: 0.75, chopRadius: 2.0, chopMul: 1.8, tired: 1.4 },
   /** 도살자 — 세 번 찍기: 따라오며 세 번, 마지막에 칼이 땅에 박힘 */
-  tripleChop: { hits: 3, warn: 0.8, next: 0.6, step: 2.0, reach: 1.5, radius: 1.7, damageMul: 1.35, tired: 2.2 },
+  tripleChop: { hits: 3, warn: 0.95, next: 0.6, step: 2.0, reach: 1.5, radius: 1.7, damageMul: 1.35, tired: 2.2 },
   /** 늪의 여왕 — 가라앉기: 물결이 쫓아오다 멈추면 죽은 손들이 솟구침 */
-  sink: { down: 0.6, chase: 1.8, speed: 4.1, lock: 0.6, radius: 2.0, damageMul: 1.9, up: 0.35, tired: 1.2 },
+  sink: { down: 0.6, chase: 1.8, speed: 4.1, lock: 1.1, radius: 2.0, damageMul: 1.9, up: 0.35, tired: 1.2 },
   /** 늪의 여왕 — 세 명의 여왕: 가짜는 그림자가 없고, 잡으면 독이 터짐 */
   threeQueens: { cast: 0.8, dist: 3.8, fakes: 2, life: 9, hpPct: 0.03, fakeDamage: 0.45, poolRadius: 1.6, poolWarn: 0.6, poolSec: 3.5, poolDps: 0.4 },
   /** 무덤의 군주 — 모래폭풍: 솟은 석관 뒤에 숨어야 함 */
@@ -86,7 +88,7 @@ export const BOSS_SKILLS = {
   /** 타락의 왕 — 하늘에서 내리꽂기: 그림자가 쫓아오고, 떨어지면 땅이 갈라짐 */
   /** 균열의 군주 등장: 틈이 뒤로 몇 칸, 걸어 나오는 시간, 한 걸음 묶음, 내리찍기까지, 노려보는 시간, 틈이 닫히기 시작하는 때 (초), 카메라를 위로 올리는 높이 (px) */
   arrive: { back: 1.25, walk: 1.05, stride: 0.9, slam: 0.6, stare: 1.1, stay: 3.6, lift: 150 },
-  skyDrop: { rise: 0.55, chase: 1.6, speed: 4.2, lock: 0.6, radius: 2.4, damageMul: 2.1, cracks: 6, crackLen: 3, crackStep: 1.4, crackRadius: 0.75, crackWarn: 0.6, crackMul: 1.0, tired: 1.4 },
+  skyDrop: { rise: 0.55, chase: 1.6, speed: 4.2, lock: 1.1, radius: 2.4, damageMul: 2.1, cracks: 6, crackLen: 3, crackStep: 1.4, crackRadius: 0.75, crackWarn: 0.7, crackMul: 1.0, tired: 1.4 },
   /** 타락의 왕 — 왕의 심판: 앞쪽 절반을 벤다. 등 뒤로 돌아가야 함 */
   judgment: { warn: 1.45, radius: 6.5, halfDeg: 95, damageMul: 2.5, tired: 1.5 },
   /** 균열의 군주 — 과거의 나: 몇 초 전의 내가 나타나 지나간 자리를 터뜨림 */
