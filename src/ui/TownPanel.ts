@@ -43,7 +43,7 @@ import type { ItemGrade } from '../data/items';
 import { bulkIndexes, sortInventory, sortItems, takeItems } from '../core/inventory';
 import { STASH_GOLD_STEPS, STASH_TAB_SIZE } from '../data/economy';
 import { itemIconUrl, miscIconUrl, portraitHtml, type MiscIcon } from '../render/icons';
-import { NPC_TALK, type TalkNpc } from '../data/npcTalk';
+import { npcLines, type TalkNpc } from '../data/npcTalk';
 import { bossCardUrl, npcFaceUrl, riftArtUrl, uiArtUrl } from './townStyle';
 import type { WorldScene } from '../scenes/WorldScene';
 import { FORGE_SHOW } from '../data/forgeShow';
@@ -135,7 +135,7 @@ export class TownPanel {
   private npcName = '';
   private npc: Npc | null = null;
   private talkPage: TalkPage = 'menu';
-  /** 상인이 지금 하는 말 (NPC_TALK 몇 번째) */
+  /** 상인이 지금 하는 말 (npcLines 몇 번째) */
   private line = 0;
   /** 새로 열렸을 때만 살짝 떠오르게 */
   private fresh = false;
@@ -272,7 +272,7 @@ export class TownPanel {
     const npc = this.npc;
     if (!npc) return;
     const act = this.w.area.act;
-    const lines = NPC_TALK[act]?.[npc.kind] ?? [''];
+    const lines = npcLines(act, npc.kind, this.c.difficulty === 'hard');
     const opt = (go: string, name: string, icon: string, cls = '') => `<button class="opt ${cls}" data-a="go" data-v="${go}">${icon}${name}</button>`;
     const img = (url: string) => `<img src="${url}" alt="">`;
     let page = '';

@@ -170,7 +170,7 @@ export function startCoach(w: WorldScene, hud: CoachHud): void {
   timer = window.setInterval(() => {
     if (!w.scene.isActive() || !w.isTown) return stopCoach();
     // 팝업(안내·보상)이 떠 있으면 그것부터
-    const st = shown('guidepop') || shown('tutorial') || !w.player?.alive ? null : findStep(w, hud);
+    const st = w.visit || shown('guidepop') || shown('tutorial') || !w.player?.alive ? null : findStep(w, hud);
     if (st && (st.rect || st.btn)) draw(st);
     else {
       root?.remove();

@@ -4,10 +4,14 @@
 import Phaser from 'phaser';
 import { BLENDER_PREFIX, weaponTierOf } from '../data/art';
 import { RIFT } from '../data/spawn';
-import { onQuestKill, questState, questTarget } from '../core/quests';
+import { classWeapon, onQuestKill, questState, questTarget } from '../core/quests';
 import { addRiftKeys, bossRiftKeys, lordRiftKey, riftKeyCount, riftKeyNeeded, riftKeyReady, useRiftKey } from '../core/riftKey';
 import { altarAwake, altarBossDown, altarCount, guardDown, killGuard } from '../core/altar';
 import { riftGift } from '../core/riftGift';
+import { lordVisitDue, openHard, switchDifficulty } from '../core/lordVisit';
+import { HARD_TOWN, VISIT_SPOT } from '../data/lordVisit';
+import { LordVisit } from './lordVisit';
+import { Scar } from '../render/scar';
 import { RIFT_KEY } from '../data/riftKey';
 import { GUIDE_CHECK_SEC } from '../data/guide';
 import { claimGuide, nextGuide } from '../core/guide';
@@ -117,7 +121,7 @@ import { Lighting } from '../render/lighting';
 import type { MapMarker } from '../render/minimap';
 import { PropRenderer } from '../render/props';
 import { TEX, tilesKey } from '../render/textures';
-import { itemIcon, weaponCanvas } from '../render/icons';
+import { itemIcon, itemIconUrl, weaponCanvas } from '../render/icons';
 
 /**
  * 마을 귀환 주문서로 잠깐 다녀올 때 필드 상태 (유저 결정): 포탈로 돌아오면 잡은 몹·준보스 위치 그대로,
@@ -347,6 +351,12 @@ export class WorldScene extends Phaser.Scene {
       this.riftBosses = run ? run.bosses?.map((b) => ({ ...b })) ?? [{ id: 'riftLord', hp: run.lordDead ? 0 : run.lordHp ?? 1 }] : lord ? [{ id: RIFT_FLOOR.lord, hp: 1 }] : rollRiftBosses(this.rng, this.riftMod!.twins ? 2 : 1);
       this.riftSec = run ? run.sec ?? null : 0;
     }
+    // 일반 균열을 처음 깨고 마을에 오면 균열의 군주가 나타난다 (어려움이 열리는 장면)
+    this.visit = null;
+    this.scar = null;
+    this.townDark = 0;
+    this.visitAs = this.area.kind !== 'town' ? null : this.registry.get('visitTest') ? 'test' : lordVisitDue(this.character) ? 'real' : null;
+    this.registry.remove('visitTest');
     this.weekly = null;
     if (this.area.kind === 'field' && this.area.arena) {
       const test = this.registry.get('weeklyTest') as MonsterId | undefined;
@@ -392,6 +402,61 @@ export class WorldScene extends Phaser.Scene {
     this.equipKey = '';
   }
 
+  // ───────────── 마을에 나타난 균열의 군주 (scenes/lordVisit.ts) ─────────────
+
+  /** 장면이 나오는 동안만 있다. 그동안 조작과 버튼·안내가 모두 멈춘다 */
+  visit: LordVisit | null = null;
+  /** 이번에 마을에 들어오면 나올 장면 (test = 테스트 도구로 다시 보기: 아무것도 저장하지 않음) */
+  private visitAs: 'real' | 'test' | null = null;
+  /** 군주가 대검을 꽂은 자리 (어려움 마을) */
+  private scar: Scar | null = null;
+  /** 마을이 어려움 마을처럼 어두운 정도 */
+  private townDark = 0;
+
+  private makeVisit(): LordVisit {
+    const self = this;
+    const c = this.character;
+    const test = this.visitAs === 'test';
+    const o = this.townOrigin();
+    const at = { x: o.x + VISIT_SPOT.scar.x, y: o.y + VISIT_SPOT.scar.y };
+    this.player.facing = normalize(at.x - this.player.x, at.y - this.player.y);
+    return new LordVisit({
+      scene: this,
+      fx: this.bossSkills.fx,
+      effects: this.effects,
+      at,
+      hero: { x: this.player.x, y: this.player.y },
+      gift: (this.registry.get('riftGiftItem') as Item | undefined) ?? null,
+      weaponIcon: itemIconUrl(classWeapon(30, 'unique', this.rng, c.className)),
+      shake: (big) => this.punch(big ? FEEL.shake.heavy : FEEL.shake.mySkill),
+      light: (sx, sy, r, life) => this.skillFx.light(sx, sy, r, life),
+      step: (m, dt) => m.update(dt, this.monsterWorld),
+      open: () => {
+        if (test || c.lordCame) return;
+        openHard(c);
+        void Game.persist();
+      },
+      done: (start) => {
+        self.scar = self.visit!.scar;
+        self.townDark = 1;
+        self.visit = null;
+        if (!start || !switchDifficulty(c, 'hard')) return;
+        void Game.persist();
+        self.goTo('act1Town', 'start');
+      },
+    });
+  }
+
+  /** 테스트: 군주가 마을에 오는 장면을 다시 본다 */
+  debugLordVisit(): void {
+    if (!this.isTown) {
+      this.toast('마을에서 눌러 주세요', '#a09080');
+      return;
+    }
+    this.registry.set('visitTest', true);
+    this.goTo(this.areaId, 'start');
+  }
+
   /** 지금 캐릭터 직업의 사람 모델 필드 그림 (이미 있으면 건너뜀) */
   preload(): void {
     queueHeroAtlases(this, this.character.className, false);
@@ -415,9 +480,9 @@ export class WorldScene extends Phaser.Scene {
     queueMobSheets(this, A.kind === 'field' ? fieldMobs(A.spawn, bosses, this.inAct) : [], this.character.className === 'necromancer');
     this.loadAwakening();
     // 보스·준보스: 이번에 싸울 것만
-    queueBossSheets(this, this.riftBosses.length ? bosses.map(riftSheet) : bosses);
+    queueBossSheets(this, this.visitAs ? ['riftLord'] : this.riftBosses.length ? bosses.map(riftSheet) : bosses);
     // 그 보스들이 쓰는 기술 그림만 (훔친 기술까지)
-    queueBossFx(this, bosses.flatMap((id) => bossFxOf(id, this.weekly?.steal ?? (A.kind === 'field' && A.rift ? this.riftBosses.find((b) => b.id === id)?.steal : undefined), !this.weekly && this.character.difficulty === 'hard')));
+    queueBossFx(this, this.visitAs ? ['tear'] : bosses.flatMap((id) => bossFxOf(id, this.weekly?.steal ?? (A.kind === 'field' && A.rift ? this.riftBosses.find((b) => b.id === id)?.steal : undefined), !this.weekly && this.character.difficulty === 'hard')));
   }
 
   create(): void {
@@ -579,13 +644,20 @@ export class WorldScene extends Phaser.Scene {
     }
 
     this.setupWorlds();
+    if (this.visitAs) this.visit = this.makeVisit();
+    else if (this.isTown && c.difficulty === 'hard') {
+      const o = this.townOrigin();
+      const at = { x: o.x + VISIT_SPOT.scar.x, y: o.y + VISIT_SPOT.scar.y };
+      this.scar = new Scar(this, isoX(at.x, at.y), isoY(at.x, at.y));
+      this.townDark = 1;
+    }
 
     const cam = this.cameras.main;
     cam.setZoom(this.area.kind === 'town' ? CAMERA.townZoom : CAMERA.zoom);
     // 설정에서 화면 흔들림을 끄면 흔들지 않는다
     const origShake = cam.shake.bind(cam);
     cam.shake = ((d: number, i?: number | Phaser.Math.Vector2, f?: boolean) => (Settings.shake ? origShake(d, i, f) : cam)) as typeof cam.shake;
-    const p = this.player.screenPos();
+    const p = this.visit?.focus() ?? this.player.screenPos();
     cam.setScroll(p.sx - cam.width / 2, p.sy - 40 - cam.height / 2);
     cam.fadeIn(700, 0, 0, 0);
 
@@ -736,6 +808,11 @@ export class WorldScene extends Phaser.Scene {
     const top = cam.worldView.y + TOWN.labelTop / cam.zoom;
     for (const it of this.interactables) {
       const l = it.label;
+      if (this.visit) {
+        l.setAlpha(0);
+        this.questMark?.setAlpha(0);
+        continue;
+      }
       if (it.kind === 'gate') continue; // 들보 간판: 문과 같이 비침 (fadeGates)
       l.setAlpha(Phaser.Math.Clamp(1 - (top - (l.y - l.displayHeight * l.originY)) / l.displayHeight, 0, 1));
       if (it.kind === 'general') this.questMark?.setAlpha(l.alpha);
@@ -750,6 +827,7 @@ export class WorldScene extends Phaser.Scene {
     const c = this.character;
     if (this.area.kind === 'town') {
       const o = this.townOrigin();
+      if (this.visitAs) return { x: o.x + VISIT_SPOT.hero.x, y: o.y + VISIT_SPOT.hero.y };
       const find = (id: NpcData['id']) => this.area.kind === 'town' && this.area.npcs.find((n) => n.id === id);
       // 결투장에서 돌아오면 균열 문 앞 (바로 다시 도전하게)
       const rift = this.registry.get('fromArena') ? find('riftAltar') : null;
@@ -3288,6 +3366,7 @@ export class WorldScene extends Phaser.Scene {
       const gift = riftGift(c, m.level, this.rng);
       if (gift) {
         drops.push({ kind: 'item', item: gift });
+        this.registry.set('riftGiftItem', gift); // 마을에 돌아가면 클리어 창에 다시 보여 준다
         this.time.delayedCall(3400, () => showGift(gift)); // 큰 글자가 지나간 뒤
       }
       this.recordRiftTime();
@@ -3370,10 +3449,6 @@ export class WorldScene extends Phaser.Scene {
     vibrate([80, 60, 160]);
     sfx.bossDeath();
     this.toast(`${m.data.name} 처치!`, '#ffd890');
-    if (this.area.act === ACT_COUNT && this.character.difficulty === 'normal' && !this.character.hardUnlocked) {
-      this.character.hardUnlocked = true;
-      this.toast('어려움 난이도가 열렸다! (캐릭터 선택 화면)', '#ff6040');
-    }
     if (first) {
       const at = { x: m.x, y: m.y };
       // 쓰러지는 장면이 끝난 뒤에 문이 열린다
@@ -4092,7 +4167,7 @@ export class WorldScene extends Phaser.Scene {
       case 'exit': {
         const prog = this.area.kind === 'field' ? actProgress(c, this.area.act) : null;
         if (prog?.bossKilled && this.area.kind === 'field' && this.area.next) this.goTo(this.area.next, 'start');
-        else if (prog?.bossKilled) this.toast('모든 액트를 정복했다. 균열이나 어려움 난이도에 도전하세요', '#ffd890');
+        else if (prog?.bossKilled) this.toast(c.hardUnlocked ? '모든 장을 정복했다. 균열이나 어려움 난이도에 도전하세요' : '모든 장을 정복했다. 5장 마을의 균열 문으로 들어가 보세요', '#ffd890');
         else this.toast('봉인되어 있다. 이 장의 보스를 처치해야 한다', '#a09080');
         return;
       }
@@ -4487,7 +4562,13 @@ export class WorldScene extends Phaser.Scene {
     this.elapsed += dt;
     // 첫 걸음 안내: 해낸 할 일이 있으면 보상 (1초마다)
     this.guideT -= dt;
-    if (this.guideT <= 0) {
+    if (this.visit) {
+      // 군주가 온 동안은 꼼짝 못 한다 (안내창도 나중에)
+      input.moveStrength = 0;
+      input.attackHeld = input.attackPressed = false;
+      input.skillHeld.fill(false);
+      input.skillPressed.fill(false);
+    } else if (this.guideT <= 0) {
       this.guideT = GUIDE_CHECK_SEC;
       this.tickGuide();
     }
@@ -4503,7 +4584,7 @@ export class WorldScene extends Phaser.Scene {
     this.tickCooldowns(simDt);
     this.refreshStats();
 
-    music.setBoss(!!this.boss?.alive);
+    music.setBoss(!!this.boss?.alive || !!this.visit?.loud);
     this.flow.update(this.player);
     this.player.update(simDt, input, this.playerWorld);
     this.tickFootsteps(simDt);
@@ -4526,6 +4607,8 @@ export class WorldScene extends Phaser.Scene {
     if (!this.isTown) this.updateMonsters(dt, simDt);
     if (simDt > 0) this.bossSkills.update(simDt, this.monsters.some((m) => m.alive && m.data.id === 'riftLord'));
 
+    this.visit?.update(dt, this.elapsed);
+    this.scar?.update(this.elapsed, (x, y, r, k) => this.lighting.addLight(x, y, r, k));
     this.attacks.update(simDt, this.monsters, this.map, (m, spec, from) => this.applySkillHit(m, spec, from), this.lighting);
     this.updateMinions(simDt);
     this.updateAwakening(simDt);
@@ -4593,9 +4676,12 @@ export class WorldScene extends Phaser.Scene {
       this.lighting.addLight(q.sx, q.sy - m.bodyHeight() * (L?.up ?? 0.45), L?.r ?? 170, 0.65);
     }
     if (this.curseT > 0) this.lighting.addLight(sx, sy - 30, 60, 0.3);
-    const dark = this.isTown ? TOWN.darkness : this.look.darkness;
-    const dim = this.dimK;
-    this.lighting.render(dt, sx, sy - 30, dark + (LIGHTING.hunt.darkness - dark) * dim, 1 - (1 - LIGHTING.hunt.torch) * dim);
+    // 어려움 마을은 조금 더 어둡고 보랏빛이 돈다. 군주가 칼을 꽂는 순간(1 넘게)은 불이 훅 꺼진다
+    const hard = this.isTown ? this.visit?.dark ?? this.townDark : 0;
+    const town = TOWN.darkness + (HARD_TOWN.darkness - TOWN.darkness) * Math.min(1, hard);
+    const dark = this.isTown ? town : this.look.darkness;
+    const dim = Math.max(this.dimK, Math.min(1, (hard - 1) * 2));
+    this.lighting.render(dt, sx, sy - 30, dark + (LIGHTING.hunt.darkness - dark) * dim, 1 - (1 - LIGHTING.hunt.torch) * dim, hard > 0 ? HARD_TOWN.color : 0);
   }
 
   private updateMonsters(dt: number, simDt: number): void {
@@ -5003,7 +5089,7 @@ export class WorldScene extends Phaser.Scene {
 
   private updateCamera(dt: number): void {
     const cam = this.cameras.main;
-    const { sx, sy } = this.player.screenPos();
+    const { sx, sy } = this.visit?.focus() ?? this.player.screenPos();
     const tx = sx - cam.width / 2;
     const ty = sy - 40 - this.podiumLift() - cam.height / 2;
     const k = 1 - Math.pow(1 - CAMERA.followLerp, dt * 60);

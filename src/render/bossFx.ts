@@ -160,6 +160,32 @@ export class BossFx {
     });
   }
 
+  /** 빛 덩이들이 한곳에서 솟아 사방으로 날아간다 (화면 좌표). 군주가 다시 일으킨 왕들 */
+  soar(sx: number, sy: number, colors: number[]): void {
+    colors.forEach((c, i) => {
+      const a = Math.PI * (1.08 + (0.84 * i) / Math.max(1, colors.length - 1)); // 왼쪽에서 오른쪽까지, 위로
+      const late = 0.12 + ((i * 2) % colors.length) * 0.09;
+      const ex = sx + Math.cos(a) * 620;
+      const ey = sy - 60 + Math.sin(a) * 420;
+      const cx = sx + Math.cos(a) * 60;
+      const cy = sy - 190;
+      const fly = (tail: boolean) =>
+        this.play(this.scene.add.image(sx, sy, tail ? 'fx_wisp' : 'fx_glow').setBlendMode('ADD').setTint(c).setOrigin(tail ? 0.82 : 0.5, 0.5).setDepth(LAYER.glowOverDark).setAlpha(0), (t, im) => {
+          const k = Math.min(1, Math.max(0, (t - late) / 1.5));
+          const e = k * (0.35 + 0.65 * k);
+          const u = 1 - e;
+          im.setPosition(u * u * sx + 2 * u * e * cx + e * e * ex, u * u * (sy - 20) + 2 * u * e * cy + e * e * ey);
+          const al = Math.min(1, k * 9) * Math.min(1, (1 - k) * 3);
+          if (tail) im.setRotation(Math.atan2(2 * u * (cy - sy + 20) + 2 * e * (ey - cy), 2 * u * (cx - sx) + 2 * e * (ex - cx))).setFrame(Math.floor(t * 24 + i * 5) % 24).setScale(1.15).setAlpha(al);
+          else im.setDisplaySize(96, 96).setAlpha(al * 0.7);
+          if (tail && k > 0) this.light(im.x, im.y, 120, 0.05);
+          return k < 1;
+        });
+      fly(false);
+      fly(true);
+    });
+  }
+
   update(dt: number): void {
     for (let i = this.live.length - 1; i >= 0; i--) {
       const l = this.live[i];

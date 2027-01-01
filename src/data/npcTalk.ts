@@ -34,3 +34,44 @@ export const NPC_TALK: Record<number, Record<TalkNpc, string[]>> = {
     smith: ['지옥불로 벼리면 뭐든 붉어지지.', '황금 강화석을 본 적 있나? 균열의 어려운 길에 있다더군.', '+10은 전설이야. 전설은 누가 만들어야 하고.'],
   },
 };
+
+/** 어려움 마을의 첫마디 (군주가 다녀간 뒤). 나머지 말은 일반과 같다 */
+export const NPC_TALK_HARD: Record<number, Record<TalkNpc, string>> = {
+  1: {
+    general: '고목이 다시 섰어. 분명 자네가 쓰러뜨렸는데.',
+    weapon: '벤 놈을 또 베러 가나? 날부터 새로 갈아.',
+    armor: '땅이 갈라진 뒤로 다들 잠을 못 자요. 그 갑옷으로는 모자라요.',
+    smith: '저 틈에서 빛이 새면 쇠가 혼자 울어.',
+  },
+  2: {
+    general: '여왕이 돌아왔어요. 물이 보랏빛이에요.',
+    weapon: '두 번 일어난 놈은 두 번 찌르면 된다.',
+    armor: '예전 독이 아니야. 저항부터 다시 맞춰.',
+    smith: '틈에서 나온 김에 망치까지 녹슬었어.',
+  },
+  3: {
+    general: '닫은 무덤이 안에서 열렸소.',
+    weapon: '되살아난 칼은 망설이지 않는다. 너도 그래야 한다.',
+    armor: '붉은 실로도 저 틈은 못 막더라고요.',
+    smith: '군주가 다녀간 밤부터 청동이 식지를 않소.',
+  },
+  4: {
+    general: '노래가 또 들려. 이번엔 귀를 막아도 들려.',
+    weapon: '여왕의 발자국이 다시 찍혔어. 전보다 깊게.',
+    armor: '예티들이 산을 내려왔어요. 더 무서운 게 있나 봐요.',
+    smith: '눈이 저 틈만 피해서 쌓이더군.',
+  },
+  5: {
+    general: '왕이 다시 왕좌에 앉았어요. 이제는 기도도 못 하겠어요.',
+    weapon: '내가 벤 적도 돌아왔다. 다시 베면 된다.',
+    armor: '군주가 저 자리에 섰을 때, 아무도 숨을 못 쉬었어요.',
+    smith: '그 대검, 사람이 벼린 쇠가 아니야.',
+  },
+};
+
+/** 이 마을 상인이 차례로 하는 말 */
+export function npcLines(act: number, who: TalkNpc, hard: boolean): string[] {
+  const all = NPC_TALK[act]?.[who] ?? [''];
+  const first = hard ? NPC_TALK_HARD[act]?.[who] : undefined;
+  return first ? [first, ...all.slice(1)] : all;
+}

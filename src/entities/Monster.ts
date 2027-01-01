@@ -200,6 +200,8 @@ export class Monster implements Targetable {
   gone = false;
   /** 어둠에 잠긴 정도: 1 = 안 보임, 0 = 다 드러남 (틈에서 걸어 나올 때) */
   veil = 0;
+  /** 나를 가려도 비치지 않는다 (마을 장면) */
+  solid = false;
   private veiled = false;
   /** 땅속으로 가라앉은 정도 0~1 / 하늘로 떠오른 높이 px (기술이 정함) */
   sink = 0;
@@ -701,7 +703,7 @@ export class Monster implements Targetable {
       this.hiddenT -= dt;
       this.body.setAlpha(0.12);
     } else {
-      const full = (this.sheet || this.data.prop) && this.covers(w.player) ? 0.5 : 1;
+      const full = !this.solid && (this.sheet || this.data.prop) && this.covers(w.player) ? 0.5 : 1;
       const a = this.body.alpha;
       if (a !== full) this.body.setAlpha(a < full ? Math.min(full, a + dt * 2) : Math.max(full, a - dt * 3));
     }

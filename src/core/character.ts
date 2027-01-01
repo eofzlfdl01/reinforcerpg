@@ -77,6 +77,8 @@ export interface Character {
   firstEnhance?: boolean;
   /** 일반 균열을 처음 깬 선물을 받았는지 — core/riftGift.ts */
   riftGift?: boolean;
+  /** 균열의 군주가 마을에 다녀갔는지 (어려움이 열린 장면) — core/lordVisit.ts */
+  lordCame?: boolean;
   /** 모아 둔 균열 열쇠 수 (난이도마다, core/riftKey.ts) */
   riftKeyCount?: Partial<Record<Difficulty, number>>;
   /** 오늘의 유니크 세 칸과 찜 — core/shelf.ts */
@@ -95,7 +97,7 @@ export interface Character {
   /** 장별 의뢰 상태 (키: "normal:1", 없으면 받은 상태) — core/quests.ts */
   quests?: Record<string, 'ready' | 'done'>;
   difficulty: Difficulty;
-  /** 일반 5액트 보스를 잡으면 어려움 해금 */
+  /** 어려움을 고를 수 있는지: 일반 균열을 깨고 마을에 온 군주를 만나면 열린다 (core/lordVisit.ts) */
   hardUnlocked: boolean;
   /** 마을 귀환 포탈 위치 (마을에서 이 위치로 돌아감) */
   fieldPortal: { area: string; x: number; y: number } | null;

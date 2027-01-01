@@ -24,7 +24,9 @@ import { esc, makeOverlay } from '../ui/common';
 import { setSceneBack } from '../ui/back';
 import type { SaveData } from '../core/save';
 import type { Item } from '../core/items';
+import { LORD_STAGE_CSS } from '../ui/lordStage';
 import { MENU_CSS } from '../ui/menuStyle';
+import { switchDifficulty } from '../core/lordVisit';
 import { TOWN_CSS } from '../ui/townStyle';
 
 /** show = 고르기 그림에 입혀 보여 주는 장비 (직업 느낌이 나게) */
@@ -78,7 +80,7 @@ export function ensureMenuStyle(): void {
   if (styleAdded) return;
   styleAdded = true;
   const style = document.createElement('style');
-  style.textContent = MENU_CSS + TOWN_CSS;
+  style.textContent = MENU_CSS + TOWN_CSS + LORD_STAGE_CSS;
   document.head.appendChild(style);
 }
 
@@ -577,13 +579,7 @@ export class TitleScene extends Phaser.Scene {
       case 'diff': {
         const c = Game.save.characters[i];
         const d = el.dataset.d as Difficulty;
-        if (c && c.difficulty !== d) {
-          c.difficulty = d;
-          c.lastArea = 'act1Town';
-          c.fieldPortal = null;
-          c.riftRun = null;
-          void Game.persist();
-        }
+        if (c && switchDifficulty(c, d)) void Game.persist();
         break;
       }
       case 'start':

@@ -528,6 +528,7 @@ export class Menu {
             <button class="mini" data-a="dbgActs">모든 액트 보스 처치 + 정수 5종</button>
             <button class="mini" data-a="dbgFloor">균열 층 +1 (지금 ${openFloor(this.c)}층까지)</button>
             ${WEEKLY_BOSS.order.map((id) => `<button class="mini" data-a="dbgWeekly" data-v="${id}">주간 보스: ${MONSTERS[id].name}</button>`).join('')}
+            <button class="mini" data-a="dbgLord">군주가 마을에 오는 장면 다시 보기</button>
             <button class="mini" data-a="dbgErrors">오류 기록 복사 (${readErrors().length}개)</button>
           </div>` : ''}
         </div>
@@ -756,6 +757,11 @@ export class Menu {
         c.tested = true;
         c.riftCleared = openFloor(c);
         c.riftPick = openFloor(c);
+        break;
+      case 'dbgLord':
+        if (w.isTown) this.close();
+        w.debugLordVisit();
+        if (w.isTown) return;
         break;
       case 'dbgWeekly':
         if (!w.isTown) {

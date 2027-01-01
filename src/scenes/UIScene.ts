@@ -284,7 +284,7 @@ export class UIScene extends Phaser.Scene {
     this.minimapBig = false;
     this.layoutMinimap();
     this.lastDrawKey = '';
-    this.showRegionTitle(w.area.subtitle, w.area.name);
+    if (!w.visit) this.showRegionTitle(w.area.subtitle, w.area.name);
     this.startMusic();
     if (w.isTown) this.showTips(false);
     else if (!w.character.fieldTips) this.waitFieldTips();
@@ -442,7 +442,7 @@ export class UIScene extends Phaser.Scene {
   // ───────────── 터치 ─────────────
 
   private get blocked(): boolean {
-    return this.menu.isOpen || this.panel.isOpen;
+    return this.menu.isOpen || this.panel.isOpen || !!this.world.visit;
   }
 
   private buttonAt(x: number, y: number): Button | null {
@@ -682,6 +682,10 @@ export class UIScene extends Phaser.Scene {
     const w = this.world;
     if (!w || !w.player || !w.scene.isActive()) return;
     const st = w.input2;
+    // 마을에 군주가 온 동안은 화면의 버튼·글자를 감춘다
+    const cam = this.cameras.main;
+    if (w.visit) cam.setAlpha(0);
+    else if (cam.alpha < 1) cam.setAlpha(Math.min(1, cam.alpha + dt * 2));
 
     if (!this.blocked) {
       if (this.joyPointer === null && !applyKeyboard(st, this.keys)) st.moveStrength = 0;

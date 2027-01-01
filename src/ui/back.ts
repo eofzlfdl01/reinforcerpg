@@ -22,6 +22,7 @@ function shown(id: string): HTMLElement | null {
 /** 맨 위 창 하나를 닫는다. 닫을 것마다 이미 있는 '닫기' 단추를 대신 눌러서, 직접 누른 것과 똑같이 동작 */
 export function closeTop(): boolean {
   const WINDOWS: [id: string, buttons: string[]][] = [
+    ['lordvisit', ['[data-t="skip"]', '[data-t="later"]', '[data-t="ok"]']],
     ['guidepop', ['[data-t="later"]', '[data-t="ok"]']],
     ['tutorial', ['[data-t="next"]']],
     ['townpanel', ['button[data-a="closePopup"]', 'button[data-a="backTalk"]', '[data-a="close"]']],

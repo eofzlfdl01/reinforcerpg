@@ -52,14 +52,14 @@ export class Lighting {
     if (this.lights.length < MAX_LIGHTS) this.lights.push({ sx, sy, radius, intensity });
   }
 
-  /** 매 프레임 마지막에 호출. torch = 내 횃불 크기 (어둠 사냥 때 줄어든다) */
-  render(dt: number, torchSx: number, torchSy: number, darkness: number = LIGHTING.darkness, torch = 1): void {
+  /** 매 프레임 마지막에 호출. torch = 내 횃불 크기 (어둠 사냥 때 줄어든다), color = 어둠의 색 (어려움 마을은 보랏빛이 돈다) */
+  render(dt: number, torchSx: number, torchSy: number, darkness: number = LIGHTING.darkness, torch = 1, color = 0x000000): void {
     const cam = this.scene.cameras.main;
     this.flickerT += dt;
     const flicker = 1 + Math.sin(this.flickerT * 11) * LIGHTING.torchFlicker * 0.6 + Math.sin(this.flickerT * 23.7) * LIGHTING.torchFlicker * 0.4;
 
     this.rt.clear();
-    this.rt.fill(0x000000, darkness);
+    this.rt.fill(color, darkness);
     this.begin();
     this.erase(torchSx - cam.scrollX, torchSy - cam.scrollY, LIGHTING.torchRadius * torch * flicker, 1);
     this.erase(torchSx - cam.scrollX, torchSy - cam.scrollY, LIGHTING.torchRadius * 0.55 * torch * flicker, 0.8);
