@@ -20,8 +20,13 @@ export function addPatterns(m: MonsterData, extra: Pattern[]): MonsterData {
   };
 }
 
-/** 그 난이도에서 만나는 보스 (유저 결정 2027-01-01: 어려움에서는 보스마다 새 기술이 하나 더) */
-export const bossOf = (id: MonsterId, d: Difficulty): MonsterData => addPatterns(MONSTERS[id], d === 'hard' ? MONSTERS[id].hard ?? [] : []);
+/** 그 난이도의 필드에서 만나는 보스 (유저 결정 2027-01-01: 어려움에서는 보스마다 새 기술이 하나 더, 일반에서는 체력을 normalHp 배로. 얼음 벽·가짜 여왕은 두꺼워지지 않게) */
+export const bossOf = (id: MonsterId, d: Difficulty): MonsterData => {
+  const m = MONSTERS[id];
+  if (d === 'hard') return addPatterns(m, m.hard ?? []);
+  const k = m.normalHp ?? 1;
+  return { ...m, hp: m.hp * k, partHpMul: (m.partHpMul ?? 1) / k };
+};
 
 /** 이 보스가 쓰는 기술 모두 (체력 단계에서 늘어나는 것까지) */
 export const patternIds = (m: MonsterData): BossPatternId[] => [...(m.patterns ?? []), ...(m.stages ?? []).flatMap((s) => [...(s.patterns ?? []), ...(s.add ?? [])])].map((p) => p.id);

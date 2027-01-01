@@ -16,7 +16,17 @@ describe('보스 기술 모으기', () => {
       expect(hard.length, id).toBe(normal.length + 1);
       expect(new Set(hard).size, id).toBe(hard.length);
     }
-    expect(bossOf('butcher', 'normal')).toBe(MONSTERS.butcher);
+    expect(patternIds(bossOf('butcher', 'normal'))).toEqual(patternIds(MONSTERS.butcher));
+  });
+
+  it('체력은 일반 필드에서만 늘어난다: 어려움·균열·주간 보스와 얼음 벽은 그대로 (유저 결정 2027-01-01)', () => {
+    for (const id of acts.flatMap((a) => [...a.subbosses.map((s) => s.id), a.boss!.id])) {
+      const n = bossOf(id, 'normal');
+      expect(n.hp, id).toBeGreaterThan(MONSTERS[id].hp);
+      expect(n.hp * n.partHpMul!, id).toBeCloseTo(MONSTERS[id].hp);
+      expect(n.damage, id).toEqual(MONSTERS[id].damage);
+      expect(bossOf(id, 'hard').hp, id).toBe(MONSTERS[id].hp);
+    }
   });
 
   it('숲의 타락자: 기본 기술 넷, 넷째는 체력 절반부터', () => {

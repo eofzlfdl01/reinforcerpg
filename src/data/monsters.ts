@@ -71,6 +71,8 @@ export interface MonsterData {
   sheet?: MonsterId;
   /** 어려움에서만 체력·피해에 더 곱함 (박자는 일반과 같게 두고 세기만 맞출 때) */
   hardMul?: { hp: number; damage: number };
+  /** 일반 필드에서만 체력에 더 곱함 (아래 NORMAL_HP. 균열·주간 보스·어려움은 그대로) */
+  normalHp?: number;
   /** 어려움에서만 더 쓰는 기술 (core/bossKit.ts bossOf) */
   hard?: { id: BossPatternId; weight: number }[];
   /** 보스 체력의 %로 정하는 가짜 여왕·얼음 벽의 체력에 곱함 (체력만 늘린 주간 보스에서 벽까지 두꺼워지지 않게) */
@@ -567,6 +569,17 @@ for (const [id, b] of Object.entries(BODIES)) Object.assign(MONSTERS[id], b, { n
 // 숲의 타락자: 제자리에 뿌리박고 싸우다가 절반 아래에서 뿌리를 뽑고 기어온다. 붙으면 두 가지 일반 공격
 // (공격 사이 쉬는 시간이 짧은 것은 제자리에 박혀 있어서. 주간 보스일 때는 따로: data/weeklyBoss.ts form)
 Object.assign(MONSTERS.forestHorror, { normals: BOSS_NORMALS.forestHorror, knockbackResist: 1, attackInterval: 0.9, hardMul: { hp: 0.77, damage: 0.75 } });
+
+// 일반 필드 보스의 체력 (유저 결정 2027-01-01: 준보스 15초, 필드 보스 30초쯤. 너무 빨리 죽어서 안 피해도 이겼다).
+// 그 장까지 주운 장비로 봇이 싸운 시간의 가운데 값을 맞춘 것. 피해는 그대로
+const NORMAL_HP: Record<MonsterId, number> = {
+  butcher: 2.2, wolfLord: 2.1, witch: 1.15, forestHorror: 1.8,
+  giantToad: 2.4, plagueLord: 2.2, rotMother: 3, swampQueen: 1.4,
+  mummyKing: 3.5, giantScarab: 2.6, sandWitch: 1.8, tombLord: 1.7,
+  yetiKing: 2.2, frostWolf: 2.6, iceHeart: 4.2, frostQueen: 2.8,
+  gatekeeper: 3.6, fireLord: 5, demonWitch: 5, fallenKing: 2.8,
+};
+for (const [id, normalHp] of Object.entries(NORMAL_HP)) Object.assign(MONSTERS[id], { normalHp });
 
 // 보스 기술로 생기는 것들
 MONSTERS.coffin = { ...MONSTERS.egg, id: 'coffin', name: '석관', texture: 'bl_fx_coffin', scale: 0.62, tint: undefined, hp: 60, exp: 0, radius: 0.5, prop: 'coffin', hatch: { after: 6, count: 2 } };
