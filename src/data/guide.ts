@@ -16,6 +16,14 @@ export const GUIDE_STEPS: { id: GuideId; text: string; reward: { gold?: number; 
   { id: 'rift', text: '5장 보스를 잡으면 <b>균열</b>이 열려요. 균열을 처음 깨면 <b>유니크 무기</b>를 받아요', reward: { stones: 2, gold: 1500 } },
 ];
 
+/** 5장 보스를 잡고 마을에 오면 한 번 뜨는 창 (유저 결정 2027-01-02: 강제 대신 한마디). 어려움이 있다는 말은 하지 않는다 (data/lordVisit.ts 의 깜짝 장면) */
+export const RIFT_CALL = {
+  title: '균열이 열렸습니다!',
+  lines: ['5장 마을의 <b>균열 문</b>에서 도전해 보세요.', '처음 깨면 <b>유니크 무기</b>를 받아요.'],
+  /** 그 뒤로 접속할 때의 '다음 할 일' */
+  todo: '5장 마을의 <b>균열 문</b>에서 균열에 도전해요. 처음 깨면 <b>유니크 무기</b>를 받아요',
+};
+
 /** 마을에서 누를 곳을 하나씩 짚어 주는 안내 (ui/Coach.ts) → 글 팝업은 따로 안 띄움 */
 export const COACHED: GuideId[] = ['equip', 'skill', 'enhance', 'preview9'];
 

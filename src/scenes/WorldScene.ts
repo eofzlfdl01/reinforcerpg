@@ -5,17 +5,18 @@ import Phaser from 'phaser';
 import { BLENDER_PREFIX, weaponTierOf } from '../data/art';
 import { RIFT } from '../data/spawn';
 import { classWeapon, onQuestKill, questState, questTarget } from '../core/quests';
-import { addRiftKeys, bossRiftKeys, lordRiftKey, riftKeyCount, riftKeyNeeded, riftKeyReady, useRiftKey } from '../core/riftKey';
+import { addRiftKeys, bossRiftKeys, lordRiftKey, riftKeyCount, riftKeyNeeded, riftKeyReady, riftWaiting, useRiftKey } from '../core/riftKey';
 import { altarAwake, altarBossDown, altarCount, guardDown, killGuard } from '../core/altar';
 import { riftGift } from '../core/riftGift';
 import { lordVisitDue, openHard, switchDifficulty } from '../core/lordVisit';
 import { HARD_TOWN, VISIT_SPOT } from '../data/lordVisit';
 import { LordVisit } from './lordVisit';
+import { GateCall } from '../render/gateCall';
 import { Scar } from '../render/scar';
 import { RIFT_KEY } from '../data/riftKey';
 import { GUIDE_CHECK_SEC } from '../data/guide';
 import { claimGuide, nextGuide } from '../core/guide';
-import { COACHED } from '../data/guide';
+import { COACHED, RIFT_CALL } from '../data/guide';
 import { giftHtml, showGuidePopup, todoHtml } from '../ui/Tutorial';
 import { fullSetLevel } from '../core/enhance';
 import { GOLD_STONE, NINE_PREVIEW_SEC, PROTECT_SCROLL } from '../data/enhance';
@@ -383,6 +384,7 @@ export class WorldScene extends Phaser.Scene {
     this.lightProps = [];
     this.podium = [];
     this.riftSwirl = null;
+    this.gateCall = null;
     this.glowPools = [];
     this.curseT = 0;
     this.scheduled = [];
@@ -727,6 +729,8 @@ export class WorldScene extends Phaser.Scene {
 
   private podium: { it: Interactable; hero: PodiumHero | null; row: RankRow | null; last: boolean }[] = [];
   private riftSwirl: Phaser.GameObjects.Image | null = null;
+  /** 아직 못 깬 균열로 부르는 빛 */
+  private gateCall: GateCall | null = null;
 
   private buildPodium(): void {
     const o = this.townOrigin();
@@ -1093,6 +1097,7 @@ export class WorldScene extends Phaser.Scene {
           it.hit = new Phaser.Geom.Rectangle(isoX(x, y) - 65 * G.scale, isoY(x, y) - 150 * G.scale, 130 * G.scale, 165 * G.scale);
           // 문 구멍 모양(세로로 긴 타원)으로 늘인 통 안에서 둥근 소용돌이가 돈다
           this.riftSwirl = this.add.image(0, 0, BLENDER_PREFIX + 'rift_swirl');
+          if (riftWaiting(this.character)) this.gateCall = new GateCall(this, isoX(x, y), isoY(x, y));
           this.add.container(isoX(x, y), isoY(x, y) - G.up * G.scale, [this.riftSwirl]).setScale(G.scaleX * G.scale, G.scaleY * G.scale).setDepth(isoY(x, y) - 0.1);
         }
         else if (n.id === 'waypoint') this.addInteractable('waypoint', n.id, n.name, x, y, BLENDER_PREFIX + 'waypoint', { flat: true, originY: 0.5, scale: 0.5 });
@@ -3079,6 +3084,15 @@ export class WorldScene extends Phaser.Scene {
 
   /** 첫 걸음 안내: 해낸 할 일이 있으면 보상 + 팝업, 처음 보는 할 일은 알려 줌 (1초마다) */
   private tickGuide(): void {
+    // 5장 보스를 잡고 처음 온 마을: 균열이 열렸다고 한 번 알려 준다 (보스 앞에서 뜨면 떨어진 것을 줍는 데 방해)
+    if (this.isTown && !this.character.riftCalled && riftWaiting(this.character)) {
+      this.character.riftCalled = true;
+      if (nextGuide(this.character)?.id === 'rift') this.guideShown = 'rift';
+      sfx.portal?.();
+      void Game.persist();
+      showGuidePopup(this, RIFT_CALL.title, RIFT_CALL.lines);
+      return;
+    }
     // 접속 후 처음: 이미 해낸 안내는 한꺼번에 받고 팝업 한 장 (진행한 캐릭터가 팝업을 연달아 보지 않게)
     if (!this.guideInit) {
       this.guideInit = true;
@@ -3110,7 +3124,7 @@ export class WorldScene extends Phaser.Scene {
     } else if (n && this.guideShown !== n.id) {
       // 처음 보는 할 일 → 알려 주기
       // 마을에서 누를 곳을 짚어 주는 동안은 글 팝업 없이
-      if (!COACHED.includes(n.id) || this.character.coachOff || !this.isTown) showGuidePopup(this, '다음 할 일', [n.text, giftHtml(n.reward, '해내면')]);
+      if (!COACHED.includes(n.id) || this.character.coachOff || !this.isTown) showGuidePopup(this, '다음 할 일', [n.id === 'rift' && riftWaiting(this.character) ? RIFT_CALL.todo : n.text, giftHtml(n.reward, '해내면')]);
       this.guideShown = n.id;
     }
   }
@@ -4609,6 +4623,7 @@ export class WorldScene extends Phaser.Scene {
 
     this.visit?.update(dt, this.elapsed);
     this.scar?.update(this.elapsed, (x, y, r, k) => this.lighting.addLight(x, y, r, k));
+    this.gateCall?.update(this.elapsed, (x, y, r, k) => this.lighting.addLight(x, y, r, k));
     this.attacks.update(simDt, this.monsters, this.map, (m, spec, from) => this.applySkillHit(m, spec, from), this.lighting);
     this.updateMinions(simDt);
     this.updateAwakening(simDt);

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createCharacter } from '../src/core/character';
+import { actProgress, createCharacter } from '../src/core/character';
+import { riftOpen, riftWaiting } from '../src/core/riftKey';
+import { GUIDE_STEPS, RIFT_CALL } from '../src/data/guide';
 import { lordVisitDue, openHard, switchDifficulty } from '../src/core/lordVisit';
 import { generateTownMap } from '../src/core/mapgen';
 import { isWalkable } from '../src/core/collision';
@@ -8,6 +10,34 @@ import { townBlocks } from '../src/core/town';
 import { AREAS, type AreaId } from '../src/data/areas';
 import { VISIT, VISIT_SPOT } from '../src/data/lordVisit';
 import { NPC_TALK, NPC_TALK_HARD, npcLines, type TalkNpc } from '../src/data/npcTalk';
+
+describe('일반 균열로 가는 길', () => {
+  it('5장 보스를 잡은 뒤부터 처음 깰 때까지만 균열 문이 부른다', () => {
+    const c = createCharacter();
+    expect(riftWaiting(c)).toBe(false);
+    c.progress['normal:5'] = { ...actProgress(c, 5), bossKilled: true };
+    expect(riftOpen(c)).toBe(true);
+    expect(riftWaiting(c)).toBe(true);
+    c.riftGift = true;
+    expect(riftWaiting(c)).toBe(false);
+    c.riftGift = false;
+    c.riftRecords = { best: { normal: { week: 1, ms: 1000 } } } as never;
+    expect(riftWaiting(c)).toBe(false);
+  });
+
+  it('어려움에서는 부르지 않는다', () => {
+    const c = createCharacter();
+    openHard(c);
+    switchDifficulty(c, 'hard');
+    c.progress['hard:5'] = { ...actProgress(c, 5), bossKilled: true };
+    expect(riftWaiting(c)).toBe(false);
+  });
+
+  it('어려움이 있다는 것을 미리 말하지 않는다', () => {
+    for (const t of [RIFT_CALL.title, ...RIFT_CALL.lines, RIFT_CALL.todo, ...GUIDE_STEPS.map((s) => s.text)]) expect(t).not.toContain('어려움');
+    for (const act of Object.values(NPC_TALK)) for (const lines of Object.values(act)) expect(lines.join()).not.toContain('어려움');
+  });
+});
 
 describe('마을에 나타난 균열의 군주', () => {
   it('일반 균열을 깬 뒤 한 번만 나온다', () => {

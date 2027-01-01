@@ -12,6 +12,11 @@ export function riftOpen(c: Character): boolean {
   return actProgress(c, ACT_COUNT).bossKilled || !!c.riftRecords?.best?.[c.difficulty] || (floorsIn(c.difficulty) && ((c.riftCleared ?? 0) > 0 || riftKeyCount(c) > 0));
 }
 
+/** 일반 균열이 열렸는데 아직 한 번도 못 깼다: 마을의 균열 문이 반짝인다 */
+export function riftWaiting(c: Character): boolean {
+  return c.difficulty === 'normal' && actProgress(c, ACT_COUNT).bossKilled && !c.riftGift && !c.riftRecords?.best?.normal;
+}
+
 /** 지금 고른 층에 열쇠가 필요한지 (이미 깬 층만) */
 export function riftKeyNeeded(c: Character): boolean {
   return floorsIn(c.difficulty) && pickedFloor(c) < openFloor(c);

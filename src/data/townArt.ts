@@ -135,3 +135,5 @@ export const RIFT_POSE: Record<string, { flinch: string; drag: string; fly: stri
   archer: { flinch: 'hit_1', drag: 'walk_4', fly: 'walk_3' },
 };
 export const RIFT_GATE = { scale: 0.85, up: 79, scaleX: 0.4, scaleY: 0.475, spin: -28 };
+/** 일반 균열을 처음 깰 때까지 문 둘레에서 숨쉬는 빛 (render/gateCall.ts): 한 번 숨쉬는 시간 (초), 밝기 [어두울 때, 밝을 때], 크기 (문 크기 기준) */
+export const GATE_CALL = { sec: 2.6, alpha: [0.25, 0.85], halo: [330, 380], pool: [330, 130], color: 0x9a50ff, floor: 0x7a38e0, light: 230 } as const;

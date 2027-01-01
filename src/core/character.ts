@@ -77,6 +77,8 @@ export interface Character {
   firstEnhance?: boolean;
   /** 일반 균열을 처음 깬 선물을 받았는지 — core/riftGift.ts */
   riftGift?: boolean;
+  /** '균열이 열렸습니다' 창을 봤는지 — core/riftKey.ts */
+  riftCalled?: boolean;
   /** 균열의 군주가 마을에 다녀갔는지 (어려움이 열린 장면) — core/lordVisit.ts */
   lordCame?: boolean;
   /** 모아 둔 균열 열쇠 수 (난이도마다, core/riftKey.ts) */

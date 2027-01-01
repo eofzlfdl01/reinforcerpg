@@ -612,12 +612,14 @@ export class TownPanel {
     // 아직 아무것도 안 고름: 설명과 +10 미리 보기 (유저: 강화하려고 고른 뒤에는 미리 보기가 필요 없음)
     const guard = (icon: MiscIcon, it: { name: string; color: string }, text: string) =>
       `<div class="enh-guard"><img src="${miscIconUrl(icon)}" alt=""><span><b style="color:${it.color}">${it.name}</b> ${text}</span></div>`;
+    // 어려움이 있다는 것은 열리기 전까지 비밀 (유저 결정 2027-01-02)
+    const from = (hard: string) => (this.c.hardUnlocked ? hard : '나중에 균열에서 얻을 수 있어요.');
     return `${this.lastResult}<div class="hint enh-intro">오른쪽 가방·장비에서 아이템을 고르세요.
       <button data-a="preview9">✨ +10 미리 보기</button>
       <p>강화석과 골드로 무기와 방어구를 세게 만들어요. 높을수록 크게 올라요.</p>
       <p>+4부터는 실패하면 한 단계 내려가고, +8부터는 깨져서 사라질 수도 있어요.</p>
-      ${guard('goldstone', GOLD_STONE, '내려가는 것을 막아요. 어려움 균열 보스가 가끔 줘요.')}
-      ${guard('protect', PROTECT_SCROLL, '깨지는 것을 막아요. 어려움 균열에 갑자기 쳐들어오는 보스가 가끔 줘요.')}</div>`;
+      ${guard('goldstone', GOLD_STONE, `내려가는 것을 막아요. ${from('어려움 균열 보스가 가끔 줘요.')}`)}
+      ${guard('protect', PROTECT_SCROLL, `깨지는 것을 막아요. ${from('어려움 균열에 갑자기 쳐들어오는 보스가 가끔 줘요.')}`)}</div>`;
   }
 
   private enhanceView(item: Item, result: string): string {
@@ -774,7 +776,7 @@ export class TownPanel {
         .map((r, i) => `<div class="rankrow${r.uid === me ? ' me' : ''}${i < 3 ? ' top3' : ''}" style="--m:${STATUES.label[i] ?? '#6b5a44'}"><b class="no">${i + 1}</b><span class="nm">${esc(r.name)}<small>${CLASSES[r.cls].name} Lv ${r.lv}</small></span>${r.gear.weapon ? `<span class="wpn"><img src="${itemIconUrl(r.gear.weapon)}" alt="">${r.gear.weapon.enhance ? `+${r.gear.weapon.enhance}` : ''}</span>` : ''}<b class="tm">${fmtRiftRecord(r)}</b></div>`)
         .join('');
     return `<div class="wplist rank">
-      <div class="h">이번 주 어려움 균열 <span class="dim small">${riftWeekDaysLeft(now)}일 뒤 새로 시작</span></div>
+      <div class="h">이번 주 ${this.c.hardUnlocked ? '어려움 ' : ''}균열 <span class="dim small">${riftWeekDaysLeft(now)}일 뒤 새로 시작</span></div>
       ${body}
     </div>`;
   }
