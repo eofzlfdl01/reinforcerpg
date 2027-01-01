@@ -219,6 +219,8 @@ export class WorldScene extends Phaser.Scene {
   private dimK = 0;
   /** 냉기에 맞으면 잠깐 느려짐 */
   chillT = 0;
+  /** 물거품에 갇혀 걷지 못하는 남은 시간 */
+  private holdT = 0;
   chillPct = 0;
   private cursePct = 0;
 
@@ -1275,7 +1277,7 @@ export class WorldScene extends Phaser.Scene {
         return self.character.slots;
       },
       get moveSpeed() {
-        return self.stats.moveSpeed * (self.chillT > 0 ? 1 - self.chillPct / 100 : 1);
+        return self.holdT > 0 ? 0 : self.stats.moveSpeed * (self.chillT > 0 ? 1 - self.chillPct / 100 : 1);
       },
       get attacksPerSec() {
         return self.stats.attacksPerSec;
@@ -4508,6 +4510,7 @@ export class WorldScene extends Phaser.Scene {
     this.updateAwakening(simDt);
     this.tickAura(simDt);
     if (this.chillT > 0) this.chillT -= simDt;
+    if (this.holdT > 0) this.holdT -= simDt;
     this.tickLeech(simDt);
     this.hazards.update(simDt, this.map, { x: this.player.x, y: this.player.y, radius: this.player.radius, alive: this.player.alive, invulnerable: this.player.isAirborne }, (dmg, el, src, pool) => this.onHazardHit(dmg, el, src, pool), this.lighting);
     this.groundItems.update(dt, this.player.x, this.player.y, this.player.alive, this.lighting, this.pickupHandlers, this.elapsed, this.monsters.filter((m) => m.alive));
@@ -4809,6 +4812,10 @@ export class WorldScene extends Phaser.Scene {
       inside: (x, y, r) => this.playerInside(x, y, r),
       hurt: (m, mul, el) => this.damagePlayer(this.patternDamage(m, mul) * (1 - m.curse.weakPct / 100), el, m.level),
       chill: (pct, sec) => this.chillPlayer(pct, sec),
+      hold: (sec) => {
+        this.holdT = sec;
+      },
+      strike: (m, amount) => this.dealDamage(m, Math.round(amount), true, 'heavy', normalize(m.x - this.player.x, m.y - this.player.y), 0, 'poison', true),
       toast: (text, color) => this.toast(text, color),
       light: (sx, sy, r, life) => this.skillFx.light(sx, sy, r, life),
       dim: (k) => {
@@ -4922,7 +4929,7 @@ export class WorldScene extends Phaser.Scene {
     const passThrough = p.isChanneling || p.isAirborne;
     for (let i = 0; i < ms.length; i++) {
       const a = ms[i];
-      if (!a.alive || a.asleep || a.gone || a.data.prop === 'wall') continue;
+      if (!a.alive || a.asleep || a.gone || a.passes) continue;
       for (let j = i + 1; j < ms.length; j++) {
         const b = ms[j];
         if (b.alive && !b.asleep) a.separate(b, this.map);

@@ -204,6 +204,8 @@ export class Monster implements Targetable {
   /** 땅속으로 가라앉은 정도 0~1 / 하늘로 떠오른 높이 px (기술이 정함) */
   sink = 0;
   rise = 0;
+  /** 부푼 배율 (나를 가둔 물거품, 배를 부풀리는 두꺼비) */
+  swell = 1;
   /** 그림자 없음 (가짜 여왕을 알아보는 단서) */
   noShadow = false;
   /** 그림이 오른쪽을 보고 그려졌는지 (Blender 그림은 오른쪽) */
@@ -410,6 +412,7 @@ export class Monster implements Targetable {
     this.gone = this.noShadow = this.facingBack = false;
     this.veil = 0;
     this.sink = this.rise = 0;
+    this.swell = 1;
     this.hiddenT = 0;
     this.digging = false;
     this.engagedT = 0;
@@ -1090,8 +1093,13 @@ export class Monster implements Targetable {
     }
   }
 
+  /** 부딪혀 밀리지 않는 것 (얼음 벽, 떠다니는 물거품) */
+  get passes(): boolean {
+    return this.data.prop === 'wall' || this.data.prop === 'bubble';
+  }
+
   separate(other: Monster, g: Grid): void {
-    if (this.gone || other.gone || this.data.prop === 'wall' || other.data.prop === 'wall') return;
+    if (this.gone || other.gone || this.passes || other.passes) return;
     const dx = other.x - this.x;
     const dy = other.y - this.y;
     const min = this.radius + other.radius;
@@ -1142,7 +1150,7 @@ export class Monster implements Targetable {
       i = name === 'tired' && def.n === 3 ? [0, 1, 2, 1][Math.floor(t) % 4] : Math.floor(t) % def.n;
     }
     const dir = name === 'death' || S.oneSide || !this.facingBack ? 'f' : 'b';
-    const s = S.scale * this.scaleMul;
+    const s = S.scale * this.scaleMul * this.swell;
     this.body.setFrame(`${name}_${dir}_${i}`).setFlipX(this.facingLeft).setRotation(0).setScale(s);
     const skirt = S.skirt ?? 24;
     const down = this.sink * (S.tall + skirt + 6);
@@ -1251,7 +1259,7 @@ export class Monster implements Targetable {
     const F = FEEL.flinch;
     const q = this.flinchNow();
     this.body
-      .setPosition(sx + this.flinchX * F.px * q, sy - bob - this.lift + this.flinchY * F.px * q)
+      .setPosition(sx + this.flinchX * F.px * q, sy - bob - this.lift - this.rise + this.flinchY * F.px * q)
       .setDepth(depthOf(this.x, this.y))
       .setFlipX(flip)
       .setRotation(lean + this.flinchX * this.flinchLean * q)

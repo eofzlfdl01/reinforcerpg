@@ -50,6 +50,40 @@ export function fruitSpots(rng: Rng, at: Vec2, boss: Vec2, ok: (x: number, y: nu
   return out;
 }
 
+/** 배가 터지며 독 덩이가 떨어질 자리: 터지는 둘레 바깥에 고르게. 멀리 있는 사람(at)에게도 하나 */
+export function scatterSpots(rng: Rng, from: Vec2, at: Vec2, ok: (x: number, y: number) => boolean): Vec2[] {
+  const c = K.swell;
+  const base = randRange(rng, 0, Math.PI * 2);
+  const out: Vec2[] = [];
+  const d = Math.hypot(at.x - from.x, at.y - from.y);
+  if (d > c.radius + 0.3) out.push({ x: at.x, y: at.y });
+  for (let i = 0; i < c.blobs; i++) {
+    const a = base + ((i + randRange(rng, -0.15, 0.15)) / c.blobs) * Math.PI * 2;
+    const r = randRange(rng, c.near, c.far);
+    const q = { x: from.x + Math.cos(a) * r, y: from.y + Math.sin(a) * r };
+    // 둘이 겹쳐 피할 자리가 좁아지지 않게
+    if (ok(q.x, q.y) && out.every((o) => Math.hypot(o.x - q.x, o.y - q.y) > c.blobRadius * 2 + 0.7)) out.push(q);
+  }
+  return out;
+}
+
+/** 독 분수 구멍: 내 둘레에 바둑판처럼. turn = 먼저 솟는 무리(0)와 나중 무리(1). 처음 솟는 구멍 하나가 발밑 가까이에 온다 */
+export function ventSpots(rng: Rng, at: Vec2, boss: Vec2, ok: (x: number, y: number) => boolean): (Vec2 & { turn: number })[] {
+  const c = K.venomSprings;
+  const a = randRange(rng, 0, Math.PI / 2);
+  const ox = at.x + randRange(rng, -0.4, 0.4);
+  const oy = at.y + randRange(rng, -0.4, 0.4);
+  const n = Math.ceil(c.reach / c.spacing);
+  const out: (Vec2 & { turn: number })[] = [];
+  for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
+    const x = ox + (i * Math.cos(a) - j * Math.sin(a)) * c.spacing;
+    const y = oy + (i * Math.sin(a) + j * Math.cos(a)) * c.spacing;
+    if (Math.hypot(x - ox, y - oy) > c.reach || Math.hypot(x - boss.x, y - boss.y) < 1.3 || !ok(x, y)) continue;
+    out.push({ x, y, turn: Math.abs(i + j) % 2 });
+  }
+  return out;
+}
+
 /** 뿌리 파도의 빈틈 방향: 지금 방향 from 에서 옆으로 조금 돌아간 곳. 막힌 쪽이면 반대쪽 */
 export function gapAngle(rng: Rng, from: number, clear: (a: number) => boolean): number {
   const [lo, hi] = K.rootWave.turnDeg;

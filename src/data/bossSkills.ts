@@ -81,6 +81,18 @@ export const BOSS_SKILLS = {
   darkHunt: { howl: 0.7, circle: 1.2, again: 0.6, dist: 4.4, spin: 2.3, lock: 1.0, leap: 0.3, radius: 2.2, shift: 0.7, times: 2, damageMul: 1.8, tired: 1.2 },
   /** 썩은 마녀 (어려움) — 끓는 솥: 솥이 독을 계속 뿜는다. 부수면 멈춤 */
   boilPot: { cast: 0.7, dist: 2.8, life: 9, first: 0.7, every: 1.5, blobs: 3, spread: 2.5, radius: 1.15, warn: 1.05, damageMul: 0.9, hpPct: 0.06 },
+  /** 늪의 여왕 — 따라오는 독물: 독이 땅을 기어 나를 쫓아오며 지나간 자리에 고인다 (걷는 것보다 느림). step = 이만큼 갈 때마다 한 자리, stay = 고여 있는 시간, dpsMul = 밟고 있을 때 1초 피해 */
+  creepPool: { cast: 0.6, time: 5, speed: 3.7, step: 1.1, radius: 1.15, warn: 0.8, stay: 4.2, dpsMul: 0.5 },
+  /** 늪의 여왕 — 여왕의 물거품: 둘레에서 떠올라 느리게 쫓아온다. 때리면 터지고, 닿으면 갇힌다. 갇혀도 때려서 깰 수 있고, 못 깨면 hold초 뒤에 터진다. calm = 한 번 갇힌 뒤 다시 안 갇히는 시간 */
+  bubbles: { cast: 0.8, count: 3, dist: 5, speed: 2.1, life: 7, touch: 0.5, hold: 1.8, calm: 1.2, hpPct: 0.01, damageMul: 1.3 },
+  /** 늪의 여왕 (어려움) — 되돌아가는 저주: 머리 위 물방울이 burst초에 터진다. 여왕 곁(radius)에서 터지면 여왕이 맞는다 (backPct = 여왕 체력의 몫) */
+  returnCurse: { cast: 0.7, down: 0.45, up: 0.35, away: 5.5, burst: 4.4, radius: 2.4, damageMul: 2.2, fly: 0.34, backPct: 0.035, tired: 2 },
+  /** 거대 두꺼비 (어려움) — 배 부풀리기: 부푸는 동안 체력의 breakPct 만큼 때리면 꺼진다. 못 꺼뜨리면 터지면서 바깥으로 독 덩이가 흩어진다 */
+  swell: { time: 3.2, breakPct: 0.12, radius: 3.4, damageMul: 2.2, blobs: 7, near: 4.6, far: 6.5, blobWarn: 1.05, blobRadius: 1.15, blobMul: 1, after: 0.5, tired: 1.3 },
+  /** 역병 군주 (어려움) — 역병 안개: 안개를 두르고 쫓아온다. 안에 있으면 every초마다 아프다 */
+  plagueFog: { cast: 1.05, radius: 2.3, time: 4.5, every: 0.5, damageMul: 0.35, tired: 1.8 },
+  /** 부패의 어머니 (어려움) — 독 분수: 바둑판처럼 놓인 구멍이 두 무리로 번갈아 솟구친다 (쉬는 구멍 쪽으로) */
+  venomSprings: { cast: 0.7, spacing: 3.3, reach: 7.2, beats: 5, every: 1.25, warn: 1.15, radius: 2, damageMul: 1.3 },
   /** 도살자 — 갈고리 사슬: 맞으면 끌려가 큰 칼질. 빗나가면 비틀거림 */
   hook: { length: 8.5, width: 1.2, warn: 0.85, damageMul: 0.7, pullTo: 1.6, pullSec: 0.28, chopWarn: 0.75, chopRadius: 2.0, chopMul: 1.8, tired: 1.4 },
   /** 도살자 (어려움) — 세 번 찍기: 따라오며 세 번, 마지막에 칼이 땅에 박힘 */

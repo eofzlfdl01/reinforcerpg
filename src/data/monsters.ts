@@ -13,7 +13,7 @@ export type ProjectileKind = 'arrow' | 'darkBolt' | 'poisonBolt' | 'fireBolt' | 
 
 export type BossPatternId = 'slam' | 'charge' | 'leapAt' | 'summon' | 'pools' | 'volley' | 'ring' | 'rootLine' | 'pull' | 'burrow' | 'blink' | 'breath' | 'meteorRain' | 'eggs'
   // 사람꼴 보스의 특별 기술 (data/bossSkills.ts)
-  | 'doubleSlam' | 'rotFruit' | 'bind' | 'rootWave' | 'darkHunt' | 'boilPot' | 'hook' | 'tripleChop' | 'sink' | 'threeQueens' | 'sandstorm' | 'wakeCoffins' | 'freezeGround' | 'icePrison' | 'skyDrop' | 'judgment' | 'pastMe' | 'collapse';
+  | 'doubleSlam' | 'rotFruit' | 'bind' | 'rootWave' | 'darkHunt' | 'boilPot' | 'creepPool' | 'bubbles' | 'returnCurse' | 'swell' | 'plagueFog' | 'venomSprings' | 'hook' | 'tripleChop' | 'sink' | 'threeQueens' | 'sandstorm' | 'wakeCoffins' | 'freezeGround' | 'icePrison' | 'skyDrop' | 'judgment' | 'pastMe' | 'collapse';
 
 export interface MonsterData {
   id: MonsterId;
@@ -76,7 +76,7 @@ export interface MonsterData {
   /** 보스 체력의 %로 정하는 가짜 여왕·얼음 벽의 체력에 곱함 (체력만 늘린 주간 보스에서 벽까지 두꺼워지지 않게) */
   partHpMul?: number;
   /** 보스 기술로 생긴 것 (가짜 여왕·얼음 벽·석관): 경험치·드랍·처치 수에 안 들어감 */
-  prop?: 'shade' | 'wall' | 'coffin' | 'pot';
+  prop?: 'shade' | 'wall' | 'coffin' | 'pot' | 'bubble';
   /** 때리지 않고 도망만 다님 (보물 도둑, data/fieldEvents.ts) */
   flees?: boolean;
   /** 지나간 자리에 불 (지옥견): 간격 초 */
@@ -451,10 +451,10 @@ const BOSS_DESIGN: Record<MonsterId, { movement: BossMovement; patterns: { id: B
   witch: { movement: 'blink', patterns: [P('volley', 3), P('pools', 2)], stages: [{ hpPct: 0.5, add: [P('summon', 2)], shout: '마녀가 해골을 일으킨다!' }], hard: [P('boilPot', 2)] },
   forestHorror: { movement: 'stationary', patterns: [P('rootLine', 3), P('doubleSlam', 3), P('rotFruit', 2)], stages: [{ hpPct: 0.5, movement: 'burrow', add: [P('bind', 3)], shout: '타락자가 뿌리를 뽑고 기어온다!' }], hard: [P('rootWave', 3)] },
   // 2장 늪
-  giantToad: { movement: 'circle', patterns: [P('leapAt', 3), P('pull', 3)], stages: [{ hpPct: 0.5, add: [P('pools', 2)] }] },
-  plagueLord: { movement: 'chase', patterns: [P('charge', 2), P('pools', 2)], stages: [{ hpPct: 0.5, add: [P('eggs', 3)], shout: '역병 군주가 알을 낳는다!' }] },
-  swampQueen: { movement: 'chase', patterns: [P('sink', 3), P('pools', 1)], stages: [{ hpPct: 0.7, add: [P('threeQueens', 3)], shout: '늪의 여왕이 셋으로 갈라진다!' }] },
-  rotMother: { movement: 'stationary', patterns: [P('eggs', 3), P('pools', 2), P('volley', 1)], stages: [{ hpPct: 0.5, add: [P('rootLine', 3), P('meteorRain', 2)], shout: '부패의 어머니가 촉수를 뻗는다!' }] },
+  giantToad: { movement: 'circle', patterns: [P('leapAt', 3), P('pull', 3)], stages: [{ hpPct: 0.5, add: [P('pools', 2)] }], hard: [P('swell', 3)] },
+  plagueLord: { movement: 'chase', patterns: [P('charge', 2), P('pools', 2)], stages: [{ hpPct: 0.5, add: [P('eggs', 3)], shout: '역병 군주가 알을 낳는다!' }], hard: [P('plagueFog', 3)] },
+  swampQueen: { movement: 'chase', patterns: [P('sink', 4), P('creepPool', 2), P('bubbles', 2)], stages: [{ hpPct: 0.7, add: [P('threeQueens', 3)], shout: '늪의 여왕이 셋으로 갈라진다!' }], hard: [P('returnCurse', 3)] },
+  rotMother: { movement: 'stationary', patterns: [P('eggs', 3), P('pools', 2)], stages: [{ hpPct: 0.5, add: [P('meteorRain', 3)], shout: '부패의 어머니가 독비를 부른다!' }], hard: [P('venomSprings', 3)] },
   // 3장 사막
   mummyKing: { movement: 'chase', patterns: [P('pull', 3), P('slam', 2)], stages: [{ hpPct: 0.5, add: [P('summon', 3)], shout: '미라 왕이 시종들을 깨운다!' }] },
   giantScarab: { movement: 'burrow', patterns: [P('burrow', 3), P('leapAt', 2)], stages: [{ hpPct: 0.5, add: [P('summon', 2)] }] },
@@ -571,6 +571,8 @@ Object.assign(MONSTERS.forestHorror, { normals: BOSS_NORMALS.forestHorror, knock
 MONSTERS.coffin = { ...MONSTERS.egg, id: 'coffin', name: '석관', texture: 'bl_fx_coffin', scale: 0.62, tint: undefined, hp: 60, exp: 0, radius: 0.5, prop: 'coffin', hatch: { after: 6, count: 2 } };
 /** 썩은 마녀가 내려놓은 무쇠솥 (끓는 솥) */
 MONSTERS.boilingPot = { ...MONSTERS.egg, id: 'boilingPot', name: '끓는 솥', tint: undefined, hp: 60, exp: 0, radius: 0.5, prop: 'pot', hatch: undefined };
+/** 늪의 여왕의 물거품 */
+MONSTERS.swampBubble = { ...MONSTERS.egg, id: 'swampBubble', name: '물거품', tint: undefined, hp: 10, exp: 0, radius: 0.45, prop: 'bubble', hatch: undefined };
 MONSTERS.iceWall = { ...MONSTERS.egg, id: 'iceWall', name: '얼음 벽', texture: 'bl_fx_icewall_0', scale: 0.62, tint: undefined, hp: 60, exp: 0, radius: 0.55, prop: 'wall', hatch: undefined };
 
 /** 부채꼴·사방으로 쏘는 것의 그림: 그 보스의 속성대로 (예티가 초록 독을, 불의 마녀가 보라 구슬을 던지던 것). 피해·개수는 그대로 */

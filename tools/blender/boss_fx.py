@@ -939,6 +939,210 @@ def pot(st, t):
         C.ball(V((math.cos(a) * v * (0.25 + 0.65 * t), math.sin(a) * v * (0.25 + 0.65 * t), 0.1 + rnd.uniform(0.4, 1.0) * math.sin(math.pi * min(1, 0.15 + t * 0.9)))), rnd.uniform(0.018, 0.042) * (1.1 - 0.5 * t), goo, sub=1)
 
 
+# ───────────── 2장: 늪의 여왕의 물거품과 저주, 부패의 어머니의 독 분수, 역병 안개 ─────────────
+BOG = D(film=(0.16, 0.22, 0.1), murk=(0.055, 0.075, 0.03), dark=(0.035, 0.05, 0.026), eye=(0.42, 0.4, 0.1), mud=(0.07, 0.055, 0.035))
+
+
+def film_mat(col, lo, hi, power=1.6):
+    """가운데는 비치고 가장자리로 갈수록 짙어지는 물막"""
+    m = bpy.data.materials.new('glowfilm')
+    m.use_nodes = True
+    nt = m.node_tree
+    bs = nt.nodes['Principled BSDF']
+    bs.inputs['Base Color'].default_value = (*col, 1)
+    bs.inputs['Roughness'].default_value = 0.08
+    bs.inputs['Specular IOR Level'].default_value = 0.8
+    lw, pw, mr, tr, mx = (nt.nodes.new('ShaderNode' + n) for n in ('LayerWeight', 'Math', 'MapRange', 'BsdfTransparent', 'MixShader'))
+    lw.inputs['Blend'].default_value = 0.42
+    pw.operation = 'POWER'
+    pw.inputs[1].default_value = power
+    mr.inputs['To Min'].default_value, mr.inputs['To Max'].default_value = lo, hi
+    nt.links.new(lw.outputs['Facing'], pw.inputs[0])
+    nt.links.new(pw.outputs[0], mr.inputs['Value'])
+    nt.links.new(mr.outputs[0], mx.inputs[0])
+    nt.links.new(tr.outputs[0], mx.inputs[1])
+    nt.links.new(bs.outputs[0], mx.inputs[2])
+    nt.links.new(mx.outputs[0], nt.nodes['Material Output'].inputs['Surface'])
+    return m
+
+
+def bubble(st, t):
+    """float: 떠다니는 물거품 (속에 썩은 물이 고여 출렁인다) / trap: 나를 가둔 것 (속이 보이게 물이 바닥에만) / pop: 터진다 / orb: 머리 위에서 커지는 저주"""
+    P = BOG
+    rnd = random.Random(21)
+    w = t * W2
+    c = V((0, 0, 0.52))
+    R = 0.36
+    goo = style.material('murk', P['murk'], rough=0.1, noise_scale=13, noise_mix=0.5, dark=0.5, bump=0.4)
+    if st in ('float', 'trap'):
+        skin = film_mat(P['film'], 0.1, 0.9) if st == 'float' else film_mat(mul(P['film'], 1.2), 0.07, 0.95, 2.0)
+        C.ball(c, R, skin, scale=(1 + 0.045 * math.sin(w), 1 + 0.045 * math.sin(w + 2.1), 1 - 0.05 * math.sin(w)), sub=2)
+        B = body()           # 아래쪽 절반에 고여 기울며 출렁이는 썩은 물
+        B.ell('b', c, (R * 0.95, R * 0.95, R * 0.93), col=P['murk'])
+        tilt = V((0.1 * math.sin(w), 0.1 * math.cos(w), 1)).normalized()
+        B.ell('b', c + tilt * (1.42 if st == 'float' else 1.335), (1.6, 1.6, 1.6), k=0.02, op='-')
+        for i in range(6 if st == 'float' else 0):
+            a = i * 1.1 + w
+            B.ell('b', c + V((0.17 * math.cos(a), 0.17 * math.sin(a), -0.135)), (0.06, 0.05, 0.02 + 0.012 * math.sin(a * 2)), k=0.03, col=mul(P['murk'], 1.3))
+        B.build('pool', cell=0.0115, mat=goo, ao=(0.03, 0.6), ridge=(0.03, 0.5))
+        for i in range(4 if st == 'float' else 0):   # 떠다니는 찌꺼기
+            a = w + i * 1.7
+            C.ball(c + V((0.17 * math.cos(a), 0.17 * math.sin(a), -0.05 + 0.1 * math.sin(a * 1 + i * 2))), 0.022 + 0.008 * (i % 2), goo, sub=0)
+        for i, (a, z, r) in enumerate(((0.4, -0.3, 0.085), (2.6, 0.24, 0.06), (4.4, -0.16, 0.05))):   # 곁에 붙은 작은 거품
+            C.ball(c + V((math.cos(a) * 0.36, math.sin(a) * 0.36, z + 0.015 * math.sin(w + i * 2))), r, skin, sub=1)
+        shine = C.emission('glowshine', (0.3, 0.36, 0.22), 0.8)
+        pts = [c + (S(math.cos(q), 0, math.sin(q)) * 0.8 + FR * 0.58).normalized() * R * 0.99 for q in (1.95, 2.15, 2.35, 2.55, 2.75)]   # 물막에 맺힌 초승달 빛
+        C.chain(pts, [0.003, 0.011, 0.015, 0.011, 0.003], shine, joints=False)
+        return
+    if st == 'pop':
+        skin = film_mat(P['film'], 0.35, 0.95, 1.0)
+        k = ease(t, 0, 1)
+        for i in range(16):      # 찢어져 날아가는 물막
+            a, e = rnd.uniform(0, W2), rnd.uniform(-0.9, 1.2)
+            d = V((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e)))
+            n = d.cross(V((0, 0, 1))).normalized()
+            r = R * (1.05 + 0.75 * k)
+            at = c + d * r - V((0, 0, 0.3 * k * k))
+            q = 0.12 * (1 - 0.85 * k)
+            if q > 0.02:
+                C.chain([at - n * q, at + d * q * 0.25, at + n * q], [0.006, 0.03 * (1 - 0.6 * k), 0.006], skin, joints=False)
+        for i in range(44):      # 물방울
+            a, e, v = rnd.uniform(0, W2), rnd.uniform(-0.8, 1.3), rnd.uniform(0.6, 1.25)
+            d = V((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e)))
+            at = c + d * (R * 0.95 + 0.5 * k * v) - V((0, 0, 0.5 * k * k))
+            if at.z > 0.0:
+                C.ball(at, rnd.uniform(0.014, 0.042) * (1.1 - 0.75 * k), goo, sub=0)
+        B = body()               # 떨어진 썩은 물이 바닥에 퍼진다
+        g = ease(t, 0.15, 0.9)
+        if g > 0.05:
+            for i in range(13):
+                a = i / 13 * W2 + rnd.uniform(-0.2, 0.2)
+                q = 0.34 * g * rnd.uniform(0.3, 1.1)
+                B.ell('b', (q * math.cos(a), q * math.sin(a), 0), (0.12 * g, 0.1 * g, 0.03), rot=(0, 0, math.degrees(a)), k=0.05, col=P['murk'])
+            B.build('spill', cell=0.0125, mat=goo, ao=(0.03, 0.6), ridge=(0.03, 0.5))
+        elif t < 0.3:
+            C.ball(c - V((0, 0, 0.22 + 0.5 * t)), 0.17, goo, scale=(1, 1, 0.6), sub=1)
+        return
+    # 저주: 검은 물방울 속에 해골이 잠겨 있다
+    bone = K.flesh_mat('drowned', noise=12, mix=0.5, bump=0.7, rough=0.5, spec=0.3)
+    B = body()
+    B.col = (0.34, 0.33, 0.22)
+    nod = 0.02 * math.sin(w)
+    L_ = lambda r, f, z: c + S(r + 0.25 * nod, f, z - 0.02 + nod)  # noqa: E731
+    B.ell('b', L_(0, 0, 0.07), (0.17, 0.17, 0.155), k=0.03)
+    B.ell('b', L_(0, 0.09, -0.04), (0.105, 0.105, 0.1), k=0.04)
+    for r in (-1, 1):
+        B.ell('b', L_(0.095 * r, 0.11, -0.01), (0.045, 0.045, 0.026), k=0.03)         # 광대
+        B.ell('b', L_(0.068 * r, 0.175, 0.055), (0.05, 0.075, 0.046), k=0.012, op='-')
+    B.ell('b', L_(0, 0.2, -0.015), (0.02, 0.04, 0.03), k=0.01, op='-')
+    B.ell('b', L_(0, 0.1, -0.15 - 0.02 * abs(math.sin(w))), (0.075, 0.08, 0.04), k=0.02)     # 벌어진 턱
+    B.ell('b', L_(0, 0.19, -0.1), (0.05, 0.06, 0.03 + 0.012 * abs(math.sin(w))), k=0.012, op='-')
+    B.build('skull', cell=0.0075, mat=bone, ao=(0.02, 1.0), ridge=(0.016, 0.8))
+    B = body()                   # 겉물: 위로 꼬리를 끌며 맺힌 방울
+    B.col = P['film']
+    b = 0.018 * math.sin(w + 1)
+    B.ell('b', c, (0.3 + b, 0.3 + b, 0.3 - b), k=0.05)
+    B.path('b', [c + V((0, 0, 0.14)), c + V((0.03 * math.sin(w), 0, 0.33)), c + V((0.07 * math.sin(w + 0.8), 0, 0.46)), c + V((0.1 * math.sin(w + 1.5), 0, 0.57))], [0.22, 0.12, 0.05, 0.008], k=0.08)
+    B.build('drop', cell=0.0125, mat=film_mat(mul(P['film'], 0.5), 0.34, 0.97, 1.1))
+    for i in range(5):           # 밑으로 뚝뚝 떨어지는 물
+        u = (t + i / 5) % 1.0
+        a = i * 2.4
+        C.ball(c + V((0.14 * math.cos(a), 0.14 * math.sin(a), -0.27 - 0.24 * u * u)), 0.03 * (1 - 0.5 * u), goo, scale=(0.8, 0.8, 1.4), sub=0)
+
+
+def spring(st, t):
+    """hole: 진흙이 벌어져 독이 끓는 구멍 / jet: 독이 기둥처럼 솟구친다"""
+    P = BOG
+    rnd = random.Random(33)
+    goo = style.material('venom', ROT['goo'], rough=0.12, noise_scale=14, noise_mix=0.5, dark=0.5, bump=0.5)
+    if st == 'hole':
+        B = body()
+        mud = K.flesh_mat('mudrim', noise=9, mix=0.5, bump=1.0, rough=0.5, spec=0.35)
+        for i in range(17):      # 들린 진흙 둘레
+            a = i / 17 * W2 + rnd.uniform(-0.1, 0.1)
+            r = 0.4 * rnd.uniform(0.92, 1.1)
+            s = rnd.uniform(0.8, 1.25)
+            B.ell('b', (r * math.cos(a), r * math.sin(a), 0.03), (0.1 * s, 0.085 * s, 0.085 * s), rot=(0, 25, math.degrees(a)), k=0.035, col=mul(P['mud'], rnd.uniform(0.7, 1.35)))
+        for i in range(12):      # 바깥으로 흘러내린 진흙
+            a = i / 12 * W2 + rnd.uniform(-0.2, 0.2)
+            B.ell('b', (0.54 * math.cos(a), 0.54 * math.sin(a), 0.0), (rnd.uniform(0.08, 0.14), 0.07, 0.03), rot=(0, 0, math.degrees(a)), k=0.05, col=mul(P['mud'], rnd.uniform(0.6, 1.0)))
+        B.ell('b', (0, 0, 0.12), (0.31, 0.31, 0.16), k=0.03, op='-')
+        B.build('rim', cell=0.0115, mat=mud, ao=(0.035, 1.0), ridge=(0.025, 0.9))
+        C.limb((0, 0, 0.0), (0, 0, 0.04), 0.33, 0.33, goo, sub=0, verts=26)
+        for i in range(10):      # 부글거림
+            a, k, ph = rnd.uniform(0, W2), rnd.uniform(0.1, 0.7), rnd.random()
+            u = (t + ph) % 1.0
+            r = rnd.uniform(0.045, 0.1) * math.sin(math.pi * min(1, u * 1.15)) ** 0.7 if u < 0.87 else 0
+            if r > 0.01:
+                C.ball((math.cos(a) * 0.3 * k, math.sin(a) * 0.3 * k, 0.045 + r * 0.3), r, goo, scale=(1, 1, 0.85), sub=1)
+        return
+    B = body()
+    B.col = ROT['goo']
+    up, down = ease(t, 0, 0.3), ease(t, 0.55, 1)
+    h = 1.5 * up * (1 - 0.8 * down)
+    thin = 1 - 0.6 * down
+    for j in range(15):          # 가는 줄기 여럿이 벌어지며 솟고, 끝은 휘어 떨어진다
+        a = j * 2.4 + rnd.uniform(-0.3, 0.3)
+        out = (0.04 if j < 3 else rnd.uniform(0.22, 0.62)) * (0.6 + 0.7 * t)
+        hj = h * (rnd.uniform(0.82, 1.0) if j < 3 else rnd.uniform(0.4, 0.85)) * (1 - 0.2 * out)
+        fat = rnd.uniform(0.7, 1.25) * thin * (0.55 + 0.45 * up)
+        d = V((math.cos(a), math.sin(a), 0))
+        bend = rnd.uniform(0.15, 0.5) * (0.4 + 1.3 * down)          # 끝이 고꾸라지는 정도
+        pts, rs = [], []
+        for i in range(9):
+            u = i / 8
+            sway = 0.02 * math.sin(u * 9 - t * 16 + j)
+            pts.append(d * (0.04 + out * u ** 1.4) + V((sway, -sway, hj * (u * 1.3 - (0.3 + bend) * u ** 3))))
+            rs.append(max(0.006, (0.062 - 0.05 * u ** 0.8 + 0.012 * math.sin(u * 17 - t * 20 + j * 2)) * fat))
+        B.path('b', pts, rs, k=0.022, col=mul(ROT['goo'], rnd.uniform(0.6, 1.7)))
+    B.ell('b', (0, 0, 0.1 * up), (0.15 * thin, 0.15 * thin, 0.2 * up * thin + 0.02), k=0.05)
+    for i in range(30):          # 꼭대기에서 흩어지는 덩이
+        a = i * 2.4 + rnd.uniform(-0.3, 0.3)
+        d = V((math.cos(a), math.sin(a), 0))
+        v, z0, s = rnd.uniform(0.3, 1.0), rnd.uniform(0.5, 1.05), rnd.uniform(0.4, 1.2)
+        f = max(0.0, t - 0.1 - 0.02 * (i % 5))
+        p = d * (0.08 + 0.75 * v * f) + V((0, 0, 1.5 * z0 * min(1.0, up * 1.05) + 0.9 * f - 3.4 * f * f * (1.1 - 0.3 * v)))
+        if up < 0.3 or p.z < 0.04:
+            continue
+        fall = 0.9 - 6.8 * f * (1.1 - 0.3 * v)
+        o = C.ball(p, 0.04 * s * (1 - 0.35 * t), goo, scale=(0.75, 0.75, 1.15 + 0.5 * min(1.0, abs(fall) / 2)), sub=1)
+        o.rotation_mode = 'QUATERNION'
+        o.rotation_quaternion = V((0, 0, 1)).rotation_difference((d * 0.7 * v + V((0, 0, fall))).normalized())
+    for i in range(22):          # 밑동에서 퍼지는 물 (구멍 둘레까지만)
+        a = i * 2.4 + rnd.uniform(-0.15, 0.15)
+        q = (0.12 + 0.3 * ease(t, 0.05, 0.9)) * math.sqrt((i + 1) / 22) * rnd.uniform(0.85, 1.15)
+        B.ell('b', (q * math.cos(a), q * math.sin(a), 0), (0.11, 0.085, 0.04 * (1.3 - 0.8 * t)), rot=(0, 0, math.degrees(a)), k=0.05, col=mul(ROT['goo'], rnd.uniform(0.6, 1.0)))
+    B.build('jet', cell=0.0105, mat=goo, ao=(0.03, 0.9), ridge=(0.03, 1.0))
+    for i in range(34):          # 튀는 방울
+        a, v, z = rnd.uniform(0, W2), rnd.uniform(0.3, 1.0), rnd.uniform(0.3, 1.15)
+        at = V((math.cos(a) * v * (0.1 + 0.55 * t), math.sin(a) * v * (0.1 + 0.55 * t), 1.55 * z * up - 1.3 * down * z))
+        if at.z > 0:
+            C.ball(at, rnd.uniform(0.014, 0.04) * (1.1 - 0.5 * t), goo, sub=0)
+
+
+def miasma(i):
+    """역병 안개 한 뭉치: 칙칙한 풀빛 연기가 몽글몽글 뭉친 것"""
+    rnd = random.Random(90 + i)
+    m = B5.fire_mat()
+    [n for n in m.node_tree.nodes if n.type == 'EMISSION'][0].inputs['Strength'].default_value = 0.62
+    [n for n in m.node_tree.nodes if n.type == 'MATH'][0].inputs[2].default_value = 0.15
+    lobes = [(rnd.uniform(-0.55, 0.55), rnd.uniform(0.4, 0.85), rnd.uniform(0.2, 0.34)) for _ in range(6)]     # 뭉게뭉게한 덩이들
+    for j in range(84):
+        x, z, r = lobes[j % 6]
+        at = S(x + rnd.gauss(0, r * 0.5), rnd.uniform(-0.1, 0.1), z + rnd.gauss(0, r * 0.38))
+        shade = max(0.0, min(1.0, (at.z - 0.25) / 0.7))      # 위는 밝고 아래는 어둡게
+        q = rnd.uniform(0.11, 0.24)
+        puff(m, at, q, lerp((0.022, 0.03, 0.013), (0.165, 0.18, 0.06), shade * rnd.uniform(0.6, 1.0)), S(rnd.uniform(-1, 1), 0, rnd.uniform(-0.8, 0.8)))
+
+
+def splash(t):
+    """저주가 터지며 쏟아지는 검은 물"""
+    keep = ROT['goo']
+    ROT['goo'] = mul(BOG['murk'], 1.25)
+    fruit('pop', t, False)
+    ROT['goo'] = keep
+
+
 # 이름: (만드는 함수, 장면, 폭, 높이, 발밑, 1칸 픽셀)
 SHOTS = {
     'coffin_rise': (coffin, 'rise', 300, 250, 80, 130), 'coffin_stand': (coffin, 'stand', 260, 300, 70, 130), 'coffin_open': (coffin, 'open', 300, 300, 74, 130),
@@ -1004,6 +1208,10 @@ SEQ = {
              'mlink': (2, lambda i, t: hook('butcher', i), 30, 40, 2, 95, 1.6), 'rlink': (2, lambda i, t: hook('rift', i), 30, 40, 2, 95, 1.6)},
     'fruit': {'sit': (7, lambda i, t: fruit('sit', t), 110, 100, 26, 84, 1.25), 'pop': (6, lambda i, t: fruit('pop', max(0.06, t)), 230, 180, 56, 84, 1.25), 'coil': (6, lambda i, t: coil(t), 100, 110, 26, 84, 1.25)},
     'pot': {'boil': (8, lambda i, t: pot('boil', i / 8), 130, 150, 34, 92, 1.25), 'break': (6, lambda i, t: pot('break', max(0.05, t)), 230, 180, 56, 92, 1.25), 'splat': (6, lambda i, t: fruit('pop', max(0.06, t), False), 230, 180, 56, 84, 1.0), 'blob': (3, lambda i, t: blob(i), 50, 60, 8, 92, 1.25)},
+    'bubble': {'float': (8, lambda i, t: bubble('float', i / 8), 100, 110, 14, 92, 1.5), 'trap': (8, lambda i, t: bubble('trap', i / 8), 100, 110, 14, 92, 2), 'pop': (6, lambda i, t: bubble('pop', max(0.08, t)), 180, 150, 44, 92, 1.25),
+               'orb': (6, lambda i, t: bubble('orb', i / 6), 90, 120, 6, 92, 1.5), 'splash': (6, lambda i, t: splash(max(0.06, t)), 230, 180, 56, 84, 1.25)},
+    'spring': {'hole': (6, lambda i, t: spring('hole', i / 6), 130, 90, 36, 84, 1.25), 'jet': (8, lambda i, t: spring('jet', max(0.07, t)), 150, 200, 44, 84, 1.25)},
+    'fog': {'puff': (4, lambda i, t: miasma(i), 250, 170, 24, 80, 0.8)},
 }
 
 

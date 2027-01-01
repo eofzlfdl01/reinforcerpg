@@ -68,6 +68,8 @@ interface Pool {
   dps: number;
   element: Element;
   imgs: [Img, Img];
+  /** 한 줄기로 이어진 웅덩이: 여러 개를 겹쳐 밟아도 하나만 아프다 */
+  trail?: { at: number };
 }
 
 export interface HazardTarget extends Vec2 {
@@ -83,7 +85,7 @@ export class Hazards {
   private telegraphs: Telegraph[] = [];
   private pools: Pool[] = [];
   /** 여기로 숨으라는 표시 */
-  private safes: { img: Img; t: number }[] = [];
+  private safes: { img: Img; t: number; on?: Vec2 }[] = [];
   private ground: GroundLayer;
   private gfx: Phaser.GameObjects.Graphics;
   private time = 0;
@@ -108,19 +110,26 @@ export class Hazards {
     return [this.ground.take(key, 0), this.ground.take(key, 1)];
   }
 
-  private warnBy(kind: WarnKind, parts: [Img, Img][], lights: Circle[], warn: number, onFire: () => void): void {
+  /** 돌려준 것을 부르면 터지지 않고 사라진다 (기술이 깨졌을 때) */
+  private warnBy(kind: WarnKind, parts: [Img, Img][], lights: Circle[], warn: number, onFire: () => void): () => void {
     for (const p of parts) for (const i of p) i.setAlpha(0);
-    this.telegraphs.push({ parts, lights, n: warnFrames(kind), t: 0, warn, onFire });
+    const tg: Telegraph = { parts, lights, n: warnFrames(kind), t: 0, warn, onFire };
+    this.telegraphs.push(tg);
+    return () => {
+      if (tg.out !== undefined || !this.telegraphs.includes(tg)) return;
+      for (const [, b] of parts) b.setAlpha(0);
+      tg.out = WARN.fadeOut;
+    };
   }
 
   /** 바닥 경고: warn초 동안 땅이 공격 종류대로 변해 간 뒤 onFire 호출 */
-  telegraph(circles: Circle[], warn: number, onFire: () => void, kind: WarnKind = 'slam'): void {
+  telegraph(circles: Circle[], warn: number, onFire: () => void, kind: WarnKind = 'slam'): () => void {
     const parts = circles.map((c) => {
       const pr = this.pair(`warn_${kind}`);
       for (const i of pr) GroundLayer.disc(i, c.x, c.y, c.r, WARN.pad, turnOf(c.x, c.y));
       return pr;
     });
-    this.warnBy(kind, parts, circles, warn, onFire);
+    return this.warnBy(kind, parts, circles, warn, onFire);
   }
 
   /** 줄 경고: (x, y) 에서 a 방향(월드 라디안)으로 len 만큼, 반너비 half. 시작 쪽부터 번져 간다 */
@@ -174,9 +183,9 @@ export class Hazards {
     this.warnBy('root', [pr], around(x, y, r * 0.66, r * 0.42, 7, a), warn, onFire);
   }
 
-  /** 여기까지 달아나면 끊긴다는 둘레 (옭아매는 덩굴). 돌려준 것을 부르면 일찍 지운다 */
-  reach(x: number, y: number, r: number, sec: number, tint: number): () => void {
-    const q = { img: GroundLayer.disc(this.ground.take('fx_aim'), x, y, r, WARN.pad).setTint(tint).setAlpha(0), t: sec };
+  /** 여기까지라는 둘레 (옭아매는 덩굴 · 되돌아가는 저주 · 역병 안개). on 을 주면 그것을 따라다닌다. 돌려준 것을 부르면 일찍 지운다 */
+  reach(x: number, y: number, r: number, sec: number, tint: number, on?: Vec2): () => void {
+    const q = { img: GroundLayer.disc(this.ground.take('fx_aim'), x, y, r, WARN.pad).setTint(tint).setAlpha(0), t: sec, on };
     this.safes.push(q);
     return () => {
       q.t = 0;
@@ -197,12 +206,12 @@ export class Hazards {
     return { x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, element: p.element };
   }
 
-  addPool(x: number, y: number, r: number, duration: number, dps: number, element: Element): void {
+  addPool(x: number, y: number, r: number, duration: number, dps: number, element: Element, trail?: { at: number }): void {
     const kind = warnOf(element);
     const last = warnFrames(kind) - 1;
     const imgs: [Img, Img] = [this.ground.take(`warn_${kind}`, last), this.ground.take(`warn_${kind}`, last - 1)];
     for (const i of imgs) GroundLayer.disc(i, x, y, r, WARN.pad, turnOf(x, y));
-    this.pools.push({ x, y, r, t: duration, dps, element, imgs });
+    this.pools.push({ x, y, r, t: duration, dps, element, imgs, trail });
   }
 
   clear(): void {
@@ -283,7 +292,8 @@ export class Hazards {
       p.imgs[0].setAlpha(fade * 0.92);
       p.imgs[1].setAlpha(fade * (0.4 + Math.sin(this.time * 3 + i * 1.7) * 0.4));
       lighting.addLight(sx, sy, w, 0.12 * fade);
-      if (target.alive && !target.invulnerable && (target.x - p.x) ** 2 + (target.y - p.y) ** 2 < p.r * p.r) {
+      if (target.alive && !target.invulnerable && (target.x - p.x) ** 2 + (target.y - p.y) ** 2 < p.r * p.r && p.trail?.at !== this.time) {
+        if (p.trail) p.trail.at = this.time;
         onHit(p.dps * dt, p.element, undefined, true);
       }
     }
@@ -293,6 +303,7 @@ export class Hazards {
       const q = this.safes[i];
       q.t -= dt;
       q.img.rotation += dt * 0.35;
+      if (q.on) q.img.setPosition(isoX(q.on.x, q.on.y), isoY(q.on.x, q.on.y) * 2);
       q.img.setAlpha(Math.min(1, q.img.alpha + dt * 5, Math.max(0, q.t) * 5) * (0.88 + Math.sin(this.time * 6) * 0.12));
       if (q.t > 0) continue;
       this.ground.release(q.img);

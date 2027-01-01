@@ -31,7 +31,7 @@ describe('그림', () => {
     const ids = Object.keys(MONSTERS).filter((id) => MONSTERS[id].patterns);
     const steals = Object.keys(RIFT_BOSS.steal) as Parameters<typeof bossFxOf>[1][];
     const groups = new Set([...ids.flatMap((id) => bossFxOf(id, undefined, true)), ...steals.flatMap((s) => bossFxOf('fallenKing', s))]);
-    expect(groups.size).toBe(10); // 기술 9묶음 (열매·솥은 1장) + 균열의 군주 등장 틈
+    expect(groups.size).toBe(13); // 기술 12묶음 (열매·솥은 1장, 물거품·분수·안개는 2장) + 균열의 군주 등장 틈
     for (const g of groups) for (const e of ['webp', 'json']) expect(file(`bossfx/${bossFxKey(g)}.${e}`), g).toBe(true);
     expect(bossFxOf('tombLord')).toEqual(['coffin']);
     expect(bossFxOf('fallenKing').sort()).toEqual(['fan', 'meteor']);

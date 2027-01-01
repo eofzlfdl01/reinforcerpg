@@ -19,6 +19,7 @@ import type { Effects } from '../render/effects';
 import { isoX, isoY } from '../render/iso';
 import { LAYER } from '../render/layers';
 import { act1Moves } from './bossMoves/act1';
+import { act2Moves } from './bossMoves/act2';
 
 export interface BossHost {
   scene: Phaser.Scene;
@@ -32,6 +33,10 @@ export interface BossHost {
   inside(x: number, y: number, r: number): boolean;
   hurt(m: Monster, mul: number, el: Element): void;
   chill(pct: number, sec: number): void;
+  /** sec초 동안 걷지 못한다 (때리기·구르기는 됨) */
+  hold(sec: number): void;
+  /** 보스가 제 기술에 당한다 */
+  strike(m: Monster, amount: number): void;
   toast(text: string, color: string): void;
   shake(big: boolean): void;
   /** 둘레를 어둡게 (0 = 평소, 1 = 횃불이 거의 꺼짐) */
@@ -67,7 +72,7 @@ export class BossSkills {
 
   constructor(readonly h: BossHost) {
     this.fx = new BossFx(h.scene, (sx, sy, r, life) => h.light(sx, sy, r, life));
-    this.moves = { ...act1Moves(this) };
+    this.moves = { ...act1Moves(this), ...act2Moves(this) };
   }
 
   update(dt: number, wantTrail: boolean): void {
@@ -169,7 +174,7 @@ export class BossSkills {
     if (!q) return;
     const draw = (age: number): void => {
       const k = Math.min(1, age / 0.18);
-      e.dress(bossFxKey(g), pick(age, q), 1 - q.foot, q.s * size, tall * size, Math.max(0.05, k * (2 - k)));
+      e.dress(bossFxKey(g), pick(age, q), 1 - q.foot, q.s * size * e.swell, tall * size, Math.max(0.05, k * (2 - k)));
     };
     draw(0);
     this.stood.push({ m: e, draw });
@@ -973,6 +978,11 @@ export class BossSkills {
       this.fx.once('pot', 'break', isoX(x, y), isoY(x, y), C.size, C.crack, C.linger, 0.6);
       this.h.effects.hitBurst(isoX(x, y), isoY(x, y) - 30, 'goo', 16);
       sfx.forgeBreak();
+      sfx.gore();
+    } else if (m.data.prop === 'bubble') {
+      const B = F.bubble;
+      this.fx.once('bubble', 'pop', isoX(x, y), isoY(x, y) - m.rise, B.size * m.swell, B.pop, 0, 0.18);
+      this.h.effects.hitBurst(isoX(x, y), isoY(x, y) - 30, 'goo', 8);
       sfx.gore();
     } else {
       this.burst(x, y, m.data.prop === 'wall' ? 'cold' : 'sand', 16);

@@ -106,8 +106,31 @@ HOP = [
     (0.86, D(root=(0.0, 0, 0.015), body=(-12, 0, 0))),
 ]
 
+PUFF = [   # 웅크렸다가 몸이 떠오를 만큼 부풀고, 터지며 토해 낸 뒤 납작해진다
+    (0.1, D(root=(0.0, 0, -0.05), body=(-4, 0, 0), head=(2, 0, 0))),
+    (0.45, D(root=(-0.01, 0, 0.05), body=(-15, 0, 0), head=(0, 0, 0))),
+    (0.74, D(root=(-0.02, 0, 0.11), body=(-22, 0, 0), head=(-4, 0, 0), jaw=-2)),
+    (0.8, D(root=(0.05, 0, 0.05), body=(0, 0, 0), head=(-24, 0, 0), jaw=40)),
+    (0.9, D(root=(0.01, 0, -0.1), body=(-3, 0, 0), head=(6, 0, 0), jaw=12)),
+]
+
 
 def toad(B, act, t):
+    if act == 's2':   # 배 부풀리기
+        M = K.beast_pose(B, **K.keys([(0, T0)] + [(k, {**T0, **d}) for k, d in PUFF] + [(1, T0)], t))
+        b = K.keys([(0, (1.0,)), (0.1, (0.95,)), (0.74, (1.62,)), (0.8, (0.82,)), (0.9, (0.9,)), (1, (1.0,))], t)[0]
+        b += 0.03 * sn(t * 40) * max(0.0, min(1.0, (t - 0.3) * 3)) * (t < 0.76)      # 팽팽해져 출렁인다
+        at = V((-0.1, 0, 0.24))
+        for bone, q in (('belly', 1.0), ('pelvis', 0.75), ('chest', 0.55)):
+            g = 1 + (b - 1) * q
+            M[bone] = M[bone] @ Matrix.Translation(at) @ Matrix.Diagonal((1 + (g - 1) * 0.5, 1 + (g - 1) * 1.3, g, 1)) @ Matrix.Translation(-at)
+        out = Matrix.Translation(V((0.2, 0, 0.12)) * max(0.0, b - 1))      # 부푼 몸에 얼굴이 묻히지 않게 앞으로
+        for bone in ('neck', 'head', 'jaw'):
+            M[bone] = out @ M[bone]
+        c, sac = B.rest['sac'][0], 1 + (b - 1) * 1.5
+        M['sac'] = M['jaw'] @ Matrix.Translation(c) @ Matrix.Diagonal((1 + (sac - 1) * 0.6, sac, sac, 1)) @ Matrix.Translation(-c)
+        M['tong'] = M['tip'] = M['jaw']
+        return M
     if act not in ('idle', 's1'):
         return S2.toad_pose(B, act, t)
     w = W2 * t
@@ -219,7 +242,7 @@ MOBS = {
     'butcher_sub': sheet(S1, 'butcher_sub', 'butcher', butcher, s1=12, tired=8),
     'wolf_sub': sheet(S1, 'wolf_sub', 'wolfLord', beast(B1.howl_pose), a2=14, s1=12),
     'witch_sub': sheet(S1, 'witch_sub', 'witch', witch),
-    'toad_sub': sheet(S2, 'toad_sub', 'giantToad', toad, s1=12),
+    'toad_sub': sheet(S2, 'toad_sub', 'giantToad', toad, s1=12, s2=12),
     'plague_sub': sheet(S2, 'plague_sub', 'plagueLord', plague),
     'mother_sub': sheet(S2, 'mother_sub', 'rotMother', S2.mother_pose, idle=16, walk=0),
     'mummy_sub': sheet(S3, 'mummy_sub', 'mummyKing', mummy),

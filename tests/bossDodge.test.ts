@@ -3,9 +3,9 @@
 
 import { describe, expect, it } from 'vitest';
 import { BOSS_SKILLS as K } from '../src/data/bossSkills';
-import { BOSS_PATTERNS as P } from '../src/data/monsters';
+import { BOSS_PATTERNS as P, MONSTERS } from '../src/data/monsters';
 import { PLAYER_BASE } from '../src/data/player';
-import { fruitSpots, gapAngle, snapDist } from '../src/core/bossKit';
+import { fruitSpots, gapAngle, scatterSpots, snapDist, ventSpots } from '../src/core/bossKit';
 import { SeededRng } from '../src/core/rng';
 
 const { moveSpeed, radius: body } = PLAYER_BASE;
@@ -64,6 +64,9 @@ describe('보스 기술은 걸어서 피할 수 있다', () => {
     ['두 겹 내려찍기 (바깥)', (x, y) => Math.hypot(x, y) > K.doubleSlam.inner && Math.hypot(x, y) <= K.doubleSlam.outer + body, 5.2, K.doubleSlam.next],
     ['어둠 사냥', circles([{ x: 3 + K.darkHunt.shift, r: K.darkHunt.radius }]), 3.2, K.darkHunt.lock],
     ['끓는 솥이 뱉은 독', circles([{ x: 3, r: K.boilPot.radius }, { x: 3 - K.boilPot.spread * 0.7, y: K.boilPot.spread * 0.7, r: K.boilPot.radius }, { x: 3 - K.boilPot.spread * 0.7, y: -K.boilPot.spread * 0.7, r: K.boilPot.radius }]), 3.2, K.boilPot.warn],
+    ['따라오는 독물', circles([{ x: 3, r: K.creepPool.radius }]), 3.2, K.creepPool.warn],
+    ['배 부풀리기', circles([{ x: 0, r: K.swell.radius }]), 3.6, K.swell.time],
+    ['역병 안개가 퍼질 때', circles([{ x: 0, r: K.plagueFog.radius }]), 2.6, K.plagueFog.cast],
     ['왕의 심판', (x, y) => Math.abs(Math.atan2(y, x)) <= (K.judgment.halfDeg * Math.PI) / 180 && Math.hypot(x, y) <= K.judgment.radius + body, 6.7, K.judgment.warn],
   ];
   it.each(list)('%s', (_name, hit, to, warn) => {
@@ -105,7 +108,44 @@ describe('보스 기술은 걸어서 피할 수 있다', () => {
     }
   });
 
-  it('쫓아오는 물결과 그림자는 걷는 것보다 느리다', () => {
-    for (const v of [K.sink.speed, K.skyDrop.speed]) expect(v).toBeLessThan(moveSpeed);
+  it('배가 터진 뒤: 흩어지는 독 덩이 사이로 비켜설 수 있다', () => {
+    const c = K.swell;
+    const rng = new SeededRng(3);
+    for (let i = 0; i < 40; i++) for (const d of [1.2, 3, 4.2, 5.5, 7]) {
+      const spots = scatterSpots(rng, { x: 20, y: 20 }, { x: 20 + d, y: 20 }, () => true);
+      expect(spots.length).toBeGreaterThan(3);
+      const hit = circles(spots.map((s) => ({ x: s.x - 20, y: s.y - 20, r: c.blobRadius })));
+      expect(c.blobWarn - walk(hit, d), `${d}칸`).toBeGreaterThanOrEqual(REACT);
+    }
+  });
+
+  it('독 분수: 솟는 무리에서 쉬는 무리 쪽으로 번번이 걸어갈 수 있다', () => {
+    const c = K.venomSprings;
+    const rng = new SeededRng(4);
+    for (let i = 0; i < 30; i++) {
+      const spots = ventSpots(rng, { x: 20, y: 20 }, { x: 12, y: 20 }, () => true);
+      expect(Math.min(...spots.filter((s) => s.turn === 0).map((s) => Math.hypot(s.x - 20, s.y - 20)))).toBeLessThan(0.6);
+      for (const turn of [0, 1]) {
+        const hit = circles(spots.filter((s) => s.turn === turn).map((s) => ({ x: s.x - 20, y: s.y - 20, r: c.radius })));
+        for (let d = 0; d <= 5; d += 0.5) {
+          // 어디에 서 있든 (여기서는 벗어날 자리를 보스 몸이 막지 않음)
+          let t = hit(d, 0) ? Infinity : 0;
+          for (let r = 0.05; r < 4 && t === Infinity; r += 0.05) for (let a = 0; a < 48; a++) if (!hit(d + Math.cos((a * Math.PI) / 24) * r, Math.sin((a * Math.PI) / 24) * r)) { t = r / moveSpeed; break; }
+          expect(c.warn - t, `${turn}무리 ${d}칸`).toBeGreaterThanOrEqual(REACT);
+        }
+      }
+      expect(c.every).toBeGreaterThanOrEqual(c.warn); // 앞 무리가 터진 뒤에 다음 무리가 비친다
+    }
+  });
+
+  it('되돌아가는 저주: 여왕이 솟은 뒤 터지기 전에 곁까지 걸어갈 수 있다', () => {
+    const c = K.returnCurse;
+    const left = c.burst - c.cast - c.down - c.up;
+    expect(left - (c.away - c.radius) / moveSpeed).toBeGreaterThanOrEqual(1);
+  });
+
+  it('쫓아오는 것들은 걷는 것보다 느리다', () => {
+    const fog = MONSTERS.plagueLord.moveSpeed * P.enrage.speedMul; // 안개를 두른 역병 군주 (격노해도)
+    for (const v of [K.sink.speed, K.skyDrop.speed, K.creepPool.speed, K.bubbles.speed, fog]) expect(v).toBeLessThan(moveSpeed * 0.95);
   });
 });

@@ -659,11 +659,18 @@ def pack(out, name, D, dst):
     print('PACK', name, W, H, round(W * H * 4 / 1048576, 2), 'MB', os.path.getsize(im.filepath_raw) // 1024, 'KB')
 
 
+def opt_of(key):
+    return next((a.split('=', 1)[1] for a in argv[2:] if a.startswith(key + '=')), '')
+
+
 def pack_boss(out, name, D, dst):
     """필드 보스: 장면이 많아 2048 쪽 여러 장으로 (게임 data/bossArt.ts 의 장면 이름 <동작>_f_<번호>) → boss_<id>.json + _<쪽>.webp"""
     import hashlib
     size, items, big = 2048, [], D.get('out', 2)
+    add = opt_of('add')          # add=s2: 그 동작만 새 쪽으로 더한다 (나머지 장면은 이미 묶여 있는 그대로)
     for a, t, nm in frames(D):
+        if add and a not in add.split(','):
+            continue
         im = bpy.data.images.load(os.path.join(out, f'{name}_{nm}.png'))
         w, h = im.size
         px = np.array(im.pixels[:], np.float32).reshape(h, w, 4)[::-1].copy()
@@ -691,8 +698,13 @@ def pack_boss(out, name, D, dst):
             pages.append(([s], put))
         put.append((it, s[2], s[0]))
         s[2] += w + 1
-    tex = []
-    for n, (sh, put) in enumerate(pages):
+    tex, at = [], os.path.join(dst, f'boss_{D["boss"]}.json')
+    if add:
+        with open(at) as f:
+            tex = json.load(f)['textures']
+        old = {q['filename'] for t in tex for q in t['frames']}
+        assert not old & {it[0] for it in items}, '이미 있는 장면'
+    for n, (sh, put) in enumerate(pages, len(tex)):
         H = min(size, max(s[0] + s[1] for s in sh) + 1)
         W = min(size, max(x + it[1].shape[1] for it, x, y in put) + 1)
         cv = np.zeros((H, W, 4), np.float32)
@@ -709,13 +721,13 @@ def pack_boss(out, name, D, dst):
         im.save(quality=86)
         tex.append({'image': f'{os.path.basename(p)}?v={hashlib.md5(open(p, "rb").read()).hexdigest()[:8]}', 'format': 'RGBA8888', 'size': {'w': W, 'h': H}, 'scale': 1, 'frames': fr})
         print('PAGE', n, W, H, len(fr), round(W * H * 4 / 1048576, 1), 'MB', os.path.getsize(p) // 1024, 'KB')
-    with open(os.path.join(dst, f'boss_{D["boss"]}.json'), 'w') as f:
+    with open(at, 'w') as f:
         json.dump({'textures': tex}, f, separators=(',', ':'))
     print('BOSS', D['boss'], 'scale', round(1 / big, 3), 'tall', D['tall'] * big, 'frame', [round(v * big) for v in D.get('frame', FRAME)])
 
 
 def main():
-    """<임시폴더> <몹> [test[=장면:때,...]] [res=4] [pack=<내보낼 폴더>] [only=장면,...]"""
+    """<임시폴더> <몹> [test[=장면:때,...]] [res=4] [pack=<내보낼 폴더>] [only=장면,...] [add=장면: 묶을 때 그 장면만 새 쪽으로 더하기]"""
     out, name = argv[0], argv[1]
     os.makedirs(out, exist_ok=True)
     opt = {a.split('=')[0]: a.split('=', 1)[1] if '=' in a else '' for a in argv[2:]}

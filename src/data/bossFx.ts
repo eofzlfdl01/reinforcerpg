@@ -2,8 +2,8 @@
 
 import { MONSTERS, type BossPatternId, type Element, type MonsterId } from './monsters';
 
-export type BossFxGroup = 'coffin' | 'meteor' | 'fan' | 'ice' | 'root' | 'hand' | 'hook' | 'tear' | 'fruit' | 'pot';
-export const BOSS_FX_GROUPS: BossFxGroup[] = ['coffin', 'meteor', 'fan', 'ice', 'root', 'hand', 'hook', 'tear', 'fruit', 'pot'];
+export type BossFxGroup = 'coffin' | 'meteor' | 'fan' | 'ice' | 'root' | 'hand' | 'hook' | 'tear' | 'fruit' | 'pot' | 'bubble' | 'spring' | 'fog';
+export const BOSS_FX_GROUPS: BossFxGroup[] = ['coffin', 'meteor', 'fan', 'ice', 'root', 'hand', 'hook', 'tear', 'fruit', 'pot', 'bubble', 'spring', 'fog'];
 export const bossFxKey = (g: BossFxGroup): string => `bfx_${g}`;
 
 /** 기술 → 쓰는 그림. 같은 기술도 속성에 따라 다르다 (뿌리 줄기 = 얼음 보스는 얼음 기둥) */
@@ -13,9 +13,15 @@ export function fxOfPattern(id: BossPatternId, el: Element): BossFxGroup | null 
     case 'rootWave': return 'root';
     case 'rotFruit':
     case 'bind': return 'fruit';
-    case 'boilPot': return 'pot';
+    case 'boilPot':
+    case 'swell': return 'pot';
     case 'hook': return 'hook';
-    case 'sink': return 'hand';
+    case 'sink':
+    case 'creepPool': return 'hand';
+    case 'bubbles':
+    case 'returnCurse': return 'bubble';
+    case 'plagueFog': return 'fog';
+    case 'venomSprings': return 'spring';
     case 'sandstorm':
     case 'wakeCoffins': return 'coffin';
     case 'freezeGround':
@@ -59,6 +65,14 @@ export const BOSS_FX = {
   /** 몸을 감는 덩굴의 크기, 끓는 솥: 크기·키(픽셀)·장면 빠르기, 깨지는 시간, 뱉은 독이 나는 높이 */
   coil: { size: 0.95 },
   pot: { size: 0.92, tall: 96, fps: 9, crack: 0.5, linger: 1.2, lob: 120 },
+  /** 물거품: 떠다닐 때·나를 가뒀을 때의 크기, 키(픽셀), 장면 빠르기, 갇혔을 때 내리는 높이(픽셀), 터지는 시간 */
+  bubble: { size: 1.35, trap: 1.85, tall: 46, fps: 8, low: -42, pop: 0.32 },
+  /** 머리 위 저주: 처음·터질 때 크기, 머리 위 높이(픽셀), 여왕에게 쏟아지는 크기 */
+  orb: { from: 0.5, to: 1.25, over: 84, fps: 7, splash: 1.9 },
+  /** 독 분수: 구멍과 물기둥의 크기, 구멍이 벌어지는 시간, 물기둥 시간 */
+  spring: { size: 1.15, jet: 1.35, fps: 7, open: 0.35, rise: 0.6 },
+  /** 역병 안개: 뭉치 수, 크기, 짙기, 바닥으로 내리는 높이·떠오르는 높이(픽셀) */
+  fog: { puffs: 24, size: 1.7, alpha: 0.62, low: 44, up: 30 },
   coffin: { up: 0.5, down: 0.55, /** 열리기 시작 (깨어나기 몇 초 전) */ open: 0.9, linger: 0.9, size: 0.94, tall: 188 },
   wall: { up: 0.22, size: 0.82, tall: 128 },
   ground: { up: 0.2, stay: 0.7, down: 0.45 },
