@@ -106,7 +106,7 @@ export const BOSS_SKILLS = {
   /** 무덤의 군주 (체력 절반부터) — 돌아오는 도끼: 곧게 날아갔다가, 끝에서 wait초 맴돌고, 나를 past칸 지나 돌아온다 */
   axeBack: { /** 어려움: 돌아오는 길이 몇 칸 휘나 */ bend: 0, warn: 0.9, length: 8.5, speed: 10.5, half: 1.15, wait: 0.85, past: 1.8, damageMul: 1.5 },
   /** 꺼지는 바닥 (무덤의 군주가 쓰던 것. 유저 결정 2027-01-01: 균열의 군주에게 넘긴다): 바둑판 칸이 번갈아 꺼진다 (half = 칸의 반쪽, edge = 몸이 이만큼 걸쳐도 빠짐). 칸 크기를 바꾸면 그림도 다시 (boss_fx.py TILE) */
-  sinkFloor: { cast: 0.7, half: 1.3, reach: 2, beats: 5, stomps: 2, every: 1.2, warn: 1.05, edge: 0.15, air: 0.45, fallSec: 0.34, fill: 0.5, damageMul: 2.0, chill: 30, chillSec: 0.6 },
+  sinkFloor: { cast: 0.7, half: 1.3, reach: 2, beats: 5, stomps: 2, every: 1.2, warn: 1.05, edge: 0.15, air: 0.45, fallSec: 0.34, fill: 0.5, damageMul: 1.5, chill: 30, chillSec: 0.6 },
   /**
    * 무덤의 군주 (어려움) — 파수꾼의 눈 (무궁화 꽃): 큰 석상 하나가 눈을 떴다 감았다 한다. 뜬 동안 움직이거나 때리면 들킨다. 그동안은 군주와 졸개도 멈춘다.
    * calm = 눈을 감고 있는 시간 (처음~끝에서 아무거나), warn = 천천히 뜨는 시간, open = 떠 있는 시간, grace = 다 뜬 뒤 봐주는 시간, slack = 이만큼은 움직여도 됨
@@ -160,6 +160,16 @@ export const BOSS_SKILLS = {
   judgment: { /** 어려움: 이어서 등 뒤를 베기까지 (0 = 안 벰) */ behind: 0, warn: 1.45, radius: 6.5, halfDeg: 95, damageMul: 2.5, tired: 1.5 },
   /** 균열의 군주 — 과거의 나: 몇 초 전의 내가 나타나 지나간 자리를 터뜨림 */
   pastMe: { cast: 0.6, delay: 2.5, gap: 0.55, count: 8, warn: 0.6, radius: 1.3, damageMul: 1.0, lastRadius: 2.3, lastMul: 1.7 },
+  /**
+   * 균열의 군주 — 흩어진 대검 (체력 절반부터). slam = 내리쳐 부술 때, fly = 조각이 나는 시간, time = 밟을 수 있는 시간, step = 밟는 거리, ring = 군주에서 조각까지 (가까이~멀리), apart = 조각 사이 최소,
+   * base·per = 벨 반지름 (조각 0개일 때 + 남은 조각마다), soon = 곧 벤다고 테가 짙어지기 시작, join = 조각이 모이는 시간, warn = 부르기 시작해서 베기까지
+   */
+  swordShards: { slam: 0.75, fly: 0.45, time: 5.8, count: 5, step: 0.95, ring: [2.6, 4.2] as [number, number], apart: 2, base: 2.2, per: 1.25, soon: 2, join: 0.45, warn: 1.4, damageMul: 2.2, tired: 1.3 },
+  /**
+   * 균열의 군주 — 마지막 별빛 (체력 절반부터). speed = 빛이 떠다니는 빠르기 (걷기 4.6보다 느리게), beat = 길을 재는 간격, turn = 방향을 트는 간격 (초)·각도, swing = 도는 빠르기 (도/초),
+   * grace = 벗어나도 봐주는 시간, drain = 빛 밖에서 1초마다 새는 체력 (피해 배율), fade = 땅이 돌아오는 시간
+   */
+  lastLight: { cast: 1.0, sec: 8.5, radius: 2.5, speed: 2.5, beat: 0.1, turn: 1.5, turnDeg: 110, swing: 150, room: 0.8, grace: 0.35, drain: 0.5, fade: 0.6 },
   /** 균열의 군주 — 공간 붕괴: 가운데로 빨려 들다가 터짐 (바깥으로 뛰기) */
   collapse: { warn: 2.5, pull: 2.3, range: 11, radius: 3.3, damageMul: 2.2, tired: 1.4 },
 };

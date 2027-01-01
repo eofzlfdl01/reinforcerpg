@@ -4772,7 +4772,7 @@ export class WorldScene extends Phaser.Scene {
     this.toast('공간이 갈라진다…!', '#e0a0ff');
     this.bossSkills.tearSky(pos.x, pos.y, () => {
       const m = this.getMonster();
-      m.spawn(riftBossData({ id: RIFT_INTRUDER.id, hp: 1 }), pos.x, pos.y, -1, this.levelRange().max + 1, this.diffMods(true));
+      m.spawn(riftBossData({ id: RIFT_INTRUDER.id, hp: 1 }, undefined, this.character.difficulty === 'hard'), pos.x, pos.y, -1, this.levelRange().max + 1, this.diffMods(true));
       m.tag = RIFT_INTRUDER.id;
       m.alert();
       this.intruderMob = m;
@@ -4830,6 +4830,7 @@ export class WorldScene extends Phaser.Scene {
       },
       inside: (x, y, r) => this.playerInside(x, y, r),
       hurt: (m, mul, el) => this.damagePlayer(this.patternDamage(m, mul) * (1 - m.curse.weakPct / 100), el, m.level),
+      drain: (m, mul, el) => this.drip(((m.damageMin + m.damageMax) / 2) * mul * (1 - m.curse.weakPct / 100), el, m.level),
       chill: (pct, sec) => this.chillPlayer(pct, sec),
       hold: (sec) => {
         this.holdT = sec;
@@ -4859,9 +4860,13 @@ export class WorldScene extends Phaser.Scene {
       if (src instanceof Monster) this.reflectThorns(src, true);
       return;
     }
-    // 장판 지속 피해: 모아서 표시
+    this.drip(dmg, el, 1);
+  }
+
+  /** 프레임마다 조금씩 닳는 피해: 숫자는 모아서 표시 */
+  private drip(dmg: number, el: Element, level: number): void {
     this.dotAcc += dmg;
-    this.damagePlayer(dmg, el, 1, false);
+    this.damagePlayer(dmg, el, level, false);
     this.dotT -= 1 / 60;
     if (this.dotAcc >= 1 && this.dotT <= 0) {
       const { sx, sy } = this.player.screenPos();

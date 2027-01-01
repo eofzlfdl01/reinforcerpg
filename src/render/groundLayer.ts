@@ -25,6 +25,10 @@ export class GroundLayer {
     this.pool.push(img.setVisible(false));
   }
 
+  destroy(): void {
+    this.box.destroy(true);
+  }
+
   /** 땅 위의 자리와 방향 (월드 라디안) */
   static at(img: Phaser.GameObjects.Image, x: number, y: number, angle: number): Phaser.GameObjects.Image {
     return img.setPosition(isoX(x, y), isoY(x, y) * 2).setRotation(angle + Math.PI / 4);

@@ -40,10 +40,12 @@ describe('그림', () => {
     const ids = Object.keys(MONSTERS).filter((id) => MONSTERS[id].patterns);
     const steals = Object.keys(RIFT_BOSS.steal) as Parameters<typeof bossFxOf>[1][];
     const groups = new Set([...ids.flatMap((id) => bossFxOf(id, undefined, true)), ...steals.flatMap((s) => bossFxOf('fallenKing', s))]);
-    expect(groups.size).toBe(24); // 기술 23묶음 (열매·솥은 1장, 물거품·분수·안개는 2장, 도끼·바닥·모래공·회오리·붕대는 3장, 거울·바위·빛줄기는 4장, 땅불·지옥문·문장은 5장) + 균열의 군주 등장 틈
+    expect(groups.size).toBe(26); // 기술 25묶음 (열매·솥은 1장, 물거품·분수·안개는 2장, 도끼·모래공·회오리·붕대는 3장, 거울·바위·빛줄기는 4장, 땅불·지옥문·문장은 5장, 대검 조각과 별빛 바닥은 균열의 군주) + 균열의 군주 등장 틈
     for (const g of groups) for (const e of ['webp', 'json']) expect(file(`bossfx/${bossFxKey(g)}.${e}`), g).toBe(true);
     expect(bossFxOf('tombLord').sort()).toEqual(['axe', 'coffin']);
     expect(bossFxOf('fallenKing').sort()).toEqual(['blaze', 'fan']);
+    expect(bossFxOf('riftLord').sort()).toEqual(['blade', 'tear']);
+    expect(bossFxOf('riftLord', undefined, true).sort()).toEqual(['blade', 'floor', 'tear']);
     expect(bossFxOf('fallenKing', undefined, true).sort()).toEqual(['blaze', 'edict', 'fan']);
   });
   it('사냥터에 나오는 몹의 그림을 모두 미리 불러온다', () => {

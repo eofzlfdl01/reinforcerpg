@@ -8,7 +8,7 @@ import { BOSS_SKILLS as K } from '../../data/bossSkills';
 import type { BossPatternId } from '../../data/monsters';
 import { sfx } from '../../audio/sfx';
 import { bossFxKey } from '../../data/bossFx';
-import { bentPath, cellOf, gazeBeats, guardSpot, netLines, sinkCells, type Seg } from '../../core/bossKit';
+import { bentPath, gazeBeats, guardSpot, netLines, type Seg } from '../../core/bossKit';
 import { randRange } from '../../core/rng';
 import { normalize, type Vec2 } from '../../core/vec';
 import type { Monster } from '../../entities/Monster';
@@ -314,113 +314,6 @@ export function act3Moves(s: BossSkills): Partial<Record<BossPatternId, Move>> {
     return { duration: c.cast + 0.35 };
   };
 
-  /** 꺼지는 바닥: 바닥이 바둑판처럼 번갈아 무너졌다가 다시 차오른다. 군주도 박자에 맞춰 안 꺼지는 칸으로 뛴다 */
-  const sinkFloor: Move = (m) => {
-    const c = K.sinkFloor;
-    const p = h.player;
-    m.castMove('sinkFloor', 'a2', c.cast);
-    m.rest(c.cast + c.beats * c.every + 0.6); // 바닥이 저절로 꺼지는 동안에는 평타만
-    sfx.growl(true);
-    s.once('sinkFloor', '금 간 바닥이 꺼진다! 옆 칸으로 옮겨라!', '#ffd090');
-    const o = { x: p.x + randRange(h.rng, -0.5, 0.5), y: p.y + randRange(h.rng, -0.5, 0.5) };
-    // 붉은 칸은 사람 밑에, 어두운 데서도 보이게 옅은 빛만 위에
-    const g = h.scene.add.graphics().setDepth(LAYER.decal + 31);
-    const glow = h.scene.add.graphics().setDepth(LAYER.glowOverDark + 1).setBlendMode('ADD');
-    const crack = s.fx.seq('floor', 'crack');
-    const fall = s.fx.seq('floor', 'fall');
-    type Tile = Vec2 & { img: Img | null; at: number };
-    let tiles: Tile[] = [];
-    let beat = -1;
-    let hop: { from: Vec2; to: Vec2; at: number } | null = null;
-    let falls = 0; // 이번 박자가 꺼지는 때 (0 = 이미 꺼짐)
-    let danger: ((x: number, y: number) => boolean) | null = null;
-    const swap = (hit: typeof danger): void => {
-      if (danger) s.danger.delete(danger);
-      danger = hit;
-      if (danger) s.danger.add(danger);
-    };
-    s.after(m, c.cast, () => s.boom(m.x, m.y, 1.6, SAND, false));
-    s.run(m, (_dt, t) => {
-      const now = t - c.cast;
-      // 다음 박자: 내 둘레에서 이번에 꺼질 칸들에 금이 간다
-      if (beat < c.beats - 1 && now >= (beat + 1) * c.every) {
-        beat++;
-        const odd = beat % 2;
-        const due = c.cast + beat * c.every + c.warn;
-        const list = sinkCells(o, p, odd, (x, y) => s.ok(x, y));
-        for (const q of list) {
-          const img = s.fx.image('floor', 'crack', 0, isoX(q.x, q.y), isoY(q.x, q.y), F.floor.size)?.setDepth(LAYER.decal + 30).setAlpha(0) ?? null;
-          tiles.push({ ...q, img, at: due });
-        }
-        swap((x, y) => cellOf(o, x, y, c.edge + 0.1).includes(odd));
-        falls = due;
-      }
-      if (falls && !hop && beat < c.stomps && t < falls) {
-        const odd = beat % 2;
-        // 군주: 옆 칸 가운데 내게 가까운 안전한 칸으로
-        const near = sinkCells(o, m, 1 - odd, (x, y) => s.ok(x, y)).filter((q) => Math.hypot(q.x - m.x, q.y - m.y) < c.half * 2.9);
-        near.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
-        hop = { from: { x: m.x, y: m.y }, to: near[0] ?? { x: m.x, y: m.y }, at: falls };
-        m.look(hop.to.x - m.x || p.x - m.x, hop.to.y - m.y || p.y - m.y);
-        m.castMove('sinkFloor', 'a2', c.warn);
-      }
-      if (hop) {
-        const k = 1 - (hop.at - t) / c.air;
-        if (k > 0 && k < 1) {
-          m.place(hop.from.x + (hop.to.x - hop.from.x) * k, hop.from.y + (hop.to.y - hop.from.y) * k);
-          m.rise = Math.sin(k * Math.PI) * 52;
-        } else if (k >= 1) {
-          // 쿵: 군주가 밟으면 금 간 칸이 꺼진다
-          m.place(hop.to.x, hop.to.y);
-          m.rise = 0;
-          hop = null;
-          h.effects.dustBurst(isoX(m.x, m.y), isoY(m.x, m.y), 10);
-        }
-      }
-      if (falls && t >= falls) {
-        falls = 0;
-        swap(null);
-        h.shake(beat < c.stomps);
-        sfx.heavyHit();
-        if (p.alive && !p.isAirborne && cellOf(o, p.x, p.y, c.edge).includes(beat % 2)) {
-          h.hurt(m, c.damageMul, 'physical');
-          h.chill(c.chill, c.chillSec);
-        }
-      }
-      g.clear();
-      glow.clear();
-      for (const q of tiles) {
-        const k = 1 - (q.at - t) / c.warn;
-        const sx = isoX(q.x, q.y);
-        const sy = isoY(q.x, q.y);
-        const w = (c.half * ISO_UNIT * Math.SQRT2) * 0.97;
-        if (k < 1) {
-          if (q.img && crack) q.img.setFrame(`crack_${Math.min(crack.n - 1, Math.floor(k * crack.n))}`).setAlpha(Math.min(1, k * 7));
-          const a = 0.18 + 0.36 * k + (k > 0.7 ? Math.sin(k * 60) * 0.08 : 0);
-          for (const [d, color, n] of [[g, warnColor, a], [glow, 0xa03010, a * 0.2]] as const) d.fillStyle(color, n).beginPath().moveTo(sx - w, sy).lineTo(sx, sy - w / 2).lineTo(sx + w, sy).lineTo(sx, sy + w / 2).closePath().fillPath();
-          g.lineStyle(2.5, 0xe08850, 0.45 + 0.45 * k).strokePath();
-        } else if (q.img && fall) {
-          // 꺼졌다가 (fallSec) 모래가 차올라 메워진다 (fill)
-          const u = t - q.at;
-          const back = u - c.fallSec;
-          const f = back < 0 ? u / c.fallSec : 1 - back / c.fill;
-          q.img.setFrame(`fall_${Math.max(0, Math.min(fall.n - 1, Math.floor(f * fall.n)))}`).setAlpha(Math.min(1, Math.max(0, (c.fallSec + c.fill - u) / 0.15)));
-          if (u >= c.fallSec + c.fill) q.img.destroy();
-        }
-      }
-      tiles = tiles.filter((q) => t < q.at + c.fallSec + c.fill);
-      if (beat === c.beats - 1 && !falls && !tiles.length) return false;
-      return true;
-    }, () => {
-      g.destroy();
-      glow.destroy();
-      swap(null);
-      if (hop) m.rise = 0;
-      for (const q of tiles) q.img?.destroy();
-    });
-    return { duration: c.cast + (c.stomps - 1) * c.every + c.warn + 0.25 };
-  };
-
   /** 붕대 그물: 바닥에 늘어진 붕대가 확 조여든다. 줄 사이에 서야 한다. 한 번 더, 이번에는 줄이 어긋나게 */
   const bandageNet: Move = (m) => {
     const c = K.bandageNet;
@@ -648,7 +541,7 @@ export function act3Moves(s: BossSkills): Partial<Record<BossPatternId, Move>> {
     return { duration: c.warn + 0.35 };
   };
 
-  return { tripleLeap, axeBack, sinkFloor, watcherEyes, bandageNet, sandBall, dustDevils };
+  return { tripleLeap, axeBack, watcherEyes, bandageNet, sandBall, dustDevils };
 }
 
 /** 바닥에 깔린 붕대 그물: 늘어져 있다가(lie) 팽팽해지며 튀어 오른다(snap). 땅에 눕힌 그림을 줄마다 둘씩 잇는다 */

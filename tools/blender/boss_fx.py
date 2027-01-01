@@ -22,6 +22,7 @@ import mobs_boss2 as B2  # noqa: E402
 import mobs_boss3 as B3  # noqa: E402
 import mobs_boss4 as B4  # noqa: E402
 import mobs_boss5 as B5  # noqa: E402
+import mobs_boss6 as B6  # noqa: E402
 import necro_minions as NM  # noqa: E402
 import style  # noqa: E402
 from mob_parts import W2, lerp, mul, solid  # noqa: E402
@@ -30,6 +31,7 @@ V = Vector
 D = dict
 TOMB = B3.MOBS['tomb_boss']['pal']
 KING = B5.MOBS['king_boss']['pal']
+LORD = B6.MOBS['rift_boss']['pal']
 FROST = B4.MOBS['frost_boss']['pal']
 TREE = B1.MOBS['horror_boss']['pal']
 SWAMP = next(iter(B2.MOBS.values()))['pal']
@@ -1320,9 +1322,12 @@ def shards(n=15, seed=6):
     return out
 
 
+ABYSS = D(stone=(0.075, 0.068, 0.095), sand=(0.11, 0.075, 0.17), glow=(0.36, 0.09, 0.95), star=(0.8, 0.68, 1.0))
+
+
 def floor(st, t):
-    """crack: 바닥돌에 금이 가고 조각이 들썩인다 / fall: 조각이 캄캄한 구덩이로 쏟아진다 (마지막 장면 = 빈 구덩이)"""
-    P = DUST
+    """균열의 군주, 꺼지는 바닥. crack: 바닥돌에 금이 가며 틈으로 보랏빛이 샌다 / fall: 조각이 별이 뜬 어둠으로 쏟아진다 (마지막 장면 = 빈 구덩이)"""
+    P = ABYSS
     rnd = random.Random(12)
     stone = solid('slab', P['stone'], rough=0.95, noise_scale=7, noise_mix=0.65, bump=1.1)
     side = solid('slabside', mul(P['stone'], 0.45), rough=0.95, noise_scale=9, noise_mix=0.5)
@@ -1352,11 +1357,28 @@ def floor(st, t):
     # 구덩이: 위는 흙벽, 아래로 갈수록 캄캄
     h = TILE - 0.03
     cs = [V((-h, -h, 0)), V((h, -h, 0)), V((h, h, 0)), V((-h, h, 0))]
-    for z0, z1, k in ((0, -0.16, 0.5), (-0.16, -0.38, 0.28), (-0.38, -0.7, 0.13), (-0.7, -2.4, 0.03)):
+    for z0, z1, k in ((0, -0.16, 0.5), (-0.16, -0.38, 0.2), (-0.38, -0.7, 0.07), (-0.7, -2.4, 0.02)):
         w = solid(f'wall{k}', mul(P['stone'], k), rough=1.0, noise_scale=9, noise_mix=0.5, bump=0.8)
         for a, b in zip(cs, cs[1:] + cs[:1]):
             NM.mesh('wall', [a + V((0, 0, z0)), b + V((0, 0, z0)), b + V((0, 0, z1)), a + V((0, 0, z1))], [(0, 1, 2, 3)], w, smooth=False)
     NM.mesh('deep', [c + V((0, 0, -2.3)) for c in cs], [(0, 1, 2, 3)], solid('deep', (0.004, 0.003, 0.003), rough=1.0), smooth=False)
+    # 구덩이 속: 돌 틈마다 비치는 보랏빛과 별 (떨어지는 조각보다 아래)
+    e = 0.25 + 0.75 * (ease(t, 0, 0.5) if st == 'fall' else 0.5 * t)
+    n, sky = 40, []
+    for j in range(n + 1):
+        for i in range(n + 1):
+            x, y = (i / n * 2 - 1), (j / n * 2 - 1)
+            q = B6.noise((x * 1.1, y * 1.1, 0.3), 1.3, 2.0) * 0.5 + 0.5
+            r_ = B6.noise((x * 2.3, y * 2.3, 1.7), 1.6, 5.0) * 0.5 + 0.5
+            sky.append(np.array(P["glow"]) * (0.006 + 0.34 * max(0.0, q - 0.35) ** 1.3 * (0.4 + r_)) * (1 - 0.6 * max(abs(x), abs(y)) ** 4) * e)
+    o = NM.mesh('sky', [V(((i / n * 2 - 1) * h, (j / n * 2 - 1) * h, -0.78)) for j in range(n + 1) for i in range(n + 1)], [(j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i) for j in range(n) for i in range(n)], B6.glow(solid('sky', (0.002, 0.001, 0.004), rough=1.0)), smooth=False)
+    B6.lit(o, np.array([v.co[:] for v in o.data.vertices], np.float32), np.full((len(sky), 3), 0.002), np.array(sky))
+    sr = random.Random(5)
+    for i in range(64):
+        a = V((sr.uniform(-h, h), sr.uniform(-h, h), -sr.uniform(0.7, 0.77)))
+        C.ball(a, sr.choice((0.006, 0.008, 0.008, 0.011, 0.016)), C.emission(f'star{i % 4}', mul(P['star'], (0.9, 0.6, 0.35, 0.75)[i % 4]), (0.35 + 0.65 * e)), sub=0)
+    for a, b in zip(cs, cs[1:] + cs[:1]):       # 가장자리 돌의 부러진 면에 도는 빛
+        NM.mesh('lip', [a + V((0, 0, -0.1)), b + V((0, 0, -0.1)), b * 0.985 + V((0, 0, -0.125)), a * 0.985 + V((0, 0, -0.125))], [(0, 1, 2, 3)], C.emission('lip', mul(P['glow'], 0.5), 0.45 * e), smooth=False)
     if st == 'crack':        # 틈으로 새는 모래
         for i in range(int(4 + 20 * t)):
             a, r = rnd.uniform(0, W2), TILE * math.sqrt(rnd.random()) * 0.9
@@ -1373,6 +1395,46 @@ def floor(st, t):
         p = cs[e].lerp(cs[(e + 1) % 4], rnd.random()) * rnd.uniform(1.0, 1.05)
         C.ball(p + V((0, 0, 0.01)), rnd.uniform(0.015, 0.04), stone if i % 2 else sand, scale=(1, 1, 0.6), sub=0)
     return TILE - 0.02
+
+
+def bladeshard(k, lit, fly=False):
+    """흩어진 대검: 땅에 박힌 칼 조각 하나 (k = 몇 번째 토막, 다섯 가지). lit = 살아 있다, 아니면 밟혀서 빛이 꺼지고 기울었다. fly = 날아가는 조각만 (가운데가 축)"""
+    P = {**LORD, 'violet': mul(LORD['violet'], 0.5), 'core': mul(LORD['core'], 0.32)} if lit else {**LORD, 'violet': (0, 0, 0), 'core': (0, 0, 0), 'edge': mul(LORD['edge'], 0.4), 'blade': mul(LORD['blade'], 0.7)}
+    before = fresh()
+    mat = B6.glow(K.flesh_mat('bladesteel', noise=13, mix=0.45, bump=0.45, rough=0.36, spec=0.6))
+    (ob, va, ids), (beam, vb) = B6.blade(P, mat)
+    want = np.array([q['i'] == k + 1 for q in B6.PIECE])[ids]
+    lo, hi = va[want][:, 0].min(), va[want][:, 0].max()
+    p = va.copy()
+    for n, q in enumerate(B6.PIECE):        # 세로로 갈라진 토막은 조금 벌린다
+        p[ids == n, 2] += 0.014 * q['side']
+    p[~want] = ((lo + hi) / 2, 0, 0)
+    ob.data.vertices.foreach_set('co', p.astype(np.float32).ravel())
+    ob.data.update()
+    bpy.data.objects.remove(beam, do_unlink=True)
+    S = 3.1
+    tip = k == 4
+    # 칼날 쪽이 아래로: 마지막 토막(칼끝)은 깊이 박힌다
+    lean = ((16, 22), (-20, 12), (12, -24), (-14, -18), (20, 14))[k]
+    low = (0.3 if tip else 0.16) * (1.0 if lit else 1.5)
+    M = Matrix.Translation((0, 0, -low)) @ face(20) @ Matrix.Rotation(math.radians(lean[0] * (1 if lit else 1.9)), 4, 'X') @ Matrix.Rotation(math.radians(lean[1] * (1 if lit else 1.6)), 4, 'Y') @ Matrix.Scale(S, 4) @ Matrix.Rotation(math.radians(90), 4, 'Y') @ Matrix.Translation((-hi, 0, 0))
+    if fly:
+        M = Matrix.Translation((0, 0, 0.9)) @ face(20) @ Matrix.Rotation(math.radians(25), 4, 'X') @ Matrix.Scale(S, 4) @ Matrix.Rotation(math.radians(90), 4, 'Y') @ Matrix.Translation((-(lo + hi) / 2, 0, 0))
+    move(before, M)
+    if fly:
+        return ''
+    rnd = random.Random(70 + k)
+    stone = solid('chunk', ABYSS['stone'], rough=0.95, noise_scale=7, noise_mix=0.65, bump=1.0)
+    for i in range(17):          # 박히며 들린 돌조각
+        a = i / 17 * W2 + rnd.uniform(-0.2, 0.2)
+        r = rnd.uniform(0.26, 0.5)
+        C.ball((r * math.cos(a), r * math.sin(a), 0.02), rnd.uniform(0.035, 0.1), stone, scale=(1, rnd.uniform(0.6, 1), rnd.uniform(0.5, 0.9)), sub=1)
+    if lit:                      # 갈라진 땅에서 새는 빛
+        for i in range(7):
+            a = i / 7 * W2 + rnd.uniform(-0.3, 0.3)
+            pts = [V((r * math.cos(a + rnd.uniform(-0.2, 0.2)), r * math.sin(a + rnd.uniform(-0.2, 0.2)), 0.012)) for r in (0.1, 0.26, 0.42, rnd.uniform(0.5, 0.68))]
+            for u, v, w0, w1 in zip(pts, pts[1:], (0.034, 0.027, 0.016), (0.027, 0.016, 0.003)):
+                C.limb(u, v, w0, w1, C.emission('glowcrack', LORD['violet'], 0.5), sub=0, verts=5)
 
 
 def sandball(phi, t):
@@ -1946,6 +2008,7 @@ SEQ = {
     'spring': {'hole': (6, lambda i, t: spring('hole', i / 6), 130, 90, 36, 84, 1.25), 'jet': (8, lambda i, t: spring('jet', max(0.07, t)), 150, 200, 44, 84, 1.25)},
     'axe': {'spin': (10, lambda i, t: sandaxe(i / 10), 250, 170, 50, 95, 1.25)},
     'floor': {'crack': (7, lambda i, t: floor('crack', t), 220, 160, 82, 51, 1.6), 'fall': (8, lambda i, t: floor('fall', max(0.05, t)), 220, 160, 82, 51, 1.6)},
+    'blade': {'lit': (5, lambda i, t: bladeshard(i, True), 150, 130, 36, 51, 1.6), 'dark': (5, lambda i, t: bladeshard(i, False), 150, 130, 36, 51, 1.6), 'fly': (5, lambda i, t: bladeshard(i, True, True), 110, 110, 15, 51, 1.6)},
     'ball': {f'd{j}': (10, lambda i, t, q=q: sandball(q, i / 10), 140, 130, 26, 51, 1.5) for j, q in enumerate(FANS)},
     'wrap': {s: (1, lambda i, t, s=s: wrap(s), 332, 56, 28, 332 / WRAP_LEN, 1.5) for s in ('loose', 'tight')},
     'mirror': {'up': (6, lambda i, t: mirror('up', (i + 1) / 6), 130, 200, 30, 88, 1.25), 'break': (6, lambda i, t: mirror('break', t), 210, 200, 44, 88, 1.25), 'lance': (1, lambda i, t: icelance(), 310, 110, 18, 84, 1.5)},

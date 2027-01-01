@@ -18,7 +18,7 @@ from mobs_boss5 import ease, glow, lit
 
 V = Vector
 D = dict
-KNIGHT = [('idle', 20), ('walk', 16), ('a1', 14), ('a2', 18), ('s1', 14), ('s2', 28), ('tired', 10), ('death', 24)]
+KNIGHT = [('idle', 20), ('walk', 16), ('a1', 14), ('a2', 18), ('s1', 14), ('s2', 28), ('reach', 20), ('tired', 10), ('death', 24)]
 Z = 1.28
 BL = 2.04                      # 쥔 곳에서 칼끝까지: 손잡이까지 더하면 키보다 길다
 CZ, CX = 1.8, -0.17            # 망토가 달린 곳
@@ -263,8 +263,8 @@ def blade(P, mat):
     return (ob, va, np.array(ids)), (beam, vb)
 
 
-def blade_pose(B, A, w=0.0, burst=0.0):
-    """조각을 살짝 띄우고, 땅에 박힌 만큼은 자른다"""
+def blade_pose(B, A, w=0.0, burst=0.0, bare=0.0):
+    """조각을 살짝 띄우고, 땅에 박힌 만큼은 자른다. bare = 칼이 부서져 밑동만 남았다 (흩어진 대검)"""
     (ob, va, ids), (beam, vb) = B.blade
     off = np.zeros((len(PIECE), 3), np.float32)
     ang = np.zeros(len(PIECE), np.float32)
@@ -281,7 +281,15 @@ def blade_pose(B, A, w=0.0, burst=0.0):
     p[:, 2] = x * s + va[:, 2] * c + off[ids, 2]
     p[:, 1] = va[:, 1] + off[ids, 1]
     az, at = A.col[0].z, A.translation.z
-    for o, q in ((ob, p), (beam, vb.copy())):
+    vb = vb.copy()
+    if bare:
+        gone = np.array([q['i'] > 0 for q in PIECE])[ids]
+        p[gone] = (0.12, 0.0, 0.0)
+        k = np.clip((vb[:, 0] - 0.12) / (BL - 0.42), 0, 1)      # 밑동에서 새는 힘만 짧게 흔들린다
+        vb[:, 0] = 0.12 + k * (0.3 + 0.04 * math.sin(w * 2))
+        vb[:, 2] *= (1 - k) ** 0.8
+        vb[:, 1] = 0.02 * np.sin(k * 9 - w * 3) * k
+    for o, q in ((ob, p), (beam, vb)):
         if az < -0.05:
             lim = -(at + q[:, 1] * A.col[1].z + q[:, 2] * A.col[2].z) / az
             q[:, 0] = np.minimum(q[:, 0], np.maximum(0.13, lim))
@@ -472,7 +480,7 @@ def wisp_pose(B, S, p, w):
     up = V((0, 0, 1))
     for q in B.wisp:
         life = (w / W2 * q['n'] + q['ph']) % 1
-        x = q['s'] * BL
+        x = q['s'] * p.get('blade', BL)
         at = S @ V((x, 0, q['e'] * half(min(x, BL - 0.02), q['e'])))
         if at.z < 0.02:
             at = V((at.x, at.y, 0.02))
@@ -497,7 +505,7 @@ def wisp_pose(B, S, p, w):
         out += [V((tip.x + 0.03 - 0.95 * h * sc, tip.y + dy * min(1.0, h * 6) + r * (k - 2) / 2, 0.012)) for k in range(5)]
     mid = (S @ V((BL * 0.5, 0, 0))).z
     low = max(0.0, min(1.0, 2.2 - mid * 2.4))
-    low = low if low > 0.4 else 0.0            # 칼을 높이 들면 그림자는 사라진다
+    low = low if low > 0.4 and 'blade' not in p else 0.0            # 칼을 높이 들면 그림자는 사라진다
     d = S.to_3x3() @ V((1, 0, 0))
     sd = V((-d.y, d.x, 0))
     sd = sd.normalized() if sd.length > 0.05 else V((0, 1, 0))
@@ -967,6 +975,12 @@ S2_ = [(0, Q0),
        (1, {**WEAK, 'head': (-6, 0, 0), 'cape': (18, 14, 22)})]
 
 S2_ = [(t, {**p, 'burn': 1.5 if 0.2 < t < 0.95 else p['burn']}) for t, p in loose(S2_)]
+# 흩어진 대검: 내리친 칼이 부서지고 밑동만 남았다. 일어서서 밑동을 치켜들고 왼손으로 조각들을 부른다 (0.4 부터 되풀이)
+CALL = {**Q0, 'root': (-0.05, 0, -0.01), 'pelvis': (-2, 4, 0), 'belly': (-4, 4, 0), 'chest': (-9, 10, -2), 'neck': (0, 0, 0), 'head': (-6, -12, 0), 'R': (-0.06, -0.52, 2.06), 'eR': (-0.4, -1, 0.1), 'aim': (0.28, -0.18, 1), 'edge': (0.6, 1, 0), 'L': (0.72, 0.5, 1.5), 'eL': (0, 1, -0.5), 'wL': (-48, 0, 0), 'two': 0.0, 'drag': 0.0, 'cape': (24, 24, 0), 'sway': 7.0, 'burn': 1.5, 'feet': F1}
+REACH_ = [(0, {**A2_[6][1], 'burn': 1.3}), (0.1, {**A2_[6][1], 'root': (0.14, 0, -0.34), 'burn': 1.4}),
+          (0.26, {**CALL, 'root': (0.04, 0, -0.14), 'chest': (6, 2, 0), 'belly': (5, 0, 0), 'head': (-18, -4, 0), 'R': (0.3, -0.44, 1.5), 'aim': (0.7, -0.3, 0.5), 'L': (0.5, 0.42, 1.1), 'cape': (34, 18, 0)}),
+          (0.4, CALL), (1, CALL)]
+REACH_ = [(t, {**p, 'blade': 0.46}) for t, p in loose(REACH_)]                  # blade = 불길이 도는 칼의 길이
 
 
 def lift(p):
@@ -1079,15 +1093,20 @@ def knight_pose(B, act, t):
         p = {**Q0, 'root': (0.0, 0.034 * sn(w + 0.9), -0.045 + 0.026 * cs(2 * w + 2.4)), 'pelvis': (0, -8 * c, 3 * sn(w)), 'belly': (3, 5 * c, 2), 'chest': (6 + 1.5 * sn(2 * w), W_['turn'] + 6 * c, 4 - 4 * sn(w)), 'head': (-18, -3 - W_['turn'] - 4 * c, -4 + 2 * sn(w + 0.5)), 'feet': feet, 'toes': toes,
              'fkL': (1, 1 - 15 * cs(w - 0.55), 12 + 2 * sn(w), 22 - 9 * cs(w - 1.0)), 'wL': (-10 * cs(w - 1.4) - 4, 0, 0), 'fkR': (1, W_['back'] + 3 * cs(w - 0.5), 13 + 1.5 * sn(w), 7 + 2 * cs(2 * w + 1.6)), 'aim': (W_['aim'][0], W_['aim'][1] + 0.04 * sn(w), W_['aim'][2]), 'edge': W_['edge'], 'cape': (W_['cape'][0] + 2 * sn(2 * w), *W_['cape'][1:]), 'lean': W_['lean'], 'scar': 1.0, 'sway': 6, 'wind': (-0.34, -0.1, 0), 'burn': 1.15}
     else:
-        ks = {'a1': A1_, 'a2': A2_, 's1': S1_, 's2': S2_}[act]
+        ks = {'a1': A1_, 'a2': A2_, 's1': S1_, 's2': S2_, 'reach': REACH_}[act]
         p = K.keys(ks, t)
         b = K.keys(ks, max(0, t - 0.06))
         q = 1 - max(0, (t - 0.9) / 0.1)
         p = {**p, 'cape': K.mix(p['cape'], b['cape'], q)}
         if act == 's2':
             w = W2 * t * 3
+        if act == 'reach':       # 되풀이하는 자리(0.4~1)에서 꼭 한 바퀴
+            w = W2 * (t - 0.4) / 0.6
+            k = max(0.0, min(1.0, (t - 0.26) / 0.14))
+            h, c_ = p['L'], p['chest']
+            p = {**p, 'L': (h[0] + 0.05 * k * sn(w), h[1] + 0.03 * k * cs(w), h[2] + 0.05 * k * sn(w - 0.6)), 'chest': (c_[0] + 2.2 * k * sn(w - 0.4), c_[1], c_[2]), 'wL': (p['wL'][0] + 9 * k * sn(w - 1.2), 0, 0)}
     M = knight_mats(B, p, w)
-    blade_pose(B, M['edge'], w, p['burst'])
+    blade_pose(B, M['edge'], w, p['burst'], act == 'reach')
     return M
 
 

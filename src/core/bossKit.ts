@@ -145,6 +145,56 @@ export function sinkCells(o: Vec2, at: Vec2, odd: number, ok: (x: number, y: num
   return out;
 }
 
+/** 흩어진 대검: 조각이 박힐 자리. 군주를 둘러 고르게, 군주에서 곧장 걸어갈 수 있는 데만 (막힌 쪽은 건너뛰고 빈 쪽에 더) */
+export function shardSpots(rng: Rng, boss: Vec2, at: Vec2, ok: (x: number, y: number) => boolean): Vec2[] {
+  const c = K.swordShards;
+  const a0 = Math.atan2(at.y - boss.y, at.x - boss.x) + randRange(rng, -0.3, 0.3);
+  const out: Vec2[] = [];
+  const open = (a: number, d: number): boolean => {
+    for (let k = 1; k <= d; k += 0.4) if (!ok(boss.x + Math.cos(a) * k, boss.y + Math.sin(a) * k)) return false;
+    return ok(boss.x + Math.cos(a) * d, boss.y + Math.sin(a) * d);
+  };
+  for (let i = 0; i < 90 && out.length < c.count; i++) {
+    const wide = i >= c.count * 4; // 고른 자리가 막혔으면 아무 데나
+    const a = wide ? randRange(rng, 0, Math.PI * 2) : a0 + ((i % c.count) * Math.PI * 2) / c.count + randRange(rng, -0.25, 0.25);
+    const d = randRange(rng, ...c.ring);
+    const q = { x: boss.x + Math.cos(a) * d, y: boss.y + Math.sin(a) * d };
+    if (open(a, d) && out.every((o) => Math.hypot(o.x - q.x, o.y - q.y) >= c.apart)) out.push(q);
+  }
+  return out;
+}
+
+/** 마지막 별빛: 빛이 떠다니는 길 (beat 초마다 한 점). 막힌 데를 앞에 두면 트인 쪽으로 돈다 */
+export function lightPath(rng: Rng, at: Vec2, ok: (x: number, y: number) => boolean): Vec2[] {
+  const c = K.lastLight;
+  const free = (x: number, y: number): boolean => ok(x, y) && [0, 1, 2, 3].every((k) => ok(x + Math.cos((k * Math.PI) / 2) * c.room, y + Math.sin((k * Math.PI) / 2) * c.room));
+  const q = { x: at.x, y: at.y };
+  const out: Vec2[] = [{ ...q }];
+  let a = randRange(rng, 0, Math.PI * 2);
+  let want = a;
+  const n = Math.ceil(c.sec / c.beat);
+  for (let i = 1; i <= n; i++) {
+    if (i % Math.round(c.turn / c.beat) === 0) want = a + (randRange(rng, -c.turnDeg, c.turnDeg) * Math.PI) / 180;
+    const see = (b: number): boolean => free(q.x + Math.cos(b) * 0.4, q.y + Math.sin(b) * 0.4) && free(q.x + Math.cos(b) * 1.1, q.y + Math.sin(b) * 1.1);
+    if (!see(want)) for (let k = 1; k <= 12; k++) {
+      const b = [want + k * 0.26, want - k * 0.26].find(see);
+      if (b !== undefined) {
+        want = b;
+        break;
+      }
+    }
+    const gap = Math.atan2(Math.sin(want - a), Math.cos(want - a));
+    const most = (c.swing * c.beat * Math.PI) / 180;
+    a += Math.max(-most, Math.min(most, gap));
+    // 천천히 움직이기 시작한다
+    const v = c.speed * c.beat * Math.min(1, (i * c.beat) / 1.2);
+    const to = { x: q.x + Math.cos(a) * v, y: q.y + Math.sin(a) * v };
+    if (ok(to.x, to.y)) Object.assign(q, to);
+    out.push({ ...q });
+  }
+  return out;
+}
+
 /** 파수꾼의 눈: 번번이 눈이 뜨이기 시작하는 때·다 뜬 때·감는 때 (기술 시작부터, 초). 감고 있는 시간이 들쭉날쭉해서 외울 수 없다 */
 export function gazeBeats(rng: Rng): { warn: number; open: number; shut: number }[] {
   const c = K.watcherEyes;

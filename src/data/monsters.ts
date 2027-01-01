@@ -13,7 +13,7 @@ export type ProjectileKind = 'arrow' | 'darkBolt' | 'poisonBolt' | 'fireBolt' | 
 
 export type BossPatternId = 'slam' | 'charge' | 'leapAt' | 'summon' | 'pools' | 'volley' | 'ring' | 'rootLine' | 'pull' | 'burrow' | 'blink' | 'breath' | 'meteorRain' | 'eggs'
   // 사람꼴 보스의 특별 기술 (data/bossSkills.ts)
-  | 'doubleSlam' | 'rotFruit' | 'bind' | 'rootWave' | 'darkHunt' | 'boilPot' | 'creepPool' | 'bubbles' | 'returnCurse' | 'swell' | 'plagueFog' | 'venomSprings' | 'hook' | 'tripleChop' | 'sink' | 'threeQueens' | 'sandstorm' | 'wakeCoffins' | 'tripleLeap' | 'axeBack' | 'sinkFloor' | 'watcherEyes' | 'bandageNet' | 'sandBall' | 'dustDevils' | 'sweepBreath' | 'iceMirror' | 'frostStar' | 'iceBoulder' | 'frostDash' | 'heartBeat' | 'fireDash' | 'wingGale' | 'executionOrder' | 'hellGates' | 'fireTriangle' | 'soulPull' | 'freezeGround' | 'icePrison' | 'skyDrop' | 'judgment' | 'pastMe' | 'collapse';
+  | 'doubleSlam' | 'rotFruit' | 'bind' | 'rootWave' | 'darkHunt' | 'boilPot' | 'creepPool' | 'bubbles' | 'returnCurse' | 'swell' | 'plagueFog' | 'venomSprings' | 'hook' | 'tripleChop' | 'sink' | 'threeQueens' | 'sandstorm' | 'wakeCoffins' | 'tripleLeap' | 'axeBack' | 'sinkFloor' | 'watcherEyes' | 'bandageNet' | 'sandBall' | 'dustDevils' | 'sweepBreath' | 'iceMirror' | 'frostStar' | 'iceBoulder' | 'frostDash' | 'heartBeat' | 'fireDash' | 'wingGale' | 'executionOrder' | 'hellGates' | 'fireTriangle' | 'soulPull' | 'freezeGround' | 'icePrison' | 'skyDrop' | 'judgment' | 'pastMe' | 'collapse' | 'swordShards' | 'lastLight';
 
 export interface MonsterData {
   id: MonsterId;
@@ -482,11 +482,12 @@ const BOSS_DESIGN: Record<MonsterId, { movement: BossMovement; patterns: { id: B
     ],
     hard: [P('executionOrder', 3)],
   },
-  // 균열의 군주 (난입 보스): 자기 기술 둘 + 다섯 보스의 대표 기술을 하나씩 훔쳐 씀
+  // 균열의 군주: 기술 다섯이 모두 자기 것 (유저 결정 2027-01-01, 다른 왕의 기술은 그만 빌려 씀)
   riftLord: {
     movement: 'chase',
-    patterns: [P('pastMe', 3), P('collapse', 3), P('hook', 1), P('sink', 1)],
-    stages: [{ hpPct: 0.5, add: [P('sandstorm', 1), P('freezeGround', 1), P('skyDrop', 2)], shout: '균열의 군주가 다섯 왕의 힘을 꺼내 쓴다!' }],
+    patterns: [P('pastMe', 3), P('collapse', 3)],
+    stages: [{ hpPct: 0.5, add: [P('swordShards', 3), P('lastLight', 3)], shout: '균열의 군주가 숨겨 둔 힘을 모두 꺼낸다!' }],
+    hard: [P('sinkFloor', 3)],
   },
 };
 for (const [id, d] of Object.entries(BOSS_DESIGN)) if (MONSTERS[id]) Object.assign(MONSTERS[id], d);

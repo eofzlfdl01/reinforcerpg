@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { BOSS_NORMALS, BOSS_SKILLS as K } from '../src/data/bossSkills';
 import { BOSS_PATTERNS as P, MONSTERS } from '../src/data/monsters';
 import { PLAYER_BASE } from '../src/data/player';
-import { cellOf, edictOrder, fruitSpots, gapAngle, gatePair, gazeBeats, guardSpot, inTriangle, mirrorPath, mirrorSpots, nearSeg, netLines, onRay, scatterSpots, sinkCells, snapDist, soulSpot, trianglePoints, ventSpots } from '../src/core/bossKit';
+import { cellOf, edictOrder, fruitSpots, gapAngle, gatePair, gazeBeats, guardSpot, inTriangle, lightPath, mirrorPath, mirrorSpots, nearSeg, netLines, onRay, scatterSpots, shardSpots, sinkCells, snapDist, soulSpot, trianglePoints, ventSpots } from '../src/core/bossKit';
 import { randRange, SeededRng } from '../src/core/rng';
 
 const { moveSpeed, radius: body } = PLAYER_BASE;
@@ -161,6 +161,52 @@ describe('보스 기술은 걸어서 피할 수 있다', () => {
     }
     // 그려지는 칸 = 꺼지는 칸
     for (const odd of [0, 1]) for (const q of sinkCells(o, { x: 23, y: 21 }, odd, () => true)) expect(cellOf(o, q.x, q.y, c.edge)).toEqual([odd]);
+  });
+
+  it('흩어진 대검: 걸어서 다섯 조각을 다 밟을 수 있고, 셋을 밟았으면 군주 코앞에서도 걸어 나갈 수 있다', () => {
+    const c = K.swordShards;
+    const rng = new SeededRng(12);
+    for (let i = 0; i < 60; i++) for (const d of [1.3, 3, 6]) {
+      const at = { x: 20 + d, y: 20 };
+      const left = shardSpots(rng, { x: 20, y: 20 }, at, () => true);
+      expect(left.length).toBe(c.count);
+      // 늘 가장 가까운 조각부터 밟으며 돈다
+      let q = at;
+      let far = 0;
+      while (left.length) {
+        left.sort((a, b) => Math.hypot(a.x - q.x, a.y - q.y) - Math.hypot(b.x - q.x, b.y - q.y));
+        const n = left.shift()!;
+        far += Math.max(0, Math.hypot(n.x - q.x, n.y - q.y) - c.step);
+        q = n;
+      }
+      expect(c.time - far / moveSpeed).toBeGreaterThanOrEqual(REACT);
+    }
+    for (const live of [0, 1, 2]) expect(c.warn - worst(circles([{ x: 0, r: c.base + c.per * live }]), 6), `${live}조각`).toBeGreaterThanOrEqual(REACT);
+    // 하나도 안 밟아도, 테가 보이는 동안 밖으로 걸어 나갈 시간은 넉넉하다
+    expect(c.time + c.warn - worst(circles([{ x: 0, r: c.base + c.per * c.count }]), 9)).toBeGreaterThan(3);
+    // 한쪽이 막혀도 설 수 있는 데만
+    for (let i = 0; i < 20; i++) for (const q of shardSpots(rng, { x: 20, y: 20 }, { x: 22, y: 20 }, (x) => x > 19)) expect(q.x).toBeGreaterThan(19);
+  });
+
+  it('마지막 별빛: 빛은 걸음보다 훨씬 느리고, 설 수 있는 데로만 떠다닌다', () => {
+    const c = K.lastLight;
+    const rng = new SeededRng(13);
+    const ok = (x: number, y: number): boolean => x > 0 && y > 0 && x < 16 && y < 16 && Math.hypot(x - 8, y - 8) > 2;
+    expect(c.speed).toBeLessThan(moveSpeed * 0.6);
+    for (let i = 0; i < 60; i++) {
+      const path = lightPath(rng, { x: 4, y: 4 }, ok);
+      expect(path[0]).toEqual({ x: 4, y: 4 });
+      expect(path.length * c.beat).toBeGreaterThanOrEqual(c.sec);
+      let go = 0;
+      path.forEach((q, k) => {
+        expect(ok(q.x, q.y)).toBe(true);
+        if (!k) return;
+        const d = Math.hypot(q.x - path[k - 1].x, q.y - path[k - 1].y);
+        expect(d / c.beat).toBeLessThanOrEqual(c.speed + 0.01);
+        go += d;
+      });
+      expect(go).toBeGreaterThan(c.speed * c.sec * 0.5); // 제자리에 서 있지 않는다
+    }
   });
 
   it('파수꾼의 눈: 보고 나서 멈출 시간이 넉넉하고, 눈을 뜨기 전에 군주의 공격이 끝나 있다', () => {

@@ -5,7 +5,7 @@
 import type { BossPatternId } from './monsters';
 import { RIFT_BOSS } from './riftWeek';
 
-export type BossAnim = 'idle' | 'walk' | 'a1' | 'a2' | 's1' | 's2' | 'land' | 'tired' | 'death';
+export type BossAnim = 'idle' | 'walk' | 'a1' | 'a2' | 's1' | 's2' | 'reach' | 'land' | 'tired' | 'death';
 
 export interface BossAnimDef {
   n: number;
@@ -100,7 +100,7 @@ export const BOSS_SHEETS: Partial<Record<string, BossSheet>> = {
   // 균열의 군주: tools/blender/mobs_boss6.py. s2 = 대검을 치켜들어 조각을 벌리며 힘을 모으다 땅에 꽂는다 (공간 붕괴)
   riftLord: {
     scale: 1 / 1.2, tall: 348, frame: { w: 1092, h: 972, foot: 288 }, oneSide: true, settle: true, half: 80, skirt: 50, fall: 2.4, crash: [0.26, 0.6], loot: 0.86, chop: 'a2', light: { up: 0.62, r: 230 }, hue: { aura: 0x7a30e0, rage: 0xe6c4ff },
-    anims: { idle: { n: 20, fps: 8 }, walk: { n: 16, fps: 11 }, a1: { n: 14, hit: 0.58 }, a2: { n: 18, hit: 0.6 }, s1: { n: 14, hit: 0.6 }, s2: { n: 28, hit: 0.97 }, tired: { n: 10, fps: 7 }, death: { n: 24 } },
+    anims: { idle: { n: 20, fps: 8 }, walk: { n: 16, fps: 11 }, a1: { n: 14, hit: 0.58 }, a2: { n: 18, hit: 0.6 }, s1: { n: 14, hit: 0.6 }, s2: { n: 28, hit: 0.97 }, reach: { n: 20, from: 8, fps: 12 }, tired: { n: 10, fps: 7 }, death: { n: 24 } },
   },
 };
 
@@ -127,7 +127,7 @@ Object.assign(BOSS_SHEETS, {
 for (const id of RIFT_BOSS.pool) BOSS_SHEETS[`${id}Rift`] = { ...BOSS_SHEETS[id]!, hue: BOSS_SHEETS.riftLord!.hue };
 
 /** 그 동작이 없는 보스는 이걸로 (훔친 기술을 쓸 때) */
-export const BOSS_ANIM_FALLBACK: Partial<Record<BossAnim, BossAnim>> = { s2: 's1', land: 'a2', a2: 'a1', s1: 'a1', tired: 'idle' };
+export const BOSS_ANIM_FALLBACK: Partial<Record<BossAnim, BossAnim>> = { s2: 's1', reach: 's1', land: 'a2', a2: 'a1', s1: 'a1', tired: 'idle' };
 
 /** 이 보스가 실제로 가진 동작 (없으면 비슷한 것으로) */
 export function bossAnim(s: BossSheet, name: BossAnim): BossAnim {

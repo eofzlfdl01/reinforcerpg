@@ -23,6 +23,7 @@ import { act2Moves } from './bossMoves/act2';
 import { act3Moves } from './bossMoves/act3';
 import { act4Moves } from './bossMoves/act4';
 import { act5Moves } from './bossMoves/act5';
+import { riftMoves } from './bossMoves/rift';
 import { hardMoves } from './bossMoves/hard';
 
 export interface BossHost {
@@ -36,6 +37,8 @@ export interface BossHost {
   spawn(data: MonsterData, x: number, y: number, by: Monster): Monster;
   inside(x: number, y: number, r: number): boolean;
   hurt(m: Monster, mul: number, el: Element): void;
+  /** 체력이 조금씩 샌다 (한 대로 치지 않음). 프레임마다 부른다 */
+  drain(m: Monster, mul: number, el: Element): void;
   chill(pct: number, sec: number): void;
   /** sec초 동안 걷지 못한다 (때리기·구르기는 됨) */
   hold(sec: number): void;
@@ -93,7 +96,7 @@ export class BossSkills {
 
   constructor(readonly h: BossHost) {
     this.fx = new BossFx(h.scene, (sx, sy, r, life) => h.light(sx, sy, r, life));
-    this.moves = { ...act1Moves(this), ...act2Moves(this), ...act3Moves(this), ...act4Moves(this), ...act5Moves(this) };
+    this.moves = { ...act1Moves(this), ...act2Moves(this), ...act3Moves(this), ...act4Moves(this), ...act5Moves(this), ...riftMoves(this) };
     this.hard = hardMoves(this);
   }
 

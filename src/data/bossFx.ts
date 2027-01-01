@@ -2,8 +2,8 @@
 
 import { MONSTERS, type BossPatternId, type Element, type MonsterId } from './monsters';
 
-export type BossFxGroup = 'coffin' | 'meteor' | 'fan' | 'ice' | 'root' | 'hand' | 'hook' | 'tear' | 'fruit' | 'pot' | 'bubble' | 'spring' | 'fog' | 'axe' | 'floor' | 'ball' | 'twister' | 'wrap' | 'mirror' | 'boulder' | 'ray' | 'blaze' | 'gate' | 'edict' | 'guard';
-export const BOSS_FX_GROUPS: BossFxGroup[] = ['coffin', 'meteor', 'fan', 'ice', 'root', 'hand', 'hook', 'tear', 'fruit', 'pot', 'bubble', 'spring', 'fog', 'axe', 'floor', 'ball', 'twister', 'wrap', 'mirror', 'boulder', 'ray', 'blaze', 'gate', 'edict', 'guard'];
+export type BossFxGroup = 'coffin' | 'meteor' | 'fan' | 'ice' | 'root' | 'hand' | 'hook' | 'tear' | 'fruit' | 'pot' | 'bubble' | 'spring' | 'fog' | 'axe' | 'floor' | 'ball' | 'twister' | 'wrap' | 'mirror' | 'boulder' | 'ray' | 'blaze' | 'gate' | 'edict' | 'guard' | 'blade';
+export const BOSS_FX_GROUPS: BossFxGroup[] = ['coffin', 'meteor', 'fan', 'ice', 'root', 'hand', 'hook', 'tear', 'fruit', 'pot', 'bubble', 'spring', 'fog', 'axe', 'floor', 'ball', 'twister', 'wrap', 'mirror', 'boulder', 'ray', 'blaze', 'gate', 'edict', 'guard', 'blade'];
 export const bossFxKey = (g: BossFxGroup): string => `bfx_${g}`;
 
 /** 기술 → 쓰는 그림. 같은 기술도 속성에 따라 다르다 (뿌리 줄기 = 얼음 보스는 얼음 기둥) */
@@ -25,6 +25,7 @@ export function fxOfPattern(id: BossPatternId, el: Element): BossFxGroup | null 
     case 'axeBack': return 'axe';
     case 'sinkFloor': return 'floor';
     case 'watcherEyes': return 'guard';
+    case 'swordShards': return 'blade';
     case 'sandBall': return 'ball';
     case 'dustDevils': return 'twister';
     case 'bandageNet': return 'wrap';
@@ -93,6 +94,8 @@ export const BOSS_FX = {
   /** 도는 도끼, 꺼지는 바닥 칸, 모래공, 회오리: 크기와 장면 빠르기 */
   axe: { size: 0.74, fps: 26 },
   floor: { size: 1 },
+  /** 흩어진 대검 조각의 크기, 치켜든 칼자루의 자리 (발밑에서, 픽셀) */
+  blade: { size: 1, hilt: { x: 40, y: 200 } },
   ball: { size: 1.1 },
   /** 파수꾼 석상: 크기, 그림에서 두 눈 사이의 자리와 눈까지의 반 (발밑에서, 픽셀), 내 머리 위에 뜨는 눈의 높이와 반너비 (픽셀) */
   guard: { size: 1.7, eye: { x: 13, y: 53, half: 12.5 }, mark: { up: 122, w: 21, h: 11 } },
