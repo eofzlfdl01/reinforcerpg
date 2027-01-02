@@ -248,15 +248,14 @@ export function savedJewelBase(item: Item): Implicit | undefined {
 }
 
 /** favorCls: 줍는 캐릭터 직업 (직업 전용 옵션이 그쪽으로 조금 더 붙음) */
-/** favorSkills: 줍는 캐릭터가 배운 스킬 (유니크 스킬 옵션이 이쪽으로 조금 더) */
-export function generateItem(level: number | GearLevel, grade: ItemGrade, rng: Rng, slot?: EquipSlot, favorCls?: ClassId, favorSkills?: string[]): Item {
+/** onlySkills: 유니크의 스킬 옵션을 이 스킬들 중에서만 (균열 보스 덤) */
+export function generateItem(level: number | GearLevel, grade: ItemGrade, rng: Rng, slot?: EquipSlot, favorCls?: ClassId, onlySkills?: LearnableSkillId[]): Item {
   const favor = (d: AffixDef, used: Set<string>, pool: AffixDef[]): AffixDef => {
     const dc = affixClass(d);
     if (!favorCls || !dc || dc === favorCls || rng.next() >= CLASS_AFFIX_FAVOR) return d;
     const alt = pool.filter((x) => x.stat === d.stat && affixClass(x) === favorCls && !used.has(x.id));
     return alt.length ? pickWeighted(alt, rng) : d;
   };
-  void favorSkills;
   // 세트: 세트와 부위를 먼저 고른다 (슬롯이 정해져 있으면 그 슬롯의 세트 부위만)
   let setPiece: { setId: string; name: string; slot: EquipSlot } | null = null;
   if (grade === 'set') {
@@ -279,10 +278,12 @@ export function generateItem(level: number | GearLevel, grade: ItemGrade, rng: R
   const used = new Set<string>();
   if (skillSlot) {
     // 방어구 = 스킬 레벨만 (유저 결정 2027-01-02). 무기에 붙을 특별 옵션은 아직 이야기 중이라 전 그대로
-    const uniq = candidates.filter((d) => d.pool === 'unique' && (base.slot === 'weapon' || d.stat === 'skillLevel'));
+    const only = onlySkills?.length ? onlySkills : null;
+    const uniq = candidates.filter((d) => d.pool === 'unique' && (base.slot === 'weapon' || d.stat === 'skillLevel') && (!only || !d.skill || only.includes(d.skill as LearnableSkillId)));
     const d = favor(pickWeighted(uniq, rng), used, uniq);
     // 유니크 전용 옵션은 최소 Ⅱ단계
     affixes.push(rollAffix(d, lvOf(d), rng, grade, Math.max(2, Number(weightedPick(rng, AFFIX_TIERS.uniqueDropWeights as Record<string, number>))), favorCls));
+    if (only && affixes[0].skill) affixes[0].skill = pick(rng, only);
     used.add(d.id);
   }
   // 스킬 관련 옵션(스킬 레벨·직업 스킬·스킬 강화·변형)은 아이템당 1개까지 (유저 결정)

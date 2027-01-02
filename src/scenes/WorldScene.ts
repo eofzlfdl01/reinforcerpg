@@ -7,7 +7,7 @@ import { RIFT } from '../data/spawn';
 import { classWeapon, onQuestKill, questState, questTarget } from '../core/quests';
 import { addRiftKeys, bossRiftKeys, lordRiftKey, riftKeyCount, riftKeyNeeded, riftKeyReady, riftWaiting, useRiftKey } from '../core/riftKey';
 import { altarAwake, altarBossDown, altarCount, guardDown, killGuard } from '../core/altar';
-import { riftGift } from '../core/riftGift';
+import { riftGift, topSkills } from '../core/riftGift';
 import { lordVisitDue, openHard, switchDifficulty } from '../core/lordVisit';
 import { HARD_TOWN, VISIT_SPOT } from '../data/lordVisit';
 import { LordVisit } from './lordVisit';
@@ -961,7 +961,7 @@ export class WorldScene extends Phaser.Scene {
   private eventDropCtx(level: number): DropContext {
     const D = DIFFICULTY[this.character.difficulty];
     const s = this.stats;
-    return { monsterLevel: level, playerLevel: this.character.level, rift: this.area.kind === 'field' && !!this.area.rift, magicFindPct: s.magicFindPct, goldFindPct: s.goldFindPct, playerClass: this.character.className, playerSkills: Object.keys(this.character.skills), goldMul: D.goldMul, rareMul: D.rareMul, uniqueMul: D.uniqueMul };
+    return { monsterLevel: level, playerLevel: this.character.level, rift: this.area.kind === 'field' && !!this.area.rift, magicFindPct: s.magicFindPct, goldFindPct: s.goldFindPct, playerClass: this.character.className, goldMul: D.goldMul, rareMul: D.rareMul, uniqueMul: D.uniqueMul };
   }
 
   private eventLoot(rolled: DropResult[], pos: Vec2): void {
@@ -3337,7 +3337,6 @@ export class WorldScene extends Phaser.Scene {
         rank: m.rank,
         magicFindPct: this.stats.magicFindPct,
         playerClass: c.className,
-        playerSkills: Object.keys(c.skills),
         goldFindPct: this.stats.goldFindPct,
         goldMul: DIFFICULTY[c.difficulty].goldMul * more,
         rareMul: DIFFICULTY[c.difficulty].rareMul,
@@ -3376,7 +3375,7 @@ export class WorldScene extends Phaser.Scene {
     }
     if (!intruded && m.tag && this.riftBossDone) {
       const B = bossBonus(c.difficulty, this.riftFloor, c.level, m.level);
-      for (let i = rollCount(this.rng, B.uniques); i > 0; i--) drops.push({ kind: 'item', item: generateItem(dropLevel(m.level, c.level, true), 'unique', this.rng, undefined, c.className) });
+      for (let i = rollCount(this.rng, B.uniques); i > 0; i--) drops.push({ kind: 'item', item: generateItem(dropLevel(m.level, c.level, true), 'unique', this.rng, undefined, c.className, topSkills(c)) });
       for (let i = rollCount(this.rng, B.sets); i > 0; i--) drops.push({ kind: 'item', item: generateItem(dropLevel(m.level, c.level, true), 'set', this.rng) });
       for (let i = rollCount(this.rng, B.goldStones); i > 0; i--) drops.push({ kind: 'goldStone', count: 1 });
       for (let i = rollCount(this.rng, B.stones); i > 0; i--) drops.push({ kind: 'stone', count: 1 });

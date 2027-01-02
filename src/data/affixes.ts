@@ -375,8 +375,9 @@ export const AFFIX_VALUE_MUL = 1.5;
 
 /**
  * 스킬 레벨·직업 스킬 옵션 (유저 결정): Ⅰ단계 = +1, Ⅱ단계 = +2 가 끝. Ⅱ단계가 나올 확률
+ * (유저 결정 2027-01-02: +2 는 최최최최종이라 드물게. 25% → 10%)
  */
-export const SKILL_AFFIX_TIER2_CHANCE = 0.25;
+export const SKILL_AFFIX_TIER2_CHANCE = 0.1;
 export const SKILL_AFFIX_STATS: string[] = ['skillLevel', 'classSkills'];
 
 /** 옵션 단계 */

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createCharacter } from '../src/core/character';
 import { affixDef, affixValue, generateItem, type Item } from '../src/core/items';
+import { topSkills } from '../src/core/riftGift';
 import { SeededRng } from '../src/core/rng';
 import { createEmptySave, normalizeSave, SAVE_VERSION } from '../src/core/save';
 import { affixSkillId, skillAffix } from '../src/core/skillMove';
@@ -33,6 +34,26 @@ describe('방어구 스킬 옵션은 스킬 레벨만', () => {
       expect(own / 3000, cls).toBeGreaterThan(0.42);
       expect(own / 3000, cls).toBeLessThan(0.55);
     }
+  });
+
+  it('+2 는 열에 하나, 균열 보스 덤은 내가 많이 키운 스킬 셋 중에서만', () => {
+    const rng = new SeededRng(8);
+    let two = 0;
+    for (let i = 0; i < 6000; i++) if (affixValue(skillAffix(generateItem(50, 'unique', rng, ARMOR[i % 5], 'mage'))!) === 2) two++;
+    expect(two / 6000).toBeGreaterThan(0.08);
+    expect(two / 6000).toBeLessThan(0.12);
+    const c = createCharacter('a', 'a', 'mage');
+    expect(topSkills(c)).toEqual([]);
+    c.skills = { fireBolt: 1, fireball: 10, fireWall: 10, chargedBolt: 10, meteor: 10, chainLightning: 10, awMage: 10 };
+    c.slots = ['chainLightning', 'meteor', 'fireBolt', null];
+    const top = topSkills(c);
+    expect(top).toEqual(['meteor', 'chainLightning', 'fireWall']);
+    const seen = new Set<string>();
+    for (let i = 0; i < 2000; i++) {
+      const a = skillAffix(generateItem(50, 'unique', rng, undefined, 'mage', top));
+      if (a) seen.add(affixSkillId(a)!);
+    }
+    expect([...seen].sort()).toEqual([...top].sort());
   });
 
   it('가지고 있던 방어구의 스킬 옵션은 그 스킬의 레벨로, 무기는 그대로. 두 번 바뀌지 않음', () => {

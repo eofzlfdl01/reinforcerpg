@@ -47,8 +47,6 @@ export interface DropContext {
   magicFindPct?: number;
   /** 줍는 캐릭터 직업 (직업 옵션이 그쪽으로 조금 더) */
   playerClass?: ClassId;
-  /** 줍는 캐릭터가 배운 스킬 (유니크 스킬 옵션이 그쪽으로 조금 더) */
-  playerSkills?: string[];
   goldFindPct?: number;
   /** 골드 배율 (어려움 1.5배 등) */
   goldMul?: number;
@@ -103,12 +101,12 @@ function rollNormalDrops(ctx: DropContext, rng: Rng): DropResult[] {
   const penalty = levelPenaltyMul(ctx.playerLevel, ctx.monsterLevel);
   if (chance(rng, DROPS.gold.chance)) out.push({ kind: 'gold', amount: goldAmount(ctx, rng) });
   if (chance(rng, DROPS.itemChance * penalty * (ctx.itemRateMul ?? 1))) {
-    out.push({ kind: 'item', item: generateItem(dropLevel(ctx.monsterLevel, ctx.playerLevel, ctx.rift), rollGrade(rng, ctx.magicFindPct, ctx.rareMul, ctx.uniqueMul, ctx.setMul), rng, undefined, ctx.playerClass, ctx.playerSkills) });
+    out.push({ kind: 'item', item: generateItem(dropLevel(ctx.monsterLevel, ctx.playerLevel, ctx.rift), rollGrade(rng, ctx.magicFindPct, ctx.rareMul, ctx.uniqueMul, ctx.setMul), rng, undefined, ctx.playerClass) });
   }
   if (ctx.guaranteedRare) {
     let g = rollGrade(rng, ctx.magicFindPct, 3 * (ctx.rareMul ?? 1), 3 * (ctx.uniqueMul ?? 1), ctx.setMul);
     if (g === 'normal') g = 'rare';
-    out.push({ kind: 'item', item: generateItem(dropLevel(ctx.monsterLevel, ctx.playerLevel, ctx.rift), g, rng, undefined, ctx.playerClass, ctx.playerSkills) });
+    out.push({ kind: 'item', item: generateItem(dropLevel(ctx.monsterLevel, ctx.playerLevel, ctx.rift), g, rng, undefined, ctx.playerClass) });
   }
   if (chance(rng, DROPS.stoneChance * penalty * (ctx.stoneRateMul ?? 1))) out.push({ kind: 'stone', count: 1 });
   if (chance(rng, DROPS.potionChance.hp * (ctx.potionMul ?? 1))) out.push({ kind: 'potion', potion: 'hp' });
@@ -123,7 +121,7 @@ function rollRankDrops(ctx: DropContext, rank: Exclude<MonsterRank, 'normal'>, r
   const out: DropResult[] = [{ kind: 'gold', amount: goldAmount(ctx, rng, r.goldMul) }];
   const n = Math.max(1, Math.round(randInt(rng, r.items.min, r.items.max) * penalty * (ctx.itemRateMul ?? 1)));
   for (let i = 0; i < n; i++) {
-    out.push({ kind: 'item', item: generateItem(dropLevel(ctx.monsterLevel, ctx.playerLevel, ctx.rift), rollGrade(rng, ctx.magicFindPct, r.rareMul * (ctx.rareMul ?? 1), r.uniqueMul * (ctx.uniqueMul ?? 1), (r.setMul ?? 1) * (ctx.setMul ?? 1)), rng, undefined, ctx.playerClass, ctx.playerSkills) });
+    out.push({ kind: 'item', item: generateItem(dropLevel(ctx.monsterLevel, ctx.playerLevel, ctx.rift), rollGrade(rng, ctx.magicFindPct, r.rareMul * (ctx.rareMul ?? 1), r.uniqueMul * (ctx.uniqueMul ?? 1), (r.setMul ?? 1) * (ctx.setMul ?? 1)), rng, undefined, ctx.playerClass) });
   }
   // 끝자리는 확률로 (0.4 배면 하나가 40% 로): 적게 주는 곳에서 반올림으로 사라지거나 불어나지 않게
   const want = randInt(rng, r.stones.min, r.stones.max) * penalty * (ctx.stoneRateMul ?? 1);
