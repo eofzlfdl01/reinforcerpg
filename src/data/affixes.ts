@@ -135,6 +135,13 @@ const HIT_SLOTS = [...HIT_GEAR, 'ring', 'amulet'];
 const BODY_GEAR = ['offhand', 'helm', 'armor', 'pants', 'gloves', 'boots'];
 const BODY_SLOTS = [...BODY_GEAR, 'belt'];
 const RECOVER_SLOTS = ['ring', 'amulet'];
+/**
+ * 무기에는 그 무기에 맞는 공격 옵션만 (유저 결정 2027-01-02: 힘이 붙은 지팡이는 마법사만 낄 수 있는데 쓸모가 없다).
+ * 무기 종류 → 안 붙는 옵션. 철퇴는 힘과 지능 중 높은 쪽을 쓰는 스킬이 있어서 둘 다 붙는다
+ */
+const PHYS_LINES = ['str', 'atkFlat', 'atkPct'];
+const MAGIC_LINES = ['int', 'magFlat', 'magPct'];
+export const WEAPON_NEVER: Record<string, string[]> = { greataxe: MAGIC_LINES, bow: MAGIC_LINES, staff: PHYS_LINES, bonedagger: PHYS_LINES };
 const NOT_JEWEL = ['weapon', ...BODY_GEAR];
 
 /**
@@ -210,8 +217,8 @@ export const AFFIXES: AffixDef[] = [
   { ...A('atkFlat', 'atkFlat', 'common', '공격력 +{v}', 1.6, 3.4, 0.06), slots: HIT_GEAR, noValueMul: true },
   // 전체에 곱해지는 % 옵션 (유저 결정): 붙는 부위를 제한하고 1.5배에서 뺌 — 여러 부위에 쌓이면 무기 강화보다 세져서
   { ...A('atkPct', 'atkPct', 'common', '공격력 +{v}%', 6.1, 8.55, 0), slots: HIT_SLOTS, noValueMul: true },
-  { ...A('magFlat', 'magFlat', 'common', '마법공격력 +{v}', 1.6, 3.4, 0.06, 0, 6), slots: HIT_GEAR, noValueMul: true },
-  { ...A('magPct', 'magPct', 'common', '마법공격력 +{v}%', 6.1, 8.55, 0, 0, 6), slots: HIT_SLOTS, noValueMul: true },
+  { ...A('magFlat', 'magFlat', 'common', '마법공격력 +{v}', 1.6, 3.4, 0.06), slots: HIT_GEAR, noValueMul: true },
+  { ...A('magPct', 'magPct', 'common', '마법공격력 +{v}%', 6.1, 8.55, 0), slots: HIT_SLOTS, noValueMul: true },
   // 고정 방어·체력 (유저 결정: 방어 +87 은 너무 높음 — 장갑 세 개 값) → 방어 약 1/3, 체력 약 0.6배. 대신 갑옷 본체 방어(items.ts ARMOR_BASE_MUL)와 레벨당 체력(classes.ts)을 올려 전체 튼튼함은 그대로
   { ...A('defFlat', 'defFlat', 'common', '방어력 +{v}', 3, 6.5, 0.326), slots: BODY_GEAR },
   { ...A('defPct', 'defPct', 'common', '방어력 +{v}%', 5, 11.4, 0.2), slots: BODY_SLOTS, noValueMul: true },

@@ -4,7 +4,7 @@ import { affixDef, affixValue, generateItem, type Item } from '../src/core/items
 import { SeededRng } from '../src/core/rng';
 import { createEmptySave, normalizeSave, SAVE_VERSION } from '../src/core/save';
 import { deriveStats } from '../src/core/stats';
-import { JEWEL_BASE, JEWEL_SLOTS, type EquipSlot, type ItemGrade } from '../src/data/items';
+import { baseKind, JEWEL_BASE, JEWEL_SLOTS, type EquipSlot, type ItemGrade } from '../src/data/items';
 import { FIND_CAP } from '../src/data/player';
 import { SETS } from '../src/data/sets';
 
@@ -35,6 +35,21 @@ describe('추가 옵션이 붙는 부위', () => {
     for (const id of ['hpRegen', 'jMpRegen', 'lifeSteal', 'manaSteal', 'jLifeOnKill', 'jManaOnKill']) expect(where(id), id).toEqual(['amulet', 'ring']);
     for (const id of ['jPotion', 'potionCd', 'potionCarry']) expect(where(id), id).toEqual(['belt']);
     for (const id of ['str', 'dex', 'int', 'vit', 'mpPct', 'resFire', 'resCold', 'resLight', 'resPoison', 'goldFind', 'goldOnKill', 'magicFind', 'expPct']) expect(where(id), id).toEqual([...ALL].sort());
+  });
+
+  it('무기에는 그 무기에 맞는 공격 옵션만: 지팡이에 힘 없음, 활에 지능 없음, 철퇴는 둘 다', () => {
+    const on: Record<string, Set<string>> = {};
+    const r = new SeededRng(21);
+    for (let i = 0; i < 9000; i++) {
+      const it = generateItem(50, i % 2 ? 'unique' : 'rare', r, 'weapon');
+      for (const a of it.affixes) (on[baseKind(it.baseId)] ??= new Set()).add(a.id);
+    }
+    const phys = ['str', 'atkFlat', 'atkPct'];
+    const magic = ['int', 'magFlat', 'magPct'];
+    for (const [kind, yes, no] of [['staff', magic, phys], ['bonedagger', magic, phys], ['bow', phys, magic], ['greataxe', phys, magic], ['mace', [...phys, ...magic], []]] as const) {
+      for (const id of yes) expect(on[kind].has(id), `${kind} ${id}`).toBe(true);
+      for (const id of no) expect(on[kind].has(id), `${kind} ${id}`).toBe(false);
+    }
   });
 
   it('장신구에는 숫자로 더하는 공격력·체력·방어력·마나가 안 붙는다 (세트 장신구도)', () => {
