@@ -27,6 +27,7 @@ export function summaryLines(s: DerivedStats): StatLine[] {
     { label: '최대 체력', value: s.maxHp, decimals: 0, suffix: '' },
     { label: '최대 마나', value: s.maxMana, decimals: 0, suffix: '' },
     { label: '방어력', value: s.defense, decimals: 0, suffix: '' },
+    ...(s.defHitPct > 0 ? [{ label: '방어력으로 늘어난 피해', value: s.defHitPct, decimals: 0, suffix: '%' }] : []),
     { label: '최종 피해 감소', value: s.finalTakenPct, decimals: 1, suffix: '%' },
     // 1초에 2번이 끝이라 그 위로는 버려진다 → 더 올려도 소용없는 것이 보이게
     { label: '공격 속도', value: Math.min(s.atkSpdTop, s.atkSpdPct), decimals: 0, suffix: s.atkSpdPct >= s.atkSpdTop ? '% (최대)' : '%' },

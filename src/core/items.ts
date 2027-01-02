@@ -1,7 +1,7 @@
 // 아이템 생성과 옵션 계산 (설계서 9장). 순수 로직.
 // [ONLINE] 아이템 생성은 서버에서 해야 한다 (복제·조작 방지). uid도 서버가 발급.
 
-import { AFFIXES, AFFIX_TIERS, AFFIX_VALUE_MUL, CLASS_AFFIX_FAVOR, POTION_AFFIXES, SKILL_AFFIX_STATS, SKILL_AFFIX_TIER2_CHANCE, type AffixDef, type AffixStep, type StatKey, SLOT_DROP_WEIGHTS, WEAPON_NEVER } from '../data/affixes';
+import { AFFIXES, AFFIX_TIERS, AFFIX_VALUE_MUL, CLASS_AFFIX_FAVOR, POTION_AFFIXES, SKILL_AFFIX_STATS, SKILL_AFFIX_TIER2_CHANCE, type AffixDef, type AffixStep, type StatKey, SLOT_DROP_WEIGHTS, HAND_NEVER } from '../data/affixes';
 import { affixLevelMul, optionLevel } from './affixLevel';
 import { gearStep, type GearLevel } from './gearLevel';
 import { ARMOR_COLOR_COUNT, isLookPart, randomDesignCount } from '../data/armorLooks';
@@ -272,7 +272,7 @@ export function generateItem(level: number | GearLevel, grade: ItemGrade, rng: R
   const count = randInt(rng, rules.options.min, rules.options.max) + (skillSlot ? 1 : 0) + (base.twoHanded && grade !== 'normal' ? TWO_HAND_EXTRA_OPTIONS : 0);
   const pools = poolsForGrade(grade);
   const melee = base.slot === 'weapon' && !base.implicit && !base.id.startsWith('bow');
-  const candidates = AFFIXES.filter((d) => !d.legacy && pools.has(d.pool) && (!d.slots || d.slots.includes(base.slot)) && (!d.meleeOnly || melee) && !(base.slot === 'weapon' && WEAPON_NEVER[baseKind(base.id)]?.includes(d.id)));
+  const candidates = AFFIXES.filter((d) => !d.legacy && pools.has(d.pool) && (!d.slots || d.slots.includes(base.slot)) && (!d.meleeOnly || melee) && !HAND_NEVER[baseKind(base.id)]?.includes(d.id));
   const affixes: Affix[] = [];
   const lvOf = (d: AffixDef) => optionLevel(d, base.slot, itemLevel);
   const used = new Set<string>();

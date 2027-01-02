@@ -136,12 +136,15 @@ const BODY_GEAR = ['offhand', 'helm', 'armor', 'pants', 'gloves', 'boots'];
 const BODY_SLOTS = [...BODY_GEAR, 'belt'];
 const RECOVER_SLOTS = ['ring', 'amulet'];
 /**
- * 무기에는 그 무기에 맞는 공격 옵션만 (유저 결정 2027-01-02: 힘이 붙은 지팡이는 마법사만 낄 수 있는데 쓸모가 없다).
- * 무기 종류 → 안 붙는 옵션. 철퇴는 힘과 지능 중 높은 쪽을 쓰는 스킬이 있어서 둘 다 붙는다
+ * 무기와 보조무기에는 그것에 맞는 공격 옵션만 (유저 결정 2027-01-02: 힘이 붙은 지팡이는 마법사만 낄 수 있는데 쓸모가 없다. 같은 날 보조무기도).
+ * 종류 → 안 붙는 옵션. 철퇴와 방패는 힘과 지능 중 높은 쪽을 쓰는 스킬이 있어서 둘 다 붙는다
  */
 const PHYS_LINES = ['str', 'atkFlat', 'atkPct'];
 const MAGIC_LINES = ['int', 'magFlat', 'magPct'];
-export const WEAPON_NEVER: Record<string, string[]> = { greataxe: MAGIC_LINES, bow: MAGIC_LINES, staff: PHYS_LINES, bonedagger: PHYS_LINES };
+export const HAND_NEVER: Record<string, string[]> = {
+  greataxe: MAGIC_LINES, bow: MAGIC_LINES, quiver: MAGIC_LINES,
+  staff: PHYS_LINES, bonedagger: PHYS_LINES, orb: PHYS_LINES, skull: PHYS_LINES,
+};
 const NOT_JEWEL = ['weapon', ...BODY_GEAR];
 
 /**

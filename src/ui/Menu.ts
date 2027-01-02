@@ -401,18 +401,19 @@ export class Menu {
           // 마법·소환수 피해 = 무기 피해의 % → 지금 무기·지능·마법 옵션을 넣은 실제 수치 (몹 방어 전)
           // 최종 피해 (무기 +8·+9) 까지 곱함 (유저: 강화·옵션으로 오르면 스킬 숫자도 올라야)
           const fin = 1 + s.finalDmgPct / 100;
+          const of = s.defHitPct > 0 ? '무기+방어력의' : '무기의';
           const sp = spellPower(s, id);
           const mul = (1 + (sp.statPct + sp.optionPct) / 100) * fin;
           const real = (lo: number, hi: number) => `${Math.round(((s.weaponMin + sp.flat) * lo * mul) / 100)}~${Math.round(((s.weaponMax + sp.flat) * hi * mul) / 100)}`;
-          if (k === 'dmgMin') return `소환수 피해 ${real(val, v.p.dmgMax ?? val)} <span class="dim">(무기의 ${Math.round(val)}~${Math.round(v.p.dmgMax ?? val)}%)</span>`;
+          if (k === 'dmgMin') return `소환수 피해 ${real(val, v.p.dmgMax ?? val)} <span class="dim">(${of} ${Math.round(val)}~${Math.round(v.p.dmgMax ?? val)}%)</span>`;
           // 물리 스킬: "무기의 %" 만 보이던 것 → 지금 무기·힘·공격력 옵션·강화를 넣은 실제 피해 (몹 방어 전)
           if (k === 'damage' && val > 0) {
             const pm = (1 + (s.physStatPct + s.physOptionPct) / 100) * fin;
-            return `피해 ${Math.round((s.weaponMin + s.atkFlat) * val * pm)}~${Math.round((s.weaponMax + s.atkFlat) * val * pm)} <span class="dim">(무기의 ${Math.round(val * 100)}%)</span>`;
+            return `피해 ${Math.round((s.weaponMin + s.atkFlat) * val * pm)}~${Math.round((s.weaponMax + s.atkFlat) * val * pm)} <span class="dim">(${of} ${Math.round(val * 100)}%)</span>`;
           }
           if (k === 'magMin') {
             const el = def.element && def.element !== 'physical' ? ELEMENT_NAME[def.element] ?? '' : '';
-            return `${el} 마법 피해 ${real(val, v.p.magMax)} <span class="dim">(무기의 ${Math.round(val)}~${Math.round(v.p.magMax)}%)</span>`;
+            return `${el} 마법 피해 ${real(val, v.p.magMax)} <span class="dim">(${of} ${Math.round(val)}~${Math.round(v.p.magMax)}%)</span>`;
           }
           if (k === 'count') return countLabel(id, val);
           if (k === 'slowPct' && id === 'deathGrasp') return `준보스·보스는 ${Math.round(val)}% 감속`;
@@ -476,7 +477,7 @@ export class Menu {
       <div>${def.desc}${SKILL_TRAIT[id] ? ` ${TRAIT_TEXT[SKILL_TRAIT[id]!]}` : ''}</div>
       <div class="dim small">요구: 캐릭터 Lv ${def.reqLevel} · ${isAwakening(id) ? `${lastSkills(c.className).map((x) => SKILLS[x].name).join('·')} 중 하나를 직접 ${AWAKEN.lastSkillPoints}까지 찍기${id === 'awMage' ? ', 다른 하나도 배우기' : ''}` : `선행 스킬 ${prereq}`}</div>
       ${cmp}
-      ${isAwakening(id) && !def.params.magMin ? '' : '<div class="dim small">앞의 숫자는 지금 무기·스탯·강화·옵션을 <b>모두 넣은 피해</b>예요 (몹 방어로 줄기 전). 괄호는 무기 피해의 몇 %인지예요.</div>'}
+      ${isAwakening(id) && !def.params.magMin ? '' : '<div class="dim small">앞의 숫자는 지금 무기·스탯·강화·옵션을 <b>모두 넣은 피해</b>예요 (몹 방어로 줄기 전). 괄호는 ${s.defHitPct > 0 ? '무기와 방어력을 합친' : '무기'} 피해의 몇 %인지예요.</div>'}
       ${ms ? `<div class="milestone">★ ${ms.at}레벨: ${ms.text}</div>` : ''}
       ${learned >= SKILL_MAX_LEVEL ? '<div class="dim">최대 레벨 (장비로 더 올릴 수 있음)</div>' : ''}
     </div>

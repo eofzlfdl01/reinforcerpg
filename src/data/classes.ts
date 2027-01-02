@@ -25,6 +25,14 @@ export interface ClassData {
   armorEff: number;
   /** 활력 1당 체력 배율 (유저 결정: 성기사는 맞으면서 버티는 직업) */
   vitHpMul: number;
+  /**
+   * 방어력도 피해가 되는 직업 (유저 결정 2027-01-02: 수호기사는 튼튼하게 입으면 반밖에 못 때렸다).
+   * 공격 한 방의 바탕 = (무기 + 고정 공격력) × weapon + 방어력 × defense + base. 모든 공격(기본 공격·스킬·오라·각성)이 이 값을 쓴다.
+   * weapon 은 보통 장비에서 전과 똑같이 세지도록 맞춘 값, base 는 갑옷이 없는 1레벨이 약해지지 않게.
+   * 잰 값(50레벨 유니크 +8): 보통 장비 100 → 103, 방어만 모은 장비 50 → 87, 부위마다 15개 중 제일 센 것 244 → 270.
+   * defense 0.03 이면 제일 센 것이 307 까지 올라가 다른 직업(221~241)보다 너무 세져서 0.02 로
+   */
+  defenseHit?: { weapon: number; defense: number; base: number };
 }
 
 export const CLASSES: Record<ClassId, ClassData> = {
@@ -39,6 +47,7 @@ export const CLASSES: Record<ClassId, ClassData> = {
     stats: { str: 22, dex: 15, int: 15, vit: 25 },
     baseHp: 80, hpPerLevel: 4, baseMana: 32, manaPerLevel: 1, manaRegenPerSec: 1.3,
     basic: 'melee', attacksPerSec: 1.5, shieldBlockPct: 20, defaultWeapon: 'mace1', armorEff: 1.3, vitHpMul: 1.35,
+    defenseHit: { weapon: 0.77, defense: 0.02, base: 1 },
   },
   mage: {
     id: 'mage', name: '마법사', desc: '원거리 광역 최강 · 체력 낮음',

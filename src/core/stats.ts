@@ -47,9 +47,11 @@ export interface DerivedStats {
   /** 무기 피해 (맨손이면 주먹) */
   weaponMin: number;
   weaponMax: number;
-  /** 고정 추가 피해 */
+  /** 고정 추가 피해 (수호기사는 방어력에서 온 몫까지) */
   atkFlat: number;
   magFlat: number;
+  /** 방어력 덕분에 늘어난 피해 % (data/classes defenseHit 이 있는 직업만, 없으면 0) */
+  defHitPct: number;
   /** 스탯 보너스 % (힘 → 물리) */
   physStatPct: number;
   magStatPct: number;
@@ -211,6 +213,12 @@ export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats
   const wd = weapon?.damage ?? FIST_DAMAGE;
   const wMul = weapon ? enhanceMul(weapon.enhance) : 1;
 
+  // 방어력도 피해가 되는 직업 (수호기사)
+  const H = C.defenseHit;
+  const ownMul = H?.weapon ?? 1;
+  const defHit = H ? defense * H.defense : 0;
+  const weaponHit = (((wd.min + wd.max) / 2) * wMul + g('atkFlat')) * ownMul + (H?.base ?? 0);
+
   const paced = isPaced(c.className);
   const over = buffs.atkSpdOver ?? 0;
   // 불멸의 광기: 장비로 최대까지 모았어도 그 위에 더해진다 (유저 12-31)
@@ -228,10 +236,11 @@ export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats
     maxHp,
     maxMana,
     defense,
-    weaponMin: wd.min * wMul,
-    weaponMax: wd.max * wMul,
-    atkFlat: g('atkFlat'),
-    magFlat: g('magFlat'),
+    weaponMin: wd.min * wMul * ownMul,
+    weaponMax: wd.max * wMul * ownMul,
+    atkFlat: g('atkFlat') * ownMul + defHit + (H?.base ?? 0),
+    magFlat: g('magFlat') * ownMul + defHit + (H?.base ?? 0),
+    defHitPct: weaponHit > 0 ? (defHit / weaponHit) * 100 : 0,
     physStatPct: str * E.strPhysicalPct,
     magStatPct: int * E.intMagicPct,
     physOptionPct: g('atkPct') + g('dmgPct') + buffs.dmgPct,

@@ -52,6 +52,21 @@ describe('추가 옵션이 붙는 부위', () => {
     }
   });
 
+  it('보조무기도 맞는 공격 옵션만: 구슬·해골에 힘 없음, 화살통에 지능 없음, 방패는 둘 다', () => {
+    const on: Record<string, Set<string>> = {};
+    const r = new SeededRng(22);
+    for (let i = 0; i < 9000; i++) {
+      const it = generateItem(50, i % 2 ? 'unique' : 'rare', r, 'offhand');
+      for (const a of it.affixes) (on[baseKind(it.baseId)] ??= new Set()).add(a.id);
+    }
+    const phys = ['str', 'atkFlat', 'atkPct'];
+    const magic = ['int', 'magFlat', 'magPct'];
+    for (const [kind, yes, no] of [['orb', magic, phys], ['skull', magic, phys], ['quiver', phys, magic], ['shield', [...phys, ...magic], []]] as const) {
+      for (const id of yes) expect(on[kind].has(id), `${kind} ${id}`).toBe(true);
+      for (const id of no) expect(on[kind].has(id), `${kind} ${id}`).toBe(false);
+    }
+  });
+
   it('장신구에는 숫자로 더하는 공격력·체력·방어력·마나가 안 붙는다 (세트 장신구도)', () => {
     const flat = ['atkFlat', 'magFlat', 'hpFlat', 'defFlat', 'mpFlat'];
     for (const id of flat) for (const s of JEWEL_SLOTS) expect(where(id), id).not.toContain(s);
