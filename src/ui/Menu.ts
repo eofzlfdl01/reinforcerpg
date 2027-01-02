@@ -477,7 +477,7 @@ export class Menu {
       <div>${def.desc}${SKILL_TRAIT[id] ? ` ${TRAIT_TEXT[SKILL_TRAIT[id]!]}` : ''}</div>
       <div class="dim small">요구: 캐릭터 Lv ${def.reqLevel} · ${isAwakening(id) ? `${lastSkills(c.className).map((x) => SKILLS[x].name).join('·')} 중 하나를 직접 ${AWAKEN.lastSkillPoints}까지 찍기${id === 'awMage' ? ', 다른 하나도 배우기' : ''}` : `선행 스킬 ${prereq}`}</div>
       ${cmp}
-      ${isAwakening(id) && !def.params.magMin ? '' : '<div class="dim small">앞의 숫자는 지금 무기·스탯·강화·옵션을 <b>모두 넣은 피해</b>예요 (몹 방어로 줄기 전). 괄호는 ${s.defHitPct > 0 ? '무기와 방어력을 합친' : '무기'} 피해의 몇 %인지예요.</div>'}
+      ${isAwakening(id) && !def.params.magMin ? '' : `<div class="dim small">앞의 숫자는 지금 무기·스탯·강화·옵션을 <b>모두 넣은 피해</b>예요 (몹 방어로 줄기 전). 괄호는 ${s.defHitPct > 0 ? '무기와 방어력을 합친' : '무기'} 피해의 몇 %인지예요.</div>`}
       ${ms ? `<div class="milestone">★ ${ms.at}레벨: ${ms.text}</div>` : ''}
       ${learned >= SKILL_MAX_LEVEL ? '<div class="dim">최대 레벨 (장비로 더 올릴 수 있음)</div>' : ''}
     </div>
