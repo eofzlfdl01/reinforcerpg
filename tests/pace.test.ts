@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createCharacter } from '../src/core/character';
 import { addCold, addShock, newTraits } from '../src/core/elements';
-import { skillValues } from '../src/core/skillcalc';
+import { skillCooldown, skillValues } from '../src/core/skillcalc';
 import { deriveStats } from '../src/core/stats';
 import { basicPaceMul, CLASSES, CLASS_IDS, isPaced, PACE } from '../src/data/classes';
 import { classSkills, isPacedSkill, SKILL_BALANCE } from '../src/data/skills';
@@ -62,6 +62,19 @@ describe('공격 박자', () => {
     expect(paced.some((id) => SKILL_BALANCE.limits.cooldown[id])).toBe(false);
     for (const id of ['smash', 'doubleStrike', 'bloodBlade', 'shieldBash', 'justiceStrike', 'aimedShot', 'multishot', 'boneSpear'] as const) expect(paced).toContain(id);
     for (const id of ['whirlwind', 'shieldThrow', 'earthquake', 'trap', 'corpseExplosion'] as const) expect(paced).not.toContain(id);
+  });
+
+  it('마지막 스킬은 모든 직업이 기본 3.5초, 공격 속도 100% 면 절반. 도약·각성기는 그대로 (유저 결정 2027-01-02)', () => {
+    const at = (id: Parameters<typeof skillCooldown>[0], attacksPerSec: number, cdrPct = 0) => skillCooldown(id, { attacksPerSec, cdrPct });
+    for (const id of ['earthquake', 'warRoar', 'divineWrath', 'shieldCharge', 'meteor', 'blizzard', 'thunderStorm', 'arrowRain', 'boneStorm'] as const) {
+      expect(at(id, 1)).toBe(3.5);
+      expect(at(id, 2)).toBeCloseTo(1.75, 5);
+      expect(at(id, 1.17)).toBeCloseTo(3, 1);
+      expect(at(id, 1, 20)).toBeCloseTo(2.8, 5);
+    }
+    expect(at('judgmentHammer', 2)).toBeLessThan(at('judgmentHammer', 1));
+    for (const id of ['leap', 'awMage', 'awPaladin'] as const) expect(at(id, 2)).toBe(at(id, 1));
+    expect(at('smash', 2)).toBe(0);
   });
 
   it('이중타격: 1레벨도 10레벨도 초당 피해가 예전과 같다 (타수가 늘어도)', () => {

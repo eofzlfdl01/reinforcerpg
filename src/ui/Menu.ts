@@ -421,7 +421,8 @@ export class Menu {
         })
         .filter(Boolean);
       const mana = def.kind === 'channel' ? `마나 초당 ${v.mana.toFixed(1)}부터` : def.kind === 'aura' ? `마나 초당 ${this.w.auraManaPerSec(v.mana).toFixed(1)}` : v.mana ? `마나 ${v.mana.toFixed(1)}` : '';
-      if (isAwakening(id)) parts.push(`재사용 대기 ${Math.round(this.w.cooldownTotal(id) * (1 - s.cdrPct / 100))}초`);
+      const cd = id === 'shieldThrow' ? 0 : this.w.cooldownTotal(id);
+      if (cd) parts.push(`재사용 대기 ${isAwakening(id) ? Math.round(cd) : cd.toFixed(1)}초`);
       return [mana, ...parts].filter(Boolean);
     };
     // 현재 | 다음 레벨을 나란히: 다음 레벨에서 바뀌는 줄은 초록 굵게

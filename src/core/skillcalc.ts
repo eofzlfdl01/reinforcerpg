@@ -1,6 +1,7 @@
 // 스킬 레벨에 따른 수치 계산 (설계서 6장 스킬 레벨 성장). 순수 로직.
 
 import { PERCENT_SKILL_PARAMS } from '../data/affixes';
+import { PACE } from '../data/classes';
 import { SKILL_BALANCE, SKILL_MAX_LEVEL, SKILL_TABLE_MAX, SKILLS, SYNERGIES, type LearnableSkillId, type Scaled } from '../data/skills';
 
 /** 실제 스킬 레벨(최대 10) → 수치표 레벨(최대 20). 1→1, 10→20, 아이템으로 넘으면 계속 늘어남 */
@@ -22,6 +23,13 @@ export function scaled(s: Scaled, level: number): number {
     }
   }
   return v;
+}
+
+/** 지금 장비로 실제 쿨타임 (초): 공격 속도만큼 자주, 세트의 쿨타임 감소는 그 위에 (유저 결정 2027-01-02: 공격 속도는 모든 공격 스킬을 똑같이 빠르게) */
+export function skillCooldown(id: LearnableSkillId, s: { attacksPerSec: number; cdrPct: number }): number {
+  const L = SKILL_BALANCE.limits;
+  const speed = L.cooldownFixed.includes(id) ? 1 : Math.max(1, s.attacksPerSec / PACE.base);
+  return ((L.cooldown[id] ?? 0) * (1 - s.cdrPct / 100)) / speed;
 }
 
 /** 폭풍(번개·뼈) 한 발 간격: 쿨타임이 돌아오기 전에 다 떨어지게 좁힌다 (유저: 벼락이 다 떨어지기 전에 쿨이 다시 돎). cooldown = 쿨타임 감소까지 뺀 초 */

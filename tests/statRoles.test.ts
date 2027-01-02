@@ -23,7 +23,7 @@ describe('스탯이 하는 일', () => {
       const [s, d, i, v] = [at(cls, { str: 50 }), at(cls, { dex: 50 }), at(cls, { int: 50 }), at(cls, { vit: 50 })];
       expect(s.physStatPct - b.physStatPct).toBe(50);
       expect(i.magStatPct - b.magStatPct).toBe(50);
-      expect(d.atkSpdPct - b.atkSpdPct).toBeCloseTo(20, 5);
+      expect(d.atkSpdPct - b.atkSpdPct).toBeCloseTo(25, 5); // 민첩 1 = 0.5% (유저 결정 2027-01-02)
       expect(d.moveSpeed / b.moveSpeed).toBeCloseTo((1 + (15 + 50) / 1000) / (1 + 15 / 1000), 5);
       expect(v.defense - b.defense).toBe(50);
       expect(v.maxHp).toBeGreaterThan(b.maxHp);

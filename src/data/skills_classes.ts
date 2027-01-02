@@ -31,7 +31,7 @@ export const PALADIN_SKILLS: Record<string, SkillDef> = {
     desc: '방패를 앞세워 돌진하며 부딪힌 적을 밀쳐내고 피해를 준다.',
     mana: { base: 6, perLevel: 0.3 },
     params: {
-      damage: { base: 2.4, perLevel: 0.2 }, // 마지막 기술이라 세게 (예전 1.2 / 0.1) + 재사용 2.5초
+      damage: { base: 3.36, perLevel: 0.28 }, // 마지막 기술이라 세게. 쿨타임이 2.5 → 3.5초가 된 만큼(1.4배) 한 방을 크게 (2027-01-02, 예전 2.4 / 0.2)
       range: { base: 4.5, perLevel: 0.05, at: { 10: 0.5 } }, // 유저: 너무 멀리 돌진함 (예전 6 / 0.1 / +1.5)
       speed: { base: 16 },
       radius: { base: 1.1 },

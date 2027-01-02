@@ -29,7 +29,7 @@ export const PLAYER_BASE = {
 /** 스탯 1포인트당 효과 (유저 결정 12-30: 힘 = 물리 공격, 지능 = 마법 공격, 민첩 = 공속·이속, 활력 = 체력·방어) */
 export const STAT_EFFECTS = {
   strPhysicalPct: 1, // 힘: 물리 피해 +1% (활도)
-  dexAtkSpdPct: 0.4, // 민첩: 공격 속도 +0.4%
+  dexAtkSpdPct: 0.5, // 민첩: 공격 속도 +0.5% (유저 결정 2027-01-02, 예전 0.4: 다른 공격 옵션 한 줄보다 약했음)
   dexMoveSpdPct: 0.1, // 민첩: 이동 속도 +0.1%
   intMagicPct: 1, // 지능: 마법 피해 +1%
   intMana: 2, // 지능: 최대 마나 +2

@@ -344,9 +344,13 @@ export const SKILL_BALANCE = {
     /** C. 재사용 대기 (초) */
     // 도약·도약 강타: 공중에서는 안 맞아서, 연달아 쓰면 사실상 무적 + 이동기 (유저: 사기) → 재사용 대기
     // 큰 광역기 (유저 결정): 누르는 대로 나가서 쿨타임이 없는 것 같음 → 3초 (4초는 너무 김) + 한 방을 크게
-    cooldown: { leap: 1.5, leapSlam: 2.5, meteor: 3, thunderStorm: 3, blizzard: 3, boneStorm: 3, divineWrath: 3, earthquake: 3, arrowRain: 3, fireWall: 3, judgmentHammer: 2, warRoar: 3, shieldCharge: 2.5, deathGrasp: 4,
+    // 유저 결정 2027-01-02: 마지막 스킬은 모든 직업이 똑같이 기본 3.5초, 공격 속도만큼 빨라진다 (core/skillcalc.ts skillCooldown).
+    //   50레벨 유니크의 공격 속도가 17% 쯤이라 실제로는 예전과 같은 3초. 나머지 짧은 것도 같은 비율(3.5/3)로 올림
+    cooldown: { leap: 1.5, leapSlam: 2.9, meteor: 3.5, thunderStorm: 3.5, blizzard: 3.5, boneStorm: 3.5, divineWrath: 3.5, earthquake: 3.5, arrowRain: 3.5, fireWall: 3.5, judgmentHammer: 2.3, warRoar: 3.5, shieldCharge: 3.5, deathGrasp: 4.7,
       // 방패가 손에 돌아와야 다시 던진다: 날아가 있는 동안의 어림값이고, 잡으면 바로 0 (WorldScene.throwShield)
       shieldThrow: 2 } as Partial<Record<LearnableSkillId, number>>,
+    /** 공격 속도가 줄이지 않는 쿨타임: 도약은 이동기 (공중에서 안 맞아서 자주 쓰면 무적). 각성기도 안 줄어든다 */
+    cooldownFixed: ['leap'] as LearnableSkillId[],
     /** B. 같은 종류 바닥 장판 동시 최대 수 (넘으면 가장 오래된 것이 사라짐) */
     zoneMax: { blizzard: 1, /* 유저 12-30: 두 장이 겹쳐서 보스를 10초에 잡음 */ fire: 2, arrows: 2, burn: 4 } as Record<string, number>,
     /** D. 폭풍(번개·뼈)이 한 몹에게 떨어지는 최대 비율 (나머지는 다른 몹이나 빈 땅) */
@@ -400,6 +404,7 @@ for (const id of Object.keys(SKILLS) as LearnableSkillId[]) {
   if (d.kind === 'awaken') {
     // 각성기 수치는 awakenings.ts 에 적힌 그대로 (아래 배율을 곱하지 않음)
     SKILL_BALANCE.limits.cooldown[id] = AWAKEN.cooldown;
+    SKILL_BALANCE.limits.cooldownFixed.push(id);
     continue;
   }
   if (d.cls === 'mage' || d.cls === 'necromancer') {

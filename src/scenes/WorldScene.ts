@@ -80,7 +80,7 @@ import { dropLevel, wearLevel } from '../core/gearLevel';
 import { generateItem, type Item } from '../core/items';
 import { generateFieldMap, generateTownMap, type FieldMap } from '../core/mapgen';
 import { chance, mathRng, randInt, randRange, SeededRng } from '../core/rng';
-import { applySynergy, skillValues, stormGap, synergyPct, type SkillValues } from '../core/skillcalc';
+import { applySynergy, skillCooldown, skillValues, stormGap, synergyPct, type SkillValues } from '../core/skillcalc';
 import { quakeSpots } from '../core/quake';
 import { PackCount, Spawner, type PointSnapshot, type SpawnRequest } from '../core/spawner';
 import { riftArea, rollRift, type RiftRoll } from '../core/riftRoll';
@@ -1310,15 +1310,15 @@ export class WorldScene extends Phaser.Scene {
     return this.cooldowns.get(id) ?? 0;
   }
 
+  /** 지금 장비로 실제 쿨타임 (공격 속도·세트까지) */
   cooldownTotal(id: LearnableSkillId): number {
     if (id === 'shieldThrow') return 1;
-    return SKILL_BALANCE.limits.cooldown[id] ?? 0;
+    return skillCooldown(id, this.stats);
   }
 
   private startCooldown(id: LearnableSkillId): void {
     const cd = this.cooldownTotal(id);
-    // 세트 효과: 스킬 쿨타임 감소
-    if (cd > 0) this.cooldowns.set(id, cd * (1 - this.stats.cdrPct / 100));
+    if (cd > 0) this.cooldowns.set(id, cd);
   }
 
   private tickCooldowns(dt: number): void {
@@ -2364,7 +2364,7 @@ export class WorldScene extends Phaser.Scene {
     sfx.swing();
     p.shieldAway = true;
     this.attacks.throwShield({
-      from: { x: p.x + dir.x * 0.4, y: p.y + dir.y * 0.4 }, dir, target: focus?.alive ? (focus as Monster) : null, range: P.range, speed: P.speed,
+      from: { x: p.x + dir.x * 0.4, y: p.y + dir.y * 0.4 }, dir, target: focus?.alive ? (focus as Monster) : null, range: P.range, speed: P.speed * Math.max(1, this.stats.attacksPerSec / PACE.base), // 쿨타임 대신 날아가는 빠르기가 공격 속도만큼
       hits: Math.round(P.hits), perMob: Math.round(P.soloHits), jump: P.jump,
       spec: { weaponMul: P.damage, stun: P.stun, bossMul: P.bossMul },
       home: () => (p.alive ? p : null),
@@ -2803,7 +2803,7 @@ export class WorldScene extends Phaser.Scene {
     }
     if (id === 'boneStorm') {
       const n = Math.round(P.count);
-      const gap = stormGap(n, P.interval, this.cooldownTotal(id) * (1 - this.stats.cdrPct / 100));
+      const gap = stormGap(n, P.interval, this.cooldownTotal(id));
       this.attacks.spawnWhirl(() => p, P.radius, n, gap, { magMin: P.magMin, magMax: P.magMax, element: 'physical', knock: 'whirl', bossMul: P.bossMul, trait: SKILL_TRAIT[id] });
       return;
     }
@@ -2814,7 +2814,7 @@ export class WorldScene extends Phaser.Scene {
     // 한 몹에게 떨어지는 수 상한 (보스 하나에 전부 몰리지 않게)
     const cap = Math.max(1, Math.ceil(Math.round(P.count) * SKILL_BALANCE.limits.stormTargetShare));
     const got = new Map<Monster, number>();
-    const gap = stormGap(P.count, P.interval, this.cooldownTotal(id) * (1 - this.stats.cdrPct / 100));
+    const gap = stormGap(P.count, P.interval, this.cooldownTotal(id));
     for (let k = 0; k < Math.round(P.count); k++) {
       this.scheduled.push({
         t: k * gap,
