@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { altarAwake, altarBossDown, altarCount, guardDown, killGuard } from '../src/core/altar';
 import { actProgress, createCharacter, type Character } from '../src/core/character';
-import { affixDef } from '../src/core/items';
+import { affixSkillId, skillAffix } from '../src/core/skillMove';
 import { onQuestKill, questState, questTarget } from '../src/core/quests';
 import { riftGift } from '../src/core/riftGift';
 import { addRiftKeys, bossRiftKeys, lordRiftKey, riftKeyCount, riftKeyReady, useRiftKey } from '../src/core/riftKey';
@@ -103,7 +103,7 @@ describe('일반 균열을 처음 깬 선물', () => {
       expect(it.grade).toBe('unique');
       expect(CLASS_GEAR[cls].weapon.some((k) => it.baseId.startsWith(k))).toBe(true);
       expect(it.reqLevel).toBe(30);
-      expect(it.affixes.some((a) => affixDef(a.id).stat === 'skillMod' && (c.skills[affixDef(a.id).skill as LearnableSkillId] ?? 0) > 0), cls).toBe(true);
+      expect(c.skills[affixSkillId(skillAffix(it)!)!] ?? 0, cls).toBeGreaterThan(0);
       expect(riftGift(c, 31, new SeededRng(9))).toBe(null);
     }
   });

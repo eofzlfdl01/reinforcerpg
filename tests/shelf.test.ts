@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createCharacter } from '../src/core/character';
 import { SeededRng } from '../src/core/rng';
-import { normalizeSave } from '../src/core/save';
+import { normalizeSave, SAVE_VERSION } from '../src/core/save';
 import { buyShelf, holdShelf, shelfItem, shelfPrice, shelfTier, todayShelf, usefulOptions } from '../src/core/shelf';
 import { baseKind, CLASS_GEAR } from '../src/data/items';
 import type { ClassId } from '../src/data/classes';
@@ -109,7 +109,7 @@ describe('오늘의 유니크', () => {
     const c = hero(50);
     todayShelf(c, NOW, new SeededRng(9));
     holdShelf(c.shelf!, 2);
-    const m = normalizeSave(JSON.parse(JSON.stringify({ version: 18, characters: [c, null, null], stash: [], stashGold: 0, lastSlot: 0 }))).characters[0]!;
+    const m = normalizeSave(JSON.parse(JSON.stringify({ version: SAVE_VERSION, characters: [c, null, null], stash: [], stashGold: 0, lastSlot: 0 }))).characters[0]!;
     expect(m.shelf).toEqual(JSON.parse(JSON.stringify(c.shelf)));
   });
 });

@@ -278,7 +278,8 @@ export function generateItem(level: number | GearLevel, grade: ItemGrade, rng: R
   const lvOf = (d: AffixDef) => optionLevel(d, base.slot, itemLevel);
   const used = new Set<string>();
   if (skillSlot) {
-    const uniq = candidates.filter((d) => d.pool === 'unique');
+    // 방어구 = 스킬 레벨만 (유저 결정 2027-01-02). 무기에 붙을 특별 옵션은 아직 이야기 중이라 전 그대로
+    const uniq = candidates.filter((d) => d.pool === 'unique' && (base.slot === 'weapon' || d.stat === 'skillLevel'));
     const d = favor(pickWeighted(uniq, rng), used, uniq);
     // 유니크 전용 옵션은 최소 Ⅱ단계
     affixes.push(rollAffix(d, lvOf(d), rng, grade, Math.max(2, Number(weightedPick(rng, AFFIX_TIERS.uniqueDropWeights as Record<string, number>))), favorCls));

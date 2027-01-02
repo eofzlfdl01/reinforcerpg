@@ -16,7 +16,7 @@ import type { WeeklyDone } from './weeklyBoss';
 import { ARMOR_BASE_MUL, CLASS_GEAR, ITEM_BASES, JEWEL_SLOTS, LEGACY_TO, MACE_DAMAGE_MUL, OLD_RING_V19, SET_BASE_MUL_V11, GRADE_BASE_MUL, UNIQUE_QUALITY, baseKind } from '../data/items';
 
 /** 예전 저장은 불러올 때 한 번만 고침. 2 = 둔기 피해 1.35배, 3 = 유니크 품질 0.7~1.3배 → 1.0~1.3배, 4 = 고정 방어·체력 옵션 줄임 + 방어구 본체 1.35배, 5 = 처음 안내를 캐릭터마다 기억, 6 = 저장 도장(saveSeal), 7 = 개인창고가 생김 (그전부터 하던 저장은 계정창고 100칸 그대로), 8 = 공격 옵션 줄임, 9 = 스탯 옵션 줄임, 10 = 줄인 옵션을 조금 올림, 11 = 세트 옵션에도 품질, 12 = 레어 < 세트 < 유니크 규칙 (단계·옵션 범위·세트 방어력과 장신구 기본 옵션), 13 = 기본 버프 7개가 없어짐 (아이템의 그 스킬 옵션은 다른 스킬 것으로), 14 = 활은 힘 (궁수의 민첩 → 힘), 15 = 체력·마나 회복 옵션 정리 (흡수 % → 타격 시·처치 시, 반지·목걸이에만), 16 = 초당 체력 회복 옵션 1/3, 17 = 주간 보스 기록을 캐릭터마다, 18 = 보스 제단이 준보스 셋, 19 = 캐릭터 5칸 (옛 버전 게임이 열어서 4·5번을 지우지 못하게) */
-export const SAVE_VERSION = 20;
+export const SAVE_VERSION = 21;
 export const CHARACTER_SLOTS = 5;
 
 export interface SaveData {
@@ -85,6 +85,7 @@ export function normalizeSave(raw: unknown): SaveData {
   // 보스 제단이 준보스 셋을 잡아야 깨어나게 바뀜: 이미 깬 장은 처음부터
   if (ver < 18) for (const ch of chars) for (const p of Object.values(ch?.progress ?? {})) if (p?.bossKilled) p.subbossKills = [];
   if (ver < 20) moveJewelsV20(r, ver >= 12);
+  if (ver < 21) skillOptionsToLevels(r);
   if (ver < 17) weeklyToHero(r);
   // 이미 하던 캐릭터에게는 버튼 설명을 띄우지 않음
   if (ver < 19) for (const ch of chars) if (ch && (ch.tutorialDone || ch.level > 1)) ch.fieldTips = true;
@@ -307,6 +308,23 @@ function moveJewelsV20(r: Partial<SaveData>, graded: boolean): void {
       const lv = (OLD_MILD_FLOOR + (1 - OLD_MILD_FLOOR) * Math.min(1, (it.itemLevel ?? 1) / 50)) * O.mul * q;
       const d = affixDef(a.id);
       a.roll = (d.min + (d.max - d.min) * within((a.roll / lv - O.min) / (O.max - O.min), 0, 1)) * q;
+    }
+  }
+}
+
+/**
+ * 스킬 옵션을 새 규칙으로 (한 번만, 유저 결정 2027-01-02): 방어구에 붙은 것은 전부 그 스킬의 레벨로. 무기는 그대로.
+ * 제일 높은 단계(Ⅲ)였으면 +2, 아니면 +1
+ */
+function skillOptionsToLevels(r: Partial<SaveData>): void {
+  for (const it of allItems(r)) {
+    if (!it || it.slot === 'weapon' || !Array.isArray(it.affixes)) continue;
+    for (const a of it.affixes) {
+      if (!AFFIX_IDS.has(a.id)) continue;
+      const d = affixDef(a.id);
+      if (d.stat !== 'skillMod' || !d.skill) continue;
+      const tier = a.tier >= 3 ? 2 : 1;
+      Object.assign(a, { id: 'skillLevel', tier, roll: tier, skill: d.skill });
     }
   }
 }

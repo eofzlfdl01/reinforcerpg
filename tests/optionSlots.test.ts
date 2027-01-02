@@ -15,7 +15,7 @@ const BODY = ['armor', 'belt', 'boots', 'gloves', 'helm', 'offhand', 'pants'];
 const seen: Record<string, Set<string>> = {};
 const tops: Record<string, Record<number, number>> = {};
 const rng = new SeededRng(77);
-for (const slot of ALL) for (const grade of ['rare', 'unique'] as const) for (const lv of [1, 50]) for (let i = 0; i < 2500; i++) for (const a of generateItem(lv, grade, rng, slot).affixes) {
+for (const slot of ALL) for (const grade of ['rare', 'unique'] as const) for (const lv of [1, 50]) for (let i = 0; i < (JEWEL_SLOTS.includes(slot) ? 6000 : 1500); i++) for (const a of generateItem(lv, grade, rng, slot).affixes) {
   (seen[a.id] ??= new Set()).add(slot);
   if (!JEWEL_SLOTS.includes(slot)) continue;
   const t = (tops[a.id] ??= {});

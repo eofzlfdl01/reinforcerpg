@@ -2,7 +2,7 @@
 
 import { PERCENT_SKILL_PARAMS } from '../data/affixes';
 import { PACE } from '../data/classes';
-import { SKILL_BALANCE, SKILL_MAX_LEVEL, SKILL_TABLE_MAX, SKILLS, SYNERGIES, type LearnableSkillId, type Scaled } from '../data/skills';
+import { SKILL_BALANCE, SKILL_MAX_LEVEL, SKILL_OVER, SKILL_TABLE_MAX, SKILLS, SYNERGIES, type LearnableSkillId, type Scaled } from '../data/skills';
 
 /** 실제 스킬 레벨(최대 10) → 수치표 레벨(최대 20). 1→1, 10→20, 아이템으로 넘으면 계속 늘어남 */
 export function tableLevel(level: number): number {
@@ -46,13 +46,23 @@ export interface SkillValues {
   p: Record<string, number>;
 }
 
-export function skillValues(id: LearnableSkillId, level: number, mods?: SkillMods): SkillValues {
+/** learned = 직접 찍은 레벨: 마나는 이 레벨만큼만 (장비로 오른 레벨은 마나를 더 안 먹는다) */
+export function skillValues(id: LearnableSkillId, level: number, mods?: SkillMods, learned = level): SkillValues {
   const def = SKILLS[id];
   const p: Record<string, number> = {};
   const tl = tableLevel(level);
-  for (const [k, s] of Object.entries(def.params)) p[k] = scaled(s, tl);
+  const over = def.kind === 'awaken' ? 0 : Math.max(0, level - SKILL_MAX_LEVEL);
+  const top = tableLevel(SKILL_MAX_LEVEL);
+  const O = SKILL_OVER;
+  const hurts = O.damageKeys.some((k) => k in def.params);
+  for (const [k, s] of Object.entries(def.params)) {
+    if (!over) p[k] = scaled(s, tl);
+    else if (O.damageKeys.includes(k)) p[k] = scaled(s, top) * (1 + O.damage * over);
+    else if (O.sizeKeys.includes(k)) p[k] = scaled(s, top) * (O.sameSize.includes(id) ? 1 : 1 + O.size * over);
+    else p[k] = scaled(s, hurts && O.fixed.includes(k) ? top : tl);
+  }
   const m = mods?.[id];
-  const mana = scaled(def.mana, tl);
+  const mana = scaled(def.mana, tableLevel(Math.min(level, learned)));
   if (m) {
     // "○○ 피해 +%" 옵션: 피해 수치 전부에 곱
     if (m.dmgPct) for (const k of ['damage', 'magMin', 'magMax', 'dmgMin', 'dmgMax']) if (p[k] !== undefined) p[k] *= 1 + m.dmgPct / 100;

@@ -65,7 +65,7 @@ describe('없어진 버프', () => {
     c.skillPoints = 40 - 1 - Object.values(skills).reduce((a, b) => a + b, 0);
     c.skills = skills as typeof c.skills;
     c.slots = ['boneArmor' as LearnableSkillId, 'boneSpear', null, null];
-    const it = generateItem(40, 'unique', new SeededRng(4), 'helm', 'necromancer');
+    const it = generateItem(40, 'unique', new SeededRng(4), 'weapon', 'necromancer');
     it.affixes = affixes;
     c.inventory[0] = it;
     return normalizeSave(JSON.parse(JSON.stringify({ ...createEmptySave(), version: 12, characters: [c, null, null] }))).characters[0]!;

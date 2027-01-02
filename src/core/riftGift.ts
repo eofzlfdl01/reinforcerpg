@@ -3,10 +3,11 @@
 
 import { LEARNABLE_SKILLS, SKILLS } from '../data/skills';
 import { dropLevel } from './gearLevel';
-import { affixDef, type Item } from './items';
+import type { Item } from './items';
 import type { Character } from './character';
 import { classWeapon } from './quests';
 import type { Rng } from './rng';
+import { affixSkillId, skillAffix } from './skillMove';
 
 /** 포인트를 가장 많이 준 스킬 몇 개 안에서 옵션을 고르는지 */
 const TOP_SKILLS = 3;
@@ -17,10 +18,11 @@ function mainSkills(c: Character): string[] {
     .sort((a, b) => (c.skills[b] ?? 0) - (c.skills[a] ?? 0));
 }
 
-const forSkill = (it: Item, ids: string[]): boolean => it.affixes.some((a) => {
-  const d = affixDef(a.id);
-  return d.stat === 'skillMod' && !!d.skill && ids.includes(d.skill);
-});
+const forSkill = (it: Item, ids: string[]): boolean => {
+  const a = skillAffix(it);
+  const id = a && affixSkillId(a);
+  return !!id && ids.includes(id);
+};
 
 /** 처음 깬 것이면 무기를 만들어 준다 (아니면 null) */
 export function riftGift(c: Character, monsterLevel: number, rng: Rng): Item | null {

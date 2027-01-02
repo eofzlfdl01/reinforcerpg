@@ -394,7 +394,7 @@ export class Menu {
     const eff = skillLevelOf(c, s, id);
     const learned = c.skills[id] ?? 0;
     const lines = (lv: number): string[] => {
-      const v = skillValues(id, lv, s.skillMods);
+      const v = skillValues(id, lv, s.skillMods, Math.max(1, learned + lv - eff));
       const parts = Object.entries(v.p)
         .map(([k, val]) => {
           if (k === 'magMax') return '';

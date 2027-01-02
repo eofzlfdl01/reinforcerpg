@@ -1293,7 +1293,7 @@ export class WorldScene extends Phaser.Scene {
   skill(id: LearnableSkillId): SkillValues | null {
     const lv = this.skillLevel(id);
     if (lv <= 0) return null;
-    const v = applySynergy(skillValues(id, lv, this.stats.skillMods), synergyPct(id, this.character.skills));
+    const v = applySynergy(skillValues(id, lv, this.stats.skillMods, this.character.skills[id]), synergyPct(id, this.character.skills));
     // 불멸의 광기: 회전베기는 마나 없이, 피의 칼날은 체력 없이
     if ((id === 'whirlwind' || id === 'bloodBlade') && this.buffs.has('awBerserker')) {
       v.mana = 0;
@@ -3376,7 +3376,7 @@ export class WorldScene extends Phaser.Scene {
     }
     if (!intruded && m.tag && this.riftBossDone) {
       const B = bossBonus(c.difficulty, this.riftFloor, c.level, m.level);
-      for (let i = rollCount(this.rng, B.uniques); i > 0; i--) drops.push({ kind: 'item', item: generateItem(dropLevel(m.level, c.level, true), 'unique', this.rng) });
+      for (let i = rollCount(this.rng, B.uniques); i > 0; i--) drops.push({ kind: 'item', item: generateItem(dropLevel(m.level, c.level, true), 'unique', this.rng, undefined, c.className) });
       for (let i = rollCount(this.rng, B.sets); i > 0; i--) drops.push({ kind: 'item', item: generateItem(dropLevel(m.level, c.level, true), 'set', this.rng) });
       for (let i = rollCount(this.rng, B.goldStones); i > 0; i--) drops.push({ kind: 'goldStone', count: 1 });
       for (let i = rollCount(this.rng, B.stones); i > 0; i--) drops.push({ kind: 'stone', count: 1 });
@@ -3417,7 +3417,7 @@ export class WorldScene extends Phaser.Scene {
   /** 난입한 균열의 군주가 주는 덤. 깊은 층일수록 많이 // [ONLINE] 보상 지급은 서버가 확정 */
   private lordBonus(drops: DropResult[], level: number): void {
     const B = intruderBonus(this.character.difficulty, this.riftFloor, this.character.level, level);
-    for (let i = rollCount(this.rng, B.uniques); i > 0; i--) drops.push({ kind: 'item', item: generateItem(dropLevel(level, this.character.level, true), 'unique', this.rng) });
+    for (let i = rollCount(this.rng, B.uniques); i > 0; i--) drops.push({ kind: 'item', item: generateItem(dropLevel(level, this.character.level, true), 'unique', this.rng, undefined, this.character.className) });
     for (let i = rollCount(this.rng, B.stones); i > 0; i--) drops.push({ kind: 'stone', count: 1 });
     for (let i = rollCount(this.rng, B.protect); i > 0; i--) drops.push({ kind: 'protect', count: 1 });
   }

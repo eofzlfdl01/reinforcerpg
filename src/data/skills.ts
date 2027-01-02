@@ -87,6 +87,20 @@ export interface SkillDef {
 export const SKILL_MAX_LEVEL = 10;
 /** 아래 수치표(perLevel, at 5/10/15/20)는 20레벨 기준으로 적혀 있다. 실제 레벨을 이 범위로 환산해서 쓴다 */
 export const SKILL_TABLE_MAX = 20;
+/**
+ * 장비로 최대 레벨을 넘긴 레벨 (유저 결정 2027-01-02: 방어구 스킬 옵션은 전부 스킬 레벨 → 10레벨 더 올리면 피해 1.7배, 크기 1.4배).
+ * 넘긴 레벨마다 10레벨 값의 damage·size 배를 더한다. fixed 에 든 수치(개수·속도·시간)는 피해 스킬이면 10레벨 값 그대로 → 모든 스킬이 똑같이 세진다.
+ * 나머지(기절·저주·회복·소환수 체력…)는 전처럼 표를 따라 늘고, 각성기는 이 규칙을 안 쓴다
+ */
+export const SKILL_OVER = {
+  damage: 0.07,
+  size: 0.04,
+  damageKeys: ['damage', 'magMin', 'magMax', 'dmgMin', 'dmgMax', 'hpPct', 'defReflectPct'],
+  sizeKeys: ['radius', 'explodeRadius', 'splashRadius', 'width', 'length', 'spacing', 'radiusGrow', 'corpseRadius', 'blastRadius'],
+  fixed: ['count', 'tickRate', 'bounces', 'hits', 'duration'],
+  /** 크기는 그대로인 스킬: 망치는 넓게 돌면 가까운 적을 덜 때림, 번개 폭풍은 이미 화면 전체, 지진은 바로 앞에서만 (유저 12-24) */
+  sameSize: ['judgmentHammer', 'thunderStorm', 'earthquake'],
+};
 
 export const SKILL_TREES: Record<ClassId, { id: SkillTree; name: string }[]> = {
   berserker: [
