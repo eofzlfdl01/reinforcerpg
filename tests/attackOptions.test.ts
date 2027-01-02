@@ -33,12 +33,18 @@ describe('공격 옵션', () => {
     expect(Math.max(t.atkFlat, t.magFlat)).toBeLessThanOrEqual(15);
   });
 
-  it('% 옵션과 스탯도 낮은 레벨에서는 작다: 5레벨은 50레벨의 60~70%', () => {
-    const lo = tops(5, 'unique');
-    const hi = tops(50, 'unique');
+  it('% 옵션과 스탯도 낮은 레벨에서는 확 작다: 5레벨은 50레벨의 3분의 1쯤 (장신구는 빼고)', () => {
+    const top = (lv: number) => {
+      const t: Record<string, number> = {};
+      const rng = new SeededRng(4);
+      for (let i = 0; i < 9000; i++) for (const a of generateItem(lv, 'unique', rng, 'gloves').affixes) t[a.id] = Math.max(t[a.id] ?? 0, affixValue(a));
+      return t;
+    };
+    const lo = top(5);
+    const hi = top(50);
     for (const id of ['atkPct', 'dmgPct', 'atkSpd', 'crushing', ...STATS]) {
-      expect(lo[id] / hi[id], id).toBeGreaterThan(0.5);
-      expect(lo[id] / hi[id], id).toBeLessThan(0.8);
+      expect(lo[id] / hi[id], id).toBeGreaterThan(0.2);
+      expect(lo[id] / hi[id], id).toBeLessThan(0.45);
     }
   }, 20000);
 

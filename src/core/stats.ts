@@ -2,7 +2,7 @@
 
 import type { StatKey } from '../data/affixes';
 import { FIST_DAMAGE, EQUIP_SLOT_KEYS } from '../data/items';
-import { INVENTORY, PLAYER_BASE, STAT_EFFECTS } from '../data/player';
+import { FIND_CAP, INVENTORY, PLAYER_BASE, STAT_EFFECTS } from '../data/player';
 import type { LearnableSkillId } from '../data/skills';
 import { SETS, setPiecesWorn, setTierFor } from '../data/sets';
 import { basicPaceMul, CLASSES, isPaced, PACE, type ClassId } from '../data/classes';
@@ -253,8 +253,8 @@ export function deriveStats(c: Character, buffs: Buffs = NO_BUFFS): DerivedStats
     lifeOnKill: g('lifeOnKill'),
     potionBoostPct: g('potionBoost'),
     potionMax: INVENTORY.beltMax + g('potionCarry'),
-    goldFindPct: g('goldFind'),
-    magicFindPct: g('magicFind'),
+    goldFindPct: Math.min(FIND_CAP, g('goldFind')),
+    magicFindPct: Math.min(FIND_CAP, g('magicFind')),
     classSkills: g('classSkills'),
     skillBonus,
     skillMods,

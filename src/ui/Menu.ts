@@ -27,7 +27,7 @@ import { applyLoadout, saveLoadout } from '../core/loadout';
 import { CLASSES } from '../data/classes';
 import { MONSTERS, type MonsterId } from '../data/monsters';
 import { WEEKLY_BOSS } from '../data/weeklyBoss';
-import { STAT_EFFECTS } from '../data/player';
+import { FIND_CAP, STAT_EFFECTS } from '../data/player';
 import { Settings, saveSettings } from '../game/settings';
 import { PET_IDS, PETS } from '../data/pets';
 import { Cloud, cloudStatus } from '../game/cloud';
@@ -316,8 +316,8 @@ export class Menu {
           ${rows}
           <div class="h2">전투 능력치</div>${lines}
           <div class="kv"><span>저항 (화/냉/번/독)</span><span>${r.fire}/${r.cold}/${r.light}/${r.poison}%</span></div>
-          <div class="kv"><span>골드 획득량</span><span>+${s.goldFindPct}%</span></div>
-          <div class="kv"><span>상위 등급 확률</span><span>+${s.magicFindPct}%</span></div>
+          <div class="kv"><span>골드 획득량</span><span>+${s.goldFindPct}%${s.goldFindPct >= FIND_CAP ? ' (최대)' : ''}</span></div>
+          <div class="kv"><span>상위 등급 확률</span><span>+${s.magicFindPct}%${s.magicFindPct >= FIND_CAP ? ' (최대)' : ''}</span></div>
           <div class="kv"><span>처치 수</span><span>${c.kills}</span></div>
           ${this.fullSetView()}
           <div class="h2">장별 걸린 시간 (${c.difficulty === 'hard' ? '어려움' : '일반'})</div>

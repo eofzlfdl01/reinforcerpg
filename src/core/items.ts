@@ -2,7 +2,7 @@
 // [ONLINE] 아이템 생성은 서버에서 해야 한다 (복제·조작 방지). uid도 서버가 발급.
 
 import { AFFIXES, AFFIX_TIERS, AFFIX_VALUE_MUL, CLASS_AFFIX_FAVOR, POTION_AFFIXES, SKILL_AFFIX_STATS, SKILL_AFFIX_TIER2_CHANCE, type AffixDef, type AffixStep, type StatKey, SLOT_DROP_WEIGHTS } from '../data/affixes';
-import { affixLevelMul } from './affixLevel';
+import { affixLevelMul, optionLevel } from './affixLevel';
 import { gearStep, type GearLevel } from './gearLevel';
 import { ARMOR_COLOR_COUNT, isLookPart, randomDesignCount } from '../data/armorLooks';
 import { ITEM_LEVEL_BASE_PCT, GRADE_BASE_MUL, REQUIREMENTS, GRADE_RULES, ITEM_BASES, ITEM_LOOKS, UNIQUE_QUALITY, RARE_PREFIXES, UNIQUE_NAMES, type EquipSlot, type ItemBase, type ItemGrade, CLASS_GEAR, CLASS_GEAR_DROP_FAVOR, baseKind, JEWEL_SLOTS, TWO_HAND_EXTRA_OPTIONS, JEWEL_BASE, OLD_JEWEL_BASE, SKILL_OPTION_SLOTS } from '../data/items';
@@ -128,7 +128,7 @@ export const hasQuality = (g: ItemGrade): boolean => g === 'unique' || g === 'se
 export const qualityApplies = (d: AffixDef): boolean => !d.steps && d.stat !== 'skillLevel' && d.stat !== 'classSkills' && d.stat !== 'skillMod';
 
 /** 이 옵션이 같은 등급·같은 레벨 아이템에서 나올 수 있는 최고 값 (유저 12-29: 최고가 몇인지 몰라 헷갈림). 늘 같은 값인 옵션은 null */
-export function affixMax(item: Pick<Item, 'grade' | 'itemLevel'>, a: Affix): number | null {
+export function affixMax(item: Pick<Item, 'grade' | 'itemLevel'> & { slot?: EquipSlot }, a: Affix): number | null {
   const d = affixDef(a.id);
   if (d.fixed !== undefined) return null;
   if (d.steps) {
@@ -137,7 +137,7 @@ export function affixMax(item: Pick<Item, 'grade' | 'itemLevel'>, a: Affix): num
   }
   const weights = item.grade === 'unique' ? AFFIX_TIERS.uniqueDropWeights : AFFIX_TIERS.dropWeights;
   const tier = item.grade === 'set' ? SET_AFFIX_TIER : Math.max(...Object.keys(weights).map(Number).filter((t) => weights[t] > 0));
-  const roll = rollOf(d, item.itemLevel, d.max) * (hasQuality(item.grade) && qualityApplies(d) ? UNIQUE_QUALITY.max : 1);
+  const roll = rollOf(d, optionLevel(d, item.slot, item.itemLevel), d.max) * (hasQuality(item.grade) && qualityApplies(d) ? UNIQUE_QUALITY.max : 1);
   // 효과가 멈추는 곳(cap)보다 크게 붙어도 소용없으니 거기까지. 예전 아이템이 지금 최고보다 크면 그 값이 최고
   return Math.max(affixValue(a), Math.min(d.cap ?? Infinity, affixValue({ id: a.id, tier, roll })));
 }
@@ -275,12 +275,13 @@ export function generateItem(level: number | GearLevel, grade: ItemGrade, rng: R
   const melee = base.slot === 'weapon' && !base.implicit && !base.id.startsWith('bow');
   const candidates = AFFIXES.filter((d) => !d.legacy && pools.has(d.pool) && (!d.slots || d.slots.includes(base.slot)) && (!d.meleeOnly || melee));
   const affixes: Affix[] = [];
+  const lvOf = (d: AffixDef) => optionLevel(d, base.slot, itemLevel);
   const used = new Set<string>();
   if (skillSlot) {
     const uniq = candidates.filter((d) => d.pool === 'unique');
     const d = favor(pickWeighted(uniq, rng), used, uniq);
     // 유니크 전용 옵션은 최소 Ⅱ단계
-    affixes.push(rollAffix(d, itemLevel, rng, grade, Math.max(2, Number(weightedPick(rng, AFFIX_TIERS.uniqueDropWeights as Record<string, number>))), favorCls));
+    affixes.push(rollAffix(d, lvOf(d), rng, grade, Math.max(2, Number(weightedPick(rng, AFFIX_TIERS.uniqueDropWeights as Record<string, number>))), favorCls));
     used.add(d.id);
   }
   // 스킬 관련 옵션(스킬 레벨·직업 스킬·스킬 강화·변형)은 아이템당 1개까지 (유저 결정)
@@ -290,7 +291,10 @@ export function generateItem(level: number | GearLevel, grade: ItemGrade, rng: R
   const fixed = setPiece ? setById(setPiece.setId)?.pieces.find((p) => p.name === setPiece!.name)?.affixes : undefined;
   if (fixed) {
     affixes.length = 0;
-    for (const id of fixed) affixes.push(rollAffix(affixDef(id === ANY_POTION ? pick(rng, POTION_AFFIXES) : id), itemLevel, rng, grade, SET_AFFIX_TIER, favorCls));
+    for (const id of fixed) {
+      const d = affixDef(id === ANY_POTION ? pick(rng, POTION_AFFIXES) : id);
+      affixes.push(rollAffix(d, lvOf(d), rng, grade, SET_AFFIX_TIER, favorCls));
+    }
   }
   while (!fixed && affixes.length < count) {
     const left = candidates.filter((d) => !used.has(d.id) && !(skillTaken && isSkillAff(d)));
@@ -299,7 +303,7 @@ export function generateItem(level: number | GearLevel, grade: ItemGrade, rng: R
     used.add(d.id);
     if (isSkillAff(d)) skillTaken = true;
     // 유니크는 Ⅱ·Ⅲ 만 (AFFIX_TIERS.uniqueDropWeights)
-    affixes.push(rollAffix(d, itemLevel, rng, grade, grade === 'unique' ? Number(weightedPick(rng, AFFIX_TIERS.uniqueDropWeights as Record<string, number>)) : undefined, favorCls));
+    affixes.push(rollAffix(d, lvOf(d), rng, grade, grade === 'unique' ? Number(weightedPick(rng, AFFIX_TIERS.uniqueDropWeights as Record<string, number>)) : undefined, favorCls));
   }
 
   // 품질: 유니크·세트 = 수치 옵션 전체에 같은 배율, 장신구(모든 등급) = 기본 옵션 값

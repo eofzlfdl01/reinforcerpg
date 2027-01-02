@@ -124,6 +124,25 @@ const A = (
   min: number, max: number, perLevel: number, decimals = 0, weight = 10,
 ): AffixDef => ({ id, stat, pool, text, min, max, perLevel, decimals, weight });
 
+/**
+ * 추가 옵션이 붙는 부위 묶음 (유저 결정 2027-01-02: 짝이 되는 옵션은 같은 곳에)
+ *   공격 = 무기·보조·장갑·반지·목걸이 / 버티기 = 보조·방어구·허리띠 / 회복 = 반지·목걸이 / 물약 = 허리띠 / 나머지(스탯·저항·마나·득템)는 어디나
+ *   장신구는 레벨 제한이 없어서 숫자로 더하는 공격력·체력·방어력·마나는 안 붙고 퍼센트만 (1레벨에 공격력 +15 반지를 끼면 안 되니까)
+ *   세트는 조각마다 정해진 옵션이라 묶음과 상관없음 (data/sets.ts)
+ */
+const HIT_GEAR = ['weapon', 'offhand', 'gloves'];
+const HIT_SLOTS = [...HIT_GEAR, 'ring', 'amulet'];
+const BODY_GEAR = ['offhand', 'helm', 'armor', 'pants', 'gloves', 'boots'];
+const BODY_SLOTS = [...BODY_GEAR, 'belt'];
+const RECOVER_SLOTS = ['ring', 'amulet'];
+const NOT_JEWEL = ['weapon', ...BODY_GEAR];
+
+/**
+ * 장신구의 추가 옵션은 아이템 레벨과 상관없이 언제나 이 레벨 것처럼 (유저 결정: 1레벨에 주운 대박을 만렙까지).
+ * leveled = 숫자로 쌓여서 초반에 너무 센 세 가지(초당 체력·마나 회복, 처치 시 골드)는 아직 아이템 레벨을 탄다
+ */
+export const JEWEL_OPTION: { level: number; leveled: StatKey[] } = { level: 50, leveled: ['hpRegen', 'mpRegen', 'goldOnKill'] };
+
 const VARIANTS: AffixDef[] = [
   ...VARIANT_LIST.map(([id, skill, param, text, min, max, cap]) => ({ ...A(id, 'skillMod', 'unique', text, min, max, 0, Math.abs(min) < 1 ? 2 : 0, 2), skill, param, cap })),
   ...DMG_VARIANT_SKILLS.map(([skill, name]) => ({ ...A(`vDmg_${skill}`, 'skillMod', 'unique', `${name} 피해 +{v}%`, 15, 25, 0, 0, 2), skill, param: 'dmgPct', cap: 45 })),
@@ -151,23 +170,24 @@ const CARRY_STEPS: AffixDef['steps'] = {
   set: [[2, 60, 2], [3, 40, 2]],
   unique: [[3, 50, 2], [4, 30, 2], [5, 20, 3]],
 };
-/** 유니크 반지·목걸이에 종류마다 20% (유저 결정 12-30. 반지 4종류, 목걸이 2종류) */
-const RECOVER_WEIGHT = 18;
+/** 유니크 반지·목걸이에 종류마다 20% (유저 결정 12-30. 넷 다 반지·목걸이 모두) */
+const RECOVER_WEIGHT = 15;
 /** 허리띠의 물약 옵션도 종류마다 유니크 허리띠에 20%쯤 */
-const POTION_WEIGHT = 12;
+const POTION_WEIGHT = 9.7;
 /** 허리띠의 물약 옵션 셋 (세트 허리띠는 이 중 하나) */
 export const POTION_AFFIXES = ['potionCarry', 'jPotion', 'potionCd'];
 
 /**
  * 장신구 전용 옵션 (유저 결정): 반지·목걸이에서만 나와서 장신구가 귀하고 거래 가치가 생긴다.
- * 반지: 마나 회복, 처치 시 마나·체력 회복, 물약 효과 / 목걸이: 모든 저항, 받는 피해 감소
+ * 반지·목걸이: 회복 (초당·타격 시·처치 시) / 허리띠: 물약 / 목걸이·허리띠: 모든 저항
  */
 const JEWEL_AFFIXES: AffixDef[] = [
-  { ...A('jMpRegen', 'mpRegen', 'common', '마나 회복 +{v}/초', 0.6, 1.5, 0.04, 1, 10), slots: ['ring'] },
-  { ...A('jManaOnKill', 'manaOnKill', 'rare', '처치 시 마나 +{v}', 2, 5, 0.12, 0, RECOVER_WEIGHT), slots: ['ring'], steps: KILL_STEPS },
-  { ...A('jLifeOnKill', 'lifeOnKill', 'rare', '처치 시 체력 +{v}', 2, 4.4, 0.14, 0, RECOVER_WEIGHT), slots: ['ring'], steps: KILL_STEPS },
+  { ...A('jMpRegen', 'mpRegen', 'common', '마나 회복 +{v}/초', 0.6, 1.5, 0.04, 1, 10), slots: RECOVER_SLOTS },
+  { ...A('jManaOnKill', 'manaOnKill', 'rare', '처치 시 마나 +{v}', 2, 5, 0.12, 0, RECOVER_WEIGHT), slots: RECOVER_SLOTS, steps: KILL_STEPS },
+  { ...A('jLifeOnKill', 'lifeOnKill', 'rare', '처치 시 체력 +{v}', 2, 4.4, 0.14, 0, RECOVER_WEIGHT), slots: RECOVER_SLOTS, steps: KILL_STEPS },
   // 물약 옵션 셋은 허리띠에서만 (유저 결정 12-28·12-30: 반지·목걸이 = 흡혈, 허리띠 = 물약). 예전에 다른 부위에 붙은 것은 효과 유지
-  { ...A('jPotion', 'potionBoost', 'common', '물약 회복량 +{v}%', 10, 25, 0, 0, POTION_WEIGHT), slots: ['belt'] },
+  // 회복량은 최고 25% (유저 결정 2027-01-02: 86%는 말이 안 됨). 가지고 있던 것도 같은 운으로 (core/save.ts, 예전 범위는 OLD_POTION_V19)
+  { ...A('jPotion', 'potionBoost', 'common', '물약 회복량 +{v}%', 5, 10.7, 0, 0, POTION_WEIGHT), slots: ['belt'], noValueMul: true },
   { ...A('potionCd', 'potionCdCut', 'common', '물약 재사용 대기 -{v}%', 4, 8, 0, 0, POTION_WEIGHT), slots: ['belt'] },
   { ...A('potionCarry', 'potionCarry', 'rare', '물약 소지량 +{v}개', 1, 5, 0, 0, POTION_WEIGHT), slots: ['belt'], steps: CARRY_STEPS },
   { ...A('jAllRes', 'allRes', 'common', '모든 저항 +{v}%', 2.4, 5, 0.071, 0, 8), slots: ['amulet', 'belt'] },
@@ -183,28 +203,28 @@ export const AFFIXES: AffixDef[] = [
   //   레어 < 세트 < 유니크: 레어 Ⅰ·Ⅱ, 세트는 언제나 Ⅱ, 유니크 Ⅱ·Ⅲ (아래 AFFIX_TIERS, sets.ts SET_AFFIX_TIER)
   //   50레벨 유니크 최고: 스탯·공격력 %·마법공격력 %·피해 % 20, 공격 속도 10, 강타 12, 숫자 공격력 15 → 한 줄에 피해 +6~9%
   //   체력 140·체력 % 20·방어력 % 50 → 한 줄에 버팀 +16~18%, 모든 저항 30 (허리띠 기본 옵션과 같게), 저항 하나 70, 숫자 방어력 80 (장갑 한 개 반)
-  //   낮은 레벨 아이템은 아래 AFFIX_LEVEL_SCALE 만큼 작게 (전에는 % 옵션과 스탯이 레벨과 상관없이 같은 값)
+  //   낮은 레벨 아이템은 아래 AFFIX_LEVEL_SCALE 만큼 작게 (장신구는 빼고)
   // 공격 옵션 줄임 (유저 결정 12-29: 추가 옵션이 장신구 기본 옵션보다 크면 안 됨. 공격 옵션 세 개가 다 붙는 것은 그대로 나옴)
   //   가지고 있던 아이템도 같은 운 그대로 새 범위로 (core/save.ts moveToNewRange, 예전 범위는 아래 OLD_ATTACK_V7)
-  // 고정 공격력은 무기·장갑·장신구만, 작게 (유저 결정: 무기가 약하면 옵션으로 메우지 못하게)
-  { ...A('atkFlat', 'atkFlat', 'common', '공격력 +{v}', 1.6, 3.4, 0.06), slots: ['weapon', 'gloves', 'ring', 'amulet'], noValueMul: true },
+  // 고정 공격력은 무기·보조·장갑만, 작게 (유저 결정: 무기가 약하면 옵션으로 메우지 못하게)
+  { ...A('atkFlat', 'atkFlat', 'common', '공격력 +{v}', 1.6, 3.4, 0.06), slots: HIT_GEAR, noValueMul: true },
   // 전체에 곱해지는 % 옵션 (유저 결정): 붙는 부위를 제한하고 1.5배에서 뺌 — 여러 부위에 쌓이면 무기 강화보다 세져서
-  { ...A('atkPct', 'atkPct', 'common', '공격력 +{v}%', 6.1, 8.55, 0), slots: ['weapon', 'offhand', 'gloves', 'ring', 'amulet'], noValueMul: true },
-  { ...A('magFlat', 'magFlat', 'common', '마법공격력 +{v}', 1.6, 3.4, 0.06, 0, 6), slots: ['weapon', 'offhand', 'ring', 'amulet'], noValueMul: true },
-  { ...A('magPct', 'magPct', 'common', '마법공격력 +{v}%', 6.1, 8.55, 0, 0, 6), slots: ['weapon', 'offhand', 'gloves', 'ring', 'amulet'], noValueMul: true },
+  { ...A('atkPct', 'atkPct', 'common', '공격력 +{v}%', 6.1, 8.55, 0), slots: HIT_SLOTS, noValueMul: true },
+  { ...A('magFlat', 'magFlat', 'common', '마법공격력 +{v}', 1.6, 3.4, 0.06, 0, 6), slots: HIT_GEAR, noValueMul: true },
+  { ...A('magPct', 'magPct', 'common', '마법공격력 +{v}%', 6.1, 8.55, 0, 0, 6), slots: HIT_SLOTS, noValueMul: true },
   // 고정 방어·체력 (유저 결정: 방어 +87 은 너무 높음 — 장갑 세 개 값) → 방어 약 1/3, 체력 약 0.6배. 대신 갑옷 본체 방어(items.ts ARMOR_BASE_MUL)와 레벨당 체력(classes.ts)을 올려 전체 튼튼함은 그대로
-  A('defFlat', 'defFlat', 'common', '방어력 +{v}', 3, 6.5, 0.326),
-  { ...A('defPct', 'defPct', 'common', '방어력 +{v}%', 5, 11.4, 0.2), slots: ['helm', 'armor', 'pants', 'gloves', 'boots', 'offhand'], noValueMul: true },
-  A('hpFlat', 'hpFlat', 'common', '체력 +{v}', 3.8, 8.4, 0.63),
-  { ...A('hpPct', 'hpPct', 'common', '체력 +{v}%', 2.6, 5.05, 0.07), slots: ['helm', 'armor', 'pants', 'belt', 'amulet'], noValueMul: true },
-  A('mpFlat', 'mpFlat', 'common', '마나 +{v}', 5, 10, 0.8),
-  { ...A('mpPct', 'mpPct', 'common', '마나 +{v}%', 3, 6, 0.08), slots: ['helm', 'offhand', 'ring', 'amulet'], noValueMul: true },
-  A('hpRegen', 'hpRegen', 'common', '초당 체력 회복 +{v}', 0.4 * HP_REGEN_MUL, 1.0 * HP_REGEN_MUL, 0.05 * HP_REGEN_MUL, 1),
+  { ...A('defFlat', 'defFlat', 'common', '방어력 +{v}', 3, 6.5, 0.326), slots: BODY_GEAR },
+  { ...A('defPct', 'defPct', 'common', '방어력 +{v}%', 5, 11.4, 0.2), slots: BODY_SLOTS, noValueMul: true },
+  { ...A('hpFlat', 'hpFlat', 'common', '체력 +{v}', 3.8, 8.4, 0.63), slots: BODY_GEAR },
+  { ...A('hpPct', 'hpPct', 'common', '체력 +{v}%', 2.6, 5.05, 0.07), slots: BODY_SLOTS, noValueMul: true },
+  { ...A('mpFlat', 'mpFlat', 'common', '마나 +{v}', 5, 10, 0.8), slots: NOT_JEWEL },
+  { ...A('mpPct', 'mpPct', 'common', '마나 +{v}%', 3, 6, 0.08), noValueMul: true },
+  { ...A('hpRegen', 'hpRegen', 'common', '초당 체력 회복 +{v}', 0.4 * HP_REGEN_MUL, 1.0 * HP_REGEN_MUL, 0.05 * HP_REGEN_MUL, 1), slots: RECOVER_SLOTS },
   // 반지 마나 회복이 두 종류라 너무 자주 붙음 → 장신구 쪽(jMpRegen) 하나로 합침 (유저 결정). 예전 아이템 것은 그대로 효과
   { ...A('mpRegen', 'mpRegen', 'common', '초당 마나 회복 +{v}', 0.3, 0.7, 0.03, 1), slots: ['ring'], legacy: true },
   // 속도 %도 모든 부위에 쌓이면 너무 빨라짐 → 부위 제한 (유저 결정)
   { ...A('moveSpd', 'moveSpd', 'common', '이동 속도 +{v}%', 3, 7, 0.05, 0, 6), slots: ['boots', 'pants', 'amulet'], legacy: true }, // 신발 강화로만 (유저 결정 12-29). 예전 아이템 것은 효과 유지
-  { ...A('atkSpd', 'atkSpd', 'common', '공격 속도 +{v}%', 2.9, 4.28, 0, 0, 7), slots: ['weapon', 'gloves', 'ring', 'amulet'], noValueMul: true },
+  { ...A('atkSpd', 'atkSpd', 'common', '공격 속도 +{v}%', 2.9, 4.28, 0, 0, 7), slots: HIT_SLOTS, noValueMul: true },
   A('resFire', 'resFire', 'common', '화염 저항 +{v}%', 4.2, 9.7, 0.205, 0, 5),
   A('resCold', 'resCold', 'common', '냉기 저항 +{v}%', 4.2, 9.7, 0.205, 0, 5),
   A('resLight', 'resLight', 'common', '번개 저항 +{v}%', 4.2, 9.7, 0.205, 0, 5),
@@ -220,12 +240,12 @@ export const AFFIXES: AffixDef[] = [
   A('goldOnKill', 'goldOnKill', 'common', '처치 시 골드 +{v}', 1, 2, 0.1, 0, 3),
   // ── 레어 이상 ──
   // 타격 시 회복은 반지·목걸이만 (유저 결정 12-30: 무기에서 빼고 장신구를 귀하게)
-  { ...A('lifeSteal', 'lifeSteal', 'rare', '타격 시 초당 체력 {v}% 회복', 2, 4, 0.03, 1, RECOVER_WEIGHT), slots: ['ring', 'amulet'], steps: HIT_STEPS },
-  { ...A('manaSteal', 'manaSteal', 'rare', '타격 시 초당 마나 {v}% 회복', 1, 3, 0.03, 1, RECOVER_WEIGHT), slots: ['ring', 'amulet'], steps: HIT_STEPS },
+  { ...A('lifeSteal', 'lifeSteal', 'rare', '타격 시 초당 체력 {v}% 회복', 2, 4, 0.03, 1, RECOVER_WEIGHT), slots: RECOVER_SLOTS, steps: HIT_STEPS },
+  { ...A('manaSteal', 'manaSteal', 'rare', '타격 시 초당 마나 {v}% 회복', 1, 3, 0.03, 1, RECOVER_WEIGHT), slots: RECOVER_SLOTS, steps: HIT_STEPS },
   // 예전 근접 무기 전용 흡수: 이제 안 나옴. 가지고 있던 것은 불러올 때 다른 옵션으로 (core/save.ts)
   { ...A('mLifeSteal', 'lifeSteal', 'common', '타격 시 초당 체력 {v}% 회복', 3, 5, 0.04, 1, 0), slots: ['weapon'], legacy: true },
-  { ...A('crushing', 'crushing', 'rare', '강타 확률 +{v}%', 3.1, 5.14, 0, 0, 7), noValueMul: true },
-  { ...A('dmgPct', 'dmgPct', 'rare', '피해 +{v}%', 6.1, 8.55, 0, 0, 8), slots: ['weapon', 'ring', 'amulet'], noValueMul: true },
+  { ...A('crushing', 'crushing', 'rare', '강타 확률 +{v}%', 3.1, 5.14, 0, 0, 7), slots: HIT_SLOTS, noValueMul: true },
+  { ...A('dmgPct', 'dmgPct', 'rare', '피해 +{v}%', 6.1, 8.55, 0, 0, 8), slots: HIT_SLOTS, noValueMul: true },
   A('magicFind', 'magicFind', 'rare', '상위 등급 확률 +{v}%', 5, 15, 0.2, 0, 5),
   // ── 유니크 이상 전용 ──
   // 직업 스킬 전부 +1 은 세트 효과로만 (유저 결정: 유니크에 붙으면 너무 셈). 예전 아이템에 붙은 건 그대로 효과
@@ -293,9 +313,14 @@ export const CLASS_AFFIX_FAVOR = 0.33;
  * 옵션 값 = 기본 무작위값 × (floor + (1-floor) × min(1, 아이템레벨/fullAt)) + 레벨당 증가 × 아이템레벨
  * → 레벨당 증가가 있는 옵션(숫자 공격력·방어·체력·저항…)에 적용.
  * 레벨당 증가가 없는 옵션(스탯·공격력 %·피해 %·공격 속도·강타…)은 mild 로 조금만 (유저 12-30: 저렙템이랑 고렙템 차이가 너무 적다)
- *   → 최고가 10레벨 14, 20레벨 15, 30레벨 17, 40레벨 18, 50레벨 20. 스킬 레벨·스킬 강화 옵션은 레벨과 상관없이 그대로 (core/affixLevel.ts)
+ *   → 유니크 최고가 1레벨 5, 10레벨 8, 20레벨 11, 30레벨 14, 40레벨 17, 50레벨 20 (유저 결정 2027-01-02: 1레벨 유니크 12 = 50레벨 레어 12 라서 차이가 안 보였음).
+ *   장신구는 언제나 50레벨 것처럼 (위 JEWEL_OPTION). 스킬 레벨·스킬 강화 옵션은 레벨과 상관없이 그대로 (core/affixLevel.ts)
  */
-export const AFFIX_LEVEL_SCALE = { floor: 0.25, fullAt: 45, mild: { floor: 0.6, fullAt: 50 } };
+export const AFFIX_LEVEL_SCALE = { floor: 0.25, fullAt: 45, mild: { floor: 0.25, fullAt: 50 } };
+/** 2027-01-02 전에는 mild 가 0.6부터였다: 가지고 있던 낮은 레벨 장비의 옵션은 깎지 않는다 (core/saveCheck.ts) */
+export const OLD_MILD_FLOOR = 0.6;
+/** 줄이기 전 물약 회복량 (저장 버전 19까지) */
+export const OLD_POTION_V19 = { min: 10, max: 25, mul: 1.5 };
 
 /** 무작위 부위 드랍 비중 (유저 결정: 반지·목걸이가 너무 자주 나옴) */
 export const SLOT_DROP_WEIGHTS = { weapon: 14, offhand: 8, helm: 10, armor: 10, pants: 10, gloves: 10, belt: 4, boots: 10, amulet: 3, ring: 4 } as Record<string, number>;

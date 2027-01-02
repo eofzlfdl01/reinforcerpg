@@ -1,14 +1,14 @@
 // 불러온 저장에서 '있을 수 없는 값'을 고친다 (지우지 않고 가능한 최고로 깎음). 기준은 data/saveCheck.ts
 
-import { AFFIXES, AFFIX_VALUE_MUL } from '../data/affixes';
+import { AFFIXES, AFFIX_VALUE_MUL, OLD_MILD_FLOOR } from '../data/affixes';
 import { CLASSES } from '../data/classes';
 import { ENHANCE_MAX } from '../data/enhance';
-import { GRADE_BASE_MUL, ITEM_BASES, ITEM_LEVEL_BASE_PCT, UNIQUE_QUALITY } from '../data/items';
+import { GRADE_BASE_MUL, ITEM_BASES, ITEM_LEVEL_BASE_PCT, UNIQUE_QUALITY, type EquipSlot } from '../data/items';
 import { PROGRESSION } from '../data/player';
 import { SAVE_CHECK as K } from '../data/saveCheck';
 import { SKILL_MOVE } from '../data/skillMove';
 import { SKILL_MAX_LEVEL } from '../data/skills';
-import { affixLevelMul } from './affixLevel';
+import { affixLevelMul, optionLevel } from './affixLevel';
 import { expToNext, respecSkills, respecStats, type Character } from './character';
 import type { Item } from './items';
 
@@ -19,12 +19,13 @@ const BASE_BY_ID = new Map(ITEM_BASES.map((b) => [b.id, b]));
 export const within = (v: unknown, lo: number, hi: number): number => (typeof v === 'number' && v === v ? Math.max(lo, Math.min(hi, v)) : lo);
 const whole = (v: unknown, lo: number, hi: number): number => Math.floor(within(v, lo, hi));
 
-/** 그 옵션이 그 아이템 레벨에서 나올 수 있는 가장 큰 값 */
-export function maxRoll(id: string, itemLevel: number): number {
+/** 그 옵션이 그 아이템 레벨에서 나올 수 있는 가장 큰 값 (낮은 레벨을 더 줄이기 전에 얻은 것도 그대로 두게 넉넉히) */
+export function maxRoll(id: string, itemLevel: number, slot?: EquipSlot): number {
   const d = AFFIX_BY_ID.get(id);
   if (!d) return 0;
   if (d.steps) return Math.max(...Object.values(d.steps).flat().map((s) => s[0]));
-  return (Math.max(Math.abs(d.min), Math.abs(d.max)) * affixLevelMul(d, itemLevel) + d.perLevel * itemLevel) * AFFIX_VALUE_MUL * UNIQUE_QUALITY.max;
+  const lv = optionLevel(d, slot, itemLevel);
+  return (Math.max(Math.abs(d.min), Math.abs(d.max)) * Math.max(affixLevelMul(d, lv), d.perLevel > 0 ? 0 : OLD_MILD_FLOOR + (1 - OLD_MILD_FLOOR) * Math.min(1, lv / 50)) + d.perLevel * lv) * AFFIX_VALUE_MUL * UNIQUE_QUALITY.max;
 }
 
 export function fixItem(it: Item | null): Item | null {
@@ -37,7 +38,7 @@ export function fixItem(it: Item | null): Item | null {
   if (it.affixes.length > K.maxAffixes) it.affixes.length = K.maxAffixes;
   for (const a of it.affixes) {
     a.tier = whole(a.tier, 1, 5);
-    const top = maxRoll(a.id, it.itemLevel);
+    const top = maxRoll(a.id, it.itemLevel, it.slot);
     if (!(Math.abs(a.roll) <= top * K.valueSlack)) a.roll = top;
   }
   const base = BASE_BY_ID.get(it.baseId);

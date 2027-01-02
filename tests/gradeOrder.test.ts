@@ -95,6 +95,6 @@ describe('레어 < 세트 < 유니크', () => {
       expect(a[i].quality).toBeLessThanOrEqual(1);
       expect(a[i].defense).toBe(o.defense);
     });
-    expect(a[3].implicit?.value).toBe(17);
+    expect(a[3].implicit?.value).toBe(25);
   });
 });

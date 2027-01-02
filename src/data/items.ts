@@ -296,8 +296,11 @@ type JewelSlot = 'belt' | 'amulet' | 'ring';
 export const JEWEL_BASE: Record<JewelSlot, { stat: StatKey; text: string; range: Record<ItemGrade, [number, number]> }> = {
   belt: { stat: 'allRes', text: '모든 저항 +{v}%', range: { normal: [5, 10], rare: [5, 20], set: [8, 25], unique: [10, 30] } },
   amulet: { stat: 'bossDmg', text: '보스·정예에게 주는 피해 +{v}%', range: { normal: [5, 10], rare: [5, 20], set: [8, 35], unique: [10, 50] } },
-  ring: { stat: 'dmgPct', text: '피해 +{v}%', range: { normal: [3, 6], rare: [3, 13], set: [5, 17], unique: [7, 20] } },
+  // 허리띠와 같은 숫자 (유저 결정 2027-01-02: 7~20 은 최고로 바꿔도 보스 60초 → 56초라 티가 안 남)
+  ring: { stat: 'dmgPct', text: '피해 +{v}%', range: { normal: [5, 10], rare: [5, 20], set: [8, 25], unique: [10, 30] } },
 };
+/** 올리기 전 반지 기본 옵션 (저장 버전 19까지): 가지고 있던 반지를 같은 운으로 옮길 때만 씀 */
+export const OLD_RING_V19: Record<ItemGrade, [number, number]> = { normal: [3, 6], rare: [3, 13], set: [5, 17], unique: [7, 20] };
 /** 12-29 전에 얻은 장신구의 기본 옵션 (단계 1~5). 이미 가진 것은 그대로 둔다 */
 export const OLD_JEWEL_BASE: Record<JewelSlot, { stat: StatKey; values: number[]; text: string }> = {
   belt: { stat: 'potionBoost', values: [8, 12, 16, 20, 25], text: '물약 회복량 +{v}%' },

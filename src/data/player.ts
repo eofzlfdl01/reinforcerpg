@@ -68,4 +68,7 @@ export const INVENTORY = {
 };
 
 /** 사망 패널티 (유저 결정): 들고 있는 골드의 % 를 잃음 (창고 골드는 안전), 균열이면 그 균열은 실패. 레벨·경험치는 안 잃음 */
+/** 골드 획득량·상위 등급 확률은 아무리 모아도 여기까지 % (유저 결정 2027-01-02: 득템용 장비는 막지 않되 끝은 있게) */
+export const FIND_CAP = 250;
+
 export const DEATH_PENALTY = { goldPct: 10 };

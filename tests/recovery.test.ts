@@ -107,11 +107,11 @@ describe('가지고 있던 아이템', () => {
   });
 });
 
-describe('초당 체력 회복 (방어구의 흔한 옵션)', () => {
+describe('초당 체력 회복 (이제 반지·목걸이에만)', () => {
   it('귀한 타격 시 체력 1%보다 훨씬 작다', () => {
     const rng = new SeededRng(21);
     const got: number[] = [];
-    for (let i = 0; i < 6000; i++) for (const a of generateItem(50, 'unique', rng, 'helm').affixes) if (a.id === 'hpRegen') got.push(affixValue(a));
+    for (let i = 0; i < 6000; i++) for (const a of generateItem(50, 'unique', rng, 'ring').affixes) if (a.id === 'hpRegen') got.push(affixValue(a));
     // 50레벨 최대 체력은 700~1100 → 1% = 7~11
     expect(got.reduce((x, y) => x + y, 0) / got.length).toBeLessThan(3.2);
     expect(Math.max(...got)).toBeLessThan(4.5);

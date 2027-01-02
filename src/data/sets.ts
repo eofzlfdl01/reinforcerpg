@@ -71,7 +71,7 @@ export const SETS: SetData[] = [
   {
     id: 'knight', name: '버림받은 기사단 (방어·저항)',
     pieces: pieces('기사단의', ['투구', '녹슨 흉갑', '강철 각반', '건틀릿', '철장화', '훈장', '인장 반지', '검대'],
-      [['vit', 'hpRegen', 'defPct'], ['defPct', 'vit', 'hpPct'], ['defFlat', 'hpPct', 'vit'], ['defFlat', 'resFire', 'vit'], ['defFlat', 'resPoison', 'vit'], ['jAllRes', 'hpPct', 'vit'], ['jAllRes', 'defPct', 'vit'], ['hpPct', 'defFlat', ANY_POTION]]),
+      [['vit', 'hpRegen', 'defPct'], ['defPct', 'vit', 'hpPct'], ['defFlat', 'hpPct', 'vit'], ['defFlat', 'resFire', 'vit'], ['defFlat', 'resPoison', 'vit'], ['jAllRes', 'hpPct', 'vit'], ['jAllRes', 'defPct', 'vit'], ['hpPct', 'defPct', ANY_POTION]]),
     bonuses: bonuses(
       [B('defPct', 30, '방어력 +30%'), B('allRes', 12, '모든 저항 +12%')],
       [B('defPct', 50, '방어력 +50%'), B('allRes', 20, '모든 저항 +20%'), B('dmgReduce', 10, '받는 피해 -10%', true)],
