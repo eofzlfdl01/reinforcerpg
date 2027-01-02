@@ -7,7 +7,7 @@ import type { LearnableSkillId } from '../data/skills';
 import { SETS, setPiecesWorn, setTierFor } from '../data/sets';
 import { basicPaceMul, CLASSES, isPaced, PACE, type ClassId } from '../data/classes';
 import type { Character } from './character';
-import { armorEnhanceMul, enhanceBonus, enhanceMul, fullSetLevel, fullSetOf } from './enhance';
+import { armorEnhanceMul, enhanceBonus, enhanceMul, fullSetLevel, fullSetOf, quiverSpeed } from './enhance';
 import { ENHANCE_ARMOR_PEN, ENHANCE_MAX, FINAL_TAKEN_CAP } from '../data/enhance';
 import { affixDef, affixValue, itemRequirement, softDefenseMul, type Item } from './items';
 import { REQUIREMENTS } from '../data/items';
@@ -121,6 +121,7 @@ export function sumAffixes(items: (Item | null)[], cls: ClassId = 'berserker'): 
   for (const it of items) {
     if (!it) continue;
     if (it.implicit) totals[it.implicit.stat] = (totals[it.implicit.stat] ?? 0) + it.implicit.value;
+    if (quiverSpeed(it)) totals.atkSpd = (totals.atkSpd ?? 0) + quiverSpeed(it);
     // 부위별 강화 효과 (투구·갑옷·바지 = 받는 최종 피해, 장갑 = 강타, 신발 = 이동 속도)
     const eb = enhanceBonus(it);
     if (eb) totals[eb.stat] = (totals[eb.stat] ?? 0) + eb.value;

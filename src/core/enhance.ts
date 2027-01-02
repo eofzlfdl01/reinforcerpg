@@ -1,7 +1,7 @@
 // 강화 판정 (설계서 10장). 순수 로직. (재련은 유저 결정으로 없앰)
 // [ONLINE] 강화 확률 판정과 결과 저장은 반드시 서버에서 한다 (결과 되돌리기·조작 방지).
 
-import { ARMOR_ENHANCE_MULTIPLIER, ARMOR_SHINE, ENHANCE_BONUS, ENHANCE_COST, ENHANCE_GLOW, ENHANCE_GUARD, ENHANCE_MAX, ENHANCE_MULTIPLIER, ENHANCE_TABLE, FULL_SET, FULL_SET_SLOTS, ENHANCE_GRADE_GOLD, FIRST_ENHANCE_TO, WEAPON_GLOW_MUL } from '../data/enhance';
+import { ARMOR_ENHANCE_MULTIPLIER, ARMOR_SHINE, ENHANCE_BONUS, ENHANCE_COST, ENHANCE_GLOW, ENHANCE_GUARD, ENHANCE_MAX, ENHANCE_MULTIPLIER, ENHANCE_TABLE, FULL_SET, FULL_SET_SLOTS, ENHANCE_GRADE_GOLD, FIRST_ENHANCE_TO, QUIVER_SPEED, WEAPON_GLOW_MUL } from '../data/enhance';
 import type { StatKey } from '../data/affixes';
 import type { Item } from './items';
 import type { Character } from './character';
@@ -56,6 +56,11 @@ export function enhanceBonus(item: Item, level = item.enhance): { stat: StatKey;
   const value = b?.values[Math.max(0, Math.min(ENHANCE_MAX, level))] ?? 0;
   if (!b || !value) return null;
   return { stat: b.stat, value, label: b.label, amount: `${b.sign}${value}%`, full: level >= 9 };
+}
+
+/** 화살통 강화로 더 붙는 공격 속도 % (화살통이 아니면 0) */
+export function quiverSpeed(item: Item, level = item.enhance): number {
+  return item.slot === 'offhand' && item.implicit?.stat === 'atkSpd' ? QUIVER_SPEED * level : 0;
 }
 
 /** 여섯 부위 중 가장 낮은 강화 단계 (빈 부위가 있으면 0) */

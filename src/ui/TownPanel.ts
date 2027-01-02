@@ -2,7 +2,7 @@
 // 왼쪽 = 시설, 오른쪽 = 가방. 아이템을 누르면 맞은편 판에 옵션과 지금 낀 장비가 나란히 뜬다. 모양은 townStyle.ts
 
 import { josa } from '../core/josa';
-import { armorEnhanceMul, enhanceBonus, enhanceMul } from '../core/enhance';
+import { armorEnhanceMul, enhanceBonus, enhanceMul, quiverSpeed } from '../core/enhance';
 import { ENHANCE_ARMOR_PEN } from '../data/enhance';
 import { sfx } from '../audio/sfx';
 import { AREAS, ACT_COUNT, WAYPOINTS } from '../data/areas';
@@ -723,6 +723,9 @@ export class TownPanel {
       const d1 = Math.round(item.defense * armorEnhanceMul(to));
       rows.push(row('방어력', `${d0}`, `${d1}`, `+${d1 - d0}`));
     }
+    const q0 = quiverSpeed(item);
+    const q1 = quiverSpeed(item, to);
+    if (q1 > q0) rows.push(row('공격 속도', `+${item.implicit!.value + q0}%`, `+${item.implicit!.value + q1}%`, `+${q1 - q0}%`));
     // 부위별 강화 효과 (받는 최종 피해·강타 확률·이동 속도 등)
     const b0 = enhanceBonus(item);
     const b1 = enhanceBonus(item, to);

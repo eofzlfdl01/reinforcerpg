@@ -10,7 +10,7 @@ import { affixDef, hasClassSkillAffix, jewelRange } from '../core/items';
 import type { ClassId } from '../data/classes';
 import type { Character } from '../core/character';
 import { compareEquip } from '../core/compare';
-import { armorEnhanceMul, enhanceMul, enhanceBonus } from '../core/enhance';
+import { armorEnhanceMul, enhanceMul, enhanceBonus, quiverSpeed } from '../core/enhance';
 import { affixMax, affixText, affixValue, itemRequirement, jewelQuality, reqStatName, softDefenseMul, type Item } from '../core/items';
 import type { DerivedStats } from '../core/stats';
 import { itemIconUrl } from '../render/icons';
@@ -121,6 +121,8 @@ export function tooltip(item: Item, c: Character, s: DerivedStats, title = ''): 
   // 기본 옵션 (방패 = 받는 피해, 장신구 = data/items JEWEL_BASE + 나올 수 있는 범위. 방어구는 없음). 지팡이 마법공격력은 위 '마법 공격력' 줄과 같은 뜻이라 뺌
   const range = jewelRange(item);
   if (item.implicit && item.implicit.stat !== 'magFlat') lines.push(`<div style="color:#9fc4e6">기본 · ${esc(item.implicit.text)}${range ? ` <span class="dim small">(${range[0]}~${range[1]})</span>` : ''}</div>`);
+  const qs = quiverSpeed(item);
+  if (qs) lines.push(`<div style="color:#9fc4e6">강화 · 공격 속도 +${qs}%</div>`);
   const eb = enhanceBonus(item);
   if (eb) lines.push(`<div class="${eb.full ? 'enh-full' : 'enh-taste'}">${eb.full ? '★ ' : ''}강화 · ${eb.label} ${eb.amount}</div>`);
   const req: string[] = JEWEL_SLOTS.includes(item.slot) ? [] : [`<span class="${c.level < item.reqLevel ? 'bad' : 'dim'}">요구 레벨 ${item.reqLevel}</span>`];

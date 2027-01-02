@@ -126,6 +126,8 @@ export const ENHANCE_BONUS: Partial<Record<EquipSlot, { stat: StatKey; label: st
   boots: { stat: 'moveSpd', label: '이동 속도', sign: '+', values: [0, 1, 2, 3, 4, 5, 6, 8, 10, 13, 17] },
   offhand: { stat: 'dmgReduce', label: '받는 피해', sign: '-', values: [0, 0, 0, 0, 0, 0, 0, 0, 2, 5, 5] },
 };
+/** 화살통 강화 1단계마다 공격 속도 +% (유저 결정 2027-01-02: 기본 옵션이 공격 속도. 전에는 +7까지 강화해도 아무 효과가 없었다) */
+export const QUIVER_SPEED = 0.5;
 /** 받는 최종 피해 감소 한계 % (투구·갑옷·바지 10강 45 + 풀세트 10 = 딱 55) */
 export const FINAL_TAKEN_CAP = 55;
 /**

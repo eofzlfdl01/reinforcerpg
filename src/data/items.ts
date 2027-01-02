@@ -215,11 +215,11 @@ export const ITEM_BASES: ItemBase[] = [
   offImp('orb4', '심연의 구슬', 31, 'magPct', 30, '마법공격력 +30%'),
   offImp('orb5', '공허의 눈', 41, 'magPct', 40, '마법공격력 +40%'),
   // 화살통 (궁수 보조)
-  offImp('quiver1', '가죽 화살통', 1, 'atkPct', 6, '공격력 +6%'),
-  offImp('quiver2', '사냥꾼의 화살통', 11, 'atkPct', 10, '공격력 +10%'),
-  offImp('quiver3', '뼈 화살통', 21, 'atkPct', 15, '공격력 +15%'),
-  offImp('quiver4', '그림자 화살통', 31, 'atkPct', 20, '공격력 +20%'),
-  offImp('quiver5', '악마의 화살통', 41, 'atkPct', 26, '공격력 +26%'),
+  offImp('quiver1', '가죽 화살통', 1, 'atkSpd', 5, '공격 속도 +5%'),
+  offImp('quiver2', '사냥꾼의 화살통', 11, 'atkSpd', 7, '공격 속도 +7%'),
+  offImp('quiver3', '뼈 화살통', 21, 'atkSpd', 9, '공격 속도 +9%'),
+  offImp('quiver4', '그림자 화살통', 31, 'atkSpd', 12, '공격 속도 +12%'),
+  offImp('quiver5', '악마의 화살통', 41, 'atkSpd', 15, '공격 속도 +15%'),
   // 방패
   a('shield1', '버클러', 'offhand', 1, 5, 10),
   a('shield2', '원형 방패', 'offhand', 11, 12, 25),
@@ -281,7 +281,7 @@ export const ITEM_BASES: ItemBase[] = [
 
 /**
  * 부위별 기본 옵션. 방어구(투구·갑옷·바지·장갑·신발)는 없음 (유저 결정 12-28: 같은 단계면 다 똑같고 랜덤 옵션과 겹쳐 복잡하기만 함
- * → 강화 효과 하나로, data/enhance ENHANCE_BONUS). 값 = 단계 1~5. 광전사 양손 도끼는 보조 칸 몫으로 화살통과 같은 공격력 %.
+ * → 강화 효과 하나로, data/enhance ENHANCE_BONUS). 값 = 단계 1~5. 광전사 양손 도끼는 보조 칸 몫으로 공격력 %.
  */
 export const KIND_IMPLICITS: Record<string, { stat: StatKey; values: number[]; text: string }> = {
   shield: { stat: 'dmgReduce', values: [2, 3, 4, 5, 6], text: '받는 피해 -{v}%' },
