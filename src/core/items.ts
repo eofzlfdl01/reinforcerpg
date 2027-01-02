@@ -5,7 +5,7 @@ import { AFFIXES, AFFIX_TIERS, AFFIX_VALUE_MUL, CLASS_AFFIX_FAVOR, POTION_AFFIXE
 import { affixLevelMul, optionLevel } from './affixLevel';
 import { gearStep, type GearLevel } from './gearLevel';
 import { ARMOR_COLOR_COUNT, isLookPart, randomDesignCount } from '../data/armorLooks';
-import { ITEM_LEVEL_BASE_PCT, GRADE_BASE_MUL, REQUIREMENTS, GRADE_RULES, ITEM_BASES, ITEM_LOOKS, UNIQUE_QUALITY, RARE_PREFIXES, UNIQUE_NAMES, type EquipSlot, type ItemBase, type ItemGrade, CLASS_GEAR, CLASS_GEAR_DROP_FAVOR, baseKind, JEWEL_SLOTS, TWO_HAND_EXTRA_OPTIONS, JEWEL_BASE, OLD_JEWEL_BASE, SKILL_OPTION_SLOTS } from '../data/items';
+import { ITEM_LEVEL_BASE_PCT, GRADE_BASE_MUL, REQUIREMENTS, GRADE_RULES, ITEM_BASES, ITEM_LOOKS, UNIQUE_QUALITY, RARE_PREFIXES, uniqueNames, type EquipSlot, type ItemBase, type ItemGrade, CLASS_GEAR, CLASS_GEAR_DROP_FAVOR, baseKind, JEWEL_SLOTS, TWO_HAND_EXTRA_OPTIONS, JEWEL_BASE, OLD_JEWEL_BASE, SKILL_OPTION_SLOTS } from '../data/items';
 import { ANY_POTION, SET_AFFIX_TIER, SETS, setById } from '../data/sets';
 import type { ClassId } from '../data/classes';
 import { LEARNABLE_SKILLS, SKILLS, type LearnableSkillId } from '../data/skills';
@@ -320,7 +320,7 @@ export function generateItem(level: number | GearLevel, grade: ItemGrade, rng: R
 
   let name = base.name;
   if (grade === 'rare') name = `${pick(rng, RARE_PREFIXES)} ${base.name}`;
-  else if (grade === 'unique') name = pick(rng, UNIQUE_NAMES[base.slot]);
+  else if (grade === 'unique') name = pick(rng, uniqueNames(base));
   else if (grade === 'set' && setPiece) name = setPiece.name;
 
   // 요구 레벨은 5 단위 (유저 결정 12-31: 1 · 5 · 10 … 50)

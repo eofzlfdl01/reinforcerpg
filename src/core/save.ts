@@ -13,7 +13,7 @@ import { fixCharacter, fixItem, maxRoll, within } from './saveCheck';
 import { checkSeal } from './saveSeal';
 import { SAVE_CHECK } from '../data/saveCheck';
 import type { WeeklyDone } from './weeklyBoss';
-import { ARMOR_BASE_MUL, CLASS_GEAR, ITEM_BASES, JEWEL_SLOTS, LEGACY_TO, MACE_DAMAGE_MUL, OLD_RING_V19, SET_BASE_MUL_V11, GRADE_BASE_MUL, UNIQUE_QUALITY, baseKind } from '../data/items';
+import { ARMOR_BASE_MUL, CLASS_GEAR, ITEM_BASES, JEWEL_SLOTS, LEGACY_TO, MACE_DAMAGE_MUL, OLD_RING_V19, SET_BASE_MUL_V11, GRADE_BASE_MUL, UNIQUE_QUALITY, baseKind, fitUniqueName } from '../data/items';
 
 /** 예전 저장은 불러올 때 한 번만 고침. 2 = 둔기 피해 1.35배, 3 = 유니크 품질 0.7~1.3배 → 1.0~1.3배, 4 = 고정 방어·체력 옵션 줄임 + 방어구 본체 1.35배, 5 = 처음 안내를 캐릭터마다 기억, 6 = 저장 도장(saveSeal), 7 = 개인창고가 생김 (그전부터 하던 저장은 계정창고 100칸 그대로), 8 = 공격 옵션 줄임, 9 = 스탯 옵션 줄임, 10 = 줄인 옵션을 조금 올림, 11 = 세트 옵션에도 품질, 12 = 레어 < 세트 < 유니크 규칙 (단계·옵션 범위·세트 방어력과 장신구 기본 옵션), 13 = 기본 버프 7개가 없어짐 (아이템의 그 스킬 옵션은 다른 스킬 것으로), 14 = 활은 힘 (궁수의 민첩 → 힘), 15 = 체력·마나 회복 옵션 정리 (흡수 % → 타격 시·처치 시, 반지·목걸이에만), 16 = 초당 체력 회복 옵션 1/3, 17 = 주간 보스 기록을 캐릭터마다, 18 = 보스 제단이 준보스 셋, 19 = 캐릭터 5칸 (옛 버전 게임이 열어서 4·5번을 지우지 못하게) */
 export const SAVE_VERSION = 21;
@@ -347,6 +347,7 @@ function cleanItem(it: Item | null): Item | null {
   // 양손 여부는 지금 기본 아이템을 따름 (활·지팡이가 양손 → 한손으로 바뀜)
   const base = ITEM_BASES.find((b) => b.id === it.baseId);
   if (base && base.slot === 'weapon') it.twoHanded = base.twoHanded;
+  if (base && it.grade === 'unique') it.name = fitUniqueName(base, it.name);
   // 장비 개편: 기본 옵션(부위별)은 언제나 지금 기본 아이템 것 / 허리띠는 장신구 (방어력·요구 활력 없음)
   // 장신구는 아이템마다 값이 달라서 저장된 것을 지킨다 (범위를 벗어난 값만 고침)
   if (base) it.implicit = JEWEL_SLOTS.includes(base.slot) ? savedJewelBase({ ...it, slot: base.slot }) : base.implicit ? { ...base.implicit } : undefined;

@@ -3,7 +3,7 @@
 
 import type { ClassId } from '../data/classes';
 import { CLASSES } from '../data/classes';
-import { EQUIP_SLOT_KEYS, ITEM_BASES, UNIQUE_NAMES, type EquipSlot, type EquipSlotKey } from '../data/items';
+import { EQUIP_SLOT_KEYS, fitUniqueName, ITEM_BASES, UNIQUE_NAMES, type EquipSlot, type EquipSlotKey } from '../data/items';
 import { SETS } from '../data/sets';
 import { ENHANCE_MAX } from '../data/enhance';
 import { BAD_WORDS, PODIUM_LINES, RANK } from '../data/rank';
@@ -69,7 +69,8 @@ export function readGear(text: string): RankGear {
     if (grade === 'r') it.grade = 'rare';
     if (grade === 'u') {
       it.grade = 'unique';
-      it.name = (no && UNIQUE_NAMES[slotOf(k)][Number(no)]) || it.name;
+      const name = no && UNIQUE_NAMES[slotOf(k)][Number(no)];
+      if (name) it.name = fitUniqueName({ id: base, slot: slotOf(k) }, name);
     }
     const set = grade === 's' && no ? SETS[Number(no)] : undefined;
     if (set) {

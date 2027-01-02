@@ -344,10 +344,18 @@ export function baseKind(baseId: string): string {
 /** 레어 아이템 이름 앞말 */
 export const RARE_PREFIXES = ['피에 굶주린', '잿빛', '저주받은', '뒤틀린', '망자의', '썩어가는', '울부짖는', '그림자', '부서진', '검게 탄', '굶주린', '창백한'];
 
-/** 유니크 고유 이름 (슬롯별) */
+/** 보조무기는 종류마다 어울리는 이름 (유저 결정 2027-01-02: 화살통이 '무너진 성벽'이라고 나왔다). 종류마다 개수가 같아야 한다 (예전 이름 → 같은 순서의 새 이름) */
+const OFFHAND_NAMES: Record<string, string[]> = {
+  shield: ['무너진 성벽', '망자의 방패'],
+  quiver: ['피 묻은 깃털', '돌아오지 않는 화살'],
+  orb: ['얼어붙은 눈물', '삼켜진 달'],
+  skull: ['웃는 사형수', '이름 없는 순교자'],
+};
+
+/** 유니크 고유 이름 (슬롯별). 랭킹이 순서 번호로 저장하니 중간에 끼워 넣지 말 것 */
 export const UNIQUE_NAMES: Record<EquipSlot, string[]> = {
   weapon: ['피에 젖은 맹세', '굶주린 송곳니', '처형인의 탄식', '까마귀의 장례'],
-  offhand: ['무너진 성벽', '망자의 방패'],
+  offhand: Object.values(OFFHAND_NAMES).flat(),
   helm: ['광인의 왕관', '뿔 달린 악몽'],
   armor: ['잿빛 서약', '살갗의 갑주'],
   gloves: ['망자의 손아귀', '피 묻은 손'],
@@ -357,6 +365,14 @@ export const UNIQUE_NAMES: Record<EquipSlot, string[]> = {
   amulet: ['검은 태양', '마녀의 눈'],
   ring: ['영원한 굶주림', '독사의 고리'],
 };
+
+/** 이 기본 아이템이 유니크일 때 가질 수 있는 이름 */
+export const uniqueNames = (base: { id: string; slot: EquipSlot }): string[] => OFFHAND_NAMES[baseKind(base.id)] ?? UNIQUE_NAMES[base.slot];
+/** 종류에 안 맞는 예전 이름 (구슬인데 '망자의 방패') → 같은 순서의 맞는 이름 */
+export function fitUniqueName(base: { id: string; slot: EquipSlot }, name: string): string {
+  const own = uniqueNames(base);
+  return base.slot !== 'offhand' || own.includes(name) ? name : own[Math.max(0, UNIQUE_NAMES.offhand.indexOf(name)) % own.length];
+}
 
 /** 세트 이름 (세트 효과는 Phase 6) */
 export const SET_NAMES = ['사냥꾼의 유산', '버림받은 기사단', '역병 의사의 도구'];
