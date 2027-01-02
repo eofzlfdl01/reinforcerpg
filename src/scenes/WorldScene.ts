@@ -94,6 +94,7 @@ import { STATUES } from '../data/rank';
 import { Rank } from '../game/rank';
 import { PodiumHero } from '../render/podiumHero';
 import { showFloorPrize, showGift } from '../ui/floorPrize';
+import { bossBonus, intruderBonus, stoneRate } from '../core/riftBonus';
 import { clearFloor, floorMul, floorsIn, isLordFloor, pickedFloor, rollCount } from '../core/riftFloor';
 import { bossOf } from '../core/bossKit';
 import { fmtRiftRecord, fmtRiftTime, isSwallowed, recordRift, riftBossData, riftMod, riftSheet, riftWeek, rollIntruder, rollRiftBosses, type RiftBoss } from '../core/riftWeek';
@@ -3317,7 +3318,7 @@ export class WorldScene extends Phaser.Scene {
 
     if (eventKill) return; // 보물 도둑: 보상은 위에서
 
-    // 균열 층이 깊을수록 많이 (노말·레어는 그대로)
+    // 균열 층이 깊을수록 많이 (노말·레어와 강화석은 그대로)
     const more = floorMul(this.riftFloor).reward;
     // [ONLINE] 드랍 판정은 서버가 하고 결과만 내려준다.
     const drops = rollMonsterDrops(
@@ -3334,7 +3335,7 @@ export class WorldScene extends Phaser.Scene {
         uniqueMul: DIFFICULTY[c.difficulty].uniqueMul * (this.area.kind === 'field' && this.area.rift ? DIFFICULTY[c.difficulty].riftUniqueMul : 1) * more,
         setMul: more,
         itemRateMul: (this.area.kind === 'field' && this.area.rift ? this.area.rift.itemRateMul : 1) * (m.elite ? (m.elite.leader ? ELITE.leader.itemRateMul : ELITE.minion.itemRateMul) : 1),
-        stoneRateMul: this.area.kind === 'field' && this.area.rift ? this.area.rift.stoneRateMul * DIFFICULTY[c.difficulty].riftStoneMul * more : 1,
+        stoneRateMul: stoneRate(c.difficulty, this.area.kind === 'field' ? this.area.rift : undefined),
         potionMul: this.area.kind === 'field' && this.area.rift ? 0 : c.difficulty === 'hard' ? DROPS.potionHardMul : 1,
         guaranteedRare: !!m.elite?.leader,
         rift: this.area.kind === 'field' && !!this.area.rift,
@@ -3364,11 +3365,11 @@ export class WorldScene extends Phaser.Scene {
       if (!this.riftBossDone) this.toast(`${m.data.name} 처치! 한 마리 남았다`, '#e0a0ff');
     }
     if (!intruded && m.tag && this.riftBossDone) {
-      const n = (x: number) => rollCount(this.rng, x * more);
-      for (let i = n(RIFT.lordUniques[c.difficulty]); i > 0; i--) drops.push({ kind: 'item', item: generateItem(dropLevel(m.level, c.level, true), 'unique', this.rng) });
-      for (let i = n(RIFT.bossSetChance); i > 0; i--) drops.push({ kind: 'item', item: generateItem(dropLevel(m.level, c.level, true), 'set', this.rng) });
-      for (let i = n(RIFT.bossGoldStoneChance[c.difficulty] ?? 0); i > 0; i--) drops.push({ kind: 'goldStone', count: 1 });
-      for (let i = n(RIFT.bossStones * DIFFICULTY[c.difficulty].riftStoneMul); i > 0; i--) drops.push({ kind: 'stone', count: 1 });
+      const B = bossBonus(c.difficulty, this.riftFloor, c.level, m.level);
+      for (let i = rollCount(this.rng, B.uniques); i > 0; i--) drops.push({ kind: 'item', item: generateItem(dropLevel(m.level, c.level, true), 'unique', this.rng) });
+      for (let i = rollCount(this.rng, B.sets); i > 0; i--) drops.push({ kind: 'item', item: generateItem(dropLevel(m.level, c.level, true), 'set', this.rng) });
+      for (let i = rollCount(this.rng, B.goldStones); i > 0; i--) drops.push({ kind: 'goldStone', count: 1 });
+      for (let i = rollCount(this.rng, B.stones); i > 0; i--) drops.push({ kind: 'stone', count: 1 });
       // 군주 층은 난입이 없는 대신 난입 덤이 같은 확률로 (보호 주문서가 다른 층과 똑같이 귀하게)
       if (this.lordFloor && rollIntruder(this.rng)) this.lordBonus(drops, m.level);
       // 균열 클리어 골드 (유저 결정) // [ONLINE] 보상 지급은 서버가 확정
@@ -3405,11 +3406,10 @@ export class WorldScene extends Phaser.Scene {
 
   /** 난입한 균열의 군주가 주는 덤. 깊은 층일수록 많이 // [ONLINE] 보상 지급은 서버가 확정 */
   private lordBonus(drops: DropResult[], level: number): void {
-    const R = RIFT_INTRUDER.reward;
-    const n = (x: number) => rollCount(this.rng, x * floorMul(this.riftFloor).reward);
-    for (let i = n(R.uniques); i > 0; i--) drops.push({ kind: 'item', item: generateItem(dropLevel(level, this.character.level, true), 'unique', this.rng) });
-    for (let i = n(R.stones * DIFFICULTY[this.character.difficulty].riftStoneMul); i > 0; i--) drops.push({ kind: 'stone', count: 1 });
-    for (let i = n(R.protectChance[this.character.difficulty] ?? 0); i > 0; i--) drops.push({ kind: 'protect', count: 1 });
+    const B = intruderBonus(this.character.difficulty, this.riftFloor, this.character.level, level);
+    for (let i = rollCount(this.rng, B.uniques); i > 0; i--) drops.push({ kind: 'item', item: generateItem(dropLevel(level, this.character.level, true), 'unique', this.rng) });
+    for (let i = rollCount(this.rng, B.stones); i > 0; i--) drops.push({ kind: 'stone', count: 1 });
+    for (let i = rollCount(this.rng, B.protect); i > 0; i--) drops.push({ kind: 'protect', count: 1 });
   }
 
   /** 전리품을 땅에 놓고, 좋은 것이면 빛기둥과 종소리 */

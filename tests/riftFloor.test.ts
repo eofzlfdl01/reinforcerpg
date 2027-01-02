@@ -49,21 +49,20 @@ describe('균열 층', () => {
     expect(RIFT_THEMES[RIFT_FLOOR.lordTheme]).toBeTruthy();
   });
 
-  it('보상 배율: 골드·강화석·유니크·세트만 늘고 노말·레어는 그대로', () => {
+  it('보상 배율: 골드·유니크·세트만 늘고 노말·레어는 그대로 (강화석은 stones.test.ts)', () => {
     const run = (more: number) => {
       const rng = new SeededRng(7);
-      const t = { gold: 0, stone: 0, unique: 0, set: 0, plain: 0 };
-      const ctx: DropContext = { monsterLevel: 50, playerLevel: 50, itemRateMul: 2, rareMul: 1.6, goldMul: 1.5 * more, stoneRateMul: 1.2 * more, uniqueMul: 3 * more, setMul: more };
+      const t = { gold: 0, unique: 0, set: 0, plain: 0 };
+      const ctx: DropContext = { monsterLevel: 50, playerLevel: 50, itemRateMul: 2, rareMul: 1.6, goldMul: 1.5 * more, uniqueMul: 3 * more, setMul: more };
       for (let i = 0; i < 60000; i++)
         for (const d of rollMonsterDrops(ctx, rng)) {
           if (d.kind === 'gold') t.gold += d.amount;
-          else if (d.kind === 'stone') t.stone++;
           else if (d.kind === 'item') t[d.item.grade === 'unique' ? 'unique' : d.item.grade === 'set' ? 'set' : 'plain']++;
         }
       return t;
     };
     const [a, b] = [run(1), run(2)];
-    for (const k of ['gold', 'stone', 'unique', 'set'] as const) {
+    for (const k of ['gold', 'unique', 'set'] as const) {
       expect(b[k] / a[k], k).toBeGreaterThan(1.6);
       expect(b[k] / a[k], k).toBeLessThan(2.4);
     }

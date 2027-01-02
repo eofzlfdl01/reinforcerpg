@@ -112,7 +112,9 @@ function rollRankDrops(ctx: DropContext, rank: Exclude<MonsterRank, 'normal'>, r
   for (let i = 0; i < n; i++) {
     out.push({ kind: 'item', item: generateItem(dropLevel(ctx.monsterLevel, ctx.playerLevel, ctx.rift), rollGrade(rng, ctx.magicFindPct, r.rareMul * (ctx.rareMul ?? 1), r.uniqueMul * (ctx.uniqueMul ?? 1), (r.setMul ?? 1) * (ctx.setMul ?? 1)), rng, undefined, ctx.playerClass, ctx.playerSkills) });
   }
-  const stones = Math.max(rank === 'boss' ? 1 : 0, Math.round(randInt(rng, r.stones.min, r.stones.max) * penalty * (ctx.stoneRateMul ?? 1)));
+  // 끝자리는 확률로 (0.4 배면 하나가 40% 로): 적게 주는 곳에서 반올림으로 사라지거나 불어나지 않게
+  const want = randInt(rng, r.stones.min, r.stones.max) * penalty * (ctx.stoneRateMul ?? 1);
+  const stones = Math.max(rank === 'boss' ? 1 : 0, Math.floor(want) + (want % 1 > 0 && chance(rng, want % 1) ? 1 : 0));
   for (let i = 0; i < stones; i++) out.push({ kind: 'stone', count: 1 });
   if (ctx.potionMul !== 0) out.push({ kind: 'potion', potion: 'hp' }, { kind: 'potion', potion: 'mp' });
   return out;
