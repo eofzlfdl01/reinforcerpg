@@ -711,6 +711,7 @@ export class Player {
             this.facing = normalize(dest.x - this.x, dest.y - this.y);
             this.state = 'leap';
             this.leap = { id, fx: this.x, fy: this.y, tx: dest.x, ty: dest.y, t: 0, dur: v.p.airTime };
+            w.onDashStart(id); // 재사용 대기 (스킬 창에는 나오는데 처음부터 걸리지 않던 것)
           } else if (def.kind === 'blink') {
             const from = { x: this.x, y: this.y };
             this.x = dest.x;
