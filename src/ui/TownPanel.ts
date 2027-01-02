@@ -7,7 +7,7 @@ import { ENHANCE_ARMOR_PEN } from '../data/enhance';
 import { sfx } from '../audio/sfx';
 import { AREAS, ACT_COUNT, WAYPOINTS } from '../data/areas';
 import { CLASSES } from '../data/classes';
-import { DIFFICULTY } from '../data/difficulty';
+import { DIFFICULTY, FIELD_AGAIN } from '../data/difficulty';
 import { SKILL_MOVE } from '../data/skillMove';
 import { skillClass } from '../data/skills';
 import { PRICES } from '../data/economy';
@@ -735,6 +735,7 @@ export class TownPanel {
   private renderWaypoint(): string {
     const c = this.c;
     const acts: string[] = [];
+    const beaten = (act: number) => !!c.progress[`${c.difficulty}:${act}`]?.bossKilled;
     for (let act = 1; act <= ACT_COUNT; act++) {
       const list = WAYPOINTS.filter((w) => w.act === act);
       if (!list.some((w) => c.waypoints.includes(wpKey(c, w.id)))) continue;
@@ -746,9 +747,11 @@ export class TownPanel {
           return `<button class="${cls}" data-a="travel" data-v="${wp.id}" ${on && !here ? '' : 'disabled'}><i></i><span>${on ? wp.short : '아직 못 가봄'}${here ? '<small>지금 여기</small>' : ''}</span></button>`;
         })
         .join('');
-      acts.push(`<div class="wpact${act === this.w.area.act ? ' cur' : ''}"><div class="a"><small>제${act}장</small>${AREAS[`act${act}Field`].name}</div>${rows}</div>`);
+      acts.push(`<div class="wpact${act === this.w.area.act ? ' cur' : ''}"><div class="a"><small>제${act}장${beaten(act) ? ' <b>✓</b>' : ''}</small>${AREAS[`act${act}Field`].name}</div>${rows}</div>`);
     }
-    return `<div class="wplist">${acts.join('')}</div>`;
+    const again = Array.from({ length: ACT_COUNT }, (_, i) => i + 1).some(beaten);
+    const keep = c.difficulty === 'hard' ? '경험치와 열쇠는' : '경험치는';
+    return `<div class="wplist">${acts.join('')}${again ? `<div class="wpnote"><b>✓</b> 보스를 잡은 장은 장비·골드·강화석이 ${FIELD_AGAIN.text}만 나와요. ${keep} 그대로예요.</div>` : ''}</div>`;
   }
 
   private async loadRanks(): Promise<void> {

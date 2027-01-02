@@ -8,9 +8,9 @@ import { RIFT } from '../data/spawn';
 import { levelPenaltyMul } from './drops';
 import { floorMul } from './riftFloor';
 
-/** 몹·준보스·보스가 떨어뜨리는 강화석 배율. 균열은 층이 깊어도 그대로 (모자란 사람은 깊은 층에서 번 골드로 산다) */
-export function stoneRate(d: Difficulty, rift?: { stoneRateMul: number }): number {
-  return rift ? rift.stoneRateMul * DIFFICULTY[d].riftStoneMul : DIFFICULTY[d].fieldStoneMul;
+/** 몹·준보스·보스가 떨어뜨리는 강화석 배율. 균열은 층이 깊을수록 조금씩 더 (필드에서 이미 깬 장은 core/drops.ts againDrops 가 줄임) */
+export function stoneRate(d: Difficulty, rift?: { stoneRateMul: number }, floor = 0): number {
+  return rift ? rift.stoneRateMul * DIFFICULTY[d].riftStoneMul * floorMul(floor).stones : 1;
 }
 
 /** 평균 개수 (1.4 = 하나에 40% 로 하나 더, core/riftFloor.ts rollCount) */
@@ -26,7 +26,7 @@ export interface RiftBonus {
 export function bossBonus(d: Difficulty, floor: number, playerLevel: number, bossLevel: number): RiftBonus {
   const pen = levelPenaltyMul(playerLevel, bossLevel);
   const more = floorMul(floor).reward * pen;
-  return { uniques: RIFT.lordUniques[d] * more, sets: RIFT.bossSetChance * more, goldStones: (RIFT.bossGoldStoneChance[d] ?? 0) * more, stones: RIFT.bossStones * DIFFICULTY[d].riftStoneMul * pen, protect: 0 };
+  return { uniques: RIFT.lordUniques[d] * more, sets: RIFT.bossSetChance * more, goldStones: (RIFT.bossGoldStoneChance[d] ?? 0) * more, stones: RIFT.bossStones * DIFFICULTY[d].riftStoneMul * floorMul(floor).stones * pen, protect: 0 };
 }
 
 /** 난입한 균열의 군주가 주는 덤 */
@@ -34,5 +34,5 @@ export function intruderBonus(d: Difficulty, floor: number, playerLevel: number,
   const R = RIFT_INTRUDER.reward;
   const pen = levelPenaltyMul(playerLevel, bossLevel);
   const more = floorMul(floor).reward * pen;
-  return { uniques: R.uniques * more, sets: 0, goldStones: 0, stones: R.stones * DIFFICULTY[d].riftStoneMul * pen, protect: (R.protectChance[d] ?? 0) * more };
+  return { uniques: R.uniques * more, sets: 0, goldStones: 0, stones: R.stones * DIFFICULTY[d].riftStoneMul * floorMul(floor).stones * pen, protect: (R.protectChance[d] ?? 0) * more };
 }

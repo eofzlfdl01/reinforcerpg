@@ -19,10 +19,8 @@ export const DIFFICULTY: Record<Difficulty, {
   riftUniqueMul: number;
   /** 균열 안에서 노말·레어 무기와 방어구가 떨어지는 비율 (유저 결정 12-31: 어려움 균열 한 판에 레어 80개는 너무 많음. 장신구·세트·유니크는 그대로) */
   riftPlainGearMul: number;
-  /** 균열 안에서 나오는 강화석 배율 (유저 결정 12-31: 절반 → 2027-01-02: 한 판 20개 → 15개쯤, 어느 층이든 같게. 골드는 남고 강화석은 쌓여서, 모자라면 골드로 사게). 첫 클리어 보상은 안 줄임 */
+  /** 균열 안에서 나오는 강화석 배율 (유저 결정 12-31: 절반 → 2027-01-02: 1층 한 판 20개 → 15개쯤, 깊은 층은 data/riftFloor.ts stonePer 만큼만 더. 골드는 남고 강화석은 쌓여서, 모자라면 골드로 사게). 첫 클리어 보상은 안 줄임 */
   riftStoneMul: number;
-  /** 필드에서 나오는 강화석 배율 (유저 결정 2027-01-02: 필드는 경험치도 주니까 균열보다 적게. 어려움 한 바퀴(몹 900마리) 37개 → 10개쯤, 일반은 그대로) */
-  fieldStoneMul: number;
   /** 균열의 몹 레벨 = 이 난이도의 최고 레벨 */
   riftLevel: number;
   /** 몹 골드 배율 (유저 결정: 어려움 골드가 너무 적어서 고강을 몇 번 못 함) */
@@ -32,9 +30,15 @@ export const DIFFICULTY: Record<Difficulty, {
   /** 균열은 몹 경험치가 없고, 클리어할 때만 이만큼 (유저 결정 12-31: 균열은 득템하러. 어려움 = 필드 한 바퀴의 1/3쯤) */
   riftClearExp: number;
 }> = {
-  normal: { name: '일반', hpMul: 1, damageMul: 1, bossHpMul: 1, bossDamageMul: 1, resistPenalty: 0, rareMul: 1, uniqueMul: 1, riftUniqueMul: 1, riftPlainGearMul: 1, riftStoneMul: 1, fieldStoneMul: 1, riftLevel: 30, fieldExpMul: 1.2, riftClearExp: 20000, goldMul: 1 },
-  hard: { name: '어려움', hpMul: 3.0, damageMul: 2.2, bossHpMul: 4, bossDamageMul: 0.45, resistPenalty: 30, rareMul: 1.6, uniqueMul: 2.2, riftUniqueMul: 0.5, riftPlainGearMul: 0.5, riftStoneMul: 0.375, fieldStoneMul: 0.27, riftLevel: 50, fieldExpMul: 0.85, riftClearExp: 50000, goldMul: 1.5 },
+  normal: { name: '일반', hpMul: 1, damageMul: 1, bossHpMul: 1, bossDamageMul: 1, resistPenalty: 0, rareMul: 1, uniqueMul: 1, riftUniqueMul: 1, riftPlainGearMul: 1, riftStoneMul: 1, riftLevel: 30, fieldExpMul: 1.2, riftClearExp: 20000, goldMul: 1 },
+  hard: { name: '어려움', hpMul: 3.0, damageMul: 2.2, bossHpMul: 4, bossDamageMul: 0.45, resistPenalty: 30, rareMul: 1.6, uniqueMul: 2.2, riftUniqueMul: 0.5, riftPlainGearMul: 0.5, riftStoneMul: 0.375, riftLevel: 50, fieldExpMul: 0.85, riftClearExp: 50000, goldMul: 1.5 },
 };
+
+/**
+ * 보스를 이미 잡은 장을 다시 돌 때 장비·골드·강화석이 나오는 배율 (유저 결정 2027-01-02, 두 난이도 모두).
+ * 처음 깨는 장은 다 준다. 경험치·열쇠·물약은 그대로: 필드 = 경험치와 열쇠, 균열 = 장비·강화석·골드
+ */
+export const FIELD_AGAIN = { mul: 1 / 3, text: '3분의 1' };
 
 /**
  * 필드 몹 무리 크기 배율 (유저 결정: 일반 1장 초반부터 몹이 너무 몰림). 장별 1~5장, 균열은 따로.

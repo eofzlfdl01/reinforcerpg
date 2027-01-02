@@ -17,9 +17,9 @@ export const pickedFloor = (c: Climber): number => Math.max(1, Math.min(openFloo
 export const isLordFloor = (floor: number): boolean => floor > 0 && floor % F.lordEvery === 0;
 
 /** 1층 = 모두 1배 */
-export function floorMul(floor: number): { hp: number; damage: number; reward: number } {
+export function floorMul(floor: number): { hp: number; damage: number; reward: number; stones: number } {
   const n = Math.max(0, floor - 1);
-  return { hp: F.hpPer ** n, damage: F.damagePer ** n, reward: 1 + F.rewardPer * n };
+  return { hp: F.hpPer ** n, damage: F.damagePer ** n, reward: 1 + F.rewardPer * n, stones: 1 + F.stonePer * n };
 }
 
 /** 평균 x개: 1.4면 1개에 40% 로 하나 더 */

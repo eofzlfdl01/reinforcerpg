@@ -15,8 +15,8 @@ import { SAVE_CHECK } from '../src/data/saveCheck';
 describe('균열 층', () => {
   it('어려움에만 있고, 1층은 층이 생기기 전 그대로, 내려갈수록 세지고 많이 준다', () => {
     expect([floorsIn('normal'), floorsIn('hard')]).toEqual([false, true]);
-    for (const f of [0, 1]) expect(floorMul(f)).toEqual({ hp: 1, damage: 1, reward: 1 });
-    expect(floorMul(2)).toEqual({ hp: 1.15, damage: 1.08, reward: 1.1 });
+    for (const f of [0, 1]) expect(floorMul(f)).toEqual({ hp: 1, damage: 1, reward: 1, stones: 1 });
+    expect(floorMul(2)).toEqual({ hp: 1.15, damage: 1.08, reward: 1.1, stones: 1.04 });
     expect(floorMul(11).reward).toBeCloseTo(2); // 유저: 10층쯤이면 두 배
     expect(floorMul(8).hp).toBeCloseTo(2.66, 2);
   });

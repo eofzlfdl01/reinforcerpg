@@ -43,6 +43,8 @@ export const TOWN_CSS = `
 #townpanel .wpact .a { color: #cdb48a; font-size: 16px; line-height: 1.2; white-space: nowrap; }
 #townpanel .wpact .a small { display: block; font-size: 12px; color: #8d7a5c; }
 #townpanel .wpact.cur .a { color: #ffe0a0; }
+#townpanel .wpact .a small b, #townpanel .wpnote b { color: #9fc26a; }
+#townpanel .wpnote { flex: none; padding: 8px 2px 2px; font-size: 13px; color: #a8957a; text-align: center; }
 #townpanel .wpact .wp { display: flex; align-items: center; gap: 9px; height: 42px; min-height: 0; margin: 0; padding: 0 10px; border: 1px solid #a87c44; border-image: none; border-radius: 3px; background: linear-gradient(180deg, #57402a, #33241a); color: #fff0d4; font-size: 17px; text-align: left; white-space: nowrap; line-height: 1.15; }
 #townpanel .wpact .wp span { overflow: hidden; text-overflow: ellipsis; }
 #townpanel .wpact .wp small { display: block; font-size: 12px; color: #ffc860; }

@@ -3,6 +3,7 @@
 
 import { DROPS } from '../data/drops';
 import type { ClassId } from '../data/classes';
+import { FIELD_AGAIN } from '../data/difficulty';
 import { JEWEL_SLOTS, type ItemGrade } from '../data/items';
 import type { MonsterRank } from '../data/monsters';
 import type { PotionKind } from '../data/potions';
@@ -78,6 +79,18 @@ function thinPlainGear(drops: DropResult[], ctx: DropContext, rng: Rng): DropRes
   const keep = ctx.plainGearMul ?? 1;
   if (keep >= 1) return drops;
   return drops.filter((d) => d.kind !== 'item' || (d.item.grade !== 'normal' && d.item.grade !== 'rare') || JEWEL_SLOTS.includes(d.item.slot) || chance(rng, keep));
+}
+
+/** 보스를 이미 잡은 장에서 나온 것: 장비·골드·강화석만 FIELD_AGAIN 배로 (물약은 그대로). sure = 장비가 다 빠지면 하나는 남김 (보스가 빈손이지 않게) */
+export function againDrops(drops: DropResult[], rng: Rng, sure = false): DropResult[] {
+  const out: DropResult[] = [];
+  for (const d of drops) {
+    if (d.kind === 'gold') out.push({ kind: 'gold', amount: Math.max(1, Math.round(d.amount * FIELD_AGAIN.mul)) });
+    else if ((d.kind !== 'item' && d.kind !== 'stone') || chance(rng, FIELD_AGAIN.mul)) out.push(d);
+  }
+  const gear = drops.find((d) => d.kind === 'item');
+  if (sure && gear && !out.some((d) => d.kind === 'item')) out.push(gear);
+  return out;
 }
 
 export function rollMonsterDrops(ctx: DropContext, rng: Rng): DropResult[] {

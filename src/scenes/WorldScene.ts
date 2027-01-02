@@ -71,7 +71,7 @@ import { SPAWN } from '../data/spawn';
 import { actProgress, tickActTime, addExp, addToInventory, expPenaltyMul, levelUp, wpKey, type Character } from '../core/character';
 import { isWalkable, shove } from '../core/collision';
 import { computeDamage, computeSimpleDamage, type AttackInput } from '../core/combat';
-import { rollMonsterDrops, type DropContext, type DropResult } from '../core/drops';
+import { againDrops, rollMonsterDrops, type DropContext, type DropResult } from '../core/drops';
 import { chestDrops, pickHiddenSpots, thiefDrip, thiefDrops } from '../core/fieldEvents';
 import { CHEST, THIEF, thiefData } from '../data/fieldEvents';
 import { ensureThiefTexture } from '../render/goldThief';
@@ -304,6 +304,11 @@ export class WorldScene extends Phaser.Scene {
   /** 장의 사냥터 (균열·결투장이 아님): 장 진행·균열 열쇠 조건·의뢰·사냥터 사건은 여기서만 */
   private get inAct(): boolean {
     return this.area.kind === 'field' && !this.area.rift && !this.area.arena;
+  }
+
+  /** 보스를 이미 잡은 장: 장비·골드·강화석이 적게 나온다 (data/difficulty.ts FIELD_AGAIN) */
+  private get beaten(): boolean {
+    return this.inAct && actProgress(this.character, this.area.act).bossKilled;
   }
 
   /** 땅·나무·안개 색: 균열은 이번에 뽑힌 것 */
@@ -959,7 +964,8 @@ export class WorldScene extends Phaser.Scene {
     return { monsterLevel: level, playerLevel: this.character.level, rift: this.area.kind === 'field' && !!this.area.rift, magicFindPct: s.magicFindPct, goldFindPct: s.goldFindPct, playerClass: this.character.className, playerSkills: Object.keys(this.character.skills), goldMul: D.goldMul, rareMul: D.rareMul, uniqueMul: D.uniqueMul };
   }
 
-  private eventLoot(drops: DropResult[], pos: Vec2): void {
+  private eventLoot(rolled: DropResult[], pos: Vec2): void {
+    const drops = this.beaten ? againDrops(rolled, this.rng) : rolled;
     this.groundItems.spawnDrops(drops, pos.x, pos.y);
     sfx.gold();
     if (drops.some((d) => d.kind === 'stone')) sfx.stone();
@@ -1069,7 +1075,8 @@ export class WorldScene extends Phaser.Scene {
     // 맞을 때마다 동전을 흘림
     if (m.hp / m.maxHp <= this.thiefDripHp - THIEF.dripEvery) {
       this.thiefDripHp -= THIEF.dripEvery;
-      this.groundItems.spawnDrops(thiefDrip(this.eventDropCtx(m.level), this.rng), m.x, m.y);
+      const drip = thiefDrip(this.eventDropCtx(m.level), this.rng);
+      this.groundItems.spawnDrops(this.beaten ? againDrops(drip, this.rng) : drip, m.x, m.y);
     }
     // 시간이 지나거나 화면 밖으로 멀어지면 놓침
     if (this.thiefSeen && (m.fleeT > THIEF.escapeSec || m.asleep)) {
@@ -3298,6 +3305,8 @@ export class WorldScene extends Phaser.Scene {
     // 균열은 몹이 경험치를 주지 않고 클리어할 때만 (유저 결정 12-31: 레벨은 필드, 장비는 균열)
     if (this.inAct) this.giveExp(m.expValue, m.level);
 
+    // 처음 잡는 보스는 다 준다: 잡은 표시를 하기 전에 봐 둠
+    const again = this.beaten;
     // 준보스·보스 진행
     if (m.tag && this.area.kind === 'field' && !this.area.rift) {
       const slot = this.subbosses.find((s) => s.monster === m);
@@ -3318,10 +3327,10 @@ export class WorldScene extends Phaser.Scene {
 
     if (eventKill) return; // 보물 도둑: 보상은 위에서
 
-    // 균열 층이 깊을수록 많이 (노말·레어와 강화석은 그대로)
+    // 균열 층이 깊을수록 많이 (노말·레어는 그대로, 강화석은 조금만)
     const more = floorMul(this.riftFloor).reward;
     // [ONLINE] 드랍 판정은 서버가 하고 결과만 내려준다.
-    const drops = rollMonsterDrops(
+    const rolled = rollMonsterDrops(
       {
         monsterLevel: m.level,
         playerLevel: c.level,
@@ -3335,7 +3344,7 @@ export class WorldScene extends Phaser.Scene {
         uniqueMul: DIFFICULTY[c.difficulty].uniqueMul * (this.area.kind === 'field' && this.area.rift ? DIFFICULTY[c.difficulty].riftUniqueMul : 1) * more,
         setMul: more,
         itemRateMul: (this.area.kind === 'field' && this.area.rift ? this.area.rift.itemRateMul : 1) * (m.elite ? (m.elite.leader ? ELITE.leader.itemRateMul : ELITE.minion.itemRateMul) : 1),
-        stoneRateMul: stoneRate(c.difficulty, this.area.kind === 'field' ? this.area.rift : undefined),
+        stoneRateMul: stoneRate(c.difficulty, this.area.kind === 'field' ? this.area.rift : undefined, this.riftFloor),
         potionMul: this.area.kind === 'field' && this.area.rift ? 0 : c.difficulty === 'hard' ? DROPS.potionHardMul : 1,
         guaranteedRare: !!m.elite?.leader,
         rift: this.area.kind === 'field' && !!this.area.rift,
@@ -3343,6 +3352,7 @@ export class WorldScene extends Phaser.Scene {
       },
       this.rng,
     );
+    const drops = again ? againDrops(rolled, this.rng, m.rank === 'boss') : rolled;
     // (보스의 정수는 균열 열쇠 조건으로 바뀌어 더 이상 떨어지지 않음 — 유저 결정 C)
     // 난입 보스 (공간을 가르고 나온 균열의 군주): 덤 보상 // [ONLINE] 보상 지급은 서버가 확정
     const intruded = m === this.intruderMob;
